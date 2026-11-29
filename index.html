@@ -484,6 +484,8 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 }
 .rel .meter{white-space:nowrap}
 .ptys{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+/* 분당으로 당이 늘면 한 줄로 두고 좌우 스크롤 */
+.ptys.scroll{display:flex;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px;overscroll-behavior-x:contain}.ptys.scroll .pty{flex:0 0 min(240px,80vw);scroll-snap-align:start}.ptys.scroll:focus-visible{outline:2px solid var(--primary2);outline-offset:2px}
 .pty{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-top:4px solid var(--pc);border-radius:var(--r);background:var(--surface)}
 .pty-h{display:flex;align-items:center;gap:8px;font-size:16px}
 .pty-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
@@ -569,7 +571,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .fac-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.fac-u{display:flex;align-items:baseline;gap:8px}.fac-u>b{font-size:30px;line-height:1}
 .fac-dist{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--surface2);margin-top:6px}.fac-dist i{display:block;height:100%}
 .fac-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12.5px;color:var(--muted)}.fac-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.fac-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.fac-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
 .fac-slot{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}.fac-slot.vacant{border-style:dashed}
 .fac-slot .role{font-size:12px;font-weight:700;color:var(--muted)}.fac-slot select{width:100%}.fac-slot .btn{align-self:flex-start}
 .fac-loy{display:grid;grid-template-columns:auto 1fr 26px;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
@@ -6172,7 +6174,7 @@ function pParty() {
           ${['P', 'B', 'A', ...TR_IDS.slice(2), 'O'].filter(id => !ban || id === 'P').sort((a, b) => q[b] - q[a]).map(id => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(pn(id))}</span><b class="num">${q[id].toFixed(1)}%</b></div><div class="bar"><i style="width:${q[id]}%;background:${pc(id)}"></i></div></div>`).join('')}
           ${ban ? '' : `<div class="small muted">무당층 ${q.U.toFixed(1)}%</div>`}<div class="small muted">매주 ${nf(POLL_N)}명 무작위 조사 | 95% 신뢰수준 ±${pubErr(50, POLL_N).toFixed(1)}%p</div></div>
       </div></details>
-    <div class="card"><h2 style="display:flex;align-items:center;gap:8px">정당별 현황 <button class="btn" data-ptymore aria-expanded="${ptyOpen}" style="margin-left:auto">${ptyOpen ? '접기' : '자세히'}</button></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}<div class="ptys${ptyOpen ? ' open' : ''}">${ids.map(card).join('')}</div>
+    <div class="card"><h2 style="display:flex;align-items:center;gap:8px">정당별 현황 <button class="btn" data-ptymore aria-expanded="${ptyOpen}" style="margin-left:auto">${ptyOpen ? '접기' : '자세히'}</button></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}<div class="ptys${ptyOpen ? ' open' : ''}${TR_IDS.length > 4 ? ' scroll" tabindex="0" role="region" aria-label="정당별 현황, 좌우로 넘겨 보기' : ''}">${ids.map(card).join('')}</div>
       <p class="tip">${reg ? `교섭 버튼으로 회동·법안 공조를 제안합니다(협상가: ${esc(leader().name)} 대표, 역량 ${leader().skill}). 결과는 대표 역량, 노선 차이, 그동안의 관계에 따라 달라집니다. 별을 켠 정당은 앞으로 오고, 다시 교섭할 수 있게 되면 메뉴의 '정당' 옆에 숫자로 알려 줍니다.` : '정식 정당으로 등록하면 다른 정당과 교섭할 수 있습니다.'}</p></div>
   </div>`;
 }
