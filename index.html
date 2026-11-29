@@ -565,6 +565,16 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .chips{gap:4px}.chips:not(.psort){margin-bottom:14px}.follow .chips{margin-bottom:22px}.chips .btn,.btn.sm{min-height:28px;padding:2px 9px;font-size:12px;border-radius:7px}
 .phead{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;margin-bottom:14px}.phead h2{margin:0}.pact{display:flex;align-items:center;gap:10px;grid-column:2;grid-row:1/3;align-self:end} /* 영입 버튼 아래끝을 정렬 버튼과 맞춤 */.pact p{margin:0;max-width:280px;text-align:right}
 .pcard{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+/* 본부 '당내 정치'·'신경 쓸 인물' */
+.fac-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.fac-u{display:flex;align-items:baseline;gap:8px}.fac-u>b{font-size:30px;line-height:1}
+.fac-dist{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--surface2);margin-top:6px}.fac-dist i{display:block;height:100%}
+.fac-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12.5px;color:var(--muted)}.fac-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.fac-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.fac-slot{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}.fac-slot.vacant{border-style:dashed}
+.fac-slot .role{font-size:12px;font-weight:700;color:var(--muted)}.fac-slot select{width:100%}.fac-slot .btn{align-self:flex-start}
+.fac-loy{display:grid;grid-template-columns:auto 1fr 26px;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.watch{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.watch li{display:flex;gap:10px;align-items:flex-start}
+.psearch{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.psearch input{min-width:0;width:180px}
 .pcard .pedit{position:absolute;top:6px;right:6px;min-width:28px;height:28px;padding:0;border:0;background:none}.pcard .pedit .ic{width:16px;height:16px;opacity:.5;transition:opacity .15s}.pcard .pedit:hover .ic,.pcard .pedit:focus-visible .ic{opacity:1}.pcard .pedit:hover{background:var(--surface2)}.pedit + .who{padding-right:24px}
 .pcard .who h3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pstat{display:grid;grid-template-columns:auto 1fr 28px;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
@@ -1433,16 +1443,42 @@ function leaderSwap(h) {
   old.leader = false; old.adv = 1; if (old.job === '당 대표') old.job = '전 당 대표'; old.loy = 30; h.leader = true; h.fac = 0; h.loy = 90;
   S.posts = {}; S.unity = Math.max(S.unity, 60);
 }
-// 인재 탭 맨 위 '당내 정치' 카드
+// 본부 '당내 정치' 카드: 결속·계파 분포·계파 수장·당직을 프로필 카드로
+const FAC_C = ['var(--primary2)', 'var(--ok)', 'var(--warn)']; // 주류 | 소장파 | 비주류
+const loyBar = p => `<div class="fac-loy"><span>충성</span><div class="bar"><i style="width:${clamp(p.loy, 0, 100)}%;background:var(--loyal)"></i></div><b class="num">${p.loy}</b></div>`;
+const facProf = (p, sub) => `<div class="who">${faceBtn('p' + p.id, p, S.party.color)}<div><b>${esc(p.name)}</b><div class="small muted">${sub}</div></div></div>${loyBar(p)}`;
 function facCard() {
-  const mps = S.pool.filter(isMP), cnt = f => mps.filter(p => p.fac === f).length;
+  const mps = S.pool.filter(isMP), cnt = f => mps.filter(p => p.fac === f).length, tot = Math.max(1, mps.length);
+  const st = S.unity >= 50 ? ['안정', 'ok'] : S.unity >= 30 ? ['이탈표 위험', 'warn'] : [DF().split ? '분당 위험' : '크게 흔들림', 'bad'];
   const opt = k => S.pool.filter(p => postOk(k, p)).sort((a, b) => b.skill - a.skill).map(p => `<option value="${p.id}">${esc(p.name)} | ${FACS[p.fac]} | 역량 ${p.skill}</option>`).join('');
-  return `<div class="card" id="facCard"><h2>당내 정치</h2>
-    <div class="meter"><span class="small" style="white-space:nowrap">당내 결속</span><div class="bar"><i style="width:${S.unity}%;background:${S.unity >= 50 ? 'var(--ok)' : S.unity >= 30 ? 'var(--accent)' : 'var(--danger)'}"></i></div><b class="num">${Math.round(S.unity)}</b></div>
-    <p class="small muted">소속 의원 ${FACS.map((n, f) => `${n} ${cnt(f)}명`).join(' | ')}${[1, 2].map(facHead).filter(Boolean).map(h => ` | ${FACS[h.fac]} 수장 ${esc(h.name)}(충성 ${h.loy})`).join('')}</p>
+  const heads = [leader(), facHead(1), facHead(2)].filter(Boolean);
+  return `<div class="card span-2" id="facCard" style="order:3;margin:0"><h2>당내 정치</h2>
+    <div class="fac-top"><div><div class="small muted">당내 결속</div><div class="fac-u"><b class="num">${Math.round(S.unity)}</b><b class="${st[1]}">${st[0]}</b></div></div>
+      <div class="bar" style="flex:1;min-width:160px"><i style="width:${S.unity}%;background:${S.unity >= 50 ? 'var(--ok)' : S.unity >= 30 ? 'var(--accent)' : 'var(--danger)'}"></i></div></div>
+    <div class="small muted" style="margin-top:14px">소속 의원 계파 (${mps.length}명)</div>
+    <div class="fac-dist" role="img" aria-label="${FACS.map((n, f) => `${n} ${cnt(f)}명`).join(', ')}">${[0, 1, 2].map(f => `<i style="width:${cnt(f) / tot * 100}%;background:${FAC_C[f]}"></i>`).join('')}</div>
+    <div class="fac-legend">${FACS.map((n, f) => `<span><i style="background:${FAC_C[f]}"></i>${n} <b class="num">${cnt(f)}</b></span>`).join('')}</div>
+    <h3 style="margin-top:16px">계파 수장</h3>
+    <div class="fac-grid">${heads.map(p => `<div class="fac-slot">${facProf(p, p.leader ? '당 대표 | 주류' : `${FACS[p.fac]} 수장`)}</div>`).join('')}</div>
+    <h3 style="margin-top:16px">당직</h3>
+    <div class="fac-grid fac-posts">${POSTS.map(([k, n, d]) => { const p = postOf(k), o = !p && opt(k);
+      return `<div class="fac-slot${p ? '' : ' vacant'}"><div class="role">${n}</div>${p ? `${facProf(p, `${FACS[p.fac]} | 역량 ${p.skill}`)}<button class="btn danger" data-post="${k}">해임</button>`
+        : `<select data-postsel="${k}" aria-label="${n}에 앉힐 사람">${o || '<option value="">맡길 사람 없음</option>'}</select><button class="btn" data-post="${k}" ${o ? '' : 'disabled'}>임명</button>`}<div class="small muted">${d}</div></div>`; }).join('')}</div>
     ${S.demand ? `<p class="small warn">계파와 약속: ${fdate(S.demand.until)}까지 ${ISSUES.find(i => i.k === S.demand.i).n} 정책 발표</p>` : ''}
-    <div class="tblwrap"><table><tbody>${POSTS.map(([k, n, d]) => { const p = postOf(k); return `<tr><th>${n}</th><td>${p ? `${esc(p.name)} <span class="small muted">${FACS[p.fac]} | 역량 ${p.skill}</span>` : `<select data-postsel="${k}" aria-label="${n} 후보">${opt(k) || '<option value="">맡길 사람 없음</option>'}</select>`}<div class="small muted">${d}</div></td><td class="r"><button class="btn${p ? ' danger' : ''}" data-post="${k}">${p ? '해임' : '임명'}</button></td></tr>`; }).join('')}</tbody></table></div>
-    <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담(인재 탭에서 인물 카드를 눌러 프로필에서)하면 오릅니다. 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
+    <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담하면 오릅니다(얼굴을 누르면 프로필에서 면담). 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
+}
+// 본부 '신경 쓸 인물': 충성이 떨어진 계파 수장·충성 35 아래 의원·불만 있는 당직자를 위험한 순으로
+function watchCard() {
+  const posts = Object.values(S.posts || {});
+  const xs = S.pool.filter(p => !p.leader && isMP(p) && p.fac != null).map(p => {
+    const head = p.fac && facHead(p.fac) === p, why = [];
+    if (head && p.loy < 60) why.push(`${FACS[p.fac]} 수장`); if (p.loy < 35) why.push('충성 낮음'); if (posts.includes(p.id) && p.loy < 45) why.push('당직자 불만');
+    return { p, why, r: 100 - p.loy + (head ? 30 : 0) + p.fame * 0.2 };
+  }).filter(x => x.why.length).sort((a, b) => b.r - a.r).slice(0, 6);
+  return `<div class="card" id="watchCard" style="order:4;margin:0"><h2>신경 쓸 인물</h2>${xs.length
+    ? `<ul class="watch">${xs.map(({ p, why }) => `<li>${faceBtn('p' + p.id, p, S.party.color)}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b> <span class="small muted">${FACS[p.fac]}</span><div class="small warn">${why.join(' | ')}</div>${loyBar(p)}</div></li>`).join('')}</ul>
+      <p class="tip">얼굴을 누르면 프로필에서 당내 면담을 할 수 있습니다. 충성이 낮은 의원은 우리 법안에 이탈표를 내고, 공천에서 빠지면 무소속으로 출마하기 쉽습니다.</p>`
+    : '<p class="empty">지금은 크게 신경 쓸 인물이 없습니다. 계파 수장의 충성이 떨어지거나 충성 35 아래 의원이 생기면 여기에 나옵니다.</p>'}</div>`;
 }
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림
 const luck = p => rnd() < L.okP(clamp(p + (leader().skill - 55) / 200, 0.1, 0.92), DF().fail);
@@ -5955,6 +5991,10 @@ function bindPanel(m) {
   const ys = m.querySelector('[data-yeongsu]'); if (ys) ys.onclick = talkModal;
   const va = m.querySelector('[data-vetoauto]'); if (va) va.onchange = () => { S.vetoAuto = va.checked; save(); };
   m.querySelectorAll('[data-ptalk]').forEach(b => b.onclick = () => { const p = S.pool.find(x => x.id === +b.dataset.ptalk); if (p) openModal({ title: `${p.name} 대화 내역`, html: `<p class="small muted">영입하기 전 교섭 자리와 영입한 뒤 나눈 대화입니다.</p>${talkHTML(p)}`, buttons: [{ t: '닫기', pri: true }] }); });
+  // 인재 이름 검색: 입력할 때마다 다시 그리고 입력창 포커스·커서를 되살림. 한글 조합 중에는 다시 그리지 않음(조합이 깨짐)
+  const ps = m.querySelector('[data-psearch]');
+  if (ps) { const go = () => { const at = ps.selectionStart; pQ = ps.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
+    ps.oninput = e => { if (!e.isComposing) go(); }; ps.addEventListener('compositionend', go); }
   m.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { pOff[b.dataset.pinc] = !pOff[b.dataset.pinc]; pPage = 0; renderAll(); });
   m.querySelectorAll('[data-psort]').forEach(b => b.onclick = () => { const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
   m.querySelectorAll('[data-ppage]').forEach(b => b.onclick = () => { pPage = +b.dataset.ppage; renderAll(); m.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
@@ -6094,7 +6134,7 @@ function pHome() {
       </div>
       <div class="card" style="order:2;margin:0"><h2>이번 주 뉴스</h2>${newsList()}<p class="tip">민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.</p>
         <button class="btn" data-go="log">지난 소식 모아 보기</button></div>
-      ${unityOn() ? `<div class="span-2" style="order:3">${facCard()}</div>` : ''}
+      ${unityOn() ? facCard() + watchCard() : ''}
   </div>`;
 }
 // 정당 탭: 지지율 추이·여론, 정당별 현황(지지층 원 그래프 + 수치 표, 다른 당은 교섭 버튼). 인물 명부는 교섭 탭 아래
@@ -6265,7 +6305,7 @@ const POOL_MAX = 350;
 // 인재 정렬: 기본(직책 순) | 인지도 | 역량 | 청렴, dir 1 오름차순 / -1 내림차순. 같은 기준을 다시 누르면 방향이 바뀜
 const P_SORT = [['def', '기본'], ['fame', '인지도'], ['skill', '역량'], ['integ', '청렴'], ['loy', '충성']]; // 충성은 계파가 있을 때만
 const T_SORT = [...P_SORT, ['fee', '가격']]; // 인재 영입 팝업 전용(가격순)
-let pSort = 'def', pDir = 1, pPage = 0;
+let pSort = 'def', pDir = 1, pPage = 0, pQ = ''; // pQ: 인재 이름 검색어
 const P_INC = [['mp', '국회의원', p => /국회의원/.test(p.role)], ['gov', '지방자치단체장', p => /시·도지사$/.test(p.role)], ['cab', '행정부 내각', p => p.role === '대통령' || !!cabOf(p)], ['none', '무직책', p => !p.leader && !p.role && !cabOf(p)]], pOff = {}; // 인재 목록에 넣을 직책(꺼진 직책은 목록에서 뺌)
 const pShown = () => S.pool.filter(p => !P_INC.some(([k, , f]) => pOff[k] && f(p)));
 // 게시판식 쪽 선택: « 처음 ‹ 이전 [10쪽 묶음] 다음 › 마지막 ». p는 0부터
@@ -6279,7 +6319,7 @@ function pPeople() {
   // 직책 있는 사람 먼저: 당 대표 → 대통령 → 지역구 의원 → 비례 의원 → 시·도지사 → 나머지(원래 순서 유지)
   const rank = p => p.leader ? 0 : p.role === '대통령' ? 1 : /^국회의원\((?!비례)/.test(p.role) ? 2 : /비례/.test(p.role) ? 3 : /시·도지사$/.test(p.role) ? 4 : 5;
   const uni = unityOn(); S.pool.forEach(facInit); if (pSort === 'loy' && !uni) pSort = 'def'; // 계파가 사라지면 충성 정렬도 해제
-  const shown = pShown(), pages = Math.max(1, Math.ceil(shown.length / P_PER)); pPage = Math.min(pPage, pages - 1); // 제명 등으로 쪽이 줄면 마지막 쪽으로
+  const q = pQ.trim(), shown = pShown().filter(p => !q || p.name.includes(q)), pages = Math.max(1, Math.ceil(shown.length / P_PER)); pPage = Math.min(pPage, pages - 1); // 제명 등으로 쪽이 줄면 마지막 쪽으로
   const rows = [...shown].sort((a, b) => pDir * (pSort === 'def' ? rank(a) - rank(b) : (a[pSort] ?? 0) - (b[pSort] ?? 0))).slice(pPage * P_PER, (pPage + 1) * P_PER).map(p => `<div class="pcard"><button class="ib pedit" data-pedit="${p.id}" aria-label="${esc(p.name)} 이름·사진 변경" title="이름·사진 변경">${icon('i-pencil')}</button><div class="who">${face(p, S.party.color, 56)}<div><h3>${esc(p.name)}${p.leader ? ' <span class="pill">대표</span>' : p.adv ? ' <span class="pill">상임고문</span>' : ''}${p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}${cabOf(p) ? ` <span class="pill ok">${cabOf(p).n}</span>` : ''}</h3><div class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${esc(p.job)}</div><div class="small muted">${esc(homeTxt(p))}${uni && p.fac != null ? ` | ${FACS[p.fac]}${p.fac && facHead(p.fac) === p ? ' 수장' : ''}` : ''}</div></div></div>
     ${statBars(p, false, uni)}
     <div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span>${p.talk?.length ? `<button class="btn" data-ptalk="${p.id}">대화 ${p.talk.length}</button>` : ''}${p.leader ? '' : `<button class="btn danger" data-fire="${p.id}" aria-label="${esc(p.name)} 제명" ${candIds().has(p.id) ? 'disabled title="등록한 선거 후보는 제명할 수 없습니다"' : ''}>제명</button>`}</div></div>`).join('');
@@ -6287,8 +6327,9 @@ function pPeople() {
   const w = why('talent'), recruit = `<button class="btn pri" data-act="talent" ${w ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
   return `<div class="card"><div class="phead"><h2>인재풀 (${S.pool.length}/${POOL_MAX})</h2><div class="pact">${w ? `<p class="small warn">${esc(w)}</p>` : ''}${talOpen() ? `<span class="small muted">${Math.max(1, Math.ceil((S.tal.until - S.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!S.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${S.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px 40px"><div class="filters psort chips" role="group" aria-label="인재 정렬">${P_SORT.filter(([k]) => k !== 'loy' || uni).map(([k, n]) => `<button class="btn${pSort === k ? ' pri' : ''}" data-psort="${k}" aria-pressed="${pSort === k}">${n}${pSort === k ? (pDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
-    <div class="filters psort chips" role="group" aria-label="직책 포함 여부">${P_INC.map(([k, n]) => `<button class="btn${pOff[k] ? '' : ' pri'}" data-pinc="${k}" aria-pressed="${!pOff[k]}">${n}</button>`).join('')}</div></div></div>
-    <div class="pcards">${rows}</div>
+    <div class="filters psort chips" role="group" aria-label="직책 포함 여부">${P_INC.map(([k, n]) => `<button class="btn${pOff[k] ? '' : ' pri'}" data-pinc="${k}" aria-pressed="${!pOff[k]}">${n}</button>`).join('')}</div>
+    <label class="psearch">이름 검색 <input type="search" data-psearch value="${esc(pQ)}" placeholder="예: 김" autocomplete="off"></label></div></div>
+    <div class="pcards">${rows}</div>${!rows && q ? `<p class="empty">'${esc(q)}'(이)라는 이름의 인재가 없습니다. 이름 일부만 넣어 보거나, 위 직책 필터가 꺼져 있지 않은지 확인하세요.</p>` : ''}
     ${pages > 1 ? pager(pPage, pages) : ''}
     <p class="tip">피선거권: 국회의원·지방선거 만 18세 이상, 대통령 만 40세 이상(공직선거법 제16조). 선거범죄로 벌금 100만원 이상 확정 후 5년 미경과 시 피선거권 없음(제19조). 영입 인재는 전략공천·비례대표·단체장 후보로 쓸 수 있습니다.</p></div>`;
 }
@@ -7182,8 +7223,9 @@ const TUT = {
   uni: [
     { intro: 1, at: nb('home'), t: '당내 정치가 시작됐습니다', d: '의석이 교섭단체(20석)를 넘자 당 안에 <b>주류·소장파·비주류</b> 계파가 생겼습니다. 사용법을 안내해 드릴까요?' },
     { tab: 'home', at: '#facCard', t: '당내 결속', d: '당이 얼마나 하나로 뭉쳐 있는지입니다. 당이 클수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 매달 내려갑니다. 선거에서 이기면 오릅니다.' },
-    { tab: 'home', at: '#facCard table', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
+    { tab: 'home', at: '#facCard .fac-posts', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
     { tab: 'people', at: '#main .pcards', t: '계파·충성도와 면담', d: '인재 카드에 계파와 충성도가 나옵니다. 카드를 눌러 프로필에서 <b>당내 면담</b>(행동력 1)을 하면 충성도가 오르고, 계파 수장이면 결속도 오릅니다.' },
+    { tab: 'home', at: '#watchCard', t: '신경 쓸 인물', d: '충성이 떨어진 계파 수장, 충성이 낮은 의원, 불만 있는 당직자를 위험한 순으로 보여 줍니다. 얼굴을 눌러 프로필에서 면담하세요.' },
     { tab: 'home', t: '결속이 무너지면', get d() { return `결속이 50 아래면 우리 법안 표결에서 이탈표가 나오고 공개 비판으로 신뢰가 깎입니다.${DF().split ? ' 30 아래면 집단 탈당 위협이, 15 아래면 <b>분당</b>이 일어나 비주류가 새 당을 만듭니다.' : ''} 총선 60일 뒤엔 전당대회가 열려 대표가 바뀔 수도 있어요. 공천에서 현역을 빼거나 비주류 몫을 적게 주면 결속이 떨어집니다.`; } },
   ],
   admin: [
