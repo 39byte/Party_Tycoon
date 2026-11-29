@@ -1357,12 +1357,12 @@ function leaderSwap(h) {
 function facCard() {
   const mps = S.pool.filter(isMP), cnt = f => mps.filter(p => p.fac === f).length;
   const opt = k => S.pool.filter(p => postOk(k, p)).sort((a, b) => b.skill - a.skill).map(p => `<option value="${p.id}">${esc(p.name)} | ${FACS[p.fac]} | 역량 ${p.skill}</option>`).join('');
-  return `<div class="card"><h2>당내 정치</h2>
+  return `<div class="card" id="facCard"><h2>당내 정치</h2>
     <div class="meter"><span class="small" style="white-space:nowrap">당내 결속</span><div class="bar"><i style="width:${S.unity}%;background:${S.unity >= 50 ? 'var(--ok)' : S.unity >= 30 ? 'var(--accent)' : 'var(--danger)'}"></i></div><b class="num">${Math.round(S.unity)}</b></div>
     <p class="small muted">소속 의원 ${FACS.map((n, f) => `${n} ${cnt(f)}명`).join(' | ')}${[1, 2].map(facHead).filter(Boolean).map(h => ` | ${FACS[h.fac]} 수장 ${esc(h.name)}(충성 ${h.loy})`).join('')}</p>
     ${S.demand ? `<p class="small warn">계파와 약속: ${fdate(S.demand.until)}까지 ${ISSUES.find(i => i.k === S.demand.i).n} 정책 발표</p>` : ''}
     <div class="tblwrap"><table><tbody>${POSTS.map(([k, n, d]) => { const p = postOf(k); return `<tr><th>${n}</th><td>${p ? `${esc(p.name)} <span class="small muted">${FACS[p.fac]} | 역량 ${p.skill}</span>` : `<select data-postsel="${k}" aria-label="${n} 후보">${opt(k) || '<option value="">맡길 사람 없음</option>'}</select>`}<div class="small muted">${d}</div></td><td class="r"><button class="btn${p ? ' danger' : ''}" data-post="${k}">${p ? '해임' : '임명'}</button></td></tr>`; }).join('')}</tbody></table></div>
-    <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담(인물 카드를 눌러 프로필에서)하면 오릅니다. 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
+    <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담(인재 탭에서 인물 카드를 눌러 프로필에서)하면 오릅니다. 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
 }
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림
 const luck = p => rnd() < L.okP(clamp(p + (leader().skill - 55) / 200, 0.1, 0.92), DF().fail);
@@ -5632,7 +5632,7 @@ function toast(msg, type = '', head) {
 
 // ---------- 렌더링 ----------
 // 메뉴 순서: 당 운영·정당·교섭·선거 | 의회·법원·청와대·지방정부 | 읽을거리. NAV_SEP 뒤에 구분선(wide는 위 간격 넓게)
-const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '소식', 'i-list'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book']];
+const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '소식', 'i-list'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book'], ['ach', '업적', 'i-star']];
 const NAV_SEP = { fin: '', admin: ' wide' };
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
@@ -5678,7 +5678,7 @@ function renderPanel() {
   if (tab === 'office') S.billNew = 0;
   if (al && al.length) { fresh = [...fresh, ...al]; S.alerts[tab] = []; }
   shownTab = tab;
-  main.innerHTML = sceneHead() + ({ pres: pPres, home: pHome, party: pParty, org: pOrg, act: pAct, people: pPeople, elec: pElec, office: pOffice, court: pCourt, admin: pAdmin, neg: pNeg, fin: pFin, law: pLaw, log: pLog, guide: pGuide })[tab]();
+  main.innerHTML = sceneHead() + ({ pres: pPres, home: pHome, party: pParty, org: pOrg, act: pAct, people: pPeople, elec: pElec, office: pOffice, court: pCourt, admin: pAdmin, neg: pNeg, fin: pFin, law: pLaw, log: pLog, ach: pAch, guide: pGuide })[tab]();
   main.scrollTop = y; main.querySelectorAll('.follow').forEach((e, i) => e.scrollTop = fy[i] || 0);
   main.querySelectorAll('[data-go]').forEach(b => b.hidden = !tabOk(b.dataset.go)); // 아직 안 열린 탭으로 가는 버튼은 숨김
   tipify(main); sentWrap(main); fitAppr();
@@ -5691,7 +5691,7 @@ const SCENE_SUB = {
   org: () => `시·도당 ${chaptersOk()}곳 | 당원 ${totalMembers().toLocaleString()}명`, act: () => `행동력 ${S.ap}/${apMax()} | 활동으로 인지도와 신뢰를 쌓으세요`,
   people: () => `인재풀 ${S.pool.length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? `${ne.name} D-${ne.day - S.day}` : '선거 일정'; },
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${S.cases.length}건`, party: () => `지지율 ${S.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
-  pres: () => presT(), fin: () => `보유 자금 ${won(S.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출',
+  pres: () => presT(), fin: () => `보유 자금 ${won(S.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출', ach: () => `${ACHS.filter(([k]) => S.ach[k] != null).length}/${ACHS.length} 달성`,
 };
 const TAB_ART = { home: 85, guide: 30, pres: 45, elec: 85, act: 40, neg: 85, org: 55, fin: 78, log: 92, office: 70, court: 62, admin: 47, people: 70, party: 5, law: 50 }; // 탭키: 그림띠 세로 위치(%). 그림 파일은 asset/tab_art/{탭키}.jpg, 법령은 그림 없음(SVG 장면)
 function sceneHead() {
@@ -5963,6 +5963,11 @@ function personEdit(id) {
       };
     } });
 }
+// 업적 탭: 달성한 업적과 날짜
+function pAch() {
+  const n = ACHS.filter(([k]) => S.ach[k] != null).length;
+  return `<div class="card"><h2>업적 <span class="pill">${n}/${ACHS.length}</span></h2><ul class="check">${ACHS.map(([k, t]) => `<li><span class="st ${S.ach[k] != null ? 'done' : ''}">${S.ach[k] != null ? '✓' : ''}</span><div>${t}${S.ach[k] != null ? `<div class="small muted">${fdate(S.ach[k])}</div>` : ''}</div></li>`).join('')}</ul></div>`;
+}
 function pHome() {
   let status;
   if (S.phase === 'prep') {
@@ -5983,7 +5988,6 @@ function pHome() {
       <tr><th>인지도</th><td class="num">${S.fame.toFixed(1)}</td><th>신뢰도</th><td class="num">${S.trust.toFixed(1)}</td></tr>
       <tr><th>시·도당</th><td>${chaptersOk()}곳 ${S.grace != null ? `<b class="bad">요건 미달 — ${fdate(S.grace)}까지 회복</b>` : ''}</td><th>국회 의석</th><td>${seatTotal('P')}석</td></tr>
       <tr><th>광역단체장</th><td colspan="3">${govCount('P')}곳</td></tr>
-      ${unityOn() ? `<tr><th>당내 결속</th><td colspan="3"><div class="meter"><div class="bar"><i style="width:${S.unity}%;background:${S.unity >= 50 ? 'var(--ok)' : S.unity >= 30 ? 'var(--accent)' : 'var(--danger)'}"></i></div><b class="num">${Math.round(S.unity)}</b></div><div class="small muted">${[1, 2].map(facHead).filter(Boolean).map(h => `${FACS[h.fac]} 수장 ${esc(h.name)}`).join(' | ') || '비주류 수장 없음'}${S.unity < 50 ? ' | <span class="bad">우리 법안 표결에서 이탈표가 나올 수 있음</span>' : ''}</div></td></tr>` : ''}
       <tr><th>지지층 (%)</th><td colspan="3">${tierBar('P')}</td></tr>
       ${S.day - S.lastPart > 3 * 365 ? `<tr><th>등록취소 경고</th><td colspan="3" class="bad">최근 4년간 선거 미참여: ${fdate(S.lastPart + 4 * 365)}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)</td></tr>` : ''}
       </tbody></table></div>`;
@@ -5997,11 +6001,11 @@ function pHome() {
         <div class="card" style="flex:1 1 200px;margin-top:0"><h2>다가오는 선거</h2><ul class="log">${ups.map(e => `<li><time>D-${e.day - S.day}</time><div><b>${esc(e.name)}</b><div class="small muted">${fdate(e.day)}</div></div></li>`).join('')}</ul>
           <p class="tip">게임에서는 실제보다 빠르게 총선·지방선거·대선이 각각 2년마다(대선은 단임) 열리고, 세 선거가 약 8개월 간격으로 돌아가며 열립니다. 선거일은 수요일입니다(공직선거법 제34조).</p></div>
       </div>
+      ${unityOn() ? `<div style="order:3">${facCard()}</div>` : ''}
     </div>
     <div class="stack">
       <div class="card" style="order:2"><h2>이번 주 뉴스</h2>${newsList()}<p class="tip">민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.</p>
         <button class="btn" data-go="log">지난 소식 모아 보기</button></div>
-      <div class="card" style="order:6"><h2>업적</h2><ul class="check">${ACHS.map(([k, n]) => `<li><span class="st ${S.ach[k] != null ? 'done' : ''}">${S.ach[k] != null ? '✓' : ''}</span><div>${n}${S.ach[k] != null ? `<div class="small muted">${fdate(S.ach[k])}</div>` : ''}</div></li>`).join('')}</ul></div>
     </div>
   </div>`;
 }
@@ -6192,7 +6196,7 @@ function pPeople() {
     <div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span>${p.talk?.length ? `<button class="btn" data-ptalk="${p.id}">대화 ${p.talk.length}</button>` : ''}${p.leader ? '' : `<button class="btn danger" data-fire="${p.id}" aria-label="${esc(p.name)} 제명" ${candIds().has(p.id) ? 'disabled title="등록한 선거 후보는 제명할 수 없습니다"' : ''}>제명</button>`}</div></div>`).join('');
   // 머리: [제목 | (대기 안내문) 인재 영입] / [정렬]
   const w = why('talent'), recruit = `<button class="btn pri" data-act="talent" ${w ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
-  return (uni ? facCard() : '') + `<div class="card"><div class="phead"><h2>인재풀 (${S.pool.length}/${POOL_MAX})</h2><div class="pact">${w ? `<p class="small warn">${esc(w)}</p>` : ''}${talOpen() ? `<span class="small muted">${Math.max(1, Math.ceil((S.tal.until - S.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!S.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${S.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div>
+  return `<div class="card"><div class="phead"><h2>인재풀 (${S.pool.length}/${POOL_MAX})</h2><div class="pact">${w ? `<p class="small warn">${esc(w)}</p>` : ''}${talOpen() ? `<span class="small muted">${Math.max(1, Math.ceil((S.tal.until - S.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!S.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${S.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px 40px"><div class="filters psort chips" role="group" aria-label="인재 정렬">${P_SORT.map(([k, n]) => `<button class="btn${pSort === k ? ' pri' : ''}" data-psort="${k}" aria-pressed="${pSort === k}">${n}${pSort === k ? (pDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
     <div class="filters psort chips" role="group" aria-label="직책 포함 여부">${P_INC.map(([k, n]) => `<button class="btn${pOff[k] ? '' : ' pri'}" data-pinc="${k}" aria-pressed="${!pOff[k]}">${n}</button>`).join('')}</div></div></div>
     <div class="pcards">${rows}</div>
@@ -6852,7 +6856,6 @@ function pGuide() {
       <li>등록 뒤 시·도당 요건(5곳, 각 1,000명)이 깨지고 90일 유예 안에 회복 실패</li>
       <li>4년간 국회의원선거·지방선거에 한 번도 참여하지 않음</li>
       <li>자금이 마이너스인 채로 ${DF().broke}일 경과</li></ul>`)}
-    ${sec('업적', `<ul class="check">${ACHS.map(([k, n]) => `<li><span class="st ${S.ach[k] ? 'done' : ''}">${S.ach[k] ? '✓' : ''}</span><div class="small">${n}${S.ach[k] ? ` <span class="muted">${fdate(S.ach[k])}</span>` : ''}</div></li>`).join('')}</ul>`)}
     ${sec('조작', `<ul><li>${esc(endKey())}: 턴 종료, 팝업에서 ${esc(['c1', 'c2', 'c3', 'c4'].map(c => keyName(Snd.set.keys[c])).join('·'))}: 선택지 고르기 (설정 → 단축키에서 바꿈)</li><li>오른쪽 위 설정 버튼: 화면, 소리, 단축키, 저장 파일 내보내기·불러오기, 새 게임</li><li>자동 저장은 매 턴이 끝날 때 됩니다. 크롬·엣지는 설정에서 고른 폴더의 save/에도 저장합니다.</li></ul>`)}
   </div>`;
 }
@@ -6994,7 +6997,7 @@ function newGameModal() {
 
 // ---------- 튜토리얼 ----------
 // 새 게임(S.tut 있음)에서만: 조건을 채우기 전엔 탭을 숨기고, 열릴 때 사용법을 짚어 줌. 예전 세이브는 S.tut이 없어 모든 탭이 열려 있음
-const LOCK = { elec: () => S.phase === 'reg', neg: () => S.phase === 'reg', court: () => S.phase === 'reg' || S.cases.length > 0, office: () => seatTotal('P') > 0, pres: () => seatTotal('P') > 0 || ruling(), admin: () => govCount('P') > 0, cab: () => ruling() && !S.president.acting }; // cab: 탭이 아니라 집권 때 내각 안내만 줄 세움
+const LOCK = { elec: () => S.phase === 'reg', neg: () => S.phase === 'reg', court: () => S.phase === 'reg' || S.cases.length > 0, office: () => seatTotal('P') > 0, pres: () => seatTotal('P') > 0 || ruling(), admin: () => govCount('P') > 0, cab: () => ruling() && !S.president.acting, uni: () => unityOn() }; // uni: 계파가 생길 때(20석) 당내 정치 안내 // cab: 탭이 아니라 집권 때 내각 안내만 줄 세움
 const tabOk = k => k === 'pres' || !S?.tut || !LOCK[k] || !!S.tut.open[k]; // 청와대 탭은 처음부터 열람 가능(활동은 버튼마다 조건). LOCK.pres는 활동 안내 시점
 // 한 번 열린 탭은 계속 열림. 열리면 그 탭 안내를 줄 세움
 function tutUnlock() {
@@ -7086,6 +7089,13 @@ const TUT = {
     { tab: 'pres', at: '#main [data-cabauto]', t: '빈자리 자동 임명', d: '역량과 청문 위험을 따져 빈자리를 한 번에 채웁니다. 총리는 우리 인재로 표가 모자라면 협치 총리를 세우고, 청문회가 꼬인 장관 후보는 알아서 철회해요. 처음엔 이 버튼으로 채우고 마음에 안 드는 자리만 바꿔도 됩니다.' },
     { tab: 'pres', at: up('#main [data-vetoauto]', 'label'), t: '공포와 거부권', d: '우리 당이 반대 당론을 정한 법안이 국회를 통과하면 공포할지 거부권을 쓸지 고릅니다. 거부하면 국회가 다시 통과시키려면 3분의 2가 필요해요. 매번 고르기 번거로우면 자동 처리를 켜 두세요.' },
     { tab: 'pres', t: '교체·해임과 개각 요구', d: '장관 카드의 교체·해임 버튼으로 언제든 사람을 바꿀 수 있습니다. 입각한 인재는 인지도와 역량이 오르니 다음 선거 후보로 키우기에도 좋아요. 국정 지지율이 취임 때보다 크게 떨어지면 <b>개각 요구</b>가 터지니, 쟁점 담당 장관부터 역량 높은 사람으로 채워 두세요.' },
+  ],
+  uni: [
+    { intro: 1, at: nb('home'), t: '당내 정치가 시작됐습니다', d: '의석이 교섭단체(20석)를 넘자 당 안에 <b>주류·소장파·비주류</b> 계파가 생겼습니다. 사용법을 안내해 드릴까요?' },
+    { tab: 'home', at: '#facCard', t: '당내 결속', d: '당이 얼마나 하나로 뭉쳐 있는지입니다. 당이 클수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 매달 내려갑니다. 선거에서 이기면 오릅니다.' },
+    { tab: 'home', at: '#facCard table', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
+    { tab: 'people', at: '#main .pcards', t: '계파·충성도와 면담', d: '인재 카드에 계파와 충성도가 나옵니다. 카드를 눌러 프로필에서 <b>당내 면담</b>(행동력 1)을 하면 충성도가 오르고, 계파 수장이면 결속도 오릅니다.' },
+    { tab: 'home', t: '결속이 무너지면', get d() { return `결속이 50 아래면 우리 법안 표결에서 이탈표가 나오고 공개 비판으로 신뢰가 깎입니다.${DF().split ? ' 30 아래면 집단 탈당 위협이, 15 아래면 <b>분당</b>이 일어나 비주류가 새 당을 만듭니다.' : ''} 총선 60일 뒤엔 전당대회가 열려 대표가 바뀔 수도 있어요. 공천에서 현역을 빼거나 비주류 몫을 적게 주면 결속이 떨어집니다.`; } },
   ],
   admin: [
     { intro: 1, at: nb('admin'), t: '지방 정부 탭이 열렸습니다', d: '광역단체장을 배출했습니다! 이제 그 지역 살림을 맡아 역점사업을 펼칠 수 있어요. 사용법을 안내해 드릴까요?' },
