@@ -1463,12 +1463,13 @@ function rivThreat(id) {
   opts.sort((a, b) => b.u - a.u)[0].go();
   S.runi[id] = clamp(S.runi[id], 0, 100);
 }
-// 다른 당 전당대회(총선 60일 뒤): 지도부(AI)가 경선 규칙을 고름. 선거에 강한 대표(인지도)를 뽑을 기대치 − 당원 규칙 강행의 결속 비용
+// 다른 당 전당대회(총선 60일 뒤): 지도부(AI)가 경선 규칙을 고름. 영향력 큰 대표를 뽑을 기대치 − 당원 규칙 강행의 결속 비용
 function rivConv(id) {
   const x = rxOf(id), L_ = rLead(id), h = rHead(id, 2) || rHead(id, 1); x.posts = {};
   if (!L_ || !h) return rNews(id, `전당대회… ${L_?.name ?? '대표'} 대표 단독 출마로 재신임`);
   const u = S.runi[id], loyH = avgLoy(rmps(id).filter(m => m.fac === h.fac), h), sh = w => L.convVote({ memW: w, unity: u, loyH, fameL: L_.fame, fameH: h.fame });
-  const ev = w => (sh(w) * L_.fame + (1 - sh(w)) * h.fame) * 0.05 - (w > 0.5 ? rUnityVal(id, 5) : 0); // 대표 인지도 1 ≈ 지지율 0.05%p
+  const sL = fig(x.lead) ? sway(L_) : L.swayAim(L_, 100, 'conv'), sH = sway(h); // 원외 대표(x.out)는 명부 밖이라 대표 당직만 얹어 바로 계산
+  const ev = w => (sh(w) * sL + (1 - sh(w)) * sH) * 0.05 - (w > 0.5 ? rUnityVal(id, 5) : 0); // 대표 영향력 1 ≈ 지지율 0.05%p
   const w = ev(0.7) >= ev(0.3) ? 0.7 : 0.3;
   if (w > 0.5) S.runi[id] -= 5;
   const share = clamp(sh(w) + gauss() * 0.04, 0.05, 0.95), mud = S.runi[id] < 40, close = Math.abs(share - 0.5) < 0.12 && S.runi[id] >= 50;
