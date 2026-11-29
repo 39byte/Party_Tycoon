@@ -4805,7 +4805,7 @@ const EVENTS = [
     ch: [{ t: '청소년 당원 프로그램 운영', s: '비용 1천만', run: () => { spend(1e7, '활동'); const k = pick(R).k, n = addMem(k, rr(300, 900) * (S.up.youth ? 1.6 : 1)); return `${RK[k].n} 등에서 청소년 당원 ${n}명이 입당했습니다.`; } },
       { t: '보류', run: () => '보류했습니다.' }] },
   ...SMEARS,
-  { id: 'defect', w: 2, cond: () => seatTotal('P') > 0 && S.pub.P < 8, // 의원들은 여론조사를 보고 동요 title: '소속 의원 탈당 움직임',
+  { id: 'defect', w: 2, cond: () => seatTotal('P') > 0 && S.pub.P < 8, title: '소속 의원 탈당 움직임', // 의원들은 여론조사를 보고 동요
     body: () => '지지율 부진에 실망한 소속 의원이 탈당을 고민 중입니다.', note: '지역구 의원은 탈당해도 의원직을 유지하지만, 비례대표 의원은 스스로 탈당하면 물러나고 다음 순번이 승계합니다.',
     ch: [{ t: '설득한다', s: '비용 3천만, 성공 60%', run: () => { spend(3e7, '활동'); if (dOk(0.6)) return '설득에 성공했습니다.'; defectOne(); return '설득에 실패해 의원이 탈당했습니다.'; } },
       { t: '붙잡지 않는다', run: () => { defectOne(); S.trust -= 1; return '의원이 탈당했습니다.'; } }] },
