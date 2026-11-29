@@ -99,9 +99,9 @@
   // 게임 선거 주기: 총선·지선·대선이 같은 2년(CYCLE일) 주기로 이 순서대로 돌아가며 CYCLE/3일(약 243일)마다 하나씩 열림.
   // 기준 선거(baseType, baseDay) 다음부터 n개. 날짜는 기준일에서 바로 계산해 오차가 쌓이지 않고, 수요일·공휴일 규칙은 electionDay와 같음
   const CYCLE = 730, ROT = ['nat', 'gov', 'pres'];
-  function cadence(baseDay, baseType, n) {
-    const i0 = ROT.indexOf(baseType);
-    return Array.from({ length: n }, (_, j) => ({ type: ROT[(i0 + j + 1) % 3], day: electionDay(dayToDate(baseDay + Math.round((j + 1) * CYCLE / 3)), 0) }));
+  function cadence(baseDay, baseType, n, rot = ROT) { // rot: 순환 순서(옛 저장은 총선 → 대선 → 지선)
+    const i0 = rot.indexOf(baseType);
+    return Array.from({ length: n }, (_, j) => ({ type: rot[(i0 + j + 1) % 3], day: electionDay(dayToDate(baseDay + Math.round((j + 1) * CYCLE / 3)), 0) }));
   }
   // 앞으로 `years`년간의 임기만료 선거 일정
   function schedule(years = 30) {

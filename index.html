@@ -858,7 +858,7 @@ function rebuildSched(o) {
   const add = (type, day) => { const key = type + day; if (day >= a && !have.has(key)) { have.add(key); ev.push({ type, day, key }); } };
   schedKeys(o).forEach(e => add(e.type, e.day));
   early.forEach(d => add('pres', d)); // 대통령 궐위 → 60일 안에 보궐 대선(헌법 제68조)
-  L.cadence(o.schedBase.day, o.schedBase.type, 24).forEach(e => add(e.type, e.day));
+  L.cadence(o.schedBase.day, o.schedBase.type, 24, o.rot).forEach(e => add(e.type, e.day));
   // 궐위 보궐 대선 뒤 1년 안의 정기 대선은 없앰(새 임기가 1년 이상 가도록). 이미 치른 것과 보궐 대선 자체는 둠
   const out = ev.filter(e => !(e.type === 'pres' && !early.has(e.day) && !o.done?.[e.key] && [...early].some(d => e.day > d && e.day < d + 365)));
   out.sort((x, y) => x.day - y.day);
@@ -870,9 +870,9 @@ function rebuildSched(o) {
 function schedBaseFor(o) {
   const a = o.tempoFrom ?? 0, kept = schedKeys(o).filter(e => e.day >= a).sort((x, y) => x.day - y.day);
   if (!kept.length) return { type: 'pres', day: (o.natDay ?? a + 365) - Math.round(L.CYCLE / 3) };
-  const last = kept.at(-1), i0 = L.ROT.indexOf(last.type);
-  let j = 1; while (L.cadence(last.day, last.type, j).at(-1).day < o.day + LAW.nomDays) j++;
-  return j === 1 ? { type: last.type, day: last.day } : { type: L.ROT[(i0 + j - 1) % 3], day: last.day + Math.round((j - 1) * L.CYCLE / 3) };
+  const rot = o.rot ?? L.ROT, last = kept.at(-1), i0 = rot.indexOf(last.type);
+  let j = 1; while (L.cadence(last.day, last.type, j, rot).at(-1).day < o.day + LAW.nomDays) j++;
+  return j === 1 ? { type: last.type, day: last.day } : { type: rot[(i0 + j - 1) % 3], day: last.day + Math.round((j - 1) * L.CYCLE / 3) };
 }
 const SAVE_KEY = 'party-tycoon-save-v1', SET_KEY = 'party-tycoon-settings';
 const RIV = {
@@ -1198,6 +1198,7 @@ applyView();
 document.addEventListener('pointerdown', () => { if (Snd.set.bgm && !Snd.timer) Snd.bgm(true); }, { once: true });
 document.addEventListener('visibilitychange', () => {
   if (Snd.ctx) document.hidden ? Snd.ctx.suspend() : Snd.ctx.resume();
+  if (Snd.el && Snd.FILES[Snd.set.song]) document.hidden ? Snd.el.pause() : Snd.set.bgm && Snd.el.play().catch(() => { }); // 녹음 곡도 합성 곡처럼 숨기면 멈춤
   if (document.hidden && S) save();
 });
 
@@ -1513,7 +1514,7 @@ function migrate(o) {
   for (const k in o.members) o.members[k] = Math.round(o.members[k]); // 옛 저장 파일의 소수점 당원 수 정리
   if ('autoGov' in o) { if (o.autoGov) o.autoK = Object.fromEntries(Object.keys(o.ops || {}).map(k => [k, 1])); delete o.autoGov; } // 옛 저장: 전체 자동화 → 지사별
   if (!o.rtrust) { const t = o.trust ?? 50; delete o.trust; o.rtrust = Object.fromEntries(R.map(r => [r.k, t])); }
-  if (!L.DIFF[o.diff]) o.diff = 'shadow'; // 옛 저장(쉬움·보통·어려움이나 난이도 없음)은 모두 배후 세력
+  if (!L.DIFF[o.diff]) o.diff = o.diff === 'easy' ? 'veteran' : 'shadow'; // 옛 저장: 쉬움은 노련한 인사, 보통·어려움·난이도 없음은 배후 세력
   defTrust(o); defFame(o); o.rsup ??= {};
   o.rtr ??= Object.fromEntries(TR_IDS.map(id => [id, Object.fromEntries(R.map(r => [r.k, 50]))]));
   o.rfame ??= Object.fromEntries(TR_IDS.map(id => [id, RIV[id].fame])); // 옛 저장: 다른 당 인지도
@@ -1565,7 +1566,8 @@ function migrate(o) {
   // 진행 중이던 옛 저장 파일만: 다음 국회의원선거를 불러온 날부터 140일 뒤로(한 번만). 새 게임은 natv가 이미 있어 정기 일정 그대로
   if (!o.natv) { o.natFrom = o.day; o.natDay = o.day + 140; o.natv = 1; }
   if (!o.tempov) { o.tempoFrom = o.day; o.tempov = 1; } // 옛 저장 파일: 불러온 날부터 빠른 선거 일정
-  if (!o.schedv) { o.schedBase = schedBaseFor(o); o.schedv = 2; } // 총선·지선·대선 2년 순환(8개월 간격)
+  // 2년 순환(8개월 간격). schedv 2 저장은 총선 → 대선 → 지선 순서로 기준(schedBase)을 잡았으니 그 순서(o.rot)를 그대로 이어 감(같은 날 두 선거·짧아진 대선 임기 방지)
+  if (!o.schedv) { o.schedBase = schedBaseFor(o); o.schedv = 3; } else if (o.schedv === 2) { o.rot = ['nat', 'pres', 'gov']; o.schedv = 3; }
   for (const p of o.pool) if (/대통령$/.test(p.role)) p.wasPres = 1; // 단임제 전 저장 파일의 현직·전직 대통령
   for (const p of o.pool) p.home ??= p.leader ? o.party.home : homePick(o.party.ideo); // 옛 저장: 출신 지역
   rebuildSched(o);
@@ -2283,7 +2285,7 @@ function checkGameOver() {
     if (S.day - S.lastPart > 4 * 365) return gameOver('정당 등록취소', '최근 4년간 임기만료에 의한 국회의원선거·지방선거에 참여하지 않아 등록이 취소되었습니다. (정당법 제44조 제1항 제2호)');
   }
   S.negDays = S.money < 0 ? S.negDays + 1 : 0;
-  if (S.negDays === 30) toast(`${DF().broke}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
+  if (S.negDays === 30) toast(`${DF().broke - 30}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
   if (S.negDays > DF().broke) gameOver('재정 파탄', '부채를 감당하지 못해 당 운영이 중단되었습니다.');
 }
 function tick() {
@@ -4371,7 +4373,7 @@ function talentModal() {
   const fee = p => p.free ? 0 : Math.round(dCost(L.talentFee(L.candScore(p) - L.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
   openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
-    html: `<p class="muted small">영입비는 후보 점수(역량·청렴·인지도·전과)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><div class="filters psort chips" role="group" aria-label="후보 정렬" style="margin-bottom:8px">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div><div class="acts tal">${cands.map((p, i) => `<div class="act" data-ci="${i}"><div class="who">${face(p, '#64748B', 56)}<div><h3>${esc(p.name)}</h3><span class="pill">${p.gender === 'F' ? '여' : '남'} | ${p.age}세</span></div></div><p>${p.job} | ${esc(homeTxt(p))}</p>
+    html: `<p class="muted small">영입비는 후보 점수(역량·청렴·인지도·전과)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60, DF().tal).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><div class="filters psort chips" role="group" aria-label="후보 정렬" style="margin-bottom:8px">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div><div class="acts tal">${cands.map((p, i) => `<div class="act" data-ci="${i}"><div class="who">${face(p, '#64748B', 56)}<div><h3>${esc(p.name)}</h3><span class="pill">${p.gender === 'F' ? '여' : '남'} | ${p.age}세</span></div></div><p>${p.job} | ${esc(homeTxt(p))}</p>
       <div class="small">인지도 <b>${p.fame}</b> | 역량 <b>${p.skill}</b> | 청렴 <b>${p.integ}</b></div>
       <div class="small ${p.rec.length ? 'bad' : 'muted'}">전과: ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</div>${p.ban ? '<div class="small bad">피선거권 없음 (공직선거법 제19조)</div>' : ''}
       <button class="btn pri" style="margin-top:auto" data-i="${i}" ${S.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : won(fee(p))})</button></div>`).join('')}</div>
@@ -6690,7 +6692,7 @@ function pLog() {
 function nextSteps() {
   if (S.over) return [['게임이 끝났습니다. 설정에서 새 게임을 시작하세요.', '', true]];
   const out = [];
-  if (S.money < 0) out.push([`자금이 바닥났습니다(${S.negDays}일째). ${DF().broke}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
+  if (S.money < 0) out.push([`자금이 바닥났습니다(${S.negDays}일째). ${Math.max(0, DF().broke - S.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
   if (S.money >= 0 && !why('fund') && fundCap() > (S.fund.year === L.dayToDate(S.day).getUTCFullYear() ? S.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
   if (S.grace != null) out.push([`정당 등록요건 미달: ${fdate(S.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
   if (S.phase === 'reg' && S.day - S.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(S.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);

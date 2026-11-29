@@ -228,3 +228,6 @@ console.log('ok');
 { const a = L.convVote({ memW: 0.7, unity: 70, loyH: 60, fameL: 30, fameH: 30 }), b = L.convVote({ memW: 0.7, unity: 20, loyH: 30, fameL: 30, fameH: 30 });
   assert(a > 0.5 && b < a);
   assert(L.convVote({ memW: 0.3, unity: 70, loyH: 60, fameL: 10, fameH: 40 }) < 0.5); }
+// 선거 순환: 기본은 총선 → 지선 → 대선, 옛 저장 순서(rot)를 주면 그 순서
+{ assert.deepStrictEqual(L.cadence(0, 'nat', 3).map(e => e.type), ['gov', 'pres', 'nat']);
+  assert.deepStrictEqual(L.cadence(0, 'nat', 3, ['nat', 'pres', 'gov']).map(e => e.type), ['pres', 'gov', 'nat']); }
