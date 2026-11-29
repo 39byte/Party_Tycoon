@@ -6628,7 +6628,7 @@ function pCourt() {
     </div><div class="card" style="margin-top:14px"><h2>수사 내역${S.caseLog?.length ? ` <span class="pill">${S.caseLog.length}건</span>` : ''}</h2>${S.caseLog?.length ? `<ul class="log">${[...S.caseLog].reverse().map(x => `<li><time>${fdate(x.end)}</time><span><b>${esc(x.t)}</b> <span class="pill">${x.k}</span> <span class="pill ${x.bad ? 'bad' : 'ok'}">${esc(x.res)}</span>${x.d != null ? `<div class="small muted">${fdate(x.d)} 접수 | ${Math.max(1, Math.round((x.end - x.d) / 7))}주 걸림</div>` : ''}</span></li>`).join('')}</ul><p class="tip">최근 끝난 사건 30건입니다. 결과 색은 우리 당에 좋은 일(초록)인지 나쁜 일(빨강)인지를 나타냅니다.</p>` : '<p class="small muted">아직 끝난 사건이 없습니다. 불기소 처분이나 판결이 나오면 여기에 남습니다.</p>'}</div>`;
 }
 // 의회: 교섭 | 법안·대정부 질문 | 다른 당/정부 동향
-let seatOpen = false, pollOpen = false, ptyOpen = false; // 접이식 카드 펼침 상태(다시 그려도 유지)
+let seatOpen = false, pollOpen = false, ptyOpen = true; // 접이식 카드 펼침 상태(다시 그려도 유지)
 function pOffice() {
   const seats = seatTotal('P');
   // 법안 한 건: 제목·정보 / 예상 찬성 막대 / 당론·협상 버튼을 위아래로(반쪽 폭에도 들어가게)
@@ -7172,7 +7172,7 @@ const TUT = {
     { tab: 'people', at: '#main [data-act="talent"]', tap: 1, t: '인재 영입', get d() { return `탐색비 ${won(dCost(ACT.talent.c()))} 원과 행동력 1로 후보 25명을 불러 원하는 만큼 영입합니다. <b>공천은 인재풀에 있는 사람만</b> 할 수 있어요. 마지막 행동력을 여기에 써 봅시다.`; }, do: '인재 영입을 눌러 보세요. 영입 창에서도 안내가 이어집니다.' },
     { at: '#stats .stat:nth-child(2)', t: '행동력을 다 썼습니다', d: '당원 모집·SNS 홍보·인재 영입으로 이번 턴 행동력 3을 모두 썼어요. 행동력은 다음 턴으로 넘어가지 않으니, 앞으로도 매 턴 이렇게 다 쓰고 넘기는 게 기본입니다. 남은 탭을 마저 둘러볼게요.' },
     { tab: 'party', at: '#main [data-polld]', t: '정당 탭: 정당별 지지율', d: '매주 여론조사로 나오는 정당별 지지율 추이와 현재 여론입니다. 제목을 누르면 접고 펼 수 있어요. 선거일 6일 전부터는 여론조사 공표가 금지돼 우리 당 내부조사만 보입니다.' },
-    { tab: 'party', at: up('#main .ptys', '.card'), t: '정당별 현황', d: '우리 당과 경쟁 정당 넷의 노선, 그리고 우리와의 관계(막대: 초록은 우호, 빨강은 적대)가 나옵니다. <b>자세히</b>를 누르면 지지층 원 그래프·의석·광역단체장·인지도·신뢰도까지 펼쳐져요. 정식 정당이 되면 카드마다 교섭 버튼이 생깁니다.' },
+    { tab: 'party', at: up('#main .ptys', '.card'), t: '정당별 현황', d: '우리 당과 경쟁 정당 넷의 노선, 그리고 우리와의 관계(막대: 초록은 우호, 빨강은 적대)가 나옵니다. 카드에는 지지층 원 그래프·의석·광역단체장·인지도·신뢰도까지 펼쳐져 있고, <b>접기</b>를 누르면 간단히 볼 수 있어요. 정식 정당이 되면 카드마다 교섭 버튼이 생깁니다.' },
     { at: nb('fin'), t: '재정 탭', d: '자금의 들고 나는 내역, 국고보조금(정식 정당이 되면 분기마다 지급), 후원회 모금 한도, 불법 제안을 받아들여 남은 \'숨긴 일\'을 볼 수 있습니다. 돈이 빠듯할 때 들러 보세요.' },
     { at: nb('log'), t: '소식 탭', d: '지난 주간 브리핑·뉴스·기록을 모아 봅니다. 쟁점을 추리할 때 유용해요.' },
     { at: nb('law'), t: '법령 탭', d: '게임 규칙의 바탕이 된 정당법·공직선거법·정치자금법 요약입니다.' },
