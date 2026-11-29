@@ -1372,8 +1372,41 @@ function rivUnity() {
     if (S.runi[id] < 50) { S.rw[id] -= (50 - S.runi[id]) / 50 * 0.3; const h = rHead(id, 2) || rHead(id, 1); if (h && rnd() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
     if (!x.dem && rnd() < 0.25) { const h = rHead(id, 2) || rHead(id, 1), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(RIV[id].ideo) + 1] < 1, until: S.day + 60 }; }
     rivAct(id);
-    if (S.runi[id] < 25) { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); }
+    if (S.runi[id] < 15) { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
+    else if (S.runi[id] < 30 && S.day - (x.thr ?? -999) > 180 && rHead(id, 2)) { x.thr = S.day; rivThreat(id); }
   }
+  if (S.rconv != null && S.day >= S.rconv) { S.rconv = null; TR_IDS.filter(rOn).forEach(rivConv); }
+}
+// 집단 탈당 위협(결속 30 아래): 우리와 같은 세 갈래를 AI가 득표 기준으로 고름. 놓아주면 의석·지지층 일부를 잃고 결속은 60으로
+function rivThreat(id) {
+  const h = rHead(id, 2), x = rxOf(id), u = S.runi[id], n = rmps(id).filter(f => f.fac === 2 && f.loy < 60).length;
+  rNews(id, `비주류 ${h.name} 의원, 의원 ${n}명과 집단 탈당 예고`);
+  const opts = [
+    { u: x.posts.sup === h.id ? -1 : rUnityVal(id, 10), go: () => { const cur = fig(x.posts.sup); if (cur) cur.loy = clamp(cur.loy - 10, 0, 100); x.posts.sup = h.id; h.loy = clamp(h.loy + 15, 0, 100); S.runi[id] += 10; rNews(id, `${h.name} 의원 최고위원 기용으로 탈당 사태 봉합`); } },
+    { u: rUnityVal(id, 12) - 0.3, go: () => { S.rw[id] -= 0.3; S.runi[id] += 12; rNews(id, '지역 사업비·활동비 약속으로 비주류 달래기… 탈당 보류'); } },
+    { u: rUnityVal(id, 60 - u) - S.rw[id] * 0.15 - n * 0.05, go: () => { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); } },
+  ];
+  opts.sort((a, b) => b.u - a.u)[0].go();
+  S.runi[id] = clamp(S.runi[id], 0, 100);
+}
+// 다른 당 전당대회(총선 60일 뒤): 지도부(AI)가 경선 규칙을 고름. 선거에 강한 대표(인지도)를 뽑을 기대치 − 당원 규칙 강행의 결속 비용
+function rivConv(id) {
+  const x = rxOf(id), L_ = rLead(id), h = rHead(id, 2) || rHead(id, 1); x.posts = {};
+  if (!L_ || !h) return rNews(id, `전당대회… ${L_?.name ?? '대표'} 대표 단독 출마로 재신임`);
+  const u = S.runi[id], sh = w => L.convVote({ memW: w, unity: u, loyH: h.loy, fameL: L_.fame, fameH: h.fame });
+  const ev = w => (sh(w) * L_.fame + (1 - sh(w)) * h.fame) * 0.05 - (w > 0.5 ? rUnityVal(id, 5) : 0); // 대표 인지도 1 ≈ 지지율 0.05%p
+  const w = ev(0.7) >= ev(0.3) ? 0.7 : 0.3;
+  if (w > 0.5) S.runi[id] -= 5;
+  const share = clamp(sh(w) + gauss() * 0.04, 0.05, 0.95), mud = S.runi[id] < 40, close = Math.abs(share - 0.5) < 0.12;
+  if (close && !mud) S.rfame[id] += 3; if (mud) S.rw[id] -= 1;
+  const tone = mud ? ' 진흙탕 경선 비판' : close ? ' 접전 끝 흥행' : '';
+  if (share >= 0.5) { rNews(id, `전당대회 ${w > 0.5 ? '당원 투표' : '여론조사'} 중심 경선… ${L_.name} 대표 ${pct(share)}로 연임.${tone}`); S.runi[id] = clamp(S.runi[id] + (close ? 3 : 0), 0, 100); return; }
+  // 대표 교체: 이긴 계파가 주류, 옛 주류는 비주류. 새 대표 인지도가 당 인지도에 반영
+  const hf = h.fac;
+  rmps(id).forEach(f => { if (f.fac === 0) f.fac = 2; else if (f.fac === hf) f.fac = 0; });
+  L_.loy = 30; h.fac = 0; h.loy = 90; x.lead = h.id;
+  S.rfame[id] = clamp(S.rfame[id] + (h.fame - L_.fame) * 0.3, 5, 95); S.runi[id] = Math.max(S.runi[id], 60);
+  rNews(id, `전당대회 이변… ${FACS[hf]} ${h.name} 의원 ${pct(1 - share)}로 새 대표 선출, ${L_.name} 대표 낙선.${tone}`);
 }
 // 분당: 비주류 의원 중 충성이 낮은 쪽(대개 다수)이 수장과 함께 탈당. 지역구는 무소속으로 직 유지, 비례는 물러나고 승계. 남은 당은 다시 뭉침
 function splitParty() {
@@ -2010,7 +2043,7 @@ function regDeadline(c) {
 const resOf = r => /대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov';
 function addResult(r) { S.results.push(r); return r; }
 function resolveElection(c) {
-  if (c.type === 'nat') S.conv = S.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있을 때만 열림)
+  if (c.type === 'nat') S.conv = S.rconv = S.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있는 당만 열림, 다른 당도)
   const won0 = seatTotal('P') + govCount('P') + (S.president.party === 'P' ? 10 : 0);
   const e = c, lines = [], jr = S.byes.filter(b => b.with === c.key).map(byeResolve); // 같은 날 치르는 보궐선거도 함께 개표
   let refund = 0, html = '', races = [], psum; // psum: 정당별 요약 [정당, 지역구(또는 단체장), 비례, 득표율]
@@ -2257,7 +2290,7 @@ function unityMonth() {
     const h = facHead(2) || facHead(1);
     if (h && rnd() < 0.5) addLog(`${h.name} 의원이 "당이 한쪽 목소리만 듣는다"며 지도부를 공개 비판했습니다.`, 'bad');
   }
-  if (S.conv && S.day >= S.conv) { S.conv = null; S.queue.push({ ev: 'conv' }); }
+  if (S.conv != null && S.day >= S.conv) { S.conv = null; S.queue.push({ ev: 'conv' }); }
   if (DF().split && S.unity < 15) splitParty();
   else if (DF().split && S.unity < 30 && S.day - (S.splitT ?? -999) > 180 && facHead(2)) { S.splitT = S.day; S.queue.push({ ev: 'splitThreat' }); }
   if (u0 >= 50 && S.unity < 50) toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
