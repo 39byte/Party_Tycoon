@@ -218,3 +218,9 @@ console.log('ok');
   assert.strictEqual(L.tierSoft(t, 1), t); assert.strictEqual(z[4], 0); assert(Math.abs(z.reduce((a, b) => a + b, 0) - 1) < 1e-12);
   assert(L.tierMul(z, 1) > L.tierMul(t, 1) && L.tierSup(z, true) > L.tierSup(t, true)); // 혐오층을 덜어내면 호재가 더 잘 먹힘
   assert(L.talentCap(30, 50, 60, D.rookie.tal).g > L.talentCap(30, 50, 60).g); }
+// 당내 결속 이달 변화: 20석·변화 없음이면 0, 150석이면 −2, 지지율이 오르면 깎이지 않음, 배율이 곱해짐
+{ assert.strictEqual(-L.unityDrift({ seats: 20 }), 0);
+  assert.strictEqual(L.unityDrift({ seats: 150 }), -2);
+  assert.strictEqual(L.unityDrift({ seats: 20, dPub: 3 }), -0);
+  assert.strictEqual(L.unityDrift({ seats: 150, dPub: -1, cut: 1, off: 2 }, 0.5), -4.5);
+  assert.strictEqual(L.DIFF.rookie.uni, 0); }
