@@ -79,11 +79,11 @@ assert.strictEqual(L.refundRate(0.09), 0);
 assert.strictEqual(L.deposit('nat', 28), 7_500_000);
 assert.strictEqual(L.deposit('pres', 28), 300_000_000);
 
-// 후보 점수(doc/candidate_facts.md): 당락 비중 인지도 40 > 청렴(전과 포함) 25 > 역량 20 > 승리 횟수 13 > 출신 지역 2. 정당 지지율이 인지도보다 조금 큼
+// 후보 점수(doc/candidate_facts.md): 당락 비중 인지도 40 > 청렴(전과 포함) 25 > 역량 20 > 승리 횟수 15. 정당 지지율이 인지도보다 조금 큼
 const B0 = { skill: 60, integ: 60, fame: 30, rec: [] }, swing = (k, lo, hi) => L.candScore({ ...B0, [k]: hi }) - L.candScore({ ...B0, [k]: lo });
 const sw = { party: Math.log(0.4 / 0.05), fame: swing('fame', 0, 100), integ: swing('integ', 0, 100) + L.candScore(B0) - L.candScore({ ...B0, rec: [1, 2, 3, 4] }), skill: swing('skill', 0, 100), wins: swing('wins', 0, 9) };
-const tot = sw.fame + sw.integ + sw.skill + sw.wins + L.CW.home, near = (x, y) => Math.abs(x - y) < 1e-9;
-assert(near(sw.fame / tot, 0.40) && near(sw.integ / tot, 0.25) && near(sw.skill / tot, 0.20) && near(sw.wins / tot, 0.13) && near(L.CW.home / tot, 0.02), JSON.stringify(sw));
+const tot = sw.fame + sw.integ + sw.skill + sw.wins, near = (x, y) => Math.abs(x - y) < 1e-9;
+assert(near(sw.fame / tot, 0.40) && near(sw.integ / tot, 0.25) && near(sw.skill / tot, 0.20) && near(sw.wins / tot, 0.15), JSON.stringify(sw));
 assert(sw.party > sw.fame, JSON.stringify(sw));
 assert.strictEqual(L.candScore(B0), 0);
 // 영향력 목표치: 선거 직전은 후보 점수 80% + 당직 20%(후보 점수 0~100), 그 밖 국면은 비중표대로

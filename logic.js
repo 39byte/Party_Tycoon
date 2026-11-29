@@ -184,16 +184,15 @@
   }
 
   // 후보 개인 점수(로그 배율, 득표력에 exp(점수)배). 기준(0점) = 인지도 30·청렴 60·역량 60·전과 없음·첫 출마
-  // 당락 비중(doc/candidate_facts.md, 최고~최저 후보 차이 CAND_SPAN 중): 인지도 40% > 청렴 25%(전과 포함) > 역량 20% > 선거 승리 15%
-  // 선거 승리 15% = 승리 횟수 13%(5번까지) + 출신 지역 출마 2%(index.html HOME = e^(0.02 × CAND_SPAN))
+  // 당락 비중(doc/candidate_facts.md, 최고~최저 후보 차이 CAND_SPAN 중): 인지도 40% > 청렴 25%(전과 포함) > 역량 20% > 선거 승리 횟수 15%(5번까지). 출신 지역은 득표에 안 들어감
   // 정당 지지율(40% 대 5%면 2.1)이 인지도(1~95면 1.9)보다 조금 큼. 그래서 지지율이 높은 당이라도 이름 없고 흠 많은 후보는 짐
   const CAND_SPAN = 5;
-  const CW = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.13 * CAND_SPAN, home: 0.02 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
+  const CW = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.15 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
   const cl = (x, a, b) => Math.min(b, Math.max(a, x));
   const candScore = p => p ? CW.fame * ((p.fame ?? 30) - 30) / 100 + CW.integ * ((p.integ ?? 60) - 60) / 100 - CW.rec * Math.min(3, p.rec?.length || 0)
     + CW.skill * ((p.skill ?? 60) - 60) / 100 + CW.wins * Math.min(5, p.wins || 0) / 5 : 0;
-  // 후보 점수를 0~100으로(출신 지역 몫 2%는 지역마다 달라 빼고 선거 승리에 넣음: 0 = 인지도·청렴·역량 0에 전과 3건·첫 출마)
-  const CAND_LO = candScore({ fame: 0, integ: 0, skill: 0, rec: [1, 2, 3] }), candPct = p => (candScore(p) - CAND_LO) / (CAND_SPAN - CW.home) * 100;
+  // 후보 점수를 0~100으로(0 = 인지도·청렴·역량 0에 전과 3건·첫 출마, 100 = 모두 100에 전과 없음·5번 이상 당선)
+  const CAND_LO = candScore({ fame: 0, integ: 0, skill: 0, rec: [1, 2, 3] }), candPct = p => (candScore(p) - CAND_LO) / CAND_SPAN * 100;
   // 당내 영향력 목표치(0~100). 국면별 비중(doc/candidate_facts.md) [당직, 인지도, 선거 승리(5번까지), 역량, 청렴]. 선거 직전(elec)만 후보 점수 80% + 당직 20%
   const SW_W = { calm: [45, 15, 25, 10, 5], crisis: [10, 25, 5, 25, 35], conv: [30, 40, 15, 10, 5] };
   const swayAim = (p, post, ph) => {
