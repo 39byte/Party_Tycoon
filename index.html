@@ -1282,6 +1282,12 @@ const facHead = f => f ? S.pool.filter(p => p.fac === f && isMP(p)).sort((a, b) 
 // 이탈표: 결속 50 미만이면 충성도 낮은 우리 의원일수록 우리 법안에 반대표(결속 0·충성 0이면 60%)
 const rebel = p => unityOn() && S.unity < 50 ? (50 - S.unity) / 50 * (1 - (p.loy ?? 50) / 100) * 0.6 : 0;
 const uniAdd = v => { if (unityOn()) S.unity = clamp(S.unity + v, 0, 100); };
+// 총선 공천의 계파 몫: cut 공천에서 떨어진 우리 현역 | share 공천자 중 비주류·소장파 비율 | base 우리 현역 중 비주류·소장파 비율
+function nomFacs(out) {
+  const ids = new Set([...Object.values(out.dist || {}).flat(), ...(out.pr || [])].map(x => x.id)), mps = S.pool.filter(p => isMP(p) && !p.leader), noms = S.pool.filter(p => ids.has(p.id) && !p.leader);
+  const r = xs => xs.length ? xs.filter(p => p.fac).length / xs.length : 0;
+  return { cut: mps.filter(p => !ids.has(p.id)), share: r(noms), base: r(mps) };
+}
 // 당직 3자리(S.posts: 자리 → 인재 id). 비주류·소장파를 앉히면 매달 결속이 오름. 사무총장 역량은 후원 모금, 원내대표 역량은 법안 공조·협조 교섭에 들어감
 const POSTS = [['sup', '최고위원', '앉힌 사람이 비주류·소장파면 매달 결속이 오릅니다.'], ['sec', '사무총장', '역량이 후원의 밤 모금액에 들어갑니다.'], ['flr', '원내대표', '역량이 법안 공조·법안 협조 교섭 성공률에 들어갑니다. 현직 의원만 맡을 수 있습니다.']];
 const postOf = k => { const p = S.posts?.[k] != null && person(S.posts[k]); return p && (k !== 'flr' || isMP(p)) ? p : null; };
@@ -1744,12 +1750,16 @@ function govMods(c, r, slot, ids) {
   return mods;
 }
 function simGeneral(c) {
-  const reg = c && c.reg, seatsD = { P: {}, A: {}, B: {}, C: {}, D: {}, O: {} }, pDist = [], wins = [], races = [], to = turnouts('nat');
+  const reg = c && c.reg, seatsD = { P: {}, A: {}, B: {}, C: {}, D: {}, O: {} }, pDist = [], wins = [], races = [], to = turnouts('nat'), reb = {};
+  for (const x of c?.rebels || []) reb[x.k] = (reb[x.k] || 0) + 1;
   for (const r of R) {
     for (let i = 0; i < r.seats; i++) {
       const e = distE(r, i), slot = c?.rv?.[r.k]?.[i], ids = slot ? Object.keys(slot) : ['A', 'B'], race = `${r.k}:${i}`;
       if (!slot) { if (rnd() < 0.35) ids.push('C'); if (rnd() < 0.35) ids.push('D'); if (rnd() < 0.5) ids.push('O'); }
-      const cand = myDist(c, r.k, i), mods = natMods(c, r, i, slot, ids);
+      const cand = myDist(c, r.k, i), rb = cand && reb[r.k] > 0 && reb[r.k]--; // 탈당 현역이 우리 후보가 있는 그 지역 첫 선거구에 무소속 출마
+      if (rb && !ids.includes('O')) ids.push('O');
+      const mods = natMods(c, r, i, slot, ids);
+      if (rb) { const ns = natShares(); mods.P = (mods.P || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns.P * pf('P', r.k) / Math.max(ns.O, 0.005)); }
       const { v, win } = shareRace(r.k, ids, mods, i), b = ballots(e, to[r.k], v, LAW.invalid.nat);
       seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: distFull(r.k, i), e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
       if (win !== 'P') wins.push({ k: r.k, fid: slot?.[win]?.fid });
@@ -4417,7 +4427,8 @@ function nomAuto(key) {
   nomFill(c);
   const d = c.draft, ss = nomSlots(c), sc = p => L.candScore(p);
   // 그 자리 점수 = 후보 점수 + 연고(득표력 배율의 로그). 대선은 출신 지역 선거인 비중만큼
-  const scAt = (p, k) => sc(p) + (k ? Math.log(homeMul(p, k)) : Math.log(1 + (HOME - 1) * (RK[homeOf(p)]?.voters || 0) * 1e6 / LAW.voters));
+  const fb = c.type === 'nat' && unityOn() ? 0.05 : 0; // 계파가 있으면 비슷한 점수끼리는 비주류·소장파를 조금 앞세워 계파를 섞음
+  const scAt = (p, k) => sc(p) + (p.fac ? fb : 0) + (k ? Math.log(homeMul(p, k)) : Math.log(1 + (HOME - 1) * (RK[homeOf(p)]?.voters || 0) * 1e6 / LAW.voters));
   const bestAt = (xs, k) => xs.reduce((a, b) => scAt(b, k) > scAt(a, k) ? b : a);
   let ps = nomPool(c).sort((a, b) => sc(b) - sc(a));
   if (c.type === 'nat') {
@@ -4556,7 +4567,14 @@ function registerCands(key, sure) {
       <p class="small muted">되돌릴 수 없습니다. 실제 법은 총선·대선은 선거일 90일 전, 보궐선거는 30일 전까지 사직하는 것인데, 게임은 공천 기간이 짧아 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
     buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => registerCands(key, true) }] });
   spend(out.cost, '선거', 1);
+  const nf = c.type === 'nat' && unityOn() ? nomFacs(out) : null;
   c.reg = out;
+  if (nf) { // 공천 탈락 현역·계파 몫 부족만큼 결속 하락. 빠진 지역구 현역은 충성이 낮을수록 탈당해 무소속 출마(같은 선거구에서 우리 표를 나눠 감)
+    uniAdd(Math.max(-20, L.unityDrift({ seats: 20, cut: nf.cut.length }, DF().uni) - 30 * Math.max(0, nf.base - nf.share - 0.05) * DF().uni)); // 한 번에 최대 −20
+    c.rebels = [];
+    for (const p of nf.cut) { const k = (R.find(r => p.role === `국회의원(${r.n})`) || {}).k;
+      if (k && rnd() < clamp(0.2 + (50 - p.loy) / 100, 0.1, 0.7)) { c.rebels.push({ k, name: p.name }); leaveParty(p, true); addLog(`공천에서 탈락한 ${p.name} 의원이 탈당해 ${RK[k].n}에서 무소속으로 출마합니다. 우리 표가 갈립니다.`, 'bad'); } }
+  }
   const why = { nat: '총선 출마 사직', gov: '광역단체장 출마 사직', pres: '대선 출마 사직' }[c.type];
   mps.forEach(p => mpOut(p, why)); govs.forEach(p => govOutP(p, why));
   if (out.recs) S.trust = clamp(S.trust - out.recs * 0.7, 0, 100);
@@ -6290,6 +6308,8 @@ function nomSummary(c) {
   const lines = [`예상 비용 <b>${won(out.cost)}</b> (기탁금 ${won(out.deposits)}) | 보유 ${won(S.money)}`];
   if (c.type === 'nat') lines.push(`지역구 후보 ${out.count - (out.pr ? out.pr.length : 0)}명 | 여성 ${pct(out.womenRatio || 0, 0)} | 비례 ${out.pr ? out.pr.length : 0}명`);
   if (c.type === 'gov') lines.push(`출마 ${out.count}곳`);
+  if (c.type === 'nat' && unityOn()) { const nf = nomFacs(out), low = nf.share < nf.base - 0.05;
+    lines.push(`비주류·소장파 공천 비율 <b class="${low ? 'bad' : ''}">${pct(nf.share, 0)}</b> (우리 현역 중 ${pct(nf.base, 0)})${nf.cut.length ? ` | <span class="bad">공천에서 빠진 현역 ${nf.cut.length}명: ${nf.cut.slice(0, 4).map(p => esc(p.name)).join(', ')}${nf.cut.length > 4 ? ' …' : ''}</span>` : ''}${low || nf.cut.length ? '<br><span class="small muted">계파 몫보다 적게 주거나 현역을 빼면 등록할 때 당내 결속이 떨어지고, 빠진 지역구 현역은 무소속으로 출마할 수 있습니다.</span>' : ''}`); }
   if (out.auto?.length) lines.push(`<span class="small muted">자동 배치: ${out.auto.map(esc).join(', ')}</span>`);
   if (c.type === 'nat' && out.pr && out.pr.length) lines.push(`<span class="small muted">비례 명부: ${out.pr.slice(0, 6).map((p, i) => `${i + 1}.${esc(p.name)}(${p.gender === 'F' ? '여' : '남'})`).join(' ')}${out.pr.length > 6 ? ' …' : ''}</span>`);
   const show = err.filter(e => !/1명 이상|1곳 이상|고르세요/.test(e));
