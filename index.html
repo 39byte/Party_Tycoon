@@ -1321,16 +1321,57 @@ function poolMeet(id) {
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (S.unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
   closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}`);
 }
-// 다른 당 결속 S.runi[당](20석 이상일 때만): 우리와 같은 식으로 흔들리되(배율 0.5), 지도부(AI)가 매달 70 쪽으로 5%씩 수습. 25 미만이면 그 당 분당
-// 다른 당 의원은 충성도 50 미만이 비주류: 영입(이적)은 쉽고, 법안 협조로 자기 당을 설득하는 힘은 약함
-const rivFac = m => TR_IDS.includes(m?.party) && seatTotal(m.party) >= 20 && m.loyalty < 50;
+// ---------- 다른 당 당내 정치: 우리와 같은 규칙, 대응은 AI가 '다음 선거 득표'를 기준으로 고름 ----------
+// 다른 당(20석 이상)도 결속 S.runi[당]이 우리와 같은 식(L.unityDrift, 배율 1)으로 흔들리고, 50 아래면 공개 비판으로 지지율이 깎이고 자기 법안에 이탈표가 나옴
+// 그 당 의원(명부 fig)에도 계파 f.fac·충성 f.loy가 있음. S.rx[당] = { lead 대표 fig id, posts 당직 { sup, sec, flr } }
+const ffac = f => { if (f && f.fac == null) { f.fac = rnd() < 0.55 ? 0 : (f.age ?? 55) < 45 && rnd() < 0.5 ? 1 : 2; f.loy = Math.round(clamp(gauss() * 10 + (f.fac ? 45 : 62), 5, 100)); } return f; };
+const rmps = id => S.figs.filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr')).map(ffac);
+const rOn = id => TR_IDS.includes(id) && seatTotal(id) >= 20;
+function rxOf(id) {
+  const x = (S.rx ??= {})[id] ??= { posts: {} }, ms = rmps(id);
+  let L_ = fig(x.lead); if (!L_ || L_.party !== id) { L_ = ms.filter(f => !f.fac).sort((a, b) => sway(b) - sway(a))[0] || ms[0]; x.lead = L_?.id; if (L_) { L_.fac = 0; L_.loy = Math.max(L_.loy, 85); } }
+  for (const k in x.posts) { const f = fig(x.posts[k]); if (!f || f.party !== id || f.id === x.lead) delete x.posts[k]; }
+  return x;
+}
+const rLead = id => fig(rxOf(id).lead);
+const rHead = (id, f) => { const ld = rxOf(id).lead; return rmps(id).filter(m => m.fac === f && m.id !== ld).sort((a, b) => sway(b) - sway(a))[0]; };
+// 다른 당 의원은 계파가 주류가 아니면 비주류 쪽: 영입(이적)은 쉽고, 법안 협조로 자기 당을 설득하는 힘은 약함(교섭 명단 m은 명부 인물 기준)
+const rivFac = m => rOn(m?.party) && (fig(m.fid) ? ffac(fig(m.fid)).fac !== 0 : m.loyalty < 50);
+// AI 판단: 다음 선거까지 남은 달 동안 결속이 막아 주는 지지율(%p). 결속 50 아래 공개 비판, 30 아래 분당 위험을 손실로 봄
+const rLoss = u => Math.max(0, 50 - u) / 50 * 0.3 + (u < 30 ? 0.6 : 0);
+function rUnityVal(id, du) {
+  const ne = nextElection(), T = clamp(Math.round(((ne?.day ?? S.day + 365) - S.day) / 30), 1, 24), u = S.runi[id], drift = L.unityDrift({ seats: seatTotal(id) }, 1);
+  let v = 0; for (let m = 1; m <= T; m++) v += rLoss(clamp(u + drift * m, 0, 100)) - rLoss(clamp(u + du + drift * m, 0, 100));
+  return v;
+}
+const rNews = (id, t) => wire(`[${pn(id)}] ${t}`);
+// 한 달에 한 번 고르는 대응(우리 행동력처럼 한 가지): 수장 면담 | 당직을 비주류·소장파에 | 비주류 징계 | 비주류 요구 수용. 효용 = 결속 가치 − 지금 지지율 손해
+function rivAct(id) {
+  const x = rxOf(id), L_ = rLead(id), sk = (L_?.skill ?? 60) / 100, opts = [];
+  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= S.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du), go: () => { h.mcd = S.day + 14; h.loy = clamp(h.loy + Math.round(4 + 8 * sk), 0, 100); S.runi[id] += du; if (rnd() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
+  const h2 = rHead(id, 2) || rHead(id, 1), slot = ['sup', 'sec', 'flr'].find(k => { const f = fig(x.posts[k]); return !f || !f.fac; });
+  if (h2 && slot && !Object.values(x.posts).includes(h2.id) && (slot !== 'flr' || h2.pos === 'd' || h2.pos === 'pr')) {
+    const cur = fig(x.posts[slot]), cost = cur ? Math.max(0, cur.skill - h2.skill) / 100 : 0; // 유능한 주류 당직자를 내보내는 손해
+    opts.push({ u: rUnityVal(id, 3 + 0.5 * 6) - cost, go: () => { x.posts[slot] = h2.id; h2.loy = clamp(h2.loy + 10, 0, 100); S.runi[id] += 3; rNews(id, `${FACS[h2.fac]} ${h2.name} 의원 ${POSTS.find(p => p[0] === slot)[1]} 기용… "당내 화합"`); } });
+  }
+  if (rHead(id, 2)) opts.push({ u: rUnityVal(id, 8) - S.rw[id] * 0.03 - 0.2, go: () => { S.rw[id] *= 0.97; S.runi[id] += 8; rmps(id).forEach(f => { if (f.fac === 2) f.loy = clamp(f.loy - 12, 0, 100); }); rNews(id, '지도부, 비주류 의원 징계… "해당 행위 용납 못 해"'); } });
+  if (x.dem) { const d = x.dem; opts.push({ u: rUnityVal(id, 6) - (d.off ? 0.4 : 0), go: () => { S.runi[id] += 6; if (d.off) S.rw[id] -= 0.4; rNews(id, `지도부, 비주류 요구 수용… ${d.t}`); x.dem = null; } }); }
+  const best = opts.sort((a, b) => b.u - a.u)[0];
+  if (best && best.u > 0.05) best.go();
+  if (x.dem && S.day > x.dem.until) { S.runi[id] -= 4; x.dem = null; } // 받아 주지 않은 요구
+  S.runi[id] = clamp(S.runi[id], 0, 100);
+}
 function rivUnity() {
   S.runi ??= {}; S.rpubM ??= {};
   for (const id of TR_IDS) {
     const n = seatTotal(id), pub = S.pub?.[id] ?? 0, d = pub - (S.rpubM[id] ?? pub); S.rpubM[id] = pub;
     if (n < 20) { S.runi[id] = 70; continue; }
-    const u = S.runi[id] ?? 70;
-    S.runi[id] = clamp(u + L.unityDrift({ seats: n, dPub: d }, 0.5) + (70 - u) * 0.05, 0, 100);
+    const x = rxOf(id), share = Object.values(x.posts).filter(fid => fig(fid)?.fac).length;
+    Object.values(x.posts).forEach(fid => { const f = fig(fid); if (f) f.loy = clamp(f.loy + 1, 0, 100); });
+    S.runi[id] = clamp((S.runi[id] ?? 70) + L.unityDrift({ seats: n, dPub: d }, 1) + 0.5 * share, 0, 100);
+    if (S.runi[id] < 50) { S.rw[id] -= (50 - S.runi[id]) / 50 * 0.3; const h = rHead(id, 2) || rHead(id, 1); if (h && rnd() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
+    if (!x.dem && rnd() < 0.25) { const h = rHead(id, 2) || rHead(id, 1), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(RIV[id].ideo) + 1] < 1, until: S.day + 60 }; }
+    rivAct(id);
     if (S.runi[id] < 25) { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); }
   }
 }
@@ -2896,7 +2937,7 @@ const mpArea = x => x.pos ? (x.pos === 'pr' ? '비례' : RK[x.k].n) : x.role.mat
 const rollCall = b => ['P', ...TR_IDS, 'O'].flatMap(id => {
   const n = seatTotal(id), [p, q] = voteProb(b, id);
   const ms = (id === 'P' ? S.pool.filter(x => /국회의원/.test(x.role)) : S.figs.filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr'))).slice(0, n);
-  return Array.from({ length: n }, (_, i) => { const r = rnd(), pi = id === 'P' && !b.by && ms[i] ? p - rebel(ms[i]) : id === b.by && (S.runi?.[id] ?? 70) < 50 ? p - (50 - S.runi[id]) / 50 * 0.2 : p; return [ms[i]?.name || '이름 미상', ms[i] ? mpArea(ms[i]) : '', id, r < pi ? 1 : r < pi + q ? -1 : 0]; });
+  return Array.from({ length: n }, (_, i) => { const r = rnd(), pi = id === 'P' && !b.by && ms[i] ? p - rebel(ms[i]) : id === b.by && rOn(id) ? p - ((S.runi?.[id] ?? 70) < 50 ? (50 - S.runi[id]) / 50 * 0.2 : 0) + ((fig(rxOf(id).posts.flr)?.skill ?? 60) - 60) / 600 : p; return [ms[i]?.name || '이름 미상', ms[i] ? mpArea(ms[i]) : '', id, r < pi ? 1 : r < pi + q ? -1 : 0]; });
 });
 const VOTE_N = { 1: '찬성', 0: '반대', '-1': '기권' };
 const tally = (xs, s) => xs.filter(x => x[3] === s).length;
@@ -5155,7 +5196,7 @@ const XEV = {
         { t: '여론조사 비중을 높인다', s: '여론 70% | 인지도 대결', run: () => run(0.3) }] });
   },
   rivSplit: q => {
-    const id = q.id, fs = shuffle(S.figs.filter(f => f.party === id && f.pos === 'd')).slice(0, clamp(Math.round(seatTotal(id) * 0.12), 2, 8));
+    const id = q.id, ld = rxOf(id).lead, fs = shuffle(S.figs.filter(f => f.party === id && f.pos === 'd' && f.id !== ld)).sort((a, b) => (ffac(b).fac === 2) - (ffac(a).fac === 2)).slice(0, clamp(Math.round(seatTotal(id) * 0.12), 2, 8));
     if (!fs.length) return;
     // 탈당파가 새 당을 만듦(지지층을 탈당 비율의 1.5배쯤 떼어 감). 더 만들 수 없으면 무소속
     const nm = RIV[id].name, to = newParty(id, sum(fs.map(f => f.fame || 30)) / fs.length, clamp(fs.length / seatTotal(id) * 1.5, 0.1, 0.35)) || 'O', tn = to === 'O' ? '무소속' : RIV[to].name;
@@ -6029,6 +6070,7 @@ function pParty() {
         <tr><th>노선</th><td>${IDEO[me ? S.party.ideo : Math.round(RIV[id].ideo)]}</td></tr>
         <tr class="more"><th>인지도</th><td class="num">${(me ? S.fame : S.rfame[id]).toFixed(1)}</td></tr>
         <tr class="more"><th>신뢰도</th><td class="num">${trAvg(id).toFixed(1)}</td></tr>
+        ${!me && rOn(id) ? `<tr class="more"><th>대표</th><td>${esc(rLead(id)?.name || '-')}</td></tr><tr class="more"><th>당내 결속</th><td class="num ${(S.runi?.[id] ?? 70) < 50 ? 'bad' : ''}">${Math.round(S.runi?.[id] ?? 70)}</td></tr>` : ''}
         ${me ? '<tr class="gap"><th>&nbsp;</th><td></td></tr>' : `<tr class="gap"><th>우리와 관계</th><td>${REL_N(S.rel[id])}</td></tr><tr><td colspan="2"><div class="bar"><i style="width:${(S.rel[id] + 100) / 2}%;background:${S.rel[id] >= 20 ? 'var(--ok)' : S.rel[id] <= -20 ? 'var(--danger)' : 'var(--muted)'}"></i></div></td></tr>`}
       </tbody></table></div>`; };
   return `<div class="stack">
