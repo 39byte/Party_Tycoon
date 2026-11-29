@@ -1329,11 +1329,17 @@ const rmps = id => S.figs.filter(f => f.party === id && (f.pos === 'd' || f.pos 
 const rOn = id => TR_IDS.includes(id) && seatTotal(id) >= 20;
 function rxOf(id) {
   const x = (S.rx ??= {})[id] ??= { posts: {} }, ms = rmps(id);
-  let L_ = fig(x.lead); if (!L_ || L_.party !== id) { L_ = ms.filter(f => !f.fac).sort((a, b) => sway(b) - sway(a))[0] || ms[0]; x.lead = L_?.id; if (L_) { L_.fac = 0; L_.loy = Math.max(L_.loy, 85); } }
+  // 대표: 소속 의원 중(주류 우선) → 없으면 그 당 단체장·명부 인물 → 그마저 없으면 원외 인사(명부 밖 x.out, 선거 뒤 명부 정리에 안 지워짐)
+  let L_ = fig(x.lead);
+  if ((!L_ || L_.party !== id || L_.pos === 'cand') && !x.out) { // 원외 대표는 의석이 생겨도 전당대회 전까지 유지
+    L_ = ms.filter(f => !f.fac).sort((a, b) => sway(b) - sway(a))[0] || ms[0] || S.figs.filter(f => f.party === id && f.pos !== 'cand').sort((a, b) => sway(b) - sway(a))[0];
+    x.lead = L_?.id; if (L_) { ffac(L_); L_.fac = 0; L_.loy = Math.max(L_.loy, 85); x.out = null; }
+    else x.out ??= { ...figSpec('cand', { fame: Math.round(rr(25, 55)), age: Math.round(rr(45, 68)) }), job: `${RIV[id].name} 대표`, fac: 0, loy: 90 };
+  }
   for (const k in x.posts) { const f = fig(x.posts[k]); if (!f || f.party !== id || f.id === x.lead) delete x.posts[k]; }
   return x;
 }
-const rLead = id => fig(rxOf(id).lead);
+const rLead = id => { const x = rxOf(id); return fig(x.lead) || x.out; };
 const rHead = (id, f) => { const ld = rxOf(id).lead; return rmps(id).filter(m => m.fac === f && m.id !== ld).sort((a, b) => sway(b) - sway(a))[0]; };
 // 다른 당 의원은 계파가 주류가 아니면 비주류 쪽: 영입(이적)은 쉽고, 법안 협조로 자기 당을 설득하는 힘은 약함(교섭 명단 m은 명부 인물 기준)
 const rivFac = m => rOn(m?.party) && (fig(m.fid) ? ffac(fig(m.fid)).fac !== 0 : m.loyalty < 50);
@@ -1404,7 +1410,7 @@ function rivConv(id) {
   // 대표 교체: 이긴 계파가 주류, 옛 주류는 비주류. 새 대표 인지도가 당 인지도에 반영
   const hf = h.fac;
   rmps(id).forEach(f => { if (f.fac === 0) f.fac = 2; else if (f.fac === hf) f.fac = 0; });
-  L_.loy = 30; h.fac = 0; h.loy = 90; x.lead = h.id;
+  L_.loy = 30; h.fac = 0; h.loy = 90; x.lead = h.id; x.out = null;
   S.rfame[id] = clamp(S.rfame[id] + (h.fame - L_.fame) * 0.3, 5, 95); S.runi[id] = Math.max(S.runi[id], 60);
   rNews(id, `전당대회 이변… ${FACS[hf]} ${h.name} 의원 ${pct(1 - share)}로 새 대표 선출, ${L_.name} 대표 낙선.${tone}`);
 }
@@ -6115,7 +6121,7 @@ function pParty() {
         <tr><th>노선</th><td>${IDEO[me ? S.party.ideo : Math.round(RIV[id].ideo)]}</td></tr>
         <tr class="more"><th>인지도</th><td class="num">${(me ? S.fame : S.rfame[id]).toFixed(1)}</td></tr>
         <tr class="more"><th>신뢰도</th><td class="num">${trAvg(id).toFixed(1)}</td></tr>
-        ${!me && rOn(id) ? `<tr class="more"><th>대표</th><td>${esc(rLead(id)?.name || '-')}</td></tr><tr class="more"><th>당내 결속</th><td class="num ${(S.runi?.[id] ?? 70) < 50 ? 'bad' : ''}">${Math.round(S.runi?.[id] ?? 70)}</td></tr>` : ''}
+        ${!me ? `<tr class="more"><th>대표</th><td>${esc(rLead(id)?.name || '-')}${rLead(id)?.pos ? '' : ' <span class="small muted">원외</span>'}</td></tr>` : ''}${!me && rOn(id) ? `<tr class="more"><th>당내 결속</th><td class="num ${(S.runi?.[id] ?? 70) < 50 ? 'bad' : ''}">${Math.round(S.runi?.[id] ?? 70)}</td></tr>` : ''}
         ${me ? '<tr class="gap"><th>&nbsp;</th><td></td></tr>' : `<tr class="gap"><th>우리와 관계</th><td>${REL_N(S.rel[id])}</td></tr><tr><td colspan="2"><div class="bar"><i style="width:${(S.rel[id] + 100) / 2}%;background:${S.rel[id] >= 20 ? 'var(--ok)' : S.rel[id] <= -20 ? 'var(--danger)' : 'var(--muted)'}"></i></div></td></tr>`}
       </tbody></table></div>`; };
   return `<div class="stack">
