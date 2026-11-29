@@ -375,12 +375,17 @@
   // 몸집: 20석 0 ~ 150석 −2 | 지지율이 빠진 만큼 | 탈락자 1명당 −3 | 노선 밖 1건당 −1.5
   const unityDrift = ({ seats, dPub = 0, cut = 0, off = 0 }, mul = 1) =>
     -mul * (2 * Math.min(1, Math.max(0, (seats - 20) / 130)) + Math.max(0, -dPub) + 3 * cut + 1.5 * off);
+  // 전당대회 대표 득표율: 당원 표(결속이 높고 도전 계파 충성이 높을수록 대표 쪽, 현직 프리미엄 +0.05) × memW + 여론 표(인지도 대결) × (1 − memW)
+  const convVote = ({ memW, unity, loyH, fameL, fameH }) => {
+    const m = Math.min(0.95, Math.max(0.05, 0.55 + (unity - 50) / 150 + (loyH - 50) / 200));
+    return memW * m + (1 - memW) * fameL / Math.max(1, fameL + fameH);
+  };
   const okP = (p, f) => 1 - (1 - p) * f; // 성공 확률 p의 실패 몫(1−p)만 f배
   const goodBad = (d, df) => d > 0 ? d * df.good : d * df.bad;
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, candScore, TAL_HI, talentCap, talentFee,
+  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, candScore, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = L; else G.L = L;
 })(this);

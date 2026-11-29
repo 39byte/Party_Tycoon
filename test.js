@@ -224,3 +224,7 @@ console.log('ok');
   assert.strictEqual(L.unityDrift({ seats: 20, dPub: 3 }), -0);
   assert.strictEqual(L.unityDrift({ seats: 150, dPub: -1, cut: 1, off: 2 }, 0.5), -4.5);
   assert.strictEqual(L.DIFF.rookie.uni, 0); }
+// 전당대회: 결속·충성이 높으면 당원 표는 대표 쪽, 여론 비중을 높이면 인지도 대결에 가까워짐
+{ const a = L.convVote({ memW: 0.7, unity: 70, loyH: 60, fameL: 30, fameH: 30 }), b = L.convVote({ memW: 0.7, unity: 20, loyH: 30, fameL: 30, fameH: 30 });
+  assert(a > 0.5 && b < a);
+  assert(L.convVote({ memW: 0.3, unity: 70, loyH: 60, fameL: 10, fameH: 40 }) < 0.5); }

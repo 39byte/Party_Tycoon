@@ -1320,6 +1320,22 @@ function poolMeet(id) {
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (S.unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
   closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}`);
 }
+// 분당: 비주류 의원 중 충성이 낮은 쪽(대개 다수)이 수장과 함께 탈당. 지역구는 무소속으로 직 유지, 비례는 물러나고 승계. 남은 당은 다시 뭉침
+function splitParty() {
+  const h = facHead(2); if (!h) return;
+  const xs = S.pool.filter(p => p.fac === 2 && isMP(p) && (p === h || p.loy < 60));
+  xs.forEach(p => leaveParty(p, true));
+  S.unity = 60; S.splitT = S.day;
+  const t = `분당: ${h.name} 의원 등 비주류 ${xs.length}명이 "더는 함께할 수 없다"며 집단 탈당했습니다.`;
+  addLog(t, 'bad'); toast(t, 'bad', '분당'); S.trust -= 3; S.fame += 2;
+}
+// 대표 교체: 이긴 수장이 대표, 그 계파가 주류가 되고 옛 주류는 비주류로. 옛 대표는 상임고문으로 인재풀에 남음. 당직은 새로 정함
+function leaderSwap(h) {
+  const old = leader(), hf = h.fac;
+  S.pool.forEach(p => { if (p.fac === 0) p.fac = 2; else if (p.fac === hf) p.fac = 0; });
+  old.leader = false; old.adv = 1; if (old.job === '당 대표') old.job = '전 당 대표'; old.loy = 30; h.leader = true; h.fac = 0; h.loy = 90;
+  S.posts = {}; S.unity = Math.max(S.unity, 60);
+}
 // 인재 탭 맨 위 '당내 정치' 카드
 function facCard() {
   const mps = S.pool.filter(isMP), cnt = f => mps.filter(p => p.fac === f).length;
@@ -1899,6 +1915,7 @@ function regDeadline(c) {
 const resOf = r => /대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov';
 function addResult(r) { S.results.push(r); return r; }
 function resolveElection(c) {
+  if (c.type === 'nat') S.conv = S.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있을 때만 열림)
   const won0 = seatTotal('P') + govCount('P') + (S.president.party === 'P' ? 10 : 0);
   const e = c, lines = [], jr = S.byes.filter(b => b.with === c.key).map(byeResolve); // 같은 날 치르는 보궐선거도 함께 개표
   let refund = 0, html = '', races = [], psum; // psum: 정당별 요약 [정당, 지역구(또는 단체장), 비례, 득표율]
@@ -2143,6 +2160,9 @@ function unityMonth() {
     const h = facHead(2) || facHead(1);
     if (h && rnd() < 0.5) addLog(`${h.name} 의원이 "당이 한쪽 목소리만 듣는다"며 지도부를 공개 비판했습니다.`, 'bad');
   }
+  if (S.conv && S.day >= S.conv) { S.conv = null; S.queue.push({ ev: 'conv' }); }
+  if (DF().split && S.unity < 15) splitParty();
+  else if (DF().split && S.unity < 30 && S.day - (S.splitT ?? -999) > 180 && facHead(2)) { S.splitT = S.day; S.queue.push({ ev: 'splitThreat' }); }
   if (u0 >= 50 && S.unity < 50) toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
 }
 function monthly(dt) {
@@ -5058,6 +5078,31 @@ const XEV = {
         return `${who}이(가) 차분히 해명해 공세를 막아냈습니다.`; } },
         { t: '사과한다', s: '신뢰도 소폭↓', run: () => { audResolve(b, q.id, atk.skill, def, false); return `${who}이(가) 행정 실책을 인정하고 사과했습니다. 신뢰도가 조금 떨어졌습니다.`; } }] });
   },
+  conv: () => {
+    if (!unityOn()) return;
+    const L_ = leader(), h = facHead(2) || facHead(1);
+    if (!h) { S.posts = {}; S.fame += 1; return info('전당대회', `${L_.name} 대표가 단독 출마해 재신임됐습니다. 당직을 새로 정하세요(인재 탭).`); }
+    const run = memW => {
+      const share = clamp(L.convVote({ memW, unity: S.unity, loyH: h.loy, fameL: L_.fame, fameH: h.fame }) + gauss() * 0.04, 0.05, 0.95), mud = S.unity < 40, close = Math.abs(share - 0.5) < 0.12;
+      if (memW > 0.5) uniAdd(-5); // 주류에 유리한 규칙 강행
+      if (close && !mud) S.fame += 3; if (mud) S.trust -= 3;
+      const tone = mud ? '서로 헐뜯는 진흙탕 경선이 이어져 신뢰가 떨어졌습니다.' : close ? '팽팽한 경선이 흥행해 당 인지도가 올랐습니다.' : '';
+      if (share >= 0.5) { S.posts = {}; uniAdd(close ? 3 : 0); return `${L_.name} 대표가 ${pct(share)}로 ${h.name} 의원을 꺾고 연임했습니다. ${tone} 당직을 새로 정하세요(인재 탭).`; }
+      leaderSwap(h);
+      return `${h.name} 의원이 ${pct(1 - share)}로 이겨 새 대표가 됐습니다. ${L_.name} 전 대표는 상임고문으로 물러납니다. 계파 구도가 뒤바뀌어 옛 주류가 비주류가 됐습니다. ${tone} 새 대표의 역량이 교섭·인터뷰 성공률에 그대로 들어갑니다.`;
+    };
+    showEvent({ title: '전당대회', body: () => `총선이 끝나고 당 대표를 다시 뽑습니다. ${esc(L_.name)} 대표(인지도 ${Math.round(L_.fame)})에 맞서 ${FACS[h.fac]} 수장 ${esc(h.name)} 의원(인지도 ${Math.round(h.fame)}, 충성 ${h.loy})이 도전합니다. 당내 결속은 ${Math.round(S.unity)}입니다. 경선 규칙을 정하세요.`,
+      ch: [{ t: '당원 투표 비중을 높인다', s: '당원 70% | 주류에 유리하지만 결속↓', run: () => run(0.7) },
+        { t: '여론조사 비중을 높인다', s: '여론 70% | 인지도 대결', run: () => run(0.3) }] });
+  },
+  splitThreat: () => {
+    const h = facHead(2); if (!h || !unityOn()) return;
+    const n = S.pool.filter(p => p.fac === 2 && isMP(p) && p.loy < 60).length;
+    showEvent({ title: '집단 탈당 위협', body: () => `비주류 수장 ${esc(h.name)} 의원이 의원 ${n}명과 함께 집단 탈당을 예고했습니다. 붙잡지 못하면 당이 쪼개집니다.`,
+      ch: [{ t: '자금으로 붙잡는다', s: '비용 3억 | 결속↑', run: () => { spend(3e8, '활동'); uniAdd(12); return '지역 사업비와 활동비를 약속해 탈당을 막았습니다.'; } },
+        { t: '최고위원 자리를 내준다', s: '수장이 최고위원 | 결속↑', run: () => { const cur = postOf('sup'); if (cur) cur.loy = clamp(cur.loy - 10, 0, 100); (S.posts ??= {}).sup = h.id; h.loy = clamp(h.loy + 15, 0, 100); uniAdd(10); return `${h.name} 의원을 최고위원에 앉혀 탈당을 막았습니다.`; } },
+        { t: '놓아준다', s: '분당', run: () => { splitParty(); return '비주류가 당을 떠났습니다. 남은 의원들은 다시 뭉쳤습니다.'; } }] });
+  },
   budget: () => showEvent({ title: '새해 예산안 심사', body: () => `법정 처리시한을 앞두고 예산 협상이 한창입니다. 우리 당 의석은 ${seatTotal('P')}석입니다.`,
     ch: [{ t: '지역 예산을 챙긴다', s: '지역 당원↑', run: () => { const ks = Object.keys(S.seats.P.d).filter(k => S.seats.P.d[k] > 0), k = ks.length ? pick(ks) : S.party.home; addMem(k, rr(500, 1500)); S.trust += 0.5; return `${RK[k].n} 숙원사업 예산을 따냈습니다.`; } },
       { t: '복지 예산 증액 요구', s: '성공하면 신뢰↑', run: () => { if (luck(0.6)) { S.trust += 2; return '돌봄 예산 증액을 따냈습니다.'; } S.trust -= 0.5; return '증액 요구가 막판 협상에서 무산됐습니다.'; } },
@@ -5578,7 +5623,7 @@ function sceneHead() {
 }
 // 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작
 // 당 대표는 사용자가 올린 사진(S.party.img)이 있으면 그걸 씀. 복사본(후보 등)도 id 0 + 이름으로 알아봄
-const face = (p, c, s = 44) => S?.party?.img && (p.leader || p.id === 0 && p.name === leader()?.name) ? `<img class="face" src="${S.party.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : p.img && okImg(p.img) ? `<img class="face" src="${p.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : ART.face({ name: p.name, gender: p.gender || (GF.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
+const face = (p, c, s = 44) => S?.party?.img && p.id === 0 ? `<img class="face" src="${S.party.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : p.img && okImg(p.img) ? `<img class="face" src="${p.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : ART.face({ name: p.name, gender: p.gender || (GF.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
 // 설명 문구(p.tip)는 가까운 제목 옆 (i) 버튼 안으로 옮김. 마우스를 올리거나 포커스(터치)하면 보임
 // 문단(p·li)의 문장마다 .sent로 감쌈. 안쪽 태그(<b> 등)는 통째로 앞 문장에 붙고, 문장이 하나뿐이거나 블록 자식이 있으면 그대로 둠
 function sentWrap(root) {
@@ -6064,7 +6109,7 @@ function pPeople() {
   const rank = p => p.leader ? 0 : p.role === '대통령' ? 1 : /^국회의원\((?!비례)/.test(p.role) ? 2 : /비례/.test(p.role) ? 3 : /시·도지사$/.test(p.role) ? 4 : 5;
   const uni = unityOn(); S.pool.forEach(facInit);
   const shown = pShown(), pages = Math.max(1, Math.ceil(shown.length / P_PER)); pPage = Math.min(pPage, pages - 1); // 제명 등으로 쪽이 줄면 마지막 쪽으로
-  const rows = [...shown].sort((a, b) => pDir * (pSort === 'def' ? rank(a) - rank(b) : a[pSort] - b[pSort])).slice(pPage * P_PER, (pPage + 1) * P_PER).map(p => `<div class="pcard"><button class="ib pedit" data-pedit="${p.id}" aria-label="${esc(p.name)} 이름·사진 변경" title="이름·사진 변경">${icon('i-pencil')}</button><div class="who">${face(p, S.party.color, 56)}<div><h3>${esc(p.name)}${p.leader ? ' <span class="pill">대표</span>' : ''}${p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}${cabOf(p) ? ` <span class="pill ok">${cabOf(p).n}</span>` : ''}</h3><div class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${esc(p.job)} | ${esc(homeTxt(p))}${uni && p.fac != null ? ` | ${FACS[p.fac]}${p.fac && facHead(p.fac) === p ? ' 수장' : ''} | 충성 ${p.loy}` : ''}</div></div></div>
+  const rows = [...shown].sort((a, b) => pDir * (pSort === 'def' ? rank(a) - rank(b) : a[pSort] - b[pSort])).slice(pPage * P_PER, (pPage + 1) * P_PER).map(p => `<div class="pcard"><button class="ib pedit" data-pedit="${p.id}" aria-label="${esc(p.name)} 이름·사진 변경" title="이름·사진 변경">${icon('i-pencil')}</button><div class="who">${face(p, S.party.color, 56)}<div><h3>${esc(p.name)}${p.leader ? ' <span class="pill">대표</span>' : p.adv ? ' <span class="pill">상임고문</span>' : ''}${p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}${cabOf(p) ? ` <span class="pill ok">${cabOf(p).n}</span>` : ''}</h3><div class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${esc(p.job)} | ${esc(homeTxt(p))}${uni && p.fac != null ? ` | ${FACS[p.fac]}${p.fac && facHead(p.fac) === p ? ' 수장' : ''} | 충성 ${p.loy}` : ''}</div></div></div>
     ${statBars(p)}
     <div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span>${p.talk?.length ? `<button class="btn" data-ptalk="${p.id}">대화 ${p.talk.length}</button>` : ''}${p.leader ? '' : `<button class="btn danger" data-fire="${p.id}" aria-label="${esc(p.name)} 제명" ${candIds().has(p.id) ? 'disabled title="등록한 선거 후보는 제명할 수 없습니다"' : ''}>제명</button>`}</div></div>`).join('');
   // 머리: [제목 | (대기 안내문) 인재 영입] / [정렬]
