@@ -1467,18 +1467,23 @@ function facCard() {
     ${S.demand ? `<p class="small warn">계파와 약속: ${fdate(S.demand.until)}까지 ${ISSUES.find(i => i.k === S.demand.i).n} 정책 발표</p>` : ''}
     <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담하면 오릅니다(얼굴을 누르면 프로필에서 면담). 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
 }
-// 본부 '신경 쓸 인물': 충성이 떨어진 계파 수장·충성 35 아래 의원·불만 있는 당직자를 위험한 순으로
+// 본부 '요주의 인물': 계파 수장은 늘(당이 흔들릴 때 판을 쥔 사람), 그 밖엔 지금 손보지 않으면 탈이 날 의원. 위험한 순으로 최대 6명
 function watchCard() {
-  const posts = Object.values(S.posts || {});
-  const xs = S.pool.filter(p => !p.leader && isMP(p) && p.fac != null).map(p => {
+  const posts = Object.values(S.posts || {}), ch = facHead(2) || facHead(1), mps = S.pool.filter(p => !p.leader && isMP(p) && p.fac != null);
+  const big = [...mps].sort((a, b) => sway(b) - sway(a))[Math.floor(mps.length / 4)]; // 영향력 상위 25% 기준
+  const xs = mps.map(p => {
     const head = p.fac && facHead(p.fac) === p, why = [];
-    if (head && p.loy < 60) why.push(`${FACS[p.fac]} 수장`); if (p.loy < 35) why.push('충성 낮음'); if (posts.includes(p.id) && p.loy < 45) why.push('당직자 불만');
-    return { p, why, r: 100 - p.loy + (head ? 30 : 0) + p.fame * 0.2 };
+    if (head) why.push(`${FACS[p.fac]} 수장`);
+    if (p === ch && S.conv != null) why.push('전당대회 도전 예상');
+    if (p.loy < 35) why.push('이탈표·탈당 위험');
+    else if (p.fac && p.loy < 50 && big && sway(p) >= sway(big)) why.push('영향력 큰 불만 세력');
+    if (posts.includes(p.id) && p.loy < 45) why.push('당직자 불만');
+    return { p, why, head, r: (head ? 60 : 0) + 100 - p.loy + p.fame * 0.3 };
   }).filter(x => x.why.length).sort((a, b) => b.r - a.r).slice(0, 6);
-  return `<div class="card" id="watchCard" style="order:4;margin:0"><h2>신경 쓸 인물</h2>${xs.length
-    ? `<ul class="watch">${xs.map(({ p, why }) => `<li>${faceBtn('p' + p.id, p, S.party.color)}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b> <span class="small muted">${FACS[p.fac]}</span><div class="small warn">${why.join(' | ')}</div>${loyBar(p)}</div></li>`).join('')}</ul>
-      <p class="tip">얼굴을 누르면 프로필에서 당내 면담을 할 수 있습니다. 충성이 낮은 의원은 우리 법안에 이탈표를 내고, 공천에서 빠지면 무소속으로 출마하기 쉽습니다.</p>`
-    : '<p class="empty">지금은 크게 신경 쓸 인물이 없습니다. 계파 수장의 충성이 떨어지거나 충성 35 아래 의원이 생기면 여기에 나옵니다.</p>'}</div>`;
+  return `<div class="card" id="watchCard" style="order:4;margin:0"><h2>요주의 인물</h2>${xs.length
+    ? `<ul class="watch">${xs.map(({ p, why, head }) => `<li>${faceBtn('p' + p.id, p, S.party.color)}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b> <span class="small muted">${FACS[p.fac]} | 인지도 ${Math.round(p.fame)}</span><div class="small ${p.loy < 35 || (head && p.loy < 50) ? 'bad' : 'warn'}">${why.join(' | ')}</div>${loyBar(p)}</div></li>`).join('')}</ul>
+      <p class="tip">계파 수장은 충성이 높아도 늘 지켜봐야 합니다. 등을 돌리면 계파 전체가 움직이고, 전당대회에선 대표 자리를 노립니다. 얼굴을 누르면 프로필에서 당내 면담을 할 수 있습니다.</p>`
+    : '<p class="empty">아직 계파를 이끄는 수장이나 불만 세력이 없습니다.</p>'}</div>`;
 }
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림
 const luck = p => rnd() < L.okP(clamp(p + (leader().skill - 55) / 200, 0.1, 0.92), DF().fail);
@@ -7225,7 +7230,7 @@ const TUT = {
     { tab: 'home', at: '#facCard', t: '당내 결속', d: '당이 얼마나 하나로 뭉쳐 있는지입니다. 당이 클수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 매달 내려갑니다. 선거에서 이기면 오릅니다.' },
     { tab: 'home', at: '#facCard .fac-posts', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
     { tab: 'people', at: '#main .pcards', t: '계파·충성도와 면담', d: '인재 카드에 계파와 충성도가 나옵니다. 카드를 눌러 프로필에서 <b>당내 면담</b>(행동력 1)을 하면 충성도가 오르고, 계파 수장이면 결속도 오릅니다.' },
-    { tab: 'home', at: '#watchCard', t: '신경 쓸 인물', d: '충성이 떨어진 계파 수장, 충성이 낮은 의원, 불만 있는 당직자를 위험한 순으로 보여 줍니다. 얼굴을 눌러 프로필에서 면담하세요.' },
+    { tab: 'home', at: '#watchCard', t: '요주의 인물', d: '다른 계파의 수장처럼 늘 지켜봐야 할 사람과, 충성이 낮아 이탈표·탈당이 걱정되는 의원을 위험한 순으로 보여 줍니다. 얼굴을 눌러 프로필에서 면담하세요.' },
     { tab: 'home', t: '결속이 무너지면', get d() { return `결속이 50 아래면 우리 법안 표결에서 이탈표가 나오고 공개 비판으로 신뢰가 깎입니다.${DF().split ? ' 30 아래면 집단 탈당 위협이, 15 아래면 <b>분당</b>이 일어나 비주류가 새 당을 만듭니다.' : ''} 총선 60일 뒤엔 전당대회가 열려 대표가 바뀔 수도 있어요. 공천에서 현역을 빼거나 비주류 몫을 적게 주면 결속이 떨어집니다.`; } },
   ],
   admin: [
