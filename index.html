@@ -1895,15 +1895,17 @@ function govMods(c, r, slot, ids) {
 }
 function simGeneral(c) {
   const reg = c && c.reg, seatsD = Object.fromEntries(PIDS.map(id => [id, {}])), pDist = [], wins = [], races = [], to = turnouts('nat'), reb = {};
-  for (const x of c?.rebels || []) reb[x.k] = (reb[x.k] || 0) + 1;
+  for (const x of c?.rebels || []) { const key = `${x.party || 'P'}:${x.k}`; reb[key] = (reb[key] || 0) + 1; } // 당:지역 → 무소속으로 나온 그 당 탈락 현역 수
   for (const r of R) {
     for (let i = 0; i < r.seats; i++) {
       const e = distE(r, i), slot = c?.rv?.[r.k]?.[i], ids = slot ? Object.keys(slot) : ['A', 'B'], race = `${r.k}:${i}`;
       if (!slot) { if (rnd() < 0.35) ids.push('C'); if (rnd() < 0.35) ids.push('D'); if (rnd() < 0.5) ids.push('O'); }
-      const cand = myDist(c, r.k, i), rb = cand && reb[r.k] > 0 && reb[r.k]--; // 탈당 현역이 우리 후보가 있는 그 지역 첫 선거구에 무소속 출마
-      if (rb && !ids.includes('O')) ids.push('O');
+      const cand = myDist(c, r.k, i); // 탈락 현역은 그 당 후보가 있는 그 지역 첫 선거구에 무소속 출마해 그 당 표를 28% 나눠 감
+      const rbs = Object.keys(reb).filter(key => reb[key] > 0 && key.endsWith(':' + r.k)).map(key => key.split(':')[0]).filter(id => id === 'P' ? !!cand : ids.includes(id));
+      rbs.forEach(id => reb[`${id}:${r.k}`]--);
+      if (rbs.length && !ids.includes('O')) ids.push('O');
       const mods = natMods(c, r, i, slot, ids);
-      if (rb) { const ns = natShares(); mods.P = (mods.P || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns.P * pf('P', r.k) / Math.max(ns.O, 0.005)); }
+      if (rbs.length) { const ns = natShares(); for (const id of rbs) { mods[id] = (mods[id] || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns[id] * pf(id, r.k) / Math.max(ns.O, 0.005)); } }
       const { v, win } = shareRace(r.k, ids, mods, i), b = ballots(e, to[r.k], v, LAW.invalid.nat);
       seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: distFull(r.k, i), e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
       if (win !== 'P') wins.push({ k: r.k, fid: slot?.[win]?.fid });
@@ -3878,12 +3880,22 @@ function vacCard() {
 const slotScore = (p, k) => L.candScore(p) + (k ? Math.log(homeMul(p, k)) : Math.log(1 + (HOME - 1) * (RK[homeOf(p)]?.voters || 0) * 1e6 / LAW.voters));
 const poolBest = (id, kind, k, need, o = S) => (o.fpool?.[id] || []).reduce((b, p) => p.ban || p.age < LAW.age[kind] || (need && p.gender !== need) || (b && slotScore(b, k) >= slotScore(p, k)) ? b : p, null);
 function poolTake(id, b, o = S) { const pl = o.fpool?.[id], i = pl ? pl.indexOf(b) : -1; if (i >= 0) pl.splice(i, 1); return b; }
+// 다른 당 총선 지역구 공천에서 현역을 빼는 값: 결속 −3이 다음 선거까지 막아 줄 지지율(후보 점수로 0.1배). 계파가 없는 당은 0
+const rCutCost = (c, id, pr) => c.type === 'nat' && !pr && rOn(id) && S.runi?.[id] != null ? Math.max(0.01, rUnityVal(id, 3) * 0.1) : 0;
+function rivCut(c, id, k, f) {
+  ffac(f); const cut = (c.rcut ??= {})[id] ?? 0, d = Math.min(3, 20 - cut); c.rcut[id] = cut + d; S.runi[id] = clamp(S.runi[id] - d, 0, 100); // 우리처럼 총선 한 번에 최대 −20
+  if (rnd() >= clamp(0.2 + (50 - f.loy) / 100, 0.1, 0.7)) return rNews(id, `공천 탈락 ${f.name} 의원 "결과 수용"`);
+  if (f.pos === 'd' && S.seats[id].d[f.k] > 0) { S.seats[id].d[f.k]--; S.seats.O.d[f.k] = (S.seats.O.d[f.k] || 0) + 1; f.party = 'O'; S.mps.forEach(m => { if (m.fid === f.id) m.party = 'O'; }); }
+  (c.rebels ??= []).push({ k, name: f.name, party: id });
+  rNews(id, `공천 탈락 ${f.name} 의원 탈당… ${RK[k].n}에서 무소속 출마`);
+}
 function rvPick(c, k, id, used, pr, need) {
   const cur = S.figs.find(f => f.party === id && (pr ? f.pos === 'pr' : f.k === k && f.pos === (c.type === 'nat' ? 'd' : 'gov')) && !used.has(f.id) && !f.ban && (!need || f.gender === need));
   const kd = nomKind(c), sk = pr ? null : k;
   let b = id in (S.fpool || {}) ? poolBest(id, kd, sk, need) : bestCand([...(cur ? [cur] : []), ...Array.from({ length: RV_HOPE }, () => figSpec('cand'))]);
   if (!b) b = cur || figSpec('cand', need ? { gender: need } : undefined); // 풀이 바닥났을 때만
-  else if (cur && b !== cur && slotScore(cur, sk) + INCUMB >= slotScore(b, sk)) b = cur;
+  else if (cur && b !== cur && slotScore(cur, sk) + INCUMB + rCutCost(c, id, pr) >= slotScore(b, sk)) b = cur;
+  if (cur && b !== cur && rCutCost(c, id, pr)) { used.add(cur.id); rivCut(c, id, k, cur); } // 같은 지역 다음 선거구에서 다시 잡히지 않게
   // 다른 당 현직 의원·광역단체장은 서로의 자리에 사직하고 나오지 않음(보궐선거가 너무 잦지 않게). 대선만 예외(presMP)
   poolTake(id, b);
   const f = b === cur ? cur : genFig(S, id, pr ? b.home || figHome(id) : k, 'cand', b); used.add(f.id); return f;
