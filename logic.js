@@ -183,13 +183,24 @@
     return age < 30 ? base * 0.5 : age < 40 ? base * 0.7 : base;
   }
 
-  // 후보 개인 점수(로그 배율, 득표력에 exp(점수)배). 기준(0점) = 역량 60·청렴 60·인지도 30·전과 없음
-  // 비중(최고~최저 후보 차이): 역량 2.9 > 정당 지지율(ln 지역 정당 득표력, 40% 대 5%면 2.1) > 전과 0.9(3건까지) > 청렴 0.8 > 인지도 0.55
-  // 그래서 지지율이 높은 당이라도 역량·전과·청렴이 크게 처지는 후보는 짐
-  const CW = { skill: 1.3, rec: 0.3, integ: 0.35, fame: 0.25 };
+  // 후보 개인 점수(로그 배율, 득표력에 exp(점수)배). 기준(0점) = 인지도 30·청렴 60·역량 60·전과 없음·첫 출마
+  // 당락 비중(doc/candidate_facts.md, 최고~최저 후보 차이 CAND_SPAN 중): 인지도 40% > 청렴 25%(전과 포함) > 역량 20% > 선거 승리 15%
+  // 선거 승리 15% = 승리 횟수 13%(5번까지) + 출신 지역 출마 2%(index.html HOME = e^(0.02 × CAND_SPAN))
+  // 정당 지지율(40% 대 5%면 2.1)이 인지도(1~95면 1.9)보다 조금 큼. 그래서 지지율이 높은 당이라도 이름 없고 흠 많은 후보는 짐
+  const CAND_SPAN = 5;
+  const CW = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.13 * CAND_SPAN, home: 0.02 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
   const cl = (x, a, b) => Math.min(b, Math.max(a, x));
-  const candScore = p => p ? CW.skill * cl((p.skill - 60) / 40, -1.25, 1) - CW.rec * Math.min(3, p.rec?.length || 0)
-    + CW.integ * cl(((p.integ ?? 60) - 60) / 40, -1.25, 1) + CW.fame * cl((p.fame - 30) / 40, -0.75, 1.5) : 0;
+  const candScore = p => p ? CW.fame * ((p.fame ?? 30) - 30) / 100 + CW.integ * ((p.integ ?? 60) - 60) / 100 - CW.rec * Math.min(3, p.rec?.length || 0)
+    + CW.skill * ((p.skill ?? 60) - 60) / 100 + CW.wins * Math.min(5, p.wins || 0) / 5 : 0;
+  // 후보 점수를 0~100으로(출신 지역 몫 2%는 지역마다 달라 빼고 선거 승리에 넣음: 0 = 인지도·청렴·역량 0에 전과 3건·첫 출마)
+  const CAND_LO = candScore({ fame: 0, integ: 0, skill: 0, rec: [1, 2, 3] }), candPct = p => (candScore(p) - CAND_LO) / (CAND_SPAN - CW.home) * 100;
+  // 당내 영향력 목표치(0~100). 국면별 비중(doc/candidate_facts.md) [당직, 인지도, 선거 승리(5번까지), 역량, 청렴]. 선거 직전(elec)만 후보 점수 80% + 당직 20%
+  const SW_W = { calm: [45, 15, 25, 10, 5], crisis: [10, 25, 5, 25, 35], conv: [30, 40, 15, 10, 5] };
+  const swayAim = (p, post, ph) => {
+    if (ph === 'elec') return 0.8 * candPct(p) + 0.2 * post;
+    const [a, b, c, d, e] = SW_W[ph];
+    return (a * post + b * p.fame + c * Math.min(5, p.wins || 0) * 20 + d * p.skill + e * (p.integ ?? 60)) / 100;
+  };
 
   // 인재 영입 조건: 당 인지도·신뢰(0~100)·대표 역량으로 등급 g(0~1)을 정하고, 그에 따라 후보 역량 상한(70~99)과
   // 점수 HI 이상 고능력자 기대 인원(hi: 0~0.62명, 제한 없던 때 평균 0.31명의 2배까지)을 정함. 등급 0.5가 예전 수준
@@ -385,7 +396,7 @@
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, candScore, TAL_HI, talentCap, talentFee,
+  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = L; else G.L = L;
 })(this);

@@ -79,11 +79,19 @@ assert.strictEqual(L.refundRate(0.09), 0);
 assert.strictEqual(L.deposit('nat', 28), 7_500_000);
 assert.strictEqual(L.deposit('pres', 28), 300_000_000);
 
-// 후보 점수: 비중 역량 > 정당 지지율 > 전과 > 청렴 > 인지도, 지지율 높아도 후보가 형편없으면 짐
-const swing = (k, lo, hi) => L.candScore({ skill: 60, integ: 60, fame: 30, rec: [], [k]: hi }) - L.candScore({ skill: 60, integ: 60, fame: 30, rec: [], [k]: lo });
-const sw = { skill: swing('skill', 10, 100), party: Math.log(0.4 / 0.05), rec: L.candScore({ skill: 60, integ: 60, fame: 30 }) - L.candScore({ skill: 60, integ: 60, fame: 30, rec: [1, 2, 3, 4] }), integ: swing('integ', 10, 100), fame: swing('fame', 1, 95) };
-assert(sw.skill > sw.party && sw.party > sw.rec && sw.rec > sw.integ && sw.integ > sw.fame, JSON.stringify(sw));
-assert.strictEqual(L.candScore({ skill: 60, integ: 60, fame: 30, rec: [] }), 0);
+// 후보 점수(doc/candidate_facts.md): 당락 비중 인지도 40 > 청렴(전과 포함) 25 > 역량 20 > 승리 횟수 13 > 출신 지역 2. 정당 지지율이 인지도보다 조금 큼
+const B0 = { skill: 60, integ: 60, fame: 30, rec: [] }, swing = (k, lo, hi) => L.candScore({ ...B0, [k]: hi }) - L.candScore({ ...B0, [k]: lo });
+const sw = { party: Math.log(0.4 / 0.05), fame: swing('fame', 0, 100), integ: swing('integ', 0, 100) + L.candScore(B0) - L.candScore({ ...B0, rec: [1, 2, 3, 4] }), skill: swing('skill', 0, 100), wins: swing('wins', 0, 9) };
+const tot = sw.fame + sw.integ + sw.skill + sw.wins + L.CW.home, near = (x, y) => Math.abs(x - y) < 1e-9;
+assert(near(sw.fame / tot, 0.40) && near(sw.integ / tot, 0.25) && near(sw.skill / tot, 0.20) && near(sw.wins / tot, 0.13) && near(L.CW.home / tot, 0.02), JSON.stringify(sw));
+assert(sw.party > sw.fame, JSON.stringify(sw));
+assert.strictEqual(L.candScore(B0), 0);
+// 영향력 목표치: 선거 직전은 후보 점수 80% + 당직 20%(후보 점수 0~100), 그 밖 국면은 비중표대로
+const top = { fame: 100, integ: 100, skill: 100, rec: [], wins: 5 }, low = { fame: 0, integ: 0, skill: 0, rec: [1, 2, 3], wins: 0 };
+assert(near(L.candPct(top), 100) && near(L.candPct(low), 0));
+assert(near(L.swayAim(top, 0, 'elec'), 80) && near(L.swayAim(low, 100, 'elec'), 20));
+assert(near(L.swayAim({ fame: 0, integ: 0, skill: 0, wins: 0 }, 100, 'calm'), 45) && near(L.swayAim({ fame: 0, integ: 100, skill: 0, wins: 0 }, 0, 'crisis'), 35));
+for (const k in L.SW_W) assert.strictEqual(L.SW_W[k].reduce((a, b) => a + b), 100, k);
 const bad = Math.log(0.6) + L.candScore({ skill: 25, integ: 20, fame: 5, rec: ['a', 'b'] }), avg = Math.log(0.25);
 assert(bad < avg, '지지율 60% 당의 형편없는 후보가 25% 당의 평범한 후보에게 져야 함');
 // 인재 영입 조건: 약한 당은 역량 상한 70·고능력자 0명, 최강 당은 99·0.62명(예전 평균 0.31의 2배). 영입비는 점수 1.5에 약 100억

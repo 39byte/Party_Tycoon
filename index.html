@@ -1289,8 +1289,31 @@ function facInit(p) {
   p.loy = Math.round(clamp(gauss() * 8 + (p.leader ? 90 : mov ? 35 : 50), 5, 100));
 }
 const unityOn = () => DF().uni > 0 && seatTotal('P') >= 20;
-// 영향력: 인지도가 주, 역량이 보조, 선거 우승 기록(p.wins, 5번까지)은 작게. 그 계파 의원 중 가장 높은 사람이 수장(주류 수장은 대표)
-const sway = p => p.fame * 0.7 + p.skill * 0.3 + Math.min(p.wins || 0, 5) * 2;
+// 당내 영향력 지수 p.sw(0~100): 그 당 국면(swPhase)의 기준으로 낸 목표치(swAim)를 향해 매일 2%씩 다가감(swDrift). 국면이 바뀌어도 알리지 않고 천천히 바뀜
+// 국면별 비중은 logic.js(L.swayAim). 그 계파 의원 중 영향력이 가장 높은 사람이 수장(주류 수장은 대표)
+const SW_POST = { sup: 50, sec: 70, flr: 70 }; // 당직 점수: 대표 100, 최고위원 50, 사무총장·원내대표 70, 그 밖 0
+const isRivP = p => p.party && p.party !== 'P';
+function postPts(p) {
+  const x = isRivP(p) ? S.rx?.[p.party] : { lead: leader()?.id, posts: S.posts }; // 다른 당은 rxOf를 부르지 않음(rxOf가 sway를 씀)
+  if (!x) return 0;
+  if (x.lead === p.id) return 100;
+  const k = Object.keys(x.posts || {}).find(k => x.posts[k] === p.id);
+  return k && (isRivP(p) || postOf(k) === p) ? SW_POST[k] : 0;
+}
+function swPhase(id) {
+  const ne = nextElection();
+  if (ne && ne.type !== 'gov' && ne.day - S.day <= 90) return 'elec';
+  const u = id === 'P' ? (unityOn() ? S.unity : 50) : rOn(id) ? S.runi?.[id] ?? 50 : 50;
+  if (u < 30 || S.day < (S.crisis?.[id] ?? -1)) return 'crisis'; // 분당 위기거나 총선 참패(의석 20% 넘게 잃음) 뒤 전당대회까지: 비대위 국면
+  return (id === 'P' ? S.conv : S.rconv) != null ? 'conv' : 'calm';
+}
+const swAim = (p, ph) => L.swayAim(p, postPts(p), ph);
+const sway = p => p.sw ?? swAim(p, swPhase(isRivP(p) ? p.party : 'P'));
+function swDrift() {
+  const ph = {}, go = (p, id) => { const a = swAim(p, ph[id] ??= swPhase(id)); p.sw = p.sw == null ? +a.toFixed(2) : +(p.sw + (a - p.sw) * 0.02).toFixed(2); };
+  S.pool.forEach(p => go(p, 'P'));
+  S.figs.forEach(f => f.party && go(f, f.party));
+}
 const wonBy = p => { if (p) p.wins = (p.wins || 0) + 1; };
 const avgLoy = (xs, h) => xs.length ? sum(xs.map(x => x.loy ?? 50)) / xs.length : h.loy; // 전당대회 당원 표: 도전 계파 의원들의 평균 충성도
 const facHead = f => f ? S.pool.filter(p => p.fac === f && isMP(p)).sort((a, b) => sway(b) - sway(a))[0] : leader();
@@ -1951,7 +1974,7 @@ const live = x => x && (person(x.id) || x);
 // 선거운동 배율: 1 + 전국 효과(TV 광고) + 그 지역 거리 유세(유세할 때 지역 신뢰도만큼, 우리 당은 네거티브 피해도) + 그 선거구 TV 토론
 const campMul = (c, id, k, race) => (id === 'P' ? DF().vote : 1) * (!c ? 1 : 1 + (id === 'P' ? c.boost.nat + (c.boost.reg[k] || 0) : (c.rn?.[id] || 0) + (c.rb?.[id]?.[k] || 0)) + (c.db?.[race]?.[id] || 0)); // 우리 당은 난이도 기본 득표력 배율
 // 연고: 출신 지역에서 나서면 득표력 +3%(모든 선거 같음)
-const HOME = 1.03;
+const HOME = Math.exp(L.CW.home); // 출신 지역 출마: 득표력 약 +10.5%(당락 비중 2%)
 const homeMul = (p, k) => p && homeOf(p) === k ? HOME : 1;
 
 // 비례 득표 가중(운 빼고). 비례 후보 수 추천에도 씀
@@ -2132,8 +2155,9 @@ function resolveElection(c) {
   if (c.type === 'nat') {
     const g = simGeneral(c);
     if (!c.reg) settlePledges(new Set());
-    const before = seatTotal('P');
+    const before = seatTotal('P'), s0 = Object.fromEntries(['P', ...TR_IDS].map(id => [id, seatTotal(id)]));
     applySeats(g); S.lastVotes = { ...g.pv }; races = g.races; byeClear(c);
+    S.crisis = {}; for (const id in s0) if (s0[id] >= 10 && seatTotal(id) < s0[id] * 0.8) S.crisis[id] = S.conv; // 참패한 당은 전당대회까지 비대위 국면(영향력 기준만 바뀜)
     figElect(c, 'd', g.wins);
     // 재선 의원: 교섭한 사람은 명단에 남기고, 나머지는 60%만. 명단에서 빠진 재선 의원은 보관(다시 명단에 오르면 그대로 이어짐)
     // 낙선·불출마한 교섭 상대는 figElect(figDrop)에서 이미 원외 '전 국회의원'으로 옮겨짐
@@ -2335,6 +2359,7 @@ function diagMonth() {
   d.ev = {};
 }
 function daily() {
+  swDrift();
   S.fame0 = Math.max(S.fame - S.fame * 0.003, fameFloor('P'));
   for (const id of TR_IDS) S.rfame[id] = clamp(Math.max(S.rfame[id] * 0.997, fameFloor(id)), 0, 100); // 다른 당도 같은 식
   for (const r of R) { S.rtrust[r.k] += (50 - S.rtrust[r.k]) * 0.002; for (const id of TR_IDS) S.rtr[id][r.k] += (50 - S.rtr[id][r.k]) * 0.002; }
@@ -3555,8 +3580,8 @@ const fig = id => figOf(S, id);
 // 무작위 인물(명부에 넣기 전 능력치만). x에 준 값은 그대로 씀
 function figSpec(pos, x = {}) {
   const gender = x.gender || (x.name ? (GF.includes(x.name.slice(1)) ? 'F' : 'M') : rnd() < 0.22 ? 'F' : 'M'), integ = x.integ ?? Math.round(clamp(gauss() * 15 + 60, 10, 95));
-  const age = x.age || Math.round(rr(40, 70));
-  return { name: x.name || genName(gender, age), gender, age, job: x.job || pick(FIG_JOBS),
+  const age = x.age || Math.round(rr(40, 70)), wins = x.wins ?? (/^(d|pr|gov)$/.test(pos) ? clamp(Math.round((age - 40) / 8), 1, 4) : 0); // 처음부터 자리에 있던 사람은 나이만큼 당선 경력(1~4번)
+  return { name: x.name || genName(gender, age), gender, age, job: x.job || pick(FIG_JOBS), ...(wins && { wins }),
     fame: x.fame ?? Math.round(rr(pos === 'cand' ? 8 : 20, pos === 'gov' ? 60 : 45)), skill: x.skill ?? Math.round(rr(40, 85)), integ, ...(x.rec ? { rec: x.rec, ban: !!x.ban } : genRec(integ, true)) };
 }
 // 다른 당 공천: 출마 희망자 RV_HOPE명(+그 자리 현역) 중 후보 점수(L.candScore)가 가장 높은 사람
@@ -4544,7 +4569,7 @@ function talentBatch() {
   const cs = Array.from({ length: 25 }, () => genPerson({ fameAdd: rnd() < 0.2 ? 25 : 0 }));
   for (const p of cs) p.skill = Math.min(p.skill, cap.skill);
   const his = cs.filter(hi).sort((a, b) => L.candScore(b) - L.candScore(a));
-  for (const p of his.slice(n)) while (hi(p)) p.skill--; // 넘치는 고능력자는 역량을 낮춤
+  for (const p of his.slice(n)) while (hi(p)) p.fame > 20 ? p.fame-- : p.skill--; // 넘치는 고능력자는 인지도(20까지)부터 낮춤
   // 모자라면 점수 높은 순으로 역량(상한까지)·청렴·인지도를 올려 채움. 전과자는 제외
   for (const p of cs.filter(p => !hi(p) && !p.rec.length).sort((a, b) => L.candScore(b) - L.candScore(a)).slice(0, Math.max(0, n - his.length))) {
     while (!hi(p) && p.skill < cap.skill) p.skill++;
@@ -4563,7 +4588,7 @@ function talentModal() {
   const fee = p => p.free ? 0 : Math.round(dCost(L.talentFee(L.candScore(p) - L.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
   openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
-    html: `<p class="muted small">영입비는 후보 점수(역량·청렴·인지도·전과)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60, DF().tal).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><div class="filters psort chips" role="group" aria-label="후보 정렬" style="margin-bottom:8px">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div><div class="acts tal">${cands.map((p, i) => `<div class="act" data-ci="${i}"><div class="who">${face(p, '#64748B', 56)}<div><h3>${esc(p.name)}</h3><span class="pill">${p.gender === 'F' ? '여' : '남'} | ${p.age}세</span></div></div><p>${p.job} | ${esc(homeTxt(p))}</p>
+    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60, DF().tal).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><div class="filters psort chips" role="group" aria-label="후보 정렬" style="margin-bottom:8px">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div><div class="acts tal">${cands.map((p, i) => `<div class="act" data-ci="${i}"><div class="who">${face(p, '#64748B', 56)}<div><h3>${esc(p.name)}</h3><span class="pill">${p.gender === 'F' ? '여' : '남'} | ${p.age}세</span></div></div><p>${p.job} | ${esc(homeTxt(p))}</p>
       <div class="small">인지도 <b>${p.fame}</b> | 역량 <b>${p.skill}</b> | 청렴 <b>${p.integ}</b></div>
       <div class="small ${p.rec.length ? 'bad' : 'muted'}">전과: ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</div>${p.ban ? '<div class="small bad">피선거권 없음 (공직선거법 제19조)</div>' : ''}
       <button class="btn pri" style="margin-top:auto" data-i="${i}" ${S.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : won(fee(p))})</button></div>`).join('')}</div>
@@ -6522,7 +6547,7 @@ const candPts = p => { const v = L.candScore(p); return `${v >= 0 ? '+' : ''}${v
 function nomForm(c) {
   nomFill(c);
   const d = c.draft, a = `data-camp="${c.key}"`, ss = nomSlots(c);
-  const top = `<div class="btns" style="margin-bottom:10px"><button class="btn" data-nomauto="${c.key}">자동 배치</button>${infoTip(`후보 점수(역량 › 전과 › 청렴도 › 인지도)에 연고(출신 지역 출마 +3%)를 더해 높은 인재를 ${c.type === 'nat' ? '승산 높은 지역' : c.type === 'gov' ? '우리 지지가 높은 지역' : '대선 후보'}부터 배치합니다.${c.type === 'nat' ? ' 누르면 지역구 배치(가망 없는 지역 포기·최대한 균등하게)와 우선순위(비례·지역구)를 고르고, 비례대표 후보 수와 출마 지역구 수까지 보유 자금 안에서 정합니다.' : ''}`)}</div>${nomOpts(c)}`;
+  const top = `<div class="btns" style="margin-bottom:10px"><button class="btn" data-nomauto="${c.key}">자동 배치</button>${infoTip(`후보 점수(인지도 › 청렴도·전과 › 역량 › 당선 경력)에 연고(출신 지역 출마 +10%)를 더해 높은 인재를 ${c.type === 'nat' ? '승산 높은 지역' : c.type === 'gov' ? '우리 지지가 높은 지역' : '대선 후보'}부터 배치합니다.${c.type === 'nat' ? ' 누르면 지역구 배치(가망 없는 지역 포기·최대한 균등하게)와 우선순위(비례·지역구)를 고르고, 비례대표 후보 수와 출마 지역구 수까지 보유 자금 안에서 정합니다.' : ''}`)}</div>${nomOpts(c)}`;
   // 지역 행을 반씩 나눠 표 두 개를 좌우로(좁으면 위아래). 행은 R 순서대로 만들어 slot 번호(si)가 어긋나지 않음
   const twoCol = (head, rows) => { const h = Math.ceil(rows.length / 2), t = rs => `<div class="tblwrap"><table><thead><tr>${head}</tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
     return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;align-items:start">${t(rows.slice(0, h))}${t(rows.slice(h))}</div>`; };
@@ -6967,13 +6992,13 @@ function pGuide() {
     ${sec('선거와 공천', `<ul><li>게임 템포에 맞춰 선거가 실제보다 자주 열립니다. 국회의원선거·지방선거·대통령선거는 각각 2년마다이고 약 8개월 간격으로 번갈아 열립니다(총선 → 지선 → 대선 순). 대통령은 단임이라, 한 번 대통령을 지낸 사람은 다시 나갈 수 없습니다.</li>
       <li>공천 기간에는 화면 맨 위에 D-day 배너가 뜨고, 선거 탭 '공천 현황'에서 다른 당 후보 발표를 5칸씩 쪽을 넘기며 볼 수 있습니다. 우리 당 후보를 누르면 프로필이 열립니다. 공천 표의 '보기·변경'으로 후보를 바꾸고 '자동 배치'로 한꺼번에 정합니다.</li>
       <li>선거일 ${LAW.nomDays}일 전부터 선거 탭에 공천이 열립니다. 후보자 등록 마감(대선·총선은 선거일 ${LAW.regDeadline.nat}일 전, 지방선거는 ${LAW.regDeadline.gov}일 전)까지 후보를 등록하세요. 놓치면 불참입니다.</li>
-      <li>영입 인재를 지역구·비례대표·광역단체장·대선 후보로 냅니다. 당선은 후보 개인과 정당 지지율을 함께 봅니다. 반영 비중은 <b>역량 &gt; 정당 지지율 &gt; 전과 &gt; 청렴도 &gt; 인지도</b> 순이라, 지지율이 높은 당이라도 역량이 낮고 전과가 많은 후보는 떨어집니다. 상대 당 후보도 같은 기준으로 겨룹니다. 대선 후보는 만 ${LAW.age.pres}세 이상이어야 합니다.</li>
+      <li>영입 인재를 지역구·비례대표·광역단체장·대선 후보로 냅니다. 당선은 후보 개인과 정당 지지율을 함께 봅니다. 반영 비중은 <b>정당 지지율 &gt; 인지도 &gt; 청렴도·전과 &gt; 역량 &gt; 당선 경력</b> 순이라, 지지율이 높은 당이라도 이름이 안 알려지고 흠이 많은 후보는 떨어집니다. 상대 당 후보도 같은 기준으로 겨룹니다. 대선 후보는 만 ${LAW.age.pres}세 이상이어야 합니다.</li>
       <li>비례대표 의석은 정당 득표율 ${LAW.prThreshold * 100}% 이상 또는 지역구 ${LAW.prDistrictAlt}석 이상일 때 배분됩니다.</li>
       <li>선거구(지방선거는 시·도, 대선은 전국)에 후보를 내지 않은 당의 지지층은 절반쯤이 같은 진영(진보·보수) 후보들에게 그 세력만큼 옮겨 가고, 나머지는 흩어집니다. 중도 정당 지지층은 옮겨 가지 않습니다. 그래서 군소 정당은 같은 진영 표만 갈라 반대 진영에 의석을 내줄 곳엔 후보를 덜 냅니다.</li>
       <li>등록을 마치면 선거일 전 공식 선거운동기간(대선 ${LAW.campaignDays.pres}일, 총선·지방선거 ${LAW.campaignDays.nat}일)에 거리 유세·방송 광고를 할 수 있습니다. 다른 당도 유세·광고를 합니다.</li>
       <li>TV 토론은 선거방송토론위원회가 정한 날 모든 후보가 함께 나옵니다(공직선거법 제82조의2). 대선은 선거일 21·14·8일 전 세 번, 지방선거는 시·도마다·총선은 지역구마다 14일 전 한 번입니다. 국회 5석 이상·직전 비례 득표 3% 이상·여론조사 5% 이상인 당의 후보만 초청되고, 나머지는 첫 토론일 초청 외 토론회에 한 번 나갑니다(효과 절반). 역량이 높을수록 선전합니다. 총선·지선 토론 결과도 턴 시작 팝업으로 알려 주고, 대선은 우리 후보가 없어도 보여 줍니다.</li>
       <li>득표는 선거구마다 개표한 표를 합칩니다. 선거인 수는 21대 대선 기준이고(총선 지역구는 22대 국회 선거구 254곳, 시·도 선거인을 22대 총선 선거구별 선거인 비율로 나눔), 투표율은 지역마다 최근 20년 평균(대선 74.5%·총선 58.3%·지방선거 56.7%)에 지역 편차를 더해 오르내립니다. 전국 투표율은 지역 투표율의 평균이고, 무효표도 나옵니다.</li>
-      <li>후보가 출신 지역에서 나서면 득표력이 오릅니다(+3%). 다른 당 지역 후보는 대개 현지 출신이니, 공천할 때 출신 지역을 살피세요(자동 배치도 연고를 따짐). 당 대표는 창당 지역 출신입니다.</li>
+      <li>후보가 출신 지역에서 나서면 득표력이 오릅니다(+10%). 다른 당 지역 후보는 대개 현지 출신이니, 공천할 때 출신 지역을 살피세요(자동 배치도 연고를 따짐). 당 대표는 창당 지역 출신입니다.</li>
       <li>지역구 여성 후보를 30% 이상 내면 여성추천보조금을 받습니다.</li></ul>`)}
     <h3 class="gh">사건·여론</h3>
     ${sec('사건과 제안', `<ul><li>당장 이득이 되는 달콤한 제안이 들어옵니다. 받을지 말지는 스스로 판단하세요. 받은 일은 재정 탭 '숨긴 일'에 남습니다.</li>
