@@ -1284,13 +1284,15 @@ const FACS = ['주류', '소장파', '비주류'];
 // 처음 볼 때 정함: 대표는 늘 주류, 다른 당에서 넘어온 의원은 비주류(충성 35 안팎), 40세 미만은 대개 소장파, 나머지는 주류·비주류 반반쯤(충성 50 안팎)
 function facInit(p) {
   if (p.fac != null) return;
-  const mov = /^전 .*의원$/.test(p.job);
+  const mov = p.mov || /^전 .*당 의원$/.test(p.job); // mov: 다른 당에서 넘어온 사람('전 국회의원' 같은 직업만으로는 아님)
   p.fac = p.leader ? 0 : mov ? 2 : p.age < 40 && rnd() < 0.7 ? 1 : rnd() < 0.55 ? 0 : 2;
   p.loy = Math.round(clamp(gauss() * 8 + (p.leader ? 90 : mov ? 35 : 50), 5, 100));
 }
 const unityOn = () => DF().uni > 0 && seatTotal('P') >= 20;
-// 영향력: 인지도가 주, 역량이 보조. 그 계파 의원 중 가장 높은 사람이 수장(주류 수장은 대표)
-const sway = p => p.fame * 0.7 + p.skill * 0.3;
+// 영향력: 인지도가 주, 역량이 보조, 선거 우승 기록(p.wins, 5번까지)은 작게. 그 계파 의원 중 가장 높은 사람이 수장(주류 수장은 대표)
+const sway = p => p.fame * 0.7 + p.skill * 0.3 + Math.min(p.wins || 0, 5) * 2;
+const wonBy = p => { if (p) p.wins = (p.wins || 0) + 1; };
+const avgLoy = (xs, h) => xs.length ? sum(xs.map(x => x.loy ?? 50)) / xs.length : h.loy; // 전당대회 당원 표: 도전 계파 의원들의 평균 충성도
 const facHead = f => f ? S.pool.filter(p => p.fac === f && isMP(p)).sort((a, b) => sway(b) - sway(a))[0] : leader();
 // 이탈표: 결속 50 미만이면 충성도 낮은 우리 의원일수록 우리 법안에 반대표(결속 0·충성 0이면 60%)
 const rebel = p => unityOn() && S.unity < 50 ? (50 - S.unity) / 50 * (1 - (p.loy ?? 50) / 100) * 0.6 : 0;
@@ -1301,8 +1303,19 @@ function nomFacs(out) {
   const r = xs => xs.length ? xs.filter(p => p.fac).length / xs.length : 0;
   return { cut: mps.filter(p => !ids.has(p.id)), share: r(noms), base: r(mps) };
 }
+// 공천 약속(S.pledges: 인재 id): 다음 총선 후보 등록에서 정산. 총선에 후보를 안 내도 어긴 것. 당을 떠난 사람 몫은 사라짐
+const pledge = p => { if (!(S.pledges ??= []).includes(p.id)) S.pledges.push(p.id); };
+function settlePledges(ids) {
+  for (const pid of S.pledges || []) {
+    const p = person(pid); if (!p || p.ban || p.leader) continue; // 피선거권을 잃었거나 대표가 된 사람 몫은 따지지 않음
+    const kept = ids.has(pid);
+    uniAdd(kept ? 6 : -8); p.loy = clamp((p.loy ?? 50) + (kept ? 10 : -20), 0, 100);
+    addLog(kept ? `약속대로 ${p.name}을(를) 공천해 당내 결속이 올랐습니다.` : `${p.name} 공천 약속을 어겨 당내 결속이 떨어졌습니다.`, kept ? 'ok' : 'bad');
+  }
+  S.pledges = [];
+}
 // 당직 3자리(S.posts: 자리 → 인재 id). 비주류·소장파를 앉히면 매달 결속이 오름. 사무총장 역량은 후원 모금, 원내대표 역량은 법안 공조·협조 교섭에 들어감
-const POSTS = [['sup', '최고위원', '앉힌 사람이 비주류·소장파면 매달 결속이 오릅니다.'], ['sec', '사무총장', '역량이 후원의 밤 모금액에 들어갑니다.'], ['flr', '원내대표', '역량이 법안 공조·법안 협조 교섭 성공률에 들어갑니다. 현직 의원만 맡을 수 있습니다.']];
+const POSTS = [['sup', '최고위원', '앉힌 사람이 비주류·소장파면 매달 결속이 오릅니다.'], ['sec', '사무총장', '역량이 후원의 밤 모금액과 공천 비용에 들어갑니다.'], ['flr', '원내대표', '역량이 법안 공조·법안 협조 교섭 성공률에 들어갑니다. 현직 의원만 맡을 수 있습니다.']];
 const postOf = k => { const p = S.posts?.[k] != null && person(S.posts[k]); return p && (k !== 'flr' || isMP(p)) ? p : null; };
 const postOk = (k, p) => !p.leader && (k !== 'flr' || isMP(p)) && !Object.values(S.posts || {}).includes(p.id);
 function postSet(k, id) {
@@ -1320,6 +1333,20 @@ function postSet(k, id) {
   renderAll();
 }
 const postMul = (k, w) => { const p = unityOn() && postOf(k); return p ? 1 + (p.skill - 60) / w : 1; };
+// 비주류 징계: 결속은 당장 오르지만 당원이 줄고 비주류 충성이 떨어지며, 숨긴 일이 제보될 수 있음
+function discipline() {
+  for (const k in S.members) S.members[k] = Math.round(S.members[k] * 0.92);
+  S.trust -= 2; uniAdd(8); S.pool.forEach(p => { if (p.fac === 2) p.loy = clamp(p.loy - 12, 0, 100); });
+  if (S.risks.length && rnd() < 0.5) { exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; }
+  return '비주류 일부가 탈당했습니다.';
+}
+const DISC_CD = 90;
+const discWhy = () => !S.pool.some(p => p.fac === 2 && !p.leader) ? '징계할 비주류가 없습니다.' : (S.dcd || 0) > S.day ? `${Math.ceil((S.dcd - S.day) / TURN)}턴 후 다시 할 수 있습니다.` : S.ap < 1 ? '행동력이 부족합니다.' : '';
+function discModal() {
+  if (S.over || left || !unityOn() || discWhy()) return;
+  openModal({ title: '비주류 징계', html: '<p>해당 행위를 이유로 비주류를 징계할까요? 결속은 바로 오르지만 당원 8%가 빠지고 신뢰와 비주류 충성도가 떨어집니다. 당이 숨긴 일이 제보될 수도 있습니다.</p>', buttons: [{ t: '취소' }, { t: '징계', pri: true, fn: () => {
+    S.ap--; S.dcd = S.day + DISC_CD; const t = discipline(); addLog(`비주류 징계: ${t}`, 'bad'); toast(t, 'bad', '비주류 징계'); renderAll(); } }] });
+}
 // 당내 면담(행동력 1, 같은 사람은 14일에 한 번): 충성도가 오르고, 계파 수장이면 결속도 오름. 대표 역량이 높을수록 잘 먹힘
 // 결속이 바닥(15 미만)이거나 충성이 아주 낮은 비주류 수장은 면담을 거절하기도 함
 const meetWhy = p => !unityOn() || p.leader ? '당내 면담은 계파가 생긴 뒤(의석 20석 이상)에 할 수 있습니다.' : S.ap < 1 ? '행동력이 부족합니다.' : (p.mcd || 0) > S.day ? `${Math.ceil((p.mcd - S.day) / TURN)}턴 후 다시 면담할 수 있습니다.` : '';
@@ -1379,6 +1406,7 @@ function rivAct(id) {
   if (x.dem && S.day > x.dem.until) { S.runi[id] -= 4; x.dem = null; } // 받아 주지 않은 요구
   S.runi[id] = clamp(S.runi[id], 0, 100);
 }
+const convWait = () => auditOn() || Object.values(S.camps).some(inCampaign); // 선거운동기간·국감 중이면 전당대회는 다음 정산으로
 function rivUnity() {
   S.runi ??= {}; S.rpubM ??= {};
   for (const id of TR_IDS) {
@@ -1393,7 +1421,7 @@ function rivUnity() {
     if (S.runi[id] < 15) { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
     else if (S.runi[id] < 30 && S.day - (x.thr ?? -999) > 180 && rHead(id, 2)) { x.thr = S.day; rivThreat(id); }
   }
-  if (S.rconv != null && S.day >= S.rconv) { S.rconv = null; TR_IDS.filter(rOn).forEach(rivConv); }
+  if (S.rconv != null && S.day >= S.rconv && !convWait()) { S.rconv = null; TR_IDS.filter(rOn).forEach(rivConv); }
 }
 // 집단 탈당 위협(결속 30 아래): 우리와 같은 세 갈래를 AI가 득표 기준으로 고름. 놓아주면 의석·지지층 일부를 잃고 결속은 60으로
 function rivThreat(id) {
@@ -1402,6 +1430,7 @@ function rivThreat(id) {
   const opts = [
     { u: x.posts.sup === h.id ? -1 : rUnityVal(id, 10), go: () => { const cur = fig(x.posts.sup); if (cur) cur.loy = clamp(cur.loy - 10, 0, 100); x.posts.sup = h.id; h.loy = clamp(h.loy + 15, 0, 100); S.runi[id] += 10; rNews(id, `${h.name} 의원 최고위원 기용으로 탈당 사태 봉합`); } },
     { u: rUnityVal(id, 12) - 0.3, go: () => { S.rw[id] -= 0.3; S.runi[id] += 12; rNews(id, '지역 사업비·활동비 약속으로 비주류 달래기… 탈당 보류'); } },
+    { u: rUnityVal(id, 8) - 0.15, go: () => { h.pledge = 1; S.runi[id] += 8; rNews(id, `지도부, ${h.name} 의원에게 다음 총선 공천 약속… 탈당 보류`); } },
     { u: rUnityVal(id, 60 - u) - S.rw[id] * 0.15 - n * 0.05, go: () => { S.runi[id] = 60; S.queue.push({ ev: 'rivSplit', id }); } },
   ];
   opts.sort((a, b) => b.u - a.u)[0].go();
@@ -1411,12 +1440,12 @@ function rivThreat(id) {
 function rivConv(id) {
   const x = rxOf(id), L_ = rLead(id), h = rHead(id, 2) || rHead(id, 1); x.posts = {};
   if (!L_ || !h) return rNews(id, `전당대회… ${L_?.name ?? '대표'} 대표 단독 출마로 재신임`);
-  const u = S.runi[id], sh = w => L.convVote({ memW: w, unity: u, loyH: h.loy, fameL: L_.fame, fameH: h.fame });
+  const u = S.runi[id], loyH = avgLoy(rmps(id).filter(m => m.fac === h.fac), h), sh = w => L.convVote({ memW: w, unity: u, loyH, fameL: L_.fame, fameH: h.fame });
   const ev = w => (sh(w) * L_.fame + (1 - sh(w)) * h.fame) * 0.05 - (w > 0.5 ? rUnityVal(id, 5) : 0); // 대표 인지도 1 ≈ 지지율 0.05%p
   const w = ev(0.7) >= ev(0.3) ? 0.7 : 0.3;
   if (w > 0.5) S.runi[id] -= 5;
-  const share = clamp(sh(w) + gauss() * 0.04, 0.05, 0.95), mud = S.runi[id] < 40, close = Math.abs(share - 0.5) < 0.12;
-  if (close && !mud) S.rfame[id] += 3; if (mud) S.rw[id] -= 1;
+  const share = clamp(sh(w) + gauss() * 0.04, 0.05, 0.95), mud = S.runi[id] < 40, close = Math.abs(share - 0.5) < 0.12 && S.runi[id] >= 50;
+  if (close) S.rfame[id] += 3; if (mud) S.rw[id] -= 1;
   const tone = mud ? ' 진흙탕 경선 비판' : close ? ' 접전 끝 흥행' : '';
   if (share >= 0.5) { rNews(id, `전당대회 ${w > 0.5 ? '당원 투표' : '여론조사'} 중심 경선… ${L_.name} 대표 ${pct(share)}로 연임.${tone}`); S.runi[id] = clamp(S.runi[id] + (close ? 3 : 0), 0, 100); return; }
   // 대표 교체: 이긴 계파가 주류, 옛 주류는 비주류. 새 대표 인지도가 당 인지도에 반영
@@ -1433,7 +1462,7 @@ function splitParty() {
   // 우리에게서 갈라져 나온 당이 원내에 남아 있으면 그 당으로 합류, 없으면 새 당(못 만들면 무소속)
   let to = TR_IDS.find(id => S.xp?.[id]?.from === 'P' && seatTotal(id) > 0) || null; const fresh = !to;
   if (fresh) to = newParty('P', h.fame, 0.3);
-  xs.forEach(p => leaveParty(p, true, to || 'O'));
+  xs.forEach(p => { p.met = 1; leaveParty(p, true, to || 'O'); });
   S.unity = 60; S.splitT = S.day;
   const t = `분당: ${h.name} 의원 등 비주류 ${xs.length}명이 탈당해 ${!to ? '무소속이 됐습니다' : fresh ? `새 당 ${RIV[to].name}을(를) 만들었습니다` : `${RIV[to].name}에 합류했습니다`}.`;
   addLog(t, 'bad'); toast(t, 'bad', '분당'); S.trust -= 3; S.fame += 2;
@@ -1466,6 +1495,8 @@ function facCard() {
     <div class="fac-grid fac-posts">${POSTS.map(([k, n, d]) => { const p = postOf(k), o = !p && opt(k);
       return `<div class="fac-slot${p ? '' : ' vacant'}"><div class="role">${n}</div>${p ? `${facProf(p, `${FACS[p.fac]} | 역량 ${p.skill}`)}<button class="btn danger" data-post="${k}">해임</button>`
         : `<select data-postsel="${k}" aria-label="${n}에 앉힐 사람">${o || '<option value="">맡길 사람 없음</option>'}</select><button class="btn" data-post="${k}" ${o ? '' : 'disabled'}>임명</button>`}<div class="small muted">${d}</div></div>`; }).join('')}</div>
+    <div class="btns" style="margin-top:12px;align-items:center"><button class="btn danger" data-disc ${discWhy() ? 'disabled' : ''}>비주류 징계<small>행동력 1 | 결속↑ | 당원·충성↓</small></button>${discWhy() ? `<span class="small muted">${discWhy()}</span>` : ''}</div>
+    ${(S.pledges || []).map(person).filter(Boolean).map(p => `<p class="small warn">계파와 약속: 다음 총선에서 ${esc(p.name)} 공천</p>`).join('')}
     ${S.demand ? `<p class="small warn">계파와 약속: ${fdate(S.demand.until)}까지 ${ISSUES.find(i => i.k === S.demand.i).n} 정책 발표</p>` : ''}
     <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담하면 오릅니다(얼굴을 누르면 프로필에서 면담). 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
 }
@@ -2100,6 +2131,7 @@ function resolveElection(c) {
   let refund = 0, html = '', races = [], psum; // psum: 정당별 요약 [정당, 지역구(또는 단체장), 비례, 득표율]
   if (c.type === 'nat') {
     const g = simGeneral(c);
+    if (!c.reg) settlePledges(new Set());
     const before = seatTotal('P');
     applySeats(g); S.lastVotes = { ...g.pv }; races = g.races; byeClear(c);
     figElect(c, 'd', g.wins);
@@ -2116,8 +2148,8 @@ function resolveElection(c) {
     S.bills = [];
     if (c.reg) {
       S.everNat = true; S.lastPart = S.day;
-      g.pDist.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.pid != null) { const p = person(d.pid); if (p) p.role = `국회의원(${RK[d.k].n})`; } });
-      if (g.pr.P > 0) { refund += c.reg.prCost; c.reg.pr.slice(0, g.pr.P).forEach(x => { const p = x.id != null && person(x.id); if (p) p.role = '비례대표 국회의원'; }); }
+      g.pDist.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.pid != null) { const p = person(d.pid); if (p) { p.role = `국회의원(${RK[d.k].n})`; wonBy(p); } } });
+      if (g.pr.P > 0) { refund += c.reg.prCost; c.reg.pr.slice(0, g.pr.P).forEach(x => { const p = x.id != null && person(x.id); if (p) { p.role = '비례대표 국회의원'; wonBy(p); } }); }
     }
     const now = seatTotal('P');
     S.buzz += (now - before) / 8;
@@ -2136,7 +2168,7 @@ function resolveElection(c) {
     S.pool.forEach(p => { if (/시·도지사/.test(p.role)) p.role = ''; });
     if (c.reg) {
       S.lastPart = S.day;
-      g.mine.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.pid != null) { const p = person(d.pid); if (p) p.role = `${RK[d.k].n} 시·도지사`; } });
+      g.mine.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.pid != null) { const p = person(d.pid); if (p) { p.role = `${RK[d.k].n} 시·도지사`; wonBy(p); } } });
     }
     S.pgov = Object.fromEntries((c.reg ? g.mine : []).filter(d => d.win && d.pid == null).map(d => [d.k, { n: d.name, g: d.g, a: d.age, s: d.sk }])); pgovSync(S);
     psum = partyOrder().map(id => [id, R.filter(r => g.win[r.k] === id).length]).filter(x => x[1]);
@@ -2156,8 +2188,8 @@ function resolveElection(c) {
     const a0 = clamp(g.v[g.win] * 100, 5, 90); // 취임 직후 국정 지지율 = 대선 득표율
     S.president = { party: g.win, name: winName, since: S.day, pid: g.win === 'P' ? c.reg.cand.id : null, appr: a0, a0, ...wx };
     S.pool.forEach(p => { if (p.role === '대통령') p.role = '전직 대통령'; });
-    if (g.win === 'P') { const p = c.reg.cand.id != null && person(c.reg.cand.id); if (p) { presSeatLost(p); p.role = '대통령'; p.wasPres = 1; } }
-    else { const wf = fig(c.rivals[g.win]?.fid); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
+    if (g.win === 'P') { const p = c.reg.cand.id != null && person(c.reg.cand.id); if (p) { presSeatLost(p); p.role = '대통령'; p.wasPres = 1; wonBy(p); } }
+    else { const wf = fig(c.rivals[g.win]?.fid); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
     if (c.reg) refund += (c.reg.cand.dep + c.reg.cand.spend) * L.refundRate(g.v.P);
     html = presResultHTML(g, c);
     lines.push(`${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (c.reg ? ` | ${S.party.name} 후보 ${pct(g.v.P)}` : ''));
@@ -2341,7 +2373,7 @@ function unityMonth() {
     const h = facHead(2) || facHead(1);
     if (h && rnd() < 0.5) addLog(`${h.name} 의원이 "당이 한쪽 목소리만 듣는다"며 지도부를 공개 비판했습니다.`, 'bad');
   }
-  if (S.conv != null && S.day >= S.conv) { S.conv = null; S.queue.push({ ev: 'conv' }); }
+  if (S.conv != null && S.day >= S.conv && !convWait()) { S.conv = null; S.queue.push({ ev: 'conv' }); }
   if (DF().split && S.unity < 15) splitParty();
   else if (DF().split && S.unity < 30 && S.day - (S.splitT ?? -999) > 180 && facHead(2)) { S.splitT = S.day; S.queue.push({ ev: 'splitThreat' }); }
   if (u0 >= 50 && S.unity < 50) toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
@@ -2875,7 +2907,7 @@ const talkers = () => [...S.mps, ...S.outs, ...S.pool, ...S.figs.flatMap(f => f.
 // 영입해도 친분·대화 내역은 이어짐
 // 교섭한 사람(교섭을 해 봤거나 대화 내역이 있는 사람)은 어떤 경우에도 친분·대화 내역을 지우거나 처음으로 되돌리지 않음
 const talked = m => !!(m && (m.met || m.talk?.length));
-const talkKeep = m => talked(m) ? { rel: m.rel, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
+const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
 // 직을 잃은 교섭 상대 → 원외 인사('전 ○○', 교섭 명단에). 친분·대화 내역은 그대로
 const exOut = (o, m, role) => ({ ...m, role, neg: 1, party: m.party === 'O' ? null : m.party, ideo: m.party && m.party !== 'O' ? RIV[m.party].ideo : 0, act: o.day });
 // 이미 고발한 얘기(x.acc)는 빼고 보여 줌
@@ -3278,6 +3310,11 @@ function rollModal(vid) {
 function setStance(id, s) {
   const b = S.bills.find(x => x.id === id);
   if (!b || S.over || left || b.lobbied) return;
+  if (b.pledge && s !== -1) { // 계파에 약속한 반대 당론을 뒤집음
+    delete b.pledge; uniAdd(-10);
+    const h = facHead(2) || facHead(1); if (h) h.loy = clamp(h.loy - 10, 0, 100);
+    toast('계파에 약속한 반대 당론을 뒤집어 당내 결속이 떨어졌습니다.', 'bad', '약속 파기');
+  }
   b.stance = s; renderAll();
 }
 const BILL_OFF_DAYS = 90; // 법안은 노선 밖 연속 발의를 보는 기간이 정책 발표(45일)보다 김
@@ -3585,7 +3622,7 @@ const figWho = f => f.pos === 'gov' ? `${GOVT[f.k]} ${f.name}(${figParty(f)})` :
 function figElect(c, pos, wins) {
   const won = new Set(wins.map(w => w.fid).filter(Boolean)), mine = new Set(rvFids(c));
   S.figs.filter(f => (f.pos === pos || (pos === 'd' && f.pos === 'pr') || (f.pos === 'cand' && mine.has(f.id))) && !won.has(f.id)).forEach(f => figDrop(S, f));
-  for (const w of wins) { const f = fig(w.fid); if (f) { f.pos = pos; f.k = w.k; } }
+  for (const w of wins) { const f = fig(w.fid); if (f) { f.pos = pos; f.k = w.k; wonBy(f); } }
   figSync(S);
 }
 
@@ -3868,7 +3905,7 @@ function byeResolve(b) {
   const row = raceRow(ids, v, b.c, b.mine && { id: b.mine.pid }, bl), wf = win !== 'P' && fig(b.c[win].fid);
   for (const id of ids) { // 당선자는 현직으로, 낙선한 다른 당 후보는 명부에서 뺌
     const f = id !== 'P' && fig(b.c[id].fid); if (!f) continue;
-    if (id === win) { f.pos = gov ? 'gov' : 'd'; f.k = b.k; } else figDrop(S, f);
+    if (id === win) { f.pos = gov ? 'gov' : 'd'; f.k = b.k; wonBy(f); } else figDrop(S, f);
   }
   if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
     S.gov[b.k] = win; delete S.gact[b.k];
@@ -3880,7 +3917,7 @@ function byeResolve(b) {
   const winner = win === 'P' ? `${S.party.name} ${lp.name}` : `${win === 'O' ? '무소속' : pn(win)} ${wf?.name || ''}`;
   let msg = `${label}: ${winner} 당선`;
   if (lp) {
-    if (win === 'P') { if (!gov) lp.role = `국회의원(${r.n})`; S.fame += 2; S.trust += 1; }
+    if (win === 'P') { if (!gov) lp.role = `국회의원(${r.n})`; wonBy(lp); S.fame += 2; S.trust += 1; if (!b.with) uniAdd(3); }
     const refund = b.mine.cost * L.refundRate(v.P);
     if (refund > 0) S.pending.push({ d: S.day + 30, amt: refund, t: `${label} 기탁금 반환·선거비용 보전` });
     msg += ` | 우리 후보 득표율 ${pct(v.P)}${refund > 0 ? `, 기탁금·선거비용 ${won(refund)} 30일 후 반환` : ''}`;
@@ -3943,8 +3980,9 @@ function rvPick(c, k, id, used, pr, need) {
   const kd = nomKind(c), sk = pr ? null : k;
   let b = id in (S.fpool || {}) ? poolBest(id, kd, sk, need) : bestCand([...(cur ? [cur] : []), ...Array.from({ length: RV_HOPE }, () => figSpec('cand'))]);
   if (!b) b = cur || figSpec('cand', need ? { gender: need } : undefined); // 풀이 바닥났을 때만
-  else if (cur && b !== cur && slotScore(cur, sk) + INCUMB + rCutCost(c, id, pr) >= slotScore(b, sk)) b = cur;
+  else if (cur && b !== cur && slotScore(cur, sk) + INCUMB + rCutCost(c, id, pr) + (c.type === 'nat' && cur.pledge ? 0.3 : 0) >= slotScore(b, sk)) b = cur;
   if (cur && b !== cur && rCutCost(c, id, pr)) { used.add(cur.id); rivCut(c, id, k, cur); } // 같은 지역 다음 선거구에서 다시 잡히지 않게
+  if (cur && c.type === 'nat' && cur.pledge) { if (b !== cur && rOn(id)) { S.runi[id] = clamp(S.runi[id] - 8, 0, 100); cur.loy = clamp((cur.loy ?? 50) - 20, 0, 100); rNews(id, `지도부, ${cur.name} 의원 공천 약속 파기`); } delete cur.pledge; } // 같은 지역 다음 선거구에서 다시 잡히지 않게
   // 다른 당 현직 의원·광역단체장은 서로의 자리에 사직하고 나오지 않음(보궐선거가 너무 잦지 않게). 대선만 예외(presMP)
   poolTake(id, b);
   const f = b === cur ? cur : genFig(S, id, pr ? b.home || figHome(id) : k, 'cand', b); used.add(f.id); return f;
@@ -3971,6 +4009,7 @@ function negOdds(kind, id, mp) {
   if (mp) {
     p += add('개인 친분', mp.rel / 200);
     if (kind === 'mpBill' && rivFac(mp)) p += add('비주류라 당내 설득력 약함', -0.08);
+    if (kind === 'mpJoin' && rivFac(mp)) p += add('비주류라 이적에 열려 있음', 0.1);
     if (join && id && (S.runi?.[id] ?? 70) < 50) p += add('그 당 내분', (50 - S.runi[id]) / 200);
     if (join && id) { p += add('당 충성도', -(mp.loyalty - 50) / 200); p += add('지지율 격차', clamp((S.pub.P - S.pub[id]) / 100, -0.2, 0.2)); }
     if (kind === 'outBack' || kind === 'outJoin') p += add('상대 체급', -(mp.fame - 25) / 250);
@@ -4163,13 +4202,13 @@ function negMpModal(mid) {
       win: () => { m.rel = clamp(m.rel + 12, -100, 100); relAdd(m.party, 1, `${m.name} 의원과 회동`); return `${who}과(와) 가까워졌습니다.${gossip(m)}`; },
       lose: () => { m.rel -= 3; return `${who}이(가) 바쁘다며 자리를 피했습니다.`; } },
     ...(S.bills.some(b => !b.by) ? [{ k: 'mpBill', t: '법안 협조 요청', d: `계류 중인 우리 법안 전체에 ${pn_} 의원들의 찬성을 끌어옵니다.`, c: 5e6,
-      win: () => { S.bills.filter(b => !b.by).forEach(b => { b.plob ??= {}; b.plob[m.party] = (b.plob[m.party] || 0) + 0.06; }); m.rel += 3; return `${who}이(가) 같은 당 의원들을 설득해 주기로 했습니다.`; },
+      win: () => { S.bills.filter(b => !b.by).forEach(b => { b.plob ??= {}; b.plob[m.party] = (b.plob[m.party] || 0) + (rivFac(m) ? 0.04 : 0.08); /* 주류가 나서면 당을 더 크게 움직임 */ }); m.rel += 3; return `${who}이(가) 같은 당 의원들을 설득해 주기로 했습니다.`; },
       lose: () => { m.rel -= 2; return `${who}이(가) "당론을 거스를 수 없다"며 거절했습니다.`; } }] : []),
     { k: 'mpJoin', t: '입당(이적) 제안', d: '성공하면 그 지역구 의석이 우리 당으로 넘어옵니다. 실패하면 상대 당이 불쾌해합니다.', c: 3e7,
       win: () => {
         S.seats[m.party].d[m.k]--; S.seats.P.d[m.k] = (S.seats.P.d[m.k] || 0) + 1;
         S.mps = S.mps.filter(x => x !== m); relAdd(m.party, -15, `${m.name} 의원 빼가기`);
-        const np = { id: S.nid++, name: m.name, gender: m.gender || 'M', age: fig(m.fid)?.age || m.age || Math.round(rr(45, 65)), job: `전 ${pn_} 의원`, fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: `국회의원(${RK[m.k].n})`, home: m.k, ...talkKeep(m), ...aptKeep(fig(m.fid) || m) };
+        const np = { id: S.nid++, name: m.name, gender: m.gender || 'M', age: fig(m.fid)?.age || m.age || Math.round(rr(45, 65)), job: `전 ${pn_} 의원`, mov: 1, ...(fig(m.fid)?.wins && { wins: fig(m.fid).wins }), fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: `국회의원(${RK[m.k].n})`, home: m.k, ...talkKeep(m), ...aptKeep(fig(m.fid) || m) };
         S.pool.push(np); incMove(m.fid, np.id); figDrop(S, fig(m.fid));
         checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
       },
@@ -4200,7 +4239,7 @@ function negOutModal(oid) {
     { k: 'outJoin', t: '영입 제안', d: '성공하면 인재로 합류합니다. 다음 선거 후보로 쓸 수 있습니다.', c: 2e7,
       win: () => {
         S.outs = S.outs.filter(x => x !== m); S.outs.push(genOut(S)); if (m.party) relAdd(m.party, -8, `${m.name} ${m.role} 영입`); S.fame += 1; // 영입한 만큼 새 인사로 채움
-        const np = { id: S.nid++, name: m.name, gender: 'M', age: Math.round(rr(40, 68)), job: m.role, fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: '', home: m.k, ...talkKeep(m), ...aptKeep(m) };
+        const np = { id: S.nid++, name: m.name, gender: m.gender || 'M', age: m.age || Math.round(rr(40, 68)), job: m.role, ...(m.party && { mov: 1 }), fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: '', home: m.k, ...talkKeep(m), ...aptKeep(m) };
         S.pool.push(np); lateRec(np, m.role);
         return `${who}이(가) 우리 당에 합류했습니다! 인재 탭에서 볼 수 있습니다.`;
       },
@@ -4761,7 +4800,8 @@ function buildReg(c) {
     out.count = 1;
   }
   out.recs = recCount.n;
-  out.cost = dCost(out.cost); out.deposits = dCost(out.deposits); out.cm = DF().cost; // 난이도 비용 배율(후보별 금액은 원래 값이라 반환·보전도 같은 배율로 줄임)
+  const sd = 2 - postMul('sec', 400); // 사무총장 역량이 60보다 높으면 공천 비용을 아낌(반환·보전도 같은 배율)
+  out.cost = Math.round(dCost(out.cost) * sd); out.deposits = Math.round(dCost(out.deposits) * sd); out.cm = DF().cost * sd; // 난이도 비용 배율(후보별 금액은 원래 값이라 반환·보전도 같은 배율로 줄임)
   if (short) err.push(`출마시킬 인재가 ${short}명 모자랍니다. 출마 수를 줄이거나 인재를 영입하세요.${c.type === 'nat' ? ' (비례 홀수 순번은 여성)' : ''}`);
   if (out.cost > S.money) err.push(`비용 ${won(out.cost)}이(가) 보유 자금 ${won(S.money)}보다 많습니다.`);
   if (S.day > c.day - LAW.regDeadline[c.type]) err.push('후보자 등록 기간이 지났습니다.');
@@ -4783,6 +4823,7 @@ function registerCands(key, sure) {
   spend(out.cost, '선거', 1);
   const nf = c.type === 'nat' && unityOn() ? nomFacs(out) : null;
   c.reg = out;
+  if (c.type === 'nat') settlePledges(new Set([...Object.values(out.dist || {}).flat(), ...(out.pr || [])].map(x => x.id)));
   if (nf) { // 공천 탈락 현역·계파 몫 부족만큼 결속 하락. 빠진 지역구 현역은 충성이 낮을수록 탈당해 무소속 출마(같은 선거구에서 우리 표를 나눠 감)
     uniAdd(Math.max(-20, L.unityDrift({ seats: 20, cut: nf.cut.length }, DF().uni) - 30 * Math.max(0, nf.base - nf.share - 0.05) * DF().uni)); // 한 번에 최대 −20
     c.rebels = [];
@@ -5041,7 +5082,7 @@ const EVENTS = [
       { t: '방역 봉사 캠페인', s: '비용 2천만 | 성패 갈림', run: () => { spend(2e7, '활동'); if (luck(0.7)) { S.trust += 3; return '당원들이 선별진료소 봉사에 나섰습니다.'; } S.trust -= 2; return '봉사에 나선 당원들 사이에서 집단 감염이 나와 거센 비판을 받았습니다.'; } }] },
   { id: 'landspec', w: 1.5, cond: () => S.phase === 'reg', title: '공무원 땅투기 사태', pre: () => (S.issue = 'house'),
     body: () => '지자체 공무원들이 국가산업단지 발표 전에 예정지 땅을 사들인 사실이 드러났습니다. 정치권도 전수조사 압박을 받습니다.',
-    ch: [{ t: '우리 당 인사부터 전수조사', s: '비용 1천만', run: () => { spend(1e7, '활동'); const p = S.pool.find(x => !x.leader && x.integ < 40 && !candIds().has(x.id)); if (p && rnd() < 0.5) { evCard = evProf(p, S.party.color, [`${S.party.name} | ${roleLabel(p.role) || '당원'}`, p.job && `출신 직업: ${p.job}`]); leaveParty(p); S.trust += 1; return `${p.name}의 투기 정황이 나와 출당시켰습니다. 아프지만 정직한 대응이라는 평가입니다.`; } S.trust += 3; return '문제없음이 확인됐습니다. "깨끗한 정당" 이미지가 생겼습니다.'; } },
+    ch: [{ t: '우리 당 인사부터 전수조사', s: '비용 1천만', run: () => { spend(1e7, '활동'); const p = S.pool.find(x => !x.leader && x.integ < 40 && !candIds().has(x.id)); if (p && rnd() < 0.5) { evCard = evProf(p, S.party.color, [`${S.party.name} | ${roleLabel(p.role) || '당원'}`, p.job && `출신 직업: ${p.job}`]); fireFac(p); leaveParty(p); S.trust += 1; return `${p.name}의 투기 정황이 나와 출당시켰습니다. 아프지만 정직한 대응이라는 평가입니다.`; } S.trust += 3; return '문제없음이 확인됐습니다. "깨끗한 정당" 이미지가 생겼습니다.'; } },
       { t: '정부 책임 공세', s: '인지도↑', run: () => { if (ruling()) { S.trust -= 2; return '여당이 남 탓을 한다는 비판을 받았습니다.'; } S.fame += 2; hitPres(2); return '정부 관리 책임을 강하게 따졌습니다.'; } }] },
   { id: 'admission', w: 1.5, cond: () => !ruling(), title: '고위 공직자 자녀 채용 의혹', pre: () => (S.issue = 'youth'),
     body: () => `${presN()}이 지명한 고위 공직자 자녀가 공기업에 "아빠 찬스"로 특별 채용됐다는 의혹이 불거졌습니다. 청년들의 분노가 커집니다.`,
@@ -5108,14 +5149,16 @@ const EVENTS = [
     ch: [{ t: '영입한다', s: '인재풀 추가', run: () => { S.pool.push(ET.p); lateRec(ET.p, ET.p.job); S.fame += 2; return `${ET.p.name} 영입!`; } },
       { t: '정중히 사양', run: () => '입당을 보류했습니다.' }] },
   { id: 'facDemand', w: 2.5, cond: () => unityOn() && !S.demand && !!(facHead(2) || facHead(1)), title: '비주류의 요구',
-    pre: () => { ET.h = facHead(2) || facHead(1); const bs = S.bills.filter(b => b.by && !b.lobbied && (b.stance || 0) >= 0); ET.b = bs.length && rnd() < 0.5 ? pick(bs) : null; ET.i = pick(ISSUES); },
-    body: () => `${FACS[ET.h.fac]} 수장 ${esc(ET.h.name)} 의원이 ${ET.b ? `'${esc(ET.b.t)}'에 반대 당론을 정하라` : `두 달 안에 ${ET.i.n} 정책을 발표하라`}고 요구했습니다. 들어주면 계파가 누그러지지만, 노선과 동떨어진 요구라면 지지층 역풍이 쌓입니다.`,
-    ch: [{ t: '요구를 받아들인다', s: '결속↑', run: () => { ET.h.loy = clamp(ET.h.loy + 5, 0, 100); uniAdd(ET.b ? 6 : 2); if (ET.b) { ET.b.stance = -1; return `'${ET.b.t}'에 반대 당론을 정했습니다. 계파가 반깁니다.`; } S.demand = { i: ET.i.k, until: S.day + 60 }; return `두 달 안에 ${ET.i.n} 정책을 발표하기로 약속했습니다. 지키면 결속이 더 오르고, 어기면 떨어집니다.`; } },
+    pre: () => { ET.h = facHead(2) || facHead(1); const bs = S.bills.filter(b => b.by && !b.lobbied && (b.stance || 0) >= 0);
+      ET.np = !S.pledges?.length && rnd() < 0.25 ? S.pool.filter(p => p.fac === ET.h.fac && !p.leader && !isMP(p) && eligible(p, 'nat')).sort((a, b) => sway(b) - sway(a))[0] || ET.h : null;
+      ET.b = !ET.np && bs.length && rnd() < 0.5 ? pick(bs) : null; ET.i = pick(ISSUES); },
+    body: () => `${FACS[ET.h.fac]} 수장 ${esc(ET.h.name)} 의원이 ${ET.np ? `다음 총선에서 ${esc(ET.np.name)}을(를) 공천하라` : ET.b ? `'${esc(ET.b.t)}'에 반대 당론을 정하라` : `두 달 안에 ${ET.i.n} 정책을 발표하라`}고 요구했습니다. 들어주면 계파가 누그러지지만, 노선과 동떨어진 요구라면 지지층 역풍이 쌓입니다.`,
+    ch: [{ t: '요구를 받아들인다', s: '결속↑', run: () => { ET.h.loy = clamp(ET.h.loy + 5, 0, 100); uniAdd(ET.b ? 6 : 2); if (ET.np) { pledge(ET.np); return `다음 총선에서 ${ET.np.name}을(를) 공천하기로 약속했습니다. 지키면 결속이 더 오르고, 어기면 크게 떨어집니다.`; } if (ET.b) { ET.b.stance = -1; ET.b.pledge = 1; if (billFit(ET.b.issue) >= 1.05) S.billOff = [...(S.billOff || []), S.day]; return `'${ET.b.t}'에 반대 당론을 정했습니다. 계파가 반깁니다.`; } S.demand = { i: ET.i.k, until: S.day + 60 }; return `두 달 안에 ${ET.i.n} 정책을 발표하기로 약속했습니다. 지키면 결속이 더 오르고, 어기면 떨어집니다.`; } },
       { t: '거절한다', s: '결속↓', run: () => { ET.h.loy = clamp(ET.h.loy - 8, 0, 100); uniAdd(-4); return `${ET.h.name} 의원이 "지도부가 귀를 닫았다"며 불만을 쏟아냈습니다.`; } }] },
   { id: 'faction', w: 2, cond: () => unityOn() ? S.unity < 65 : totalMembers() > 20000, title: '당내 계파 갈등',
     body: () => '공천 방식을 두고 주류와 비주류가 정면충돌했습니다.',
     ch: [{ t: '통합 워크숍 개최', s: '비용 5천만 | 봉합될 수도, 공개 충돌로 번질 수도', run: () => { spend(5e7, '활동'); if (luck(0.55)) { S.trust += 2; uniAdd(5); return '밤샘 토론 끝에 갈등이 봉합되었습니다.'; } S.trust -= 2; for (const k in S.members) S.members[k] = Math.round(S.members[k] * 0.97); return '워크숍에서 고성이 오가는 장면이 그대로 보도됐습니다. 갈등이 오히려 커졌습니다.'; } },
-      { t: '비주류 징계', s: '당원 -8% | 계파가 있으면 결속↑, 비주류 충성↓', run: () => { for (const k in S.members) S.members[k] = Math.round(S.members[k] * 0.92); S.trust -= 2; uniAdd(8); S.pool.forEach(p => { if (p.fac === 2) p.loy = clamp(p.loy - 12, 0, 100); }); if (S.risks.length && rnd() < 0.5) { exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; } return '비주류 일부가 탈당했습니다.'; } }] },
+      { t: '비주류 징계', s: '당원 -8% | 계파가 있으면 결속↑, 비주류 충성↓', run: () => discipline() }] },
   { id: 'merge', w: 1.5, cond: () => S.phase === 'reg', title: '합당 제안', pre: () => (ET.n = pick(['미래연합', '시민정치', '희망국민', '정의시민']) + '당'),
     body: () => `원외 소수정당 ${ET.n}이 합당을 제안했습니다.`,
     ch: [{ t: '합당한다', s: '당원·자금 흡수', run: () => { let n = 0; R.forEach(r => { n += addMem(r.k, rr(50, 300)); }); earn(5e7, '기타'); S.fame += 2; S.trust -= 1; return `합당 완료. 당원 ${n.toLocaleString()}명이 합류했습니다.`; } },
@@ -5277,9 +5320,9 @@ const XEV = {
     const L_ = leader(), h = facHead(2) || facHead(1);
     if (!h) { S.posts = {}; S.fame += 1; return info('전당대회', `${L_.name} 대표가 단독 출마해 재신임됐습니다. 당직을 새로 정하세요(인재 탭).`); }
     const run = memW => {
-      const share = clamp(L.convVote({ memW, unity: S.unity, loyH: h.loy, fameL: L_.fame, fameH: h.fame }) + gauss() * 0.04, 0.05, 0.95), mud = S.unity < 40, close = Math.abs(share - 0.5) < 0.12;
+      const share = clamp(L.convVote({ memW, unity: S.unity, loyH: avgLoy(S.pool.filter(p => p.fac === h.fac && isMP(p)), h), fameL: L_.fame, fameH: h.fame }) + gauss() * 0.04, 0.05, 0.95), mud = S.unity < 40, close = Math.abs(share - 0.5) < 0.12 && S.unity >= 50;
       if (memW > 0.5) uniAdd(-5); // 주류에 유리한 규칙 강행
-      if (close && !mud) S.fame += 3; if (mud) S.trust -= 3;
+      if (close) S.fame += 3; if (mud) S.trust -= 3;
       const tone = mud ? '서로 헐뜯는 진흙탕 경선이 이어져 신뢰가 떨어졌습니다.' : close ? '팽팽한 경선이 흥행해 당 인지도가 올랐습니다.' : '';
       if (share >= 0.5) { S.posts = {}; uniAdd(close ? 3 : 0); return `${L_.name} 대표가 ${pct(share)}로 ${h.name} 의원을 꺾고 연임했습니다. ${tone} 당직을 새로 정하세요(인재 탭).`; }
       leaderSwap(h);
@@ -5302,7 +5345,7 @@ const XEV = {
         const got = fs.filter(() => rnd() < 0.5);
         for (const f of got) {
           S.seats[to].d[f.k]--; S.seats.P.d[f.k] = (S.seats.P.d[f.k] || 0) + 1; S.mps = S.mps.filter(m => m.fid !== f.id);
-          const np = { id: S.nid++, name: f.name, gender: f.gender || 'M', age: f.age || Math.round(rr(45, 65)), job: `전 ${nm} 의원`, fame: f.fame, skill: f.skill, integ: f.integ, rec: [...(f.rec || [])], ban: !!f.ban, role: `국회의원(${RK[f.k].n})`, home: f.k, ...aptKeep(f) };
+          const np = { id: S.nid++, name: f.name, gender: f.gender || 'M', age: f.age || Math.round(rr(45, 65)), job: `전 ${nm} 의원`, mov: 1, wins: f.wins || 0, fame: f.fame, skill: f.skill, integ: f.integ, rec: [...(f.rec || [])], ban: !!f.ban, role: `국회의원(${RK[f.k].n})`, home: f.k, ...aptKeep(f) };
           S.pool.push(np); incMove(f.id, np.id); figDrop(S, f);
         }
         checkAch(); return got.length ? `${got.map(f => f.name).join(', ')} 의원이 우리 당에 들어왔습니다. 의석이 ${got.length}석 늘었습니다(비주류로 시작).` : '아무도 오지 않았습니다. 돈만 썼습니다.'; } },
@@ -5314,6 +5357,7 @@ const XEV = {
     showEvent({ title: '집단 탈당 위협', body: () => `비주류 수장 ${esc(h.name)} 의원이 의원 ${n}명과 함께 집단 탈당을 예고했습니다. 붙잡지 못하면 당이 쪼개집니다.`,
       ch: [{ t: '자금으로 붙잡는다', s: '비용 3억 | 결속↑', run: () => { spend(3e8, '활동'); uniAdd(12); return '지역 사업비와 활동비를 약속해 탈당을 막았습니다.'; } },
         { t: '최고위원 자리를 내준다', s: '수장이 최고위원 | 결속↑', run: () => { const cur = postOf('sup'); if (cur) cur.loy = clamp(cur.loy - 10, 0, 100); (S.posts ??= {}).sup = h.id; h.loy = clamp(h.loy + 15, 0, 100); uniAdd(10); return `${h.name} 의원을 최고위원에 앉혀 탈당을 막았습니다.`; } },
+        { t: '총선 공천을 약속한다', s: '결속↑ | 다음 총선에서 공천해야 함', run: () => { pledge(h); h.loy = clamp(h.loy + 10, 0, 100); uniAdd(8); return `${h.name} 의원에게 다음 총선 공천을 약속해 탈당을 막았습니다. 어기면 결속이 다시 떨어집니다.`; } },
         { t: '놓아준다', s: '분당', run: () => { splitParty(); return '비주류가 당을 떠났습니다. 남은 의원들은 다시 뭉쳤습니다.'; } }] });
   },
   budget: () => showEvent({ title: '새해 예산안 심사', body: () => `법정 처리시한을 앞두고 예산 협상이 한창입니다. 우리 당 의석은 ${seatTotal('P')}석입니다.`,
@@ -5532,7 +5576,7 @@ function scandalEv(pid) {
     side: () => `<h3>의혹 당사자</h3><div class="pcard"><div class="who">${face(p, S.party.color, 56)}<div><h3>${esc(p.name)}${p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}${cabOf(p) ? ` <span class="pill ok">${cabOf(p).n}</span>` : ''}</h3><div class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${esc(p.job)} | ${esc(homeTxt(p))}</div></div></div>
       ${statBars(p)}<div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div></div>`, // 제명할지 판단하도록 그 사람 프로필
     note: /비례/.test(p.role) ? '비례대표 의원을 제명하면 무소속으로 의원직을 유지해 당은 의석을 잃습니다.' : '',
-    ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { leaveParty(p); S.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
+    ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { fireFac(p); leaveParty(p); S.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
       { t: '사과하고 당직 정지', s: '신뢰 소폭 하락', run: () => { S.trust -= 2; p.integ = clamp(p.integ + 15, 0, 100); return '공개 사과했습니다.'; } },
       { t: '감싼다', s: '신뢰 크게 하락', run: () => { S.trust -= 6; return '"정치 공작"이라며 감쌌지만 여론이 싸늘합니다.'; } }] });
 }
@@ -5927,6 +5971,7 @@ function mapZoom(svg, m) {
   svg.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
 }
 function bindPanel(m) {
+  m.querySelector('[data-disc]')?.addEventListener('click', discModal);
   m.querySelectorAll('[data-post]').forEach(b => b.onclick = () => { const k = b.dataset.post; postSet(k, +m.querySelector(`[data-postsel="${k}"]`)?.value); });
   const zs = m.querySelector('.kmap.zoom'); if (zs) mapZoom(zs, m);
   // 행정 사업은 사업 고르는 창에 비용이 따로 나오므로 확인 창 없이
@@ -6346,7 +6391,7 @@ function pPeople() {
 // 교섭한 적이 있는 사람은 친분·대화 내역을 이어 감: 지역구 의원은 교섭 명단에, 비례·지사는 보관(직을 잃으면 원외 인사로), 직이 없으면 원외 인사로
 function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표는 퇴직·승계). 제명·출당은 직 유지. to: 옮겨 갈 당(분당이면 새 당)
   const dk = (R.find(r => p.role === `국회의원(${r.n})`) || {}).k, pr = /비례/.test(p.role), gk = (R.find(r => p.role === `${r.n} 시·도지사`) || {}).k;
-  const x = { name: p.name, gender: p.gender, age: p.age, job: p.job, fame: p.fame, skill: p.skill, integ: p.integ, rec: [...p.rec], ban: p.ban, ...aptKeep(p) };
+  const x = { name: p.name, gender: p.gender, age: p.age, job: p.job, fame: p.fame, skill: p.skill, integ: p.integ, rec: [...p.rec], ban: p.ban, ...(p.wins && { wins: p.wins }), ...aptKeep(p) };
   let f = null;
   if (dk && S.seats.P.d[dk] > 0) { S.seats.P.d[dk]--; S.seats[to].d[dk] = (S.seats[to].d[dk] || 0) + 1; f = genFig(S, to, dk, 'd', x); }
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
@@ -6363,7 +6408,7 @@ function fireFac(p) {
   if (!unityOn() || p.fac == null) return;
   const xs = S.pool.filter(q => !q.leader && q !== p), avg = xs.length ? sum(xs.map(q => q.skill)) / xs.length : 50;
   S.fired = [...(S.fired || []).filter(x => S.day - x.d < 365), { d: S.day, f: p.fac }];
-  const same = S.fired.filter(x => x.f === p.fac).length, purge = p.fac && same >= 3;
+  const same = S.fired.filter(x => x.f === p.fac).length, purge = same >= 3;
   if (p.skill < avg - 12 && !purge) return addLog(`${p.name}은(는) 역량이 모자란다는 평이 많아 당내 반발 없이 제명이 받아들여졌습니다.`);
   uniAdd(-(p.fac ? 5 : 2) - (purge ? 5 : 0));
   S.pool.forEach(q => { if (q.fac === p.fac && q !== p) q.loy = clamp(q.loy - 6, 0, 100); });
@@ -7230,7 +7275,7 @@ const TUT = {
   uni: [
     { intro: 1, at: nb('home'), t: '당내 정치가 시작됐습니다', d: '의석이 교섭단체(20석)를 넘자 당 안에 <b>주류·소장파·비주류</b> 계파가 생겼습니다. 사용법을 안내해 드릴까요?' },
     { tab: 'home', at: '#facCard', t: '당내 결속', d: '당이 얼마나 하나로 뭉쳐 있는지입니다. 당이 클수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 매달 내려갑니다. 선거에서 이기면 오릅니다.' },
-    { tab: 'home', at: '#facCard .fac-posts', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
+    { tab: 'home', at: '#facCard .fac-posts', t: '당직 배분', d: '최고위원·사무총장·원내대표를 정합니다. <b>비주류·소장파</b>에게 나눠 주면 매달 결속이 오르고, 사무총장 역량은 후원 모금과 공천 비용에, 원내대표 역량은 법안 협조 교섭에 들어갑니다. 전당대회 뒤엔 다시 정해요.' },
     { tab: 'people', at: '#main .pcards', t: '계파·충성도와 면담', d: '인재 카드에 계파와 충성도가 나옵니다. 카드를 눌러 프로필에서 <b>당내 면담</b>(행동력 1)을 하면 충성도가 오르고, 계파 수장이면 결속도 오릅니다.' },
     { tab: 'home', at: '#watchCard', t: '요주의 인물', d: '다른 계파의 수장처럼 늘 지켜봐야 할 사람과, 충성이 낮아 이탈표·탈당이 걱정되는 의원을 위험한 순으로 보여 줍니다. 얼굴을 눌러 프로필에서 면담하세요.' },
     { tab: 'home', t: '결속이 무너지면', get d() { return `결속이 50 아래면 우리 법안 표결에서 이탈표가 나오고 공개 비판으로 신뢰가 깎입니다.${DF().split ? ' 30 아래면 집단 탈당 위협이, 15 아래면 <b>분당</b>이 일어나 비주류가 새 당을 만듭니다.' : ''} 총선 60일 뒤엔 전당대회가 열려 대표가 바뀔 수도 있어요. 공천에서 현역을 빼거나 비주류 몫을 적게 주면 결속이 떨어집니다.`; } },
