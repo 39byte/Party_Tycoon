@@ -1404,11 +1404,12 @@ function meetSay(p) {
   const says = [
     ['당내 분위기', MOOD[tell(S.unity >= 70 ? 0 : S.unity >= 50 ? 1 : S.unity >= 30 ? 2 : 3, 4)]],
     S.risks.length && rnd() < tp && ['당내 소문', `당 안에서도 '${pick(S.risks).label}' 얘기가 새고 있어요. 입단속 하셔야겠어요.`],
-    S.conv != null && ch && ch !== p && ['당내 소문', `전당대회에 ${(rnd() < tp ? ch : pick(mps) || ch).name} 의원이 나온다는 얘기가 돌아요.`],
-    ...[1, 2].map(f => facHead(f)).filter(h => h && h !== p).map(h => ['인물 이야기', `${FACS[h.fac]} ${h.name} 의원은 ${LOY[tell(h.loy >= 60 ? 0 : h.loy >= 35 ? 1 : 2, 3)]}.`]),
-    (x => x && ['인물 이야기', `${(rnd() < tp ? x : pick(mps)).name} 의원이 요즘 탈당 얘기를 흘리고 다닌대요.`])(mps.filter(x => x.loy < 35).sort((a, b) => a.loy - b.loy)[0]),
+    S.conv != null && ch && ch !== p && (w => ['당내 소문', `전당대회에 ${w.name} 의원이 나온다는 얘기가 돌아요.`, w])(rnd() < tp ? ch : pick(mps) || ch),
+    ...[1, 2].map(f => facHead(f)).filter(h => h && h !== p).map(h => ['인물 이야기', `${FACS[h.fac]} ${h.name} 의원은 ${LOY[tell(h.loy >= 60 ? 0 : h.loy >= 35 ? 1 : 2, 3)]}.`, h]),
+    (x => x && (w => ['인물 이야기', `${w.name} 의원이 요즘 탈당 얘기를 흘리고 다닌대요.`, w])(rnd() < tp ? x : pick(mps)))(mps.filter(x => x.loy < 35).sort((a, b) => a.loy - b.loy)[0]),
   ].filter(Boolean);
-  const seen = (p.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), [k, t] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
+  const seen = (p.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), [k, t, w] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
+  infoWho = w ? 'p' + w.id : null;
   (p.talk ??= []).push({ id: ++S.seq, d: S.day, k, t }); if (p.talk.length > 20) p.talk.shift();
   return `\n\n면담 중에 이런 얘기를 들었습니다.\n\n"${t}"`;
 }
@@ -2861,12 +2862,22 @@ function openCase({ t, guilty, pen, mine, target, acc, bf }) { // bf: 다른 당
   if (mine) later(rr(7, 14), { ev: 'case', id: c.id }); else S.queue.push({ ev: 'case', id: c.id });
   return c;
 }
+let infoWho = null; // 다음 info 창에 프로필을 같이 띄울 인물('p'+id 우리 당 | 'f'+id 명부 | 'pres' 대통령). 대화 내역엔 안 남김
+// 대화 중 언급된 인물의 간단 프로필(얼굴을 누르면 전체 프로필)
+function whoCard(key) {
+  const pres = key === 'pres', own = key[0] === 'p' && !pres, p = pres ? S.president : own ? person(key.slice(1)) : fig(+key.slice(1)); if (!p?.name) return '';
+  const c = own ? S.party.color : p.party === 'O' ? '#64748B' : pc(p.party);
+  const aff = pres ? `${pn(p.party)} | 대통령${p.acting ? ' 권한대행' : ''}` : own ? [S.party.name, p.leader ? '당 대표' : p.role && roleLabel(p.role), unityOn() && p.fac != null && FACS[p.fac]].filter(Boolean).join(' | ') : `${figParty(p)} | ${figPos(p)}`;
+  return `<div class="card" style="margin-top:14px;padding:12px"><div class="who" style="margin-bottom:10px">${pres ? face(p, c) : faceBtn(key, p, c)}<div><b>${esc(p.name)}</b><div class="small muted">${esc(aff)}</div></div></div>${statBars(p, false, own, own ? sway(p) : rivSw(p))}</div>`;
+}
 let infoT = null; // 마지막 info 제목·좋고 나쁨(사건 결과를 수사 내역에 남기는 데 씀)
 function info(title, text, bad) {
   infoT = { title, bad };
   S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); Snd.sfx(bad ? 'bad' : 'ok');
-  openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${esc(t)}</p>`).join(''), buttons: [{ t: '확인', pri: true }] }); // 빈 줄(\n\n)은 문단 나눔
+  const who = infoWho && whoCard(infoWho); infoWho = null;
+  openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${esc(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
+    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Snd.sfx('click'); personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
 }
 // 사건 한 단계 진행. 끝난 사건(불기소·판결)은 법원 탭 수사 내역에 남김(최근 30건)
 const caseKind = c => c.acc ? '우리가 고발' : c.mine ? '우리가 고소' : '피고발';
@@ -4204,6 +4215,8 @@ function gossip(m) {
   let r = rnd() * sum(xs.map(wt)), pickd = xs[0];
   for (const x of xs) if ((r -= wt(x)) < 0) { pickd = x; break; }
   const [k, t, q, , iid, ref, ab] = pickd, id = ++S.seq;
+  const wk = ref?.pid != null ? 'p' + ref.pid : ref?.fid != null ? 'f' + ref.fid : typeof ab === 'string' ? 'pres' : ab != null ? 'f' + ab : null;
+  infoWho = wk && wk !== 'f' + m.fid ? wk : null; // 대화 상대 본인 얘기면 안 띄움
   m.talkN = (m.talkN ?? m.talk?.length ?? 0) + 1; (m.talk ??= []).push({ id, d: S.day, k, t, ...(iid ? { iid } : {}), ...(ref ? { ref } : {}), ...(ab != null ? { ab } : {}) }); if (m.talk.length > 20) m.talk.shift();
   if (q && rnd() < tp) later(rr(14, 49), { ev: 'talkReal', tid: id, who: m.name, ...q });
   return ` 식사 자리에서 이런 얘기를 들었습니다.\n\n"${t}"`;
@@ -4227,9 +4240,10 @@ function poolInfo(id) {
       ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${esc(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${p.fac && facHead(p.fac) === p ? ', 계파 수장이라 결속↑' : ''}${meetWhy(p) ? `<br><span class="warn">${esc(meetWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
     buttons: [{ t: '닫기', pri: true }], onOpen: m => { m.querySelector('[data-pchat]')?.addEventListener('click', () => { Snd.sfx('click'); poolTalk(p.id); }); m.querySelector('[data-pmeet]')?.addEventListener('click', () => { Snd.sfx('click'); poolMeet(p.id); }); } });
 }
+const figPos = f => ({ d: `${RK[f.k].n} 지역구 국회의원`, pr: '비례대표 국회의원', gov: GOVT[f.k], min: cabN(f), cand: `${RK[f.k].n} 후보` })[f.pos];
 function figInfo(id) {
   const f = fig(id); if (!f) return;
-  const pos = { d: `${RK[f.k].n} 지역구 국회의원`, pr: '비례대표 국회의원', gov: GOVT[f.k], min: cabN(f), cand: `${RK[f.k].n} 후보` }[f.pos];
+  const pos = figPos(f);
   openModal({ title: f.name, html: `<div class="who" style="margin-bottom:12px">${face(f, f.party === 'O' ? '#64748B' : pc(f.party), 64)}<div><div class="small">${esc(figParty(f))} | ${pos}</div><div class="small muted">${f.gender === 'F' ? '여' : '남'} | ${f.age}세 | ${esc(homeTxt(f))} | 출신 직업: ${esc(f.job)}</div></div></div>${statBars(f, false, false, rivSw(f))}
       <p class="small ${f.rec.length ? 'bad' : 'muted'}" style="margin-top:10px">전과: ${f.rec.length ? esc(f.rec.join(', ')) : '없음'}</p><p class="tip">공직선거 후보와 당선인은 전과 기록이 공개됩니다(공직선거법 제49조).</p>
       ${f.news?.length ? `<h3 style="margin-top:14px">보도된 의혹</h3><ul class="log">${[...f.news].reverse().map(x => `<li><time>${fdate(x.d)}</time><span>${esc(x.t)}</span></li>`).join('')}</ul>` : ''}
