@@ -6638,16 +6638,47 @@ function distEdit(c, k) {
     // 자리 목록(nomSlots)에서 이 지역 자리만: [값, 전체 자리 번호]
     const ss = nomSlots(c), at = rk => ss.flatMap(([o, f, x], i) => x === rk ? [[o[f], i]] : []);
     const rs = distRs(c, rk => at(rk).length); if (!rs.some(r => r.k === k)) k = rs[0]?.k;
-    const pool = S.pool.filter(p => eligible(p, kind)).sort((x, y) => L.candScore(y) - L.candScore(x)), by = new Map(pool.map(p => [p.id, p]));
-    const opts = sel => (sel === '' ? '<option value="" selected>인재 부족</option>' : '') + pool.map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.name)} (${candPts(p)})${nomTag(p, c) ? ' | ' + nomTag(p, c) : ''}</option>`).join('');
+    const by = new Map(S.pool.filter(p => eligible(p, kind)).map(p => [p.id, p]));
     const slot = ([v, si], i) => { const p = by.get(v), dn = c.type === 'nat' && distN(k, dOrd(k)[i]);
-      return `<div class="dslot">${p ? face(p, pc('P'), 36) : ''}<div>${dn ? `<b class="small">${esc(dn)}</b>` : ''}<select data-camp="${c.key}" data-f="slot" data-s="${si}" aria-label="${distReg(k)} ${dn ? esc(dn) + ' ' : ''}${distWho(c)}${dn ? '' : ` ${i + 1}`}">${opts(v)}</select>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${esc(p.job)}` : ''} | ${esc(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
+      return `<div class="dslot">${p ? face(p, pc('P'), 36) : ''}<div>${dn ? `<b class="small">${esc(dn)}</b>` : ''}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${p ? `${esc(p.name)} <span class="small muted num">(${candPts(p)})</span>` : '<span class="muted">인재 부족</span>'}</b><button class="btn nomb" data-pick="${si}" aria-label="${distReg(k)} ${dn ? esc(dn) + ' ' : ''}${distWho(c)} 고르기">${p ? '변경' : '고르기'}</button>${p && nomTag(p, c) ? `<span class="pill warn">${nomTag(p, c)}</span>` : ''}</div>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${esc(p.job)}` : ''} | ${esc(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
     m.querySelector('[data-dm]').innerHTML = rs.length ? `<div class="filters chips" role="group" aria-label="지역 선택" ${c.type === 'pres' ? 'hidden' : ''}>${rs.map(r => `<button class="btn${r.k === k ? ' pri' : ''}" data-dk="${r.k}" aria-pressed="${r.k === k}">${r.n} ${at(r.k).length}</button>`).join('')}</div>
       <div class="dslots">${at(k).map(slot).join('')}</div>` : `<p class="empty">${c.type === 'gov' ? '출마할 지역을 고르면' : '출마 지역구 수를 정하면'} 후보가 배치됩니다.</p>`;
     m.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => { k = b.dataset.dk; draw(m); });
-    m.querySelectorAll('select[data-camp]').forEach(el => el.onchange = () => { draftChange(el); draw(m); });
+    m.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => nomPick(c, k, +b.dataset.pick));
   };
-  openModal({ title: `${c.name} ${distWho(c)}`, wide: true, html: `<p class="small muted">지역을 고르고 자리마다 후보를 바꾸세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 괄호는 후보 점수입니다.</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
+  openModal({ title: `${c.name} ${distWho(c)}`, wide: true, html: `<p class="small muted">지역을 고르고 자리마다 '변경'을 눌러 후보를 고르세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 괄호는 후보 점수입니다.</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
+}
+// 후보 고르기 팝업: 인재 카드(프로필)를 보며 고름. 정렬(후보 점수·능력치·나이) + 직책·계파 분류(여러 개 고르면 그중 하나라도 맞는 사람). 다른 자리에 있는 사람이면 두 자리가 맞바뀜
+const NP_SORT = [['score', '후보 점수'], ['fame', '인지도'], ['skill', '역량'], ['integ', '청렴'], ['sway', '영향력'], ['loy', '충성'], ['age', '나이']], NP_PER = 12;
+let npSort = 'score', npDir = -1, npOn = {}, npFac = {}, npPage = 0; // 이번 실행 동안 기억
+function nomPick(c, k, si) {
+  const kind = nomKind(c), uni = unityOn(); S.pool.forEach(facInit);
+  if (!uni && (npSort === 'loy' || npSort === 'sway')) npSort = 'score';
+  // 지금 자리: id → '서울 종로구' 같은 이름(총선은 선거구, 지선은 시·도, 대선은 대선 후보)
+  const ss = nomSlots(c), at = new Map(), n = {};
+  ss.forEach(([o, f, rk]) => { const j = n[rk] = (n[rk] ?? -1) + 1; if (o[f] !== '') at.set(o[f], c.type === 'pres' ? '대선 후보' : c.type === 'nat' ? `${RK[rk].n} ${distN(rk, dOrd(rk)[j]) || ''}`.trim() : RK[rk].n); });
+  const cur = ss[si][0][ss[si][1]];
+  const val = p => npSort === 'score' ? L.candScore(p) : npSort === 'sway' ? sway(p) : p[npSort] ?? 0;
+  const chips = (lab, xs, on, attr) => `<div class="filters psort chips" role="group" aria-label="${lab}" style="margin-bottom:6px"><span class="small muted" style="align-self:center">${lab}</span>${[['', '전체'], ...xs].map(([v, t]) => { const a = v === '' ? !xs.some(([x]) => on[x]) : !!on[v]; return `<button class="btn${a ? ' pri' : ''}" data-${attr}="${v}" aria-pressed="${a}">${t}</button>`; }).join('')}</div>`;
+  const draw = m => {
+    const roles = P_INC.filter(([x]) => npOn[x]), facs = [0, 1, 2].filter(f => uni && npFac[f]);
+    const xs = S.pool.filter(p => eligible(p, kind) && (!roles.length || roles.some(([, , f]) => f(p))) && (!facs.length || facs.includes(p.fac))).sort((a, b) => npDir * (val(a) - val(b)));
+    const pages = Math.max(1, Math.ceil(xs.length / NP_PER)); npPage = Math.min(npPage, pages - 1);
+    const card = p => { const w = at.get(p.id), me = p.id === cur;
+      return `<div class="pcard"${me ? ' style="border-color:var(--primary2)"' : ''}><div class="who">${face(p, S.party.color, 48)}<div><h3>${esc(p.name)}${p.leader ? ' <span class="pill">대표</span>' : ''}${postName(p) ? ` <span class="pill">${postName(p)}</span>` : ''}</h3><div class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${esc(p.job)}</div><div class="small muted">${esc(homeTxt(p))}${uni && p.fac != null ? ` | ${FACS[p.fac]}${p.fac && facHead(p.fac) === p ? ' 수장' : ''}` : ''}</div></div></div>
+        <div class="proles">${p.role ? `<span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}${cabOf(p) ? `<span class="pill ok">${cabOf(p).n}</span>` : ''}${nomTag(p, c) ? `<span class="pill warn">${nomTag(p, c)}</span>` : ''}</div>${statBars(p, false, uni, uni ? sway(p) : null)}
+        <div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">후보 점수 <b class="num">${candPts(p)}</b> | 전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</span><button class="btn${me ? '' : ' pri'} nomb" data-np="${p.id}" ${me ? 'disabled' : ''}>${me ? '지금 후보' : w ? '맞바꾸기' : '선택'}</button></div>${w && !me ? `<div class="small warn">지금 ${esc(w)} 후보</div>` : ''}</div>`; };
+    m.querySelector('[data-npm]').innerHTML = `<div class="filters psort chips" role="group" aria-label="정렬" style="margin-bottom:6px"><span class="small muted" style="align-self:center">정렬</span>${NP_SORT.filter(([x]) => uni || (x !== 'loy' && x !== 'sway')).map(([x, t]) => `<button class="btn${npSort === x ? ' pri' : ''}" data-nps="${x}" aria-pressed="${npSort === x}">${t}${npSort === x ? (npDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
+      ${chips('직책', P_INC.map(([x, t]) => [x, t]), npOn, 'npr')}${uni ? chips('계파', FACS.map((t, f) => [f, t]), npFac, 'npf') : ''}
+      <div style="max-height:52vh;overflow:auto;margin-top:8px">${xs.length ? `<div class="pcards">${xs.slice(npPage * NP_PER, (npPage + 1) * NP_PER).map(card).join('')}</div>` : '<p class="empty">조건에 맞는 인재가 없습니다. 분류를 전체로 바꿔 보세요.</p>'}</div>${pages > 1 ? pager(npPage, pages, 'npp', '후보 쪽 이동') : ''}`;
+    m.querySelectorAll('[data-nps]').forEach(b => b.onclick = () => { const x = b.dataset.nps; npDir = x === npSort ? -npDir : -1; npSort = x; npPage = 0; draw(m); });
+    m.querySelectorAll('[data-npr]').forEach(b => b.onclick = () => { const x = b.dataset.npr; if (x) npOn[x] = !npOn[x]; else npOn = {}; npPage = 0; draw(m); });
+    m.querySelectorAll('[data-npf]').forEach(b => b.onclick = () => { const x = b.dataset.npf; if (x !== '') npFac[x] = !npFac[x]; else npFac = {}; npPage = 0; draw(m); });
+    m.querySelectorAll('[data-npp]').forEach(b => b.onclick = () => { npPage = +b.dataset.npp; draw(m); });
+    m.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { Snd.sfx('click'); draftChange({ dataset: { camp: c.key, f: 'slot', s: si }, value: b.dataset.np }); distEdit(c, k); });
+  };
+  const where = c.type === 'pres' ? '대통령 후보' : c.type === 'nat' ? `${RK[k].n} ${distN(k, dOrd(k)[ss.slice(0, si).filter(x => x[2] === k).length]) || ''}`.trim() : `${RK[k].n} 시·도지사 후보`;
+  openModal({ title: `${where} 고르기`, wide: true, html: `<p class="small muted">같은 기준을 다시 누르면 순서가 뒤집힙니다. 분류는 여러 개 고를 수 있습니다.</p><div data-npm></div>`, buttons: [{ t: '뒤로', fn: () => distEdit(c, k) }], onOpen: draw });
 }
 // 지난 선거 결과 상세: 선거구마다 후보·정당·득표율(높은 순, 1위 당선)
 let resReg = 'all', resMine = false; // 선거 결과 팝업: 지역 필터 | 우리 당 출마 지역만
