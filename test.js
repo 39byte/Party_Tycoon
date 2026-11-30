@@ -219,7 +219,7 @@ console.log('ok');
 // 난이도: 배후 세력은 지금 규칙 그대로(배율 1), 쉬울수록 자금·좋은 효과는 크고 실패·나쁜 효과·비용은 작음
 { const D = L.DIFF, ks = ['rookie', 'veteran', 'elder', 'shadow'];
   assert.deepStrictEqual(Object.keys(D), ks);
-  const sh = D.shadow; for (const k of ['fail', 'good', 'bad', 'cost', 'upkeep', 'fundCap', 'vote', 'hate', 'lowTr', 'stray', 'side', 'selfAct', 'autoFlop', 'inst']) assert.strictEqual(sh[k], 1, k);
+  const sh = D.shadow; for (const k of ['fail', 'good', 'bad', 'cost', 'upkeep', 'fundCap', 'vote', 'hate', 'lowTr', 'stray', 'side', 'selfAct', 'inst']) assert.strictEqual(sh[k], 1, k);
   assert(sh.money === 6e8 && sh.offPlus === 0 && sh.cosign === 0.3 && sh.memJoin === 0.3 && sh.tv === 2 && sh.broke === 120 && sh.fundCd === 30 && sh.tal === 0);
   for (let i = 1; i < ks.length; i++) { const e = D[ks[i - 1]], h = D[ks[i]];
     assert(e.money > h.money && e.fail < h.fail && e.good > h.good && e.bad < h.bad && e.cost < h.cost && e.broke > h.broke && e.fundCd < h.fundCd, ks[i]); }
@@ -243,3 +243,6 @@ console.log('ok');
 // 선거 순환: 기본은 총선 → 지선 → 대선, 옛 저장 순서(rot)를 주면 그 순서
 { assert.deepStrictEqual(L.cadence(0, 'nat', 3).map(e => e.type), ['gov', 'pres', 'nat']);
   assert.deepStrictEqual(L.cadence(0, 'nat', 3, ['nat', 'pres', 'gov']).map(e => e.type), ['pres', 'gov', 'nat']); }
+// 자동화 행정: 성공률 p로 굴리면 지지도 기대 변화 0, 폭은 절반
+{ for (const [p, g, d] of [[0.65, 2.7, 3], [0.9, 1.35, 2], [0.3, 3.9, 1.5]]) assert(Math.abs(p * L.autoD(true, p, g, d) + (1 - p) * L.autoD(false, p, g, d)) < 1e-12);
+  assert.strictEqual(L.autoD(true, 0.5, 2, 2), 1); assert.strictEqual(L.autoD(false, 0.5, 2, 2), -1); }

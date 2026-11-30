@@ -1841,7 +1841,6 @@ function diffRules() {
   if (offOn() && !f.side) o.push('중도 정당이 한쪽 노선 법안을 거듭 내도 역풍이 없습니다.');
   if (!f.cosign) o.push('의원이 10명 미만이어도 공동발의 서명이 모자라 법안이 무산되는 일이 없습니다.');
   if (!f.selfAct) o.push('당내 인사의 돌출 행동이 일어나지 않습니다.');
-  if (!f.autoFlop) o.push('자동화한 지사가 행정 실책을 저지르지 않습니다.');
   if (!f.uni) o.push('당 안에 계파가 생기지 않아 당내 결속을 신경 쓰지 않아도 됩니다.');
   else if (f.uni < 1) o.push('당이 커져도 당내 결속이 천천히 흔들립니다.');
   if (!f.inst) o.push('보조금을 받아도 정책연구소를 둘 의무가 없습니다.');
@@ -3468,7 +3467,7 @@ function govModal(k) {
     }),
   });
 }
-// 자동화 행정 실책: 단체장에게 맡긴 사업이 엇나감(행정 지지도 −2~5). 역량이 높아도 26%는 남음
+// 행정 실책 문구(다른 당 지사)
 const GOV_FLOP = [
   k => `보고서만 보고 결재한 ${govWho(k)}의 사업이 현장과 동떨어져 '탁상행정' 뭇매를 맞았습니다.`,
   k => `${RK[k].n} 사업 예산이 엉뚱한 곳에 집행돼 감사에서 지적받았습니다.`,
@@ -3480,24 +3479,25 @@ const GOV_FLOP = [
 // 행정 실책 장부 S.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
 const blunAdd = (k, p, t) => { S.blun = S.blun.filter(x => S.day - x.d < 365).slice(-39); S.blun.push({ id: ++S.seq, k, p, t, d: S.day }); };
 // 역점사업 한 건 실행(행정 행동력 1). 창에서 고르든 자동화든 여기로
-// 자동화(auto)는 직접 챙기지 않으니 성공률 −20%p, 행정 실책 확률 43−역량/4 %(역량 50 → 30.5%, 68 이상 → 26%). 성공 상승분이 작아 자동화만으로는 행정 지지도가 대체로 조금씩 떨어짐
+// 자동화(auto)는 성공·실패 폭을 기대값 0으로 옮기고 절반으로 줄임(L.autoD). 충성·혐오층 보정, 성공 부수 효과(당원·신뢰·인지도), 후속 보도, 국감용 실책 기록도 빼서 켜 둔 지역 지지율은 평균적으로 제자리
 function govRun(k, pj, auto) {
   const n = RK[k].n;
   S.cd[`govern:${k}:${pj}`] = S.day + ACT.govern.cd; S.aap--;
-  const a = pjAdj(k, pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = S.ops[k], need = desOf(k).filter(x => pjHit(realOf(x), pj));
+  const a = pjAdj(k, pj), before = S.ops[k], need = desOf(k).filter(x => pjHit(realOf(x), pj));
   const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = govAp(k), ak = ap?.apt?.[c] || 0;
+  const pOk = L.okP(c === 'care' || c === 'safe' ? clamp(clamp(p0 + a, 0.05, 0.95) + (leader().skill - 55) / 200, 0.1, 0.92) : clamp(p0 + a, 0.05, 0.95), DF().fail); // 돌봄·안전은 대표 역량 운(luck)을 탐
+  const gain = up * dm * L.styleMul(ap?.st) * (need.length ? 1.25 : 1), loss = dn * L.flopMul(ak, ap?.st);
   let msg, ok = true;
-  if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { S.ops[k] -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
-  else if ((c === 'care' || c === 'safe' ? luck : dOk)(pr(p0))) { // 돌봄·안전은 대표 역량 운(luck)을 탐
-    S.ops[k] += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
-    if (c === 'dev') addMem(k, rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1;
+  if (rnd() < pOk) {
+    S.ops[k] += up * dm * L.styleMul(ap?.st); msg = say(auto ? P.ok.replace(' 행정 지지도가 크게 올랐습니다.', '') : P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
+    if (!auto) { if (c === 'dev') addMem(k, rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1; }
   } else { S.ops[k] -= dn * L.flopMul(ak, ap?.st); ok = false; msg = say(P.no) + flopSay(ak, c); }
   // 맞는 현안을 풀면 효과 1.25배, 현안은 해결
   if (ok && need.length) { S.ops[k] = before + (S.ops[k] - before) * 1.25; S.rcur = S.rcur.filter(x => !need.some(d => d.rid === x.id)); S.rdes = S.rdes.filter(x => !need.includes(x)); msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;
     need.forEach(x => { resolveNews(x.nid); wire(`${govWho(k)}, '${shortT(x)}' 해결 나서… 주민 호평`, 'gov'); }); }
-  S.ops[k] = clamp(opsUp('P', k, before, S.ops[k] - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
-  later(rr(14, 42), { ev: 'admFollow', k, pj: c, ok }); // 몇 주 뒤 후속 보도(분야별)
-  if (ok) facAdd(k, pj); else blunAdd(k, 'P', msg);
+  S.ops[k] = clamp(auto ? before + L.autoD(ok, pOk, gain, loss) : opsUp('P', k, before, S.ops[k] - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
+  if (!auto) later(rr(14, 42), { ev: 'admFollow', k, pj: c, ok }); // 몇 주 뒤 후속 보도(분야별). 자동화 사업은 화제가 안 됨
+  if (ok) facAdd(k, pj); else if (!auto) blunAdd(k, 'P', msg);
   return { k, msg, ok };
 }
 // 다른 당 지사의 역점사업: 턴마다 40% 확률로 한 건. Jeff가 운영해 자동화 감점은 없고 성공률·실책은 RG_PR·RG_BLUN(역량 높으면 오르고 낮으면 깎임
@@ -3567,8 +3567,8 @@ function autoGov() {
   }
   // 남는 행정 행동력: 행정 지지도 낮은 지역부터, 효용으로 고른 분야(지역마다 분야당 한 턴에 한 건, 그 분야 첫 세부 사업)
   const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
-  // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률(자동 −20%p) | 수요·공급 | 지사 특기·성향
-  const govU = (k, c) => { const ap = govAp(k), x = { c, p: clamp(PJ_BASE[c][0] + pjAdj(k, GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
+  // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률 | 수요·공급 | 지사 특기·성향
+  const govU = (k, c) => { const ap = govAp(k), x = { c, p: clamp(PJ_BASE[c][0] + pjAdj(k, GOV_PROJ.find(p => p.c === c).k), 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
     return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
   const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
   while (S.aap >= 1) {
@@ -7200,7 +7200,7 @@ function pGuide() {
       <li><b>사업별 수요·공급</b>: 최근 5주 지역 소식에서 짐작되는 주민 요구(수요)와 그 지역에서 최근 성공한 행정 사업 6건(공급)을 견주어, 분야(돌봄·복지, 안전, 경제·일자리, 개발)마다 공급이 <b>공백 | 부족 | 보통 | 과잉 | 포화</b> 중 어디인지 보여 줍니다. 행정 사업 창의 분야 제목 옆에도 같은 단계가 나옵니다. 공급이 비어 있을수록 사업이 성공했을 때 행정 지지도가 더 오르고, 부족일 때가 기본 상승분이고, 공백이어도 조금 더 오를 뿐입니다. 보통·과잉으로 갈수록 효과가 빠르게 줄어 과잉 끝에서는 거의 오르지 않고, 포화면 성공해도 예산 낭비라는 비판에 언제나 지지도가 깎입니다. 한 분야만 거듭하면 안 됩니다.</li>
       <li>역점사업은 일반 행동력과 별도인 <b>행정 행동력</b>을 씁니다. 우리 당 단체장이 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 행동력을 한 지역에 몰아 써도 됩니다. 다만 같은 지역의 같은 사업은 한 턴에 한 번입니다. 그 지역 단체장 역량이 높을수록 사업 성공률이 오릅니다.</li>
       <li>지사 카드 오른쪽 스위치로 지사마다 <b>자동화</b>를 켤 수 있습니다(분류 버튼 옆 '전체 자동화'는 한꺼번에). 켠 지사는 턴을 끝낼 때 남은 행정 행동력으로 ① 우리 당 지사 지역의 최근 소식 중 현안으로 보이는 것을 지정하고(지역당 ${desMax}건) ② 지정한 현안에 맞는 사업을 펼친 뒤 ③ 남으면 행정 지지도가 낮은 지역부터, 지사가 자기 특기와 성향, 수요·공급을 따져 고른 분야의 사업을 펼칩니다. 다른 당 지사도 같은 방식으로 사업을 고릅니다. 악재 소식이 보이는 사업은 피합니다. 현안이 진짜 지역 문제인지는 그 지역 단체장 역량만큼 가려냅니다.</li>
-      <li>${DF().autoFlop ? '자동화는 직접 챙기지 않으니 사업 성공률이 낮고, 역량이 높은 단체장도 네 번에 한 번꼴로 행정 실책을 저지릅니다. 사업 하나로 오르는 폭은 작고 실책은 크게 깎이니, 자동화만 켜 두면 행정 지지도가 대체로 조금씩 떨어집니다.' : '자동화는 직접 챙기지 않으니 사업 성공률이 낮고 오르는 폭도 작습니다. 이 난이도에선 자동화한 지사가 행정 실책을 저지르지 않습니다.'} 올리려면 현안을 직접 짚어 사업을 펼치세요. 그 지역에 우리 당 충성층이 두꺼우면 덜 깎이고, 혐오층이 두꺼우면 덜 오릅니다. 켜 둔 동안 그 지역 행정 사업 버튼은 잠깁니다.</li>
+      <li>자동화는 현상 유지용입니다. 사업이 잘되면 조금 오르고 엇나가면 조금 깎여, 켜 두면 그 지역 지지율이 평균적으로 제자리를 지킵니다. 현안 지정과 해결은 그대로 하지만 당원·신뢰도가 붙지 않고 후속 보도나 행정 실책 기록도 남지 않습니다. 올리려면 현안을 직접 짚어 사업을 펼치세요. 직접 펼친 사업은 그 지역에 우리 당 충성층이 두꺼우면 덜 깎이고, 혐오층이 두꺼우면 덜 오릅니다. 켜 둔 동안 그 지역 행정 사업 버튼은 잠깁니다.</li>
       <li>지방 정부 탭에서는 시·도별 지역 소식(지역 현안, 동네 사건, 재난, 선거 결과)을 왼쪽에서 고른 지사의 지역별로 볼 수 있습니다. 행정 사업 결과·후속 보도·단체장 직무 평가는 소식 탭의 '지방 정부'에 모입니다. 시·군·구 단위의 동네 사건부터 지역 전체의 큰 흐름까지 매주 보도됩니다.</li>
       <li>어떤 소식을 <b>지역 현안</b>으로 볼지는 직접 정합니다. 지역 소식 날짜 줄의 '현안 지정'을 누르면 지방 정부 탭 '지역 현안'에 담깁니다(지역당 ${desMax}건, 5주 유지). 다만 그 소식이 진짜 지역 문제인지는 알 수 없습니다.</li>
       <li>행정 사업은 돌봄·복지, 안전, 경제·일자리, 개발 네 분야 아래 세부 사업(공공 의료 확충, 재난 대비 강화, 상권·소상공인 지원, 교통망 확충 등)으로 나뉩니다. 성공률과 효과는 분야마다 다르고, 같은 지역의 같은 세부 사업은 한 턴에 한 번입니다.</li>
@@ -7469,7 +7469,7 @@ const TUT = {
   admin: [
     { intro: 1, at: nb('admin'), t: '지방 정부 탭이 열렸습니다', d: '광역단체장을 배출했습니다! 이제 그 지역 살림을 맡아 역점사업을 펼칠 수 있어요. 사용법을 안내해 드릴까요?' },
     { tab: 'admin', at: '#stats .stat:nth-child(3)', t: '행정 행동력', d: '단체장이 있으면 일반 행동력과 따로 <b>행정 행동력</b>을 받습니다. 우리 당 단체장 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 한 지역에 몰아 써도 됩니다. 사업비는 도 예산이라 당 자금은 들지 않아요. 일반 행동력처럼 다음 턴으로 넘어가지 않습니다.' },
-    { tab: 'admin', at: '#main .admside', t: '지사 목록과 자동화', d: '지사를 고르면 가운데에 그 지역 집무실, 오른쪽에 지역 소식이 나옵니다. 막대는 <b>행정 지지도</b>로, 높을수록 그 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다. <b>자동</b> 스위치를 켜면 턴을 끝낼 때 지사가 알아서 사업을 펼치지만, 성공률이 20%p 낮고 네 번에 한 번꼴로 행정 실책을 저질러 대체로 지지도가 조금씩 떨어져요.' },
+    { tab: 'admin', at: '#main .admside', t: '지사 목록과 자동화', d: '지사를 고르면 가운데에 그 지역 집무실, 오른쪽에 지역 소식이 나옵니다. 막대는 <b>행정 지지도</b>로, 높을수록 그 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다. <b>자동</b> 스위치를 켜면 턴을 끝낼 때 지사가 알아서 사업을 펼쳐요. 지지도를 올리지도 깎지도 않는 현상 유지용이라, 올리려면 직접 챙겨야 해요.' },
     { tab: 'admin', at: '#main .pjds', t: '사업별 공급 현황', d: '주민 요구(최근 지역 소식)와 최근 성공한 사업 6건을 견줘 분야마다 공급이 <b>공백 | 부족 | 보통 | 과잉 | 포화</b> 중 어디인지 보여 줍니다. 공백·부족한 분야에서 성공하면 지지도가 많이 오르고, 보통·과잉으로 갈수록 효과가 줄며, <b>포화면 성공해도 예산 낭비 비판에 오히려 깎입니다.</b> 한 분야만 거듭하지 말고 돌아가며 펼치세요.' },
     { tab: 'admin', at: '#main .admnews', t: '지역 소식과 현안 지정', d: `소식 날짜 줄의 <b>현안 지정</b>을 누르면 가운데 '지역 현안'에 담깁니다(지역당 ${desMax}건, 5주 유지). 다만 그 소식이 진짜 지역 문제인지는 알 수 없어요. 진료 대기·사고·대기 명단처럼 주민이 불편을 겪는 소식이 유력합니다. 지정하지 않았더라도 진짜 문제를 5턴 넘게 방치하면 지사가 책임론에 시달립니다.` },
     { tab: 'admin', at: '#main .isswrap', t: '현안에 맞는 사업', d: '지정한 현안이 진짜 문제이고 <b>그에 맞는 세부 사업</b>으로 대응하면 성공률이 15%p 오르고, 효과도 1.25배가 되며 문제가 풀립니다. 응급실 진료 중단엔 공공 의료 확충, 어린이집 대기엔 보육·출산 지원처럼 딱 맞아야 해요. 분야만 같고 세부 사업이 다르거나 헛짚으면 보탬이 없습니다.' },
