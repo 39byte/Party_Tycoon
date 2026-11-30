@@ -6078,7 +6078,7 @@ function bindPanel(m) {
   const ps = m.querySelector('[data-psearch]');
   if (ps) { const go = () => { const at = ps.selectionStart; pQ = ps.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
     ps.oninput = e => { if (!e.isComposing) go(); }; ps.addEventListener('compositionend', go); }
-  m.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { pOff[b.dataset.pinc] = !pOff[b.dataset.pinc]; pPage = 0; renderAll(); });
+  m.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { const k = b.dataset.pinc; if (k) pOn[k] = !pOn[k]; else for (const x in pOn) delete pOn[x]; pPage = 0; renderAll(); });
   m.querySelectorAll('[data-psort]').forEach(b => b.onclick = () => { const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
   m.querySelectorAll('[data-ppage]').forEach(b => b.onclick = () => { pPage = +b.dataset.ppage; renderAll(); m.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
   m.querySelectorAll('[data-register]').forEach(b => b.onclick = () => registerCands(b.dataset.register));
@@ -6402,9 +6402,10 @@ const POOL_MAX = 350;
 const P_SORT = [['def', '기본'], ['fame', '인지도'], ['skill', '역량'], ['integ', '청렴'], ['sway', '영향력'], ['loy', '충성']]; // 충성은 계파가 있을 때만
 const T_SORT = [...P_SORT.filter(([k]) => k !== 'sway'), ['fee', '가격']]; // 인재 영입 팝업 전용(가격순)
 let pSort = 'def', pDir = 1, pPage = 0, pQ = ''; // pQ: 인재 이름 검색어
-const P_INC = [['mp', '국회의원', p => /국회의원/.test(p.role)], ['gov', '지방자치단체장', p => /시·도지사$/.test(p.role)], ['cab', '행정부 내각', p => p.role === '대통령' || !!cabOf(p)], ['post', '당직', p => !!postName(p)], ['none', '무직책', p => !p.leader && !p.role && !cabOf(p) && !postName(p)]], pOff = {};
-const postName = p => POSTS.find(([k]) => S.posts?.[k] === p.id)?.[1]; // 최고위원·사무총장·원내대표 등 // 인재 목록에 넣을 직책(꺼진 직책은 목록에서 뺌)
-const pShown = () => S.pool.filter(p => !P_INC.some(([k, , f]) => pOff[k] && f(p)));
+const P_INC = [['mp', '국회의원', p => /국회의원/.test(p.role)], ['gov', '지방자치단체장', p => /시·도지사$/.test(p.role)], ['cab', '행정부 내각', p => p.role === '대통령' || !!cabOf(p)], ['post', '당직', p => p.leader || !!postName(p)], ['none', '무직책', p => !p.leader && !p.role && !cabOf(p) && !postName(p)]], pOn = {};
+const postName = p => POSTS.find(([k]) => S.posts?.[k] === p.id)?.[1]; // 최고위원·사무총장·원내대표
+// 직책 분류: 아무것도 안 고르면 전체, 고르면 고른 직책 중 하나라도 맞는 사람(여러 개 고를 수 있음)
+const pShown = () => { const on = P_INC.filter(([k]) => pOn[k]); return on.length ? S.pool.filter(p => on.some(([, , f]) => f(p))) : S.pool; };
 // 게시판식 쪽 선택: « 처음 ‹ 이전 [10쪽 묶음] 다음 › 마지막 ». p는 0부터
 function pager(p, n, at = 'ppage', aria = '인재 쪽 이동') {
   const g = Math.floor(p / 10) * 10, b = (i, t, lab, off) => `<button class="btn${i === p && !lab ? ' pri' : ''}" data-${at}="${i}" ${lab ? `aria-label="${lab}"` : i === p ? 'aria-current="page"' : ''} ${off ? 'disabled' : ''}>${t}</button>`;
@@ -6425,9 +6426,9 @@ function pPeople() {
   const w = why('talent'), recruit = `<button class="btn pri" data-act="talent" ${w ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
   return `<div class="card"><div class="phead"><h2>인재풀 (${S.pool.length}/${POOL_MAX})</h2><div class="pact">${w ? `<p class="small warn">${esc(w)}</p>` : ''}${talOpen() ? `<span class="small muted">${Math.max(1, Math.ceil((S.tal.until - S.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!S.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${S.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px"><details class="dd"><summary class="btn" aria-label="인재 정렬">정렬: ${P_SORT.find(([k]) => k === pSort)[1]}${pSort === 'def' ? '' : pDir > 0 ? ' ▲' : ' ▼'}</summary><div class="ddm" role="group" aria-label="정렬 기준">${P_SORT.filter(([k]) => k !== 'loy' || uni).map(([k, n]) => `<button class="btn${pSort === k ? ' pri' : ''}" data-psort="${k}" aria-pressed="${pSort === k}">${n}${pSort === k && k !== 'def' ? (pDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div></details>
-    <div class="filters psort chips" role="group" aria-label="직책 포함 여부">${P_INC.map(([k, n]) => `<button class="btn${pOff[k] ? '' : ' pri'}" data-pinc="${k}" aria-pressed="${!pOff[k]}">${n}</button>`).join('')}</div>
+    <div class="filters psort chips" role="group" aria-label="직책 분류">${[['', '전체'], ...P_INC].map(([k, n]) => { const on = k ? !!pOn[k] : !P_INC.some(([x]) => pOn[x]); return `<button class="btn${on ? ' pri' : ''}" data-pinc="${k}" aria-pressed="${on}">${n}</button>`; }).join('')}</div>
     <label class="psearch">이름 검색 <input type="search" data-psearch value="${esc(pQ)}" placeholder="예: 김" autocomplete="off"></label></div></div>
-    <div class="pcards">${rows}</div>${!rows && q ? `<p class="empty">'${esc(q)}'(이)라는 이름의 인재가 없습니다. 이름 일부만 넣어 보거나, 위 직책 필터가 꺼져 있지 않은지 확인하세요.</p>` : ''}
+    <div class="pcards">${rows}</div>${!rows && q ? `<p class="empty">'${esc(q)}'(이)라는 이름의 인재가 없습니다. 이름 일부만 넣어 보거나, 위 직책 분류를 전체로 바꿔 보세요.</p>` : !rows ? '<p class="empty">고른 직책에 해당하는 인재가 없습니다.</p>' : ''}
     ${pages > 1 ? pager(pPage, pages) : ''}
     <p class="tip">피선거권: 국회의원·지방선거 만 18세 이상, 대통령 만 40세 이상(공직선거법 제16조). 선거범죄로 벌금 100만원 이상 확정 후 5년 미경과 시 피선거권 없음(제19조). 영입 인재는 전략공천·비례대표·단체장 후보로 쓸 수 있습니다.</p></div>`;
 }
