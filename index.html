@@ -372,6 +372,10 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .diffpick label:hover{background:var(--surface2)}.diffpick label:has(input:checked){border-color:var(--primary2);background:var(--surface2)}
 .diffpick label:has(input:focus-visible){outline:2px solid var(--ring);outline-offset:2px}.diffpick input{position:absolute;opacity:0}
 .diffpick .dn{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:14px}.diffpick .dn .num{font-size:12px;font-weight:600;color:var(--muted)}.diffpick .dd{font-size:12px;color:var(--muted);line-height:1.5}.diffpick label:not(:has(input:checked)) .dd{display:none} /* 설명은 고른 난이도만 펼침 */
+.crop{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}.crop .f{width:240px}.crop .f input{width:100%}.crop .btns{margin:0}
+.cropv{position:relative;width:240px;height:240px;overflow:hidden;border-radius:14px;cursor:grab;touch-action:none;user-select:none;background:#000}.cropv:active{cursor:grabbing}.cropv:focus-visible{outline:2px solid var(--primary2);outline-offset:2px}
+.cropv img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.cropv::after{content:'';position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);pointer-events:none}
 .imgpick .noimg{display:grid;place-items:center;width:56px;height:56px;background:var(--surface2);color:var(--muted);font-size:26px}
 .swatches label{cursor:pointer}
 .swatches input{position:absolute;opacity:0}
@@ -6111,15 +6115,43 @@ const partyNameErr = name => {
   return !name ? '정당 이름을 입력하세요.' : clash ? `기존 등록 정당 '${clash.name}'과(와) 뚜렷이 구별되지 않습니다 (정당법 제41조).` : '';
 };
 // 본부 탭 연필 버튼: 당 이름·슬로건·색 바꾸기
-// 당 대표 사진: 가운데를 정사각형으로 잘라 128px WEBP로 줄여 done(dataURL)에 넘김(세이브 크기 억제)
-function leaderImg(file, done) {
+// 프로필 사진: 모달(m) 안에 자르기 창을 띄워 드래그·확대로 정사각형 영역을 고르게 하고, 128px WEBP로 줄여 done(dataURL)에 넘김(세이브 크기 억제)
+function leaderImg(file, done, m) {
   if (!file) return;
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { Snd.sfx('bad'); return toast('JPG, PNG, WEBP 파일만 올릴 수 있습니다.', 'sys', '대표 사진'); }
   const url = URL.createObjectURL(file), im = new Image();
   im.onload = () => {
-    const n = 128, cv = Object.assign(document.createElement('canvas'), { width: n, height: n }), d = Math.min(im.width, im.height);
-    cv.getContext('2d').drawImage(im, (im.width - d) / 2, (im.height - d) / 2, d, d, 0, 0, n, n);
-    URL.revokeObjectURL(url); done(cv.toDataURL('image/webp', 0.85));
+    m.querySelector('.crop')?.remove();
+    const V = 240, s0 = V / Math.min(im.width, im.height), box = document.createElement('div');
+    box.className = 'crop';
+    box.innerHTML = `<div class="cropv" tabindex="0" aria-label="사진 영역. 끌거나 방향키로 옮기고, 휠이나 아래 막대로 확대"><img src="${url}" alt="" draggable="false"></div>
+      <label class="f">확대<input type="range" min="1" max="4" step="0.01" value="1"></label>
+      <div class="btns"><button type="button" class="btn" data-cc>취소</button><button type="button" class="btn pri" data-ca>이 영역 사용</button></div>`;
+    m.querySelector('.imgpick').parentElement.after(box);
+    const v = box.querySelector('.cropv'), pic = v.querySelector('img'), zr = box.querySelector('input');
+    let z = 1, x = (V - im.width * s0) / 2, y = (V - im.height * s0) / 2;
+    const draw = () => {
+      const s = s0 * z, w = im.width * s, h = im.height * s;
+      x = Math.min(0, Math.max(V - w, x)); y = Math.min(0, Math.max(V - h, y)); // 사진이 틀을 항상 꽉 채우게
+      pic.style.cssText = `width:${w}px;height:${h}px;transform:translate(${x}px,${y}px)`;
+    };
+    const zoom = nz => { nz = Math.min(4, Math.max(1, nz)); const k = nz / z; x = V / 2 - (V / 2 - x) * k; y = V / 2 - (V / 2 - y) * k; z = nz; zr.value = z; draw(); }; // 틀 가운데 기준 확대
+    zr.oninput = () => zoom(+zr.value);
+    v.onwheel = e => { e.preventDefault(); zoom(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); };
+    v.onpointerdown = e => {
+      v.setPointerCapture(e.pointerId); let px = e.clientX, py = e.clientY;
+      v.onpointermove = ev => { x += ev.clientX - px; y += ev.clientY - py; px = ev.clientX; py = ev.clientY; draw(); };
+      v.onpointerup = v.onpointercancel = () => { v.onpointermove = null; };
+    };
+    v.onkeydown = e => { const d = { ArrowLeft: [8, 0], ArrowRight: [-8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key]; if (d) { e.preventDefault(); x += d[0]; y += d[1]; draw(); } };
+    const end = () => { box.remove(); URL.revokeObjectURL(url); };
+    box.querySelector('[data-cc]').onclick = end;
+    box.querySelector('[data-ca]').onclick = () => {
+      const n = 128, s = s0 * z, cv = Object.assign(document.createElement('canvas'), { width: n, height: n });
+      cv.getContext('2d').drawImage(im, -x / s, -y / s, V / s, V / s, 0, 0, n, n);
+      end(); done(cv.toDataURL('image/webp', 0.85));
+    };
+    draw(); v.focus();
   };
   im.onerror = () => { URL.revokeObjectURL(url); Snd.sfx('bad'); toast('이미지를 읽을 수 없습니다.', 'sys', '대표 사진'); };
   im.src = url;
@@ -6140,7 +6172,7 @@ function partyEdit() {
       const f = m.querySelector('#pe'), fi = m.querySelector('#peFile'), up = f.querySelector('[name=imgmode][value=up]');
       let img = S.party.img; // 저장 누르기 전까지는 미리보기만
       up.parentElement.onclick = e => { e.preventDefault(); fi.click(); }; // 업로드 칸은 누를 때마다 파일 선택, 고르면 그때 선택됨
-      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#peImg').innerHTML = `<img class="face" src="${u}" width="56" height="56" alt="">`; fi.value = ''; });
+      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#peImg').innerHTML = `<img class="face" src="${u}" width="56" height="56" alt="">`; }, m); fi.value = '';
       f.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), err = partyNameErr(name);
@@ -6168,7 +6200,7 @@ function personEdit(id) {
       const f = m.querySelector('#pp'), fi = m.querySelector('#ppFile'), up = f.querySelector('[name=imgmode][value=up]');
       let img = cur; // 저장 누르기 전까지는 미리보기만
       up.parentElement.onclick = e => { e.preventDefault(); fi.click(); };
-      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#ppImg').innerHTML = imgTag(u); fi.value = ''; });
+      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#ppImg').innerHTML = imgTag(u); }, m); fi.value = '';
       f.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), old = p.name, u = v.imgmode === 'up' && img ? img : null;
