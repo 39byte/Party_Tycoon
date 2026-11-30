@@ -189,8 +189,12 @@
   const CAND_SPAN = 5;
   const CW = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.15 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
   const cl = (x, a, b) => Math.min(b, Math.max(a, x));
-  const candScore = p => p ? CW.fame * ((p.fame ?? 30) - 30) / 100 + CW.integ * ((p.integ ?? 60) - 60) / 100 - CW.rec * Math.min(3, p.rec?.length || 0)
-    + CW.skill * ((p.skill ?? 60) - 60) / 100 + CW.wins * Math.min(5, p.wins || 0) / 5 : 0;
+  const wScore = (W, p) => p ? W.fame * ((p.fame ?? 30) - 30) / 100 + W.integ * ((p.integ ?? 60) - 60) / 100 - W.rec * Math.min(3, p.rec?.length || 0)
+    + W.skill * ((p.skill ?? 60) - 60) / 100 + W.wins * Math.min(5, p.wins || 0) / 5 : 0;
+  const candScore = p => wScore(CW, p);
+  // 자동 공천 '능력 우선' 점수: 역량 40% > 청렴 35%(전과 3건 × 3% 포함) > 인지도 15% > 선거 승리 10%. 당선 뒤 논란(청렴)·사업·질의(역량)를 보고 고름
+  const AW = { fame: 0.15 * CAND_SPAN, integ: 0.26 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.40 * CAND_SPAN, wins: 0.10 * CAND_SPAN };
+  const abilScore = p => wScore(AW, p);
   // 후보 점수를 0~100으로(0 = 인지도·청렴·역량 0에 전과 3건·첫 출마, 100 = 모두 100에 전과 없음·5번 이상 당선)
   const CAND_LO = candScore({ fame: 0, integ: 0, skill: 0, rec: [1, 2, 3] }), candPct = p => (candScore(p) - CAND_LO) / CAND_SPAN * 100;
   // 당내 영향력 목표치(0~100). 국면별 비중(doc/candidate_facts.md) [당직, 인지도, 선거 승리(5번까지), 역량, 청렴]. 선거 직전(elec)만 후보 점수 80% + 당직 20%
@@ -395,7 +399,7 @@
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
+  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = L; else G.L = L;
 })(this);

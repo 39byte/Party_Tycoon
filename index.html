@@ -4738,24 +4738,24 @@ function prRec(c) {
 const RV_TYP = 0.3, NOM_HOPE = 0.1;
 // 판세는 발표된 여론조사(지역은 최근 4주 통합)에 선거구 성향(우리 자리 j번째 선거구 dOrd(k)[j]의 dFac)을 곱해 가늠함. 진짜 민심과 어긋날 수 있음
 const distOdds = (c, k, p, j = 0) => { const i = dOrd(k)[j], me = pubReg(k) * dFac('P', k, i) * candMul(p) * campMul(c, 'P', k) * (1 + (NAT_SPEND[c.draft.reg[k]?.spend]?.b || 0)), op = Math.max(pubReg(k, 'A') * dFac('A', k, i), pubReg(k, 'B') * dFac('B', k, i)) * Math.exp(RV_TYP); return me > 0 ? 1 / (1 + Math.exp(-1.7 * Math.log(me / op) / 0.31)) : 0; };
-let nomPref = { spread: 'focus', first: 'pr', incMP: false, incGov: false }; // 총선 자동 배치 방식·자동 추천에 현직 의원/단체장 포함 여부(이번 실행 동안 기억)
+let nomPref = { mode: 'win', spread: 'focus', first: 'pr', incMP: false, incGov: false }; // 자동 배치 기준(당선·능력 우선)·총선 배치 방식·자동 추천에 현직 의원/단체장 포함 여부(이번 실행 동안 기억)
 function nomAutoAsk(key) {
   const c = S.camps[key]; if (!c || c.reg) return;
-  if (c.type !== 'nat') return nomAuto(key);
   const opt = (n, v, t, h) => `<label style="display:block;margin:6px 0"><input type="radio" name="${n}" value="${v}" ${nomPref[n] === v ? 'checked' : ''}> <b>${t}</b> <span class="small muted">${h}</span></label>`;
   const fs = (lg, body) => `<fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">${lg}</legend>${body}</fieldset>`;
-  openModal({ title: '자동 배치', html: fs('지역구', opt('spread', 'focus', '가망 없는 선거구 포기', `당선 가능성 ${NOM_HOPE * 100}% 미만인 선거구엔 내지 않고 승산 높은 선거구에 몰아서`) + opt('spread', 'fill', '승산 높은 선거구부터, 남으면 전부', '승산 높은 선거구부터 채우고, 인재가 남으면 가망 낮은 곳에도 냄') + opt('spread', 'even', '최대한 균등하게', '지역마다 한 자리씩 돌아가며 고르게(가망 낮은 곳도 냄)') + '<p class="small muted">판세는 지역 여론조사에 선거구 성향(22대 총선 결과)을 곱해 봅니다. 고른 선거구 안에선 센 후보를 접전 선거구에 보내 당선 기대 수가 가장 많게 맞춥니다.</p>')
+  const mode = fs('공천 기준', opt('mode', 'win', '당선 우선', '역량과 상관없이 후보 점수(인지도·청렴·역량·당선 경력)가 가장 높은 사람') + opt('mode', 'abil', '능력 우선', '당선 가능성은 조금 떨어져도 역량·청렴도가 높은 사람. 당선 뒤 논란이 덜 터지고 사업·질의 성공률이 높음(인지도·당선 경력은 적게 반영)'));
+  openModal({ title: '자동 배치', html: mode + (c.type !== 'nat' ? '' : fs('지역구', opt('spread', 'focus', '가망 없는 선거구 포기', `당선 가능성 ${NOM_HOPE * 100}% 미만인 선거구엔 내지 않고 승산 높은 선거구에 몰아서`) + opt('spread', 'fill', '승산 높은 선거구부터, 남으면 전부', '승산 높은 선거구부터 채우고, 인재가 남으면 가망 낮은 곳에도 냄') + opt('spread', 'even', '최대한 균등하게', '지역마다 한 자리씩 돌아가며 고르게(가망 낮은 곳도 냄)') + '<p class="small muted">판세는 지역 여론조사에 선거구 성향(22대 총선 결과)을 곱해 봅니다. 고른 선거구 안에선 센 후보를 접전 선거구에 보내 당선 기대 수가 가장 많게 맞춥니다.</p>')
       + fs('현직 추천', `<label style="display:block;margin:6px 0"><input type="checkbox" name="incGov" ${nomPref.incGov ? 'checked' : ''}> <b>현직 광역단체장도 추천</b> <span class="small muted">등록하면 단체장직을 사직하고 권한대행 체제가 됩니다(단체장 보궐선거는 임기가 1년 이상 남았을 때만).</span></label>`)
-      + fs('인재 우선순위', opt('first', 'pr', '비례 우선', `비례 명부 추천 ${prRec(c).n}명을 먼저 채우고 남는 인재로 지역구`) + opt('first', 'dist', '지역구 우선', '지역구에 먼저 내고 남는 인재로 비례 명부(추천 수까지)')),
+      + fs('인재 우선순위', opt('first', 'pr', '비례 우선', `비례 명부 추천 ${prRec(c).n}명을 먼저 채우고 남는 인재로 지역구`) + opt('first', 'dist', '지역구 우선', '지역구에 먼저 내고 남는 인재로 비례 명부(추천 수까지)'))),
     onOpen: m => { m.querySelectorAll('input[type=radio]').forEach(i => i.onchange = () => { nomPref[i.name] = i.value; }); m.querySelectorAll('input[type=checkbox]').forEach(i => i.onchange = () => { nomPref[i.name] = i.checked; }); },
     buttons: [{ t: '취소' }, { t: '배치', pri: true, fn: () => nomAuto(key) }] });
 }
 function nomAuto(key) {
   const c = S.camps[key]; if (!c || c.reg) return;
   nomFill(c);
-  const d = c.draft, ss = nomSlots(c), sc = p => L.candScore(p);
+  const abil = nomPref.mode === 'abil', d = c.draft, ss = nomSlots(c), sc = p => abil ? L.abilScore(p) : L.candScore(p); // 누구를 낼지 고르는 점수
   const fb = c.type === 'nat' && unityOn() ? 0.05 : 0; // 계파가 있으면 비슷한 점수끼리는 비주류·소장파를 조금 앞세워 계파를 섞음
-  const scAt = p => sc(p) + (p.fac ? fb : 0);
+  const scAt = p => sc(p) + (p.fac ? fb : 0), vote = p => L.candScore(p) + (p.fac ? fb : 0); // vote: 지역구·비례 맞바꿈은 득표력으로
   const bestAt = (xs, k) => xs.reduce((a, b) => scAt(b, k) > scAt(a, k) ? b : a);
   let ps = nomPool(c).sort((a, b) => sc(b) - sc(a));
   if (c.type === 'nat') {
@@ -4766,12 +4766,14 @@ function nomAuto(key) {
     // 자리 순서: 승산 높은 선거구부터(몰기) 또는 지역마다 한 자리씩 돌아가며(고르게). 지역 안에선 늘 우리 당 성향이 맞는 선거구부터 채움(dOrd)
     const rs = [...R].sort((a, b) => distOdds(c, b.k) - distOdds(c, a.k));
     const seats = focus ? R.flatMap(r => r.dists.map((_, j) => [r, distOdds(c, r.k, null, j)])).sort((a, b) => b[1] - a[1]).map(x => x[0]) : Array.from({ length: Math.max(...R.map(r => r.seats)) }, (_, j) => rs.filter(r => r.seats > j)).flat();
-    let pr = nomPref.first === 'pr' ? prPick(ps, rec) : [];
+    // 능력 우선이면 비례도 당선 뒤 일할 사람이라 능력 높은 쪽에서 뗌(prPick은 목록 끝에서 뗌)
+    const prFrom = xs => abil ? [...xs].reverse() : xs;
+    let pr = nomPref.first === 'pr' ? prPick(prFrom(ps), rec) : [];
     // 자리마다 남은 인재 중 점수가 가장 높은 사람
     const dist = [], left = ps.filter(p => !pr.includes(p));
     const nk = {}; // 지역마다 이미 채운 자리 수(다음 자리 = 그만큼 덜 유리한 선거구)
     for (const r of seats) { if (!left.length) break; const p = bestAt(left, r.k); if (cut && distOdds(c, r.k, p, nk[r.k] || 0) < NOM_HOPE) continue; nk[r.k] = (nk[r.k] || 0) + 1; dist.push([r, p]); left.splice(left.indexOf(p), 1); }
-    if (nomPref.first === 'dist') pr = prPick(ps.filter(p => !dist.some(x => x[1] === p)), rec);
+    if (nomPref.first === 'dist') pr = prPick(prFrom(ps.filter(p => !dist.some(x => x[1] === p))), rec);
     for (const r of R) d.reg[r.k].ids = [];
     for (const [r, p] of dist) d.reg[r.k].ids.push(p.id);
     for (const r of R) d.reg[r.k].n = d.reg[r.k].ids.length;
@@ -4782,7 +4784,7 @@ function nomAuto(key) {
     for (let moved = true; moved;) {
       moved = false;
       for (const r of R) d.reg[r.k].ids.forEach((id, i, ids) => {
-        const q = person(id), j = d.prIds.findIndex(pid => { const p = person(pid); return (!isF(p) || isF(q)) && scAt(p, r.k) > scAt(q, r.k); });
+        const q = person(id), j = d.prIds.findIndex(pid => { const p = person(pid); return (!isF(p) || isF(q)) && vote(p) > vote(q); });
         if (j >= 0) { [ids[i], d.prIds[j]] = [d.prIds[j], id]; moved = true; }
       });
     }
@@ -6659,7 +6661,7 @@ const candPts = p => { const v = L.candScore(p); return `${v >= 0 ? '+' : ''}${v
 function nomForm(c) {
   nomFill(c);
   const d = c.draft, a = `data-camp="${c.key}"`, ss = nomSlots(c);
-  const top = `<div class="btns" style="margin-bottom:10px"><button class="btn" data-nomauto="${c.key}">자동 배치</button>${infoTip(`후보 점수(인지도 › 청렴도·전과 › 역량 › 당선 경력)가 높은 인재를 ${c.type === 'nat' ? '승산 높은 지역' : c.type === 'gov' ? '우리 지지가 높은 지역' : '대선 후보'}부터 배치합니다.${c.type === 'nat' ? ' 누르면 지역구 배치(가망 없는 지역 포기·최대한 균등하게)와 우선순위(비례·지역구)를 고르고, 비례대표 후보 수와 출마 지역구 수까지 보유 자금 안에서 정합니다.' : ''}`)}</div>${nomOpts(c)}`;
+  const top = `<div class="btns" style="margin-bottom:10px"><button class="btn" data-nomauto="${c.key}">자동 배치</button>${infoTip(`누르면 공천 기준을 고릅니다. 당선 우선은 후보 점수(인지도 › 청렴도·전과 › 역량 › 당선 경력), 능력 우선은 역량 › 청렴도 위주로 높은 인재를 ${c.type === 'nat' ? '승산 높은 지역' : c.type === 'gov' ? '우리 지지가 높은 지역' : '대선 후보'}부터 배치합니다.${c.type === 'nat' ? ' 총선은 지역구 배치(가망 없는 지역 포기·최대한 균등하게)와 우선순위(비례·지역구)를 고르고, 비례대표 후보 수와 출마 지역구 수까지 보유 자금 안에서 정합니다.' : ''}`)}</div>${nomOpts(c)}`;
   // 지역 행을 반씩 나눠 표 두 개를 좌우로(좁으면 위아래). 행은 R 순서대로 만들어 slot 번호(si)가 어긋나지 않음
   const twoCol = (head, rows, ws) => { const h = Math.ceil(rows.length / 2), t = rs => `<div class="tblwrap"><table class="nomtbl"><colgroup>${ws.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${head}</tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
     return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;align-items:start">${t(rows.slice(0, h))}${t(rows.slice(h))}</div>`; };

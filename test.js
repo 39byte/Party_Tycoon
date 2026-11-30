@@ -86,6 +86,10 @@ const tot = sw.fame + sw.integ + sw.skill + sw.wins, near = (x, y) => Math.abs(x
 assert(near(sw.fame / tot, 0.40) && near(sw.integ / tot, 0.25) && near(sw.skill / tot, 0.20) && near(sw.wins / tot, 0.15), JSON.stringify(sw));
 assert(sw.party > sw.fame, JSON.stringify(sw));
 assert.strictEqual(L.candScore(B0), 0);
+// 능력 우선 점수: 역량·청렴 높은 무명 인사가 유명하지만 역량·청렴 낮은 인사보다 앞서고, 후보 점수로는 반대
+const able = { skill: 90, integ: 90, fame: 20, rec: [] }, star = { skill: 45, integ: 45, fame: 80, rec: [], wins: 3 };
+assert(L.abilScore(able) > L.abilScore(star) && L.candScore(star) > L.candScore(able));
+assert.strictEqual(L.abilScore(B0), 0);
 // 영향력 목표치: 선거 직전은 후보 점수 80% + 당직 20%(후보 점수 0~100), 그 밖 국면은 비중표대로
 const top = { fame: 100, integ: 100, skill: 100, rec: [], wins: 5 }, low = { fame: 0, integ: 0, skill: 0, rec: [1, 2, 3], wins: 0 };
 assert(near(L.candPct(top), 100) && near(L.candPct(low), 0));
