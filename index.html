@@ -5664,8 +5664,21 @@ $('#importFile').onchange = ev => {
   rd.readAsText(f); ev.target.value = '';
 };
 function loadText(t) {
-  try { const o = JSON.parse(t); if (!(o && o.v === 1 && o.party)) throw 0; S = migrate(o); left = 0; turnStart = null; save(); closeModal(); renderAll(); toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); }
+  try { const o = JSON.parse(t); if (!(o && o.v === 1 && o.party)) throw 0; S = migrate(o); left = 0; turnStart = null; save(); closeModal(); renderAll(); toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
   catch (e) { toast('올바른 저장 파일이 아닙니다.', 'sys', '불러오기 실패'); }
+}
+// 난이도 바꾸기(설정 창·불러오기 확인): 바로 적용하고 기록에 남김
+function setDiff(k) {
+  if (S.diff === k) return;
+  const was = DF().n; S.diff = k;
+  addLog(`난이도를 ${was}에서 ${ro(DF().n)} 바꿨습니다.`); toast(`${ro(DF().n)} 바꿨습니다.`, 'sys', '난이도 변경');
+  save(); renderAll();
+}
+// 저장 파일을 불러온 뒤 난이도 한 번 확인(그대로 두거나 바꿈)
+function diffCheck() {
+  let k = S.diff;
+  openModal({ title: '난이도 확인', dismiss: false, html: `<p class="small muted">이 저장 파일의 난이도는 <b>${esc(DF().n)}</b>입니다. 바꾸면 이제부터 새 난이도를 따르고, 시작 자금은 다시 주지 않습니다.</p><fieldset class="diffpick"><legend class="sr">난이도</legend>${diffCards(S.diff)}</fieldset>`,
+    buttons: [{ t: '확인', pri: true, fn: () => setDiff(k) }], onOpen: m => m.querySelector('.diffpick').onchange = e => k = e.target.value });
 }
 // QR로 기기 간 옮기기: 세이브를 gzip → AES-GCM 암호화해 ntfy.sh 첨부(약 3시간 뒤 자동 삭제)에 올리고, 링크 #qr=파일ID.열쇠 를 QR로 보여 줌
 // 열쇠는 # 뒤라 서버로 안 가므로 서버엔 암호문만 남음. 받는 쪽은 그 링크를 열거나(카메라) 설정에 붙여 넣음
@@ -7236,10 +7249,7 @@ function settingsModal() {
       m.querySelector('#sConfAap').onchange = e => { s.confAap = e.target.checked; Snd.saveSet(); };
       m.querySelector('#sCost').onchange = e => { s.skipCost = !e.target.checked; Snd.saveSet(); };
       m.querySelector('#sDiff')?.addEventListener('change', e => { // 게임 중 난이도 변경: 바로 적용하고 기록에 남김
-        if (!S || S.diff === e.target.value) return;
-        const was = DF().n; S.diff = e.target.value;
-        addLog(`난이도를 ${was}에서 ${ro(DF().n)} 바꿨습니다.`); toast(`${ro(DF().n)} 바꿨습니다.`, 'sys', '난이도 변경');
-        save(); renderAll();
+        if (S) setDiff(e.target.value);
       });
       m.querySelector('#sExp').onclick = exportSave;
       m.querySelector('#sImp').onclick = () => $('#importFile').click();
