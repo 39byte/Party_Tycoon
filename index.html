@@ -229,6 +229,7 @@ td.r,th.r{text-align:right}
 .tblwrap{overflow-x:auto}
 input[type=number],select,input[type=text]{min-height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}
 input[type=number]{width:70px}
+.nomtbl{table-layout:fixed}.nomtbl th{white-space:normal;word-break:keep-all}.nomtbl select{width:100%;min-width:0}.nomtbl input[type=number]{width:100%;max-width:70px} /* 공천 표: 열 너비 고정(자동 배치로 내용이 바뀌어도 구분선이 안 움직임) */
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
@@ -6572,13 +6573,13 @@ function nomForm(c) {
   const d = c.draft, a = `data-camp="${c.key}"`, ss = nomSlots(c);
   const top = `<div class="btns" style="margin-bottom:10px"><button class="btn" data-nomauto="${c.key}">자동 배치</button>${infoTip(`후보 점수(인지도 › 청렴도·전과 › 역량 › 당선 경력)가 높은 인재를 ${c.type === 'nat' ? '승산 높은 지역' : c.type === 'gov' ? '우리 지지가 높은 지역' : '대선 후보'}부터 배치합니다.${c.type === 'nat' ? ' 누르면 지역구 배치(가망 없는 지역 포기·최대한 균등하게)와 우선순위(비례·지역구)를 고르고, 비례대표 후보 수와 출마 지역구 수까지 보유 자금 안에서 정합니다.' : ''}`)}</div>${nomOpts(c)}`;
   // 지역 행을 반씩 나눠 표 두 개를 좌우로(좁으면 위아래). 행은 R 순서대로 만들어 slot 번호(si)가 어긋나지 않음
-  const twoCol = (head, rows) => { const h = Math.ceil(rows.length / 2), t = rs => `<div class="tblwrap"><table><thead><tr>${head}</tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
+  const twoCol = (head, rows, ws) => { const h = Math.ceil(rows.length / 2), t = rs => `<div class="tblwrap"><table class="nomtbl"><colgroup>${ws.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${head}</tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
     return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;align-items:start">${t(rows.slice(0, h))}${t(rows.slice(h))}</div>`; };
   if (c.type === 'nat') {
     return `${top}${twoCol('<th>지역</th><th class="r">의석</th><th class="r">우리 지지</th><th>출마 지역구 수</th><th>지역구 후보</th><th>선거비용(1곳당)</th>', R_ADM.map(r => { const x = d.reg[r.k]; return `<tr><td>${r.n}</td><td class="r">${r.seats}</td><td class="r num">${pubReg(r.k).toFixed(1)}%</td>
       <td><input type="number" min="0" max="${r.seats}" value="${x.n}" ${a} data-k="${r.k}" data-f="n" aria-label="${r.n} 출마 수"></td>
       <td>${x.ids.length ? `<button class="btn nomb" data-distc="${c.key}" data-distk="${r.k}">${x.ids.length}명 보기·변경</button>` : '<span class="muted small">-</span>'}</td>
-      <td><select ${a} data-k="${r.k}" data-f="spend" aria-label="${r.n} 선거비용">${NAT_SPEND.map((s, i) => `<option value="${i}" ${x.spend == i ? 'selected' : ''}>${s.n} ${won(dCost(s.c))}</option>`).join('')}</select></td></tr>`; }))}
+      <td><select ${a} data-k="${r.k}" data-f="spend" aria-label="${r.n} 선거비용">${NAT_SPEND.map((s, i) => `<option value="${i}" ${x.spend == i ? 'selected' : ''}>${s.n} ${won(dCost(s.c))}</option>`).join('')}</select></td></tr>`; }), [9, 8, 10, 15, 26, 32])}
       <p class="tip">후보는 인재풀에서만 나옵니다. 출마 수를 늘리면 남는 인재(당 대표·대통령·다른 선거 현직 제외)가 무작위로 들어가니, '보기·변경'에서 직접 바꾸거나 '자동 배치'를 누르세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 인재가 모자라면 등록할 수 없습니다. 지역구 여성 후보가 30% 이상이면 여성추천보조금(정치자금법 제26조).</p>
       <div class="row" style="margin-top:12px">
         <label class="f">비례대표 후보 수<input type="number" min="0" max="46" value="${d.prN}" ${a} data-f="prN"><span class="h">1인당 기탁금 500만원 | ${(r => `추천 ${r.n}명 (지금 여론이면 비례 ${r.exp}석 예상)`)(prRec(c))}</span></label>
@@ -6590,7 +6591,7 @@ function nomForm(c) {
   if (c.type === 'gov') {
     return `${top}${twoCol('<th>지역</th><th class="r">우리 지지</th><th>출마</th><th>후보</th><th>선거비용</th>', R_ADM.map(r => { const x = d.reg[r.k]; return `<tr><td>${r.n}</td><td class="r num">${pubReg(r.k).toFixed(1)}%</td><td><input type="checkbox" ${a} data-k="${r.k}" data-f="run" ${x.run ? 'checked' : ''} aria-label="${r.n} 출마"></td>
       <td>${x.run ? `<button class="btn nomb" data-distc="${c.key}" data-distk="${r.k}">보기·변경</button>${(q => q && nomTag(q, c) ? ` <span class="pill warn">${nomTag(q, c)}</span>` : '')(person(x.cand))}` : '<span class="muted small">-</span>'}</td>
-      <td><select ${a} data-k="${r.k}" data-f="spend" aria-label="${r.n} 선거비용">${GOV_SPEND.map((s, i) => `<option value="${i}" ${x.spend == i ? 'selected' : ''}>${s.n} ${won(dCost(govLimit(r.k) * s.f))}</option>`).join('')}</select></td></tr>`; }))}
+      <td><select ${a} data-k="${r.k}" data-f="spend" aria-label="${r.n} 선거비용">${GOV_SPEND.map((s, i) => `<option value="${i}" ${x.spend == i ? 'selected' : ''}>${s.n} ${won(dCost(govLimit(r.k) * s.f))}</option>`).join('')}</select></td></tr>`; }), [15, 15, 9, 31, 30])}
       <p class="tip">후보는 인재풀에서만 나옵니다. 출마를 고르면 남는 인재(당 대표·대통령·다른 선거 현직 제외)가 무작위로 들어가니, '보기·변경'에서 직접 바꾸거나 '자동 배치'를 누르세요. 다른 지역에 있는 사람을 고르면 두 지역이 맞바뀝니다. 인재가 모자라면 등록할 수 없습니다.</p><p class="tip">시·도지사 기탁금 5,000만원. '최대'는 선거비용제한액 수준입니다.</p><p class="tip">현직 국회의원도 후보가 될 수 있지만, 등록하는 순간 의원직을 사직하고 그 지역구는 보궐선거를 치릅니다(자동 배치에서는 제외). 지방선거 후보 등록 전에 사직하면 보궐선거를 이 선거와 같은 날 치르고, 늦으면 다음 4월로 미뤄집니다.</p>`;
   }
   const pc0 = S.pool.find(p => p.id === d.cand);
