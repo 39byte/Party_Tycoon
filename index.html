@@ -2510,7 +2510,7 @@ function tick() {
   const aw = auditWin();
   if (aw && S.day === aw[0] && S.audW?.[0] !== aw[0]) { S.audW = aw; S.audQ = []; S.audT = []; if (seatTotal('P') > 0) S.queue.push({ ev: 'audit' }); } // 시작한 국감 기간은 고정
   if (S.day % TURN === 0) { rivalWeek(); auditRiv(); }
-  if (!modalOpen && !S.queue.length && rnd() < 1 / 20) randomEvent();
+  if (!modalOpen && !S.queue.length && rnd() < 1 / 12) randomEvent(); // 평균 12일에 한 번
   const nOff = seatTotal('P') + govCount('P') * 3; // 소속 의원·단체장이 스스로 움직임
   if (nOff && DF().selfAct && dHit(Math.min(0.08, 0.01 + nOff * 0.003))) S.queue.push({ ev: 'selfAct' }); // 신인 인사는 돌출 행동 없음
   while (!modalOpen && S.queue.length) processQueue(); // 창 안 띄우는 이벤트(후속 보도 등)가 하루 한 칸씩 막아 큰 알림이 몇 주씩 밀리지 않게
