@@ -3258,28 +3258,48 @@ function cabNom(k, pid, cp = 'P') {
   renderAll();
 }
 // 자동 임명: 빈자리마다 (역량 − 청문 난항 위험) 1순위를 지명하고, 장관 청문이 난항이면 철회. 총리는 우리 인재로 넉넉히(+10표) 가결될 것 같지 않으면 표가 더 나올 협치 총리를 세움
-function cabAuto() {
-  if (S.over || left) return;
-  const out = [], score = p => p.skill - cabFlawP(p) * 60;
+// 지명 후보 카드에 붙는 총리 가결 / 장관 청문 통과 확률
+const expT = (p, cp) => { const e = pmExp(p, cp), r = pmPass(p, cp); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">가결 확률 ${pctT(r)} | 예상 찬성 ${e}표 / 필요 ${passNeed()}표</div>`; };
+const hearT = p => { const r = 1 - cabFlawP(p); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">청문회 통과 확률 ${pctT(r)}</div>`; };
+// 빈자리마다 누구를 지명할지 정함(같은 사람이 두 자리에 들어가지 않게). [{ c, p, cp(협치 총리면 그 당) }]
+function cabAutoPlan() {
+  const plan = [], used = new Set(), score = p => p.skill - cabFlawP(p) * 60;
   for (const c of CAB) {
     if (cabM(c.k)) continue;
-    const p = S.pool.filter(cabFree).sort((a, b) => score(b) - score(a))[0];
+    const p = S.pool.filter(p => cabFree(p) && !used.has(p.id)).sort((a, b) => score(b) - score(a))[0];
     if (c.k === 'pm') {
       const x = xpmCands().sort((a, b) => pmExp(b.p, b.id) - pmExp(a.p, a.id))[0];
-      if (!p && !x) { out.push(`${c.n}: 지명할 사람이 없습니다.`); continue; }
+      if (!p && !x) { plan.push({ c }); continue; }
       const own = p && (!x || pmExp(p) >= passNeed() + 10 || pmExp(p) >= pmExp(x.p, x.id));
-      out.push(pmVote(own ? p : x.p, own ? 'P' : x.id).t); continue;
-    }
+      plan.push(own ? { c, p, cp: 'P' } : { c, p: x.p, cp: x.id });
+    } else plan.push({ c, p, cp: 'P' });
+    if (plan.at(-1).cp === 'P' && p) used.add(p.id);
+  }
+  return plan;
+}
+// 자동 임명: 지명할 사람을 프로필로 먼저 보여 주고, 확인하면 진행
+function cabAuto() {
+  if (S.over || left) return;
+  const plan = cabAutoPlan();
+  if (!plan.length) return info('내각 자동 임명', '빈자리가 없습니다.', false);
+  const card = ({ c, p, cp }) => { if (!p) return `<div class="pcard"><b>${c.n}</b><p class="empty">지명할 수 있는 인재가 없습니다.</p></div>`;
+    const col = cp === 'P' ? S.party.color : pc(cp);
+    return `<div class="pcard"><b>${c.n}</b><div class="who">${face(p, col, 56)}<div><h3>${esc(p.name)}${cp !== 'P' ? ` <span class="pill" style="border-color:${col};color:${col}">${esc(pn(cp))} | 협치</span>` : p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}</h3><div class="small muted">${p.age}세 | ${esc(p.job)}</div></div></div>${statBars(p, cp !== 'P')}<div class="foot"><span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}</span></div>${c.k === 'pm' ? expT(p, cp) : hearT(p)}</div>`; };
+  openModal({ title: '내각 자동 임명', wide: true, html: `<p>아래 사람들을 지명합니다. 총리는 국회 임명동의를, 장관은 인사청문회를 거치고, 청문회가 난항이면 지명을 철회합니다. 바꾸고 싶은 자리는 취소하고 그 자리의 '지명'으로 직접 고르세요.</p><div class="pcards">${plan.map(card).join('')}</div>`,
+    buttons: [{ t: '취소' }, { t: '지명', pri: true, fn: () => cabAutoRun(plan) }] });
+}
+function cabAutoRun(plan) {
+  const out = [];
+  for (const { c, p, cp } of plan) {
     if (!p) { out.push(`${c.n}: 지명할 수 있는 인재가 없습니다.`); continue; }
+    if (c.k === 'pm') { out.push(pmVote(p, cp).t); continue; }
     if (rnd() >= cabFlawP(p)) { cabSet(c.k, p); out.push(`${p.name} ${c.n} 임명(청문회 통과).`); }
     else { apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); out.push(`${p.name} ${c.n} 후보자는 청문회 난항으로 지명을 철회했습니다.`); }
   }
-  Snd.sfx('click'); info('내각 자동 임명', out.join(' ') || '빈자리가 없습니다.', false); renderAll();
+  info('내각 자동 임명', out.join(' '), false); renderAll();
 }
 function cabPick(k) {
   const c = CAB.find(x => x.k === k), xs = S.pool.filter(cabFree).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? xpmCands() : [];
-  const expT = (p, cp) => { const e = pmExp(p, cp), r = pmPass(p, cp); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">가결 확률 ${pctT(r)} | 예상 찬성 ${e}표 / 필요 ${passNeed()}표</div>`; };
-  const hearT = p => { const r = 1 - cabFlawP(p); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">청문회 통과 확률 ${pctT(r)}</div>`; };
   openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
     ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="pcards">${xc.map(({ id, p }) => `<div class="pcard"><div class="who">${face(p, pc(id), 56)}<div><h3>${esc(p.name)} <span class="pill" style="border-color:${pc(id)};color:${pc(id)}">${esc(pn(id))}</span></h3><div class="small muted">${p.age}세 | ${esc(p.job)}</div></div></div>${statBars(p, true)}${expT(p, id)}<button class="btn pri" data-xpm="${id}">지명</button></div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
     ${xs.length ? `<div class="pcards">${xs.map(p => `<div class="pcard"><div class="who">${face(p, S.party.color, 56)}<div><h3>${esc(p.name)}${p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''}</h3><div class="small muted">${p.age}세 | ${esc(p.job)}</div></div></div>${statBars(p)}<div class="foot"><span class="small ${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</span></div>${pm ? expT(p, 'P') : hearT(p)}<button class="btn pri" data-cabnom="${p.id}">지명</button></div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
