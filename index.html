@@ -3390,7 +3390,7 @@ function billModal() {
   const fit = i => billFit(i.k);
   openModal({
     title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${seatsNow()}명의 과반인 찬성 ${passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${DF().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${S.party.ideo === 0 && DF().side ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && DF().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
-      <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${esc(t)}" ${S.bills.some(x => x.t === t) ? 'disabled' : ''}>${esc(t)}${S.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
+      <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${esc(t)}" ${S.bills.some(x => x.t === t) ? 'disabled' : ''}>${esc(t)}${S.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
     buttons: [{ t: '취소' }],
     onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-bill]').forEach(b => b.onclick = () => {
       const [issue, t] = b.dataset.bill.split('|'), f = billFit(issue), hotI = issue === S.issue;
@@ -5226,6 +5226,7 @@ const EVENTS = [
     pre: () => { ET.h = facHead(2) || facHead(1); const bs = S.bills.filter(b => b.by && !b.lobbied && (b.stance || 0) >= 0);
       ET.np = !S.pledges?.length && rnd() < 0.25 ? S.pool.filter(p => p.fac === ET.h.fac && !p.leader && !isMP(p) && eligible(p, 'nat')).sort((a, b) => sway(b) - sway(a))[0] || ET.h : null;
       ET.b = !ET.np && bs.length && rnd() < 0.5 ? pick(bs) : null; ET.i = pick(ISSUES); },
+    side: () => ET.b ? billSide(ET.b) : '',
     body: () => `${FACS[ET.h.fac]} 수장 ${esc(ET.h.name)} 의원이 ${ET.np ? `다음 총선에서 ${esc(ET.np.name)}을(를) 공천하라` : ET.b ? `'${esc(ET.b.t)}'에 반대 당론을 정하라` : `두 달 안에 ${ET.i.n} 정책을 발표하라`}고 요구했습니다. 들어주면 계파가 누그러지지만, 노선과 동떨어진 요구라면 지지층 역풍이 쌓입니다.`,
     ch: [{ t: '요구를 받아들인다', s: '결속↑', run: () => { ET.h.loy = clamp(ET.h.loy + 5, 0, 100); uniAdd(ET.b ? 6 : 2); if (ET.np) { pledge(ET.np); return `다음 총선에서 ${ET.np.name}을(를) 공천하기로 약속했습니다. 지키면 결속이 더 오르고, 어기면 크게 떨어집니다.`; } if (ET.b) { ET.b.stance = -1; ET.b.pledge = 1; if (billFit(ET.b.issue) >= 1.05) S.billOff = [...(S.billOff || []), S.day]; return `'${ET.b.t}'에 반대 당론을 정했습니다. 계파가 반깁니다.`; } S.demand = { i: ET.i.k, until: S.day + 60 }; return `두 달 안에 ${ET.i.n} 정책을 발표하기로 약속했습니다. 지키면 결속이 더 오르고, 어기면 떨어집니다.`; } },
       { t: '거절한다', s: '결속↓', run: () => { ET.h.loy = clamp(ET.h.loy - 8, 0, 100); uniAdd(-4); return `${ET.h.name} 의원이 "지도부가 귀를 닫았다"며 불만을 쏟아냈습니다.`; } }] },
@@ -5624,6 +5625,10 @@ function randomEvent() {
 const abTalk = fid => fid == null ? [] : talkers().flatMap(m => (m.talk || []).filter(x => x.ab === fid).map(x => ({ ...x, who: m.name }))).sort((a, b) => b.d - a.d);
 const evTalk = fid => { const xs = abTalk(fid); return `<h3 style="margin-top:14px">들은 인물평</h3>${xs.length ? `<ul class="log">${xs.map(x => `<li><time>${fdate(x.d)}</time><span>${esc(x.t)} <span class="small muted">${esc(x.who)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">아직 들은 인물평이 없습니다. 교섭 탭 친분 쌓기 자리에서 들을 수 있습니다.</p>'}`; };
 const evProf = (p, col, aff) => `<div class="pcard"><div class="who">${face(p, col, 56)}<div><h3>${esc(p.name)}</h3><div class="small muted">${aff.filter(Boolean).map(esc).join(' | ')}</div></div></div>${p.skill != null ? statBars(p, false) : ''}</div>`;
+const FIT_N = f => f >= 1.2 ? '매우 좋음' : f >= 1.05 ? '좋음' : f >= 1 ? '보통' : '낮음';
+const billSide = b => `<h3>문제의 법안</h3>${byPill(b.gov ? 'G' : b.by)} <b>${esc(b.t)}</b><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
+  <li>${b.gov ? '정부 제출' : `${esc(pn(b.by))} ${esc(b.mp)} 의원 발의`}</li><li>${ISSUES.find(i => i.k === b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
+  <li>여론 찬성 ${b.poll}% | ${STAGE_N[b.stage]}</li><li>지금 당론: ${b.stance > 0 ? '찬성' : '자유투표'} | 예상 찬성 ${Math.round(billYes(b))} / ${passNeed()}표</li>${b.fx ? `<li><b>통과 시 ${esc(b.fx.n)}</b></li>` : ''}</ul>`;
 const joinSide = p => '<h3>입당 희망자</h3>' + evProf(p, '#64748B', [`${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${homeTxt(p)}`, `출신 직업: ${p.job}`, `전과: ${p.rec.length ? p.rec.join(', ') : '없음'}`]);
 let evCard = ''; // 선택 결과 창에 덧붙일 인물 프로필(run이 채움)
 function showEvent(e) {
@@ -5631,9 +5636,10 @@ function showEvent(e) {
   if (e.id) S.seen[e.id] = true;
   const ch = typeof e.ch === 'function' ? e.ch() : e.ch;
   Snd.sfx('event');
+  const side = e.side?.();
   openModal({
-    title: e.title, dismiss: false, wide: !!e.side,
-    html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${e.side ? `<div class="split2"><div>${e.side()}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
+    title: e.title, dismiss: false, wide: !!side,
+    html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
     onOpen: m => m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
       S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
