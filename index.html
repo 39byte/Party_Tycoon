@@ -1532,7 +1532,7 @@ function facCard() {
     <div class="fac-grid fac-posts">${POSTS.map(([k, n, d]) => { const p = postOf(k), o = !p && opt(k);
       return `<div class="fac-slot${p ? '' : ' vacant'}"><div class="role">${n}</div>${p ? `${facProf(p, `${FACS[p.fac]} | 역량 ${p.skill}`)}<button class="btn danger" data-post="${k}">해임</button>`
         : `<select data-postsel="${k}" aria-label="${n}에 앉힐 사람">${o || '<option value="">맡길 사람 없음</option>'}</select><button class="btn" data-post="${k}" ${o ? '' : 'disabled'}>임명</button>`}<div class="small muted">${d}</div></div>`; }).join('')}</div>
-    <div class="btns" style="margin-top:12px;align-items:center"><button class="btn danger" data-disc ${discWhy() ? 'disabled' : ''}>비주류 징계<small>행동력 1 | 결속↑ | 당원·충성↓</small></button>${discWhy() ? `<span class="small muted">${discWhy()}</span>` : ''}</div>
+    <div class="choices" style="align-items:flex-start"><button class="btn danger" data-disc ${discWhy() ? 'disabled' : ''}>비주류 징계<small>행동력 1 | 결속↑ | 당원·충성↓${discWhy() ? `<br><span class="warn">${discWhy()}</span>` : ''}</small></button></div>
     ${(S.pledges || []).map(person).filter(Boolean).map(p => `<p class="small warn">계파와 약속: 다음 총선에서 ${esc(p.name)} 공천</p>`).join('')}
     ${S.demand ? `<p class="small warn">계파와 약속: ${fdate(S.demand.until)}까지 ${ISSUES.find(i => i.k === S.demand.i).n} 정책 발표</p>` : ''}
     <p class="tip">결속은 당이 커질수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 내려갑니다. 선거에서 이기거나, 당직을 비주류·소장파와 나누거나, 계파 수장과 면담하면 오릅니다(얼굴을 누르면 프로필에서 면담). 50 아래로 떨어지면 우리 법안 표결에서 이탈표가 나옵니다.</p></div>`;
