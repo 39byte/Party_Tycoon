@@ -4437,7 +4437,7 @@ function doAct(key, k) {
 }
 // 대정부 질문: 질문자는 우리 당 의원 중에서 고름(기본 최고 역량, 의원이 없으면 대표). 성공률은 질문자와 장관의 역량 차이. 핵심 쟁점 담당 장관이면 효과 1.5배
 const qAskers = () => { const xs = S.pool.filter(p => /국회의원/.test(p.role)).sort((a, b) => b.skill - a.skill); return xs.length ? xs : [leader()]; };
-const qOdds = (mp, m) => L.okP(clamp(0.55 + (mp.skill - m.skill) / 80, 0.15, 0.8), DF().fail); // 우리 당만 씀: 난이도 성공 판정(화면 확률도 같은 값)
+const qOdds = (mp, m) => Math.min(0.8, L.okP(clamp(0.55 + (mp.skill - m.skill) / 80, 0.15, 0.8), DF().fail)); // 우리 당만 씀: 난이도 성공 판정(화면 확률도 같은 값), 최종 상한 80%
 function questionModal() {
   const xs = qAskers(), opp = !ruling(), hot = CAB.find(c => c.is.includes(S.issue));
   openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${esc(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${esc(pn(S.president.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === S.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
@@ -4484,8 +4484,11 @@ const auditWin = () => {
 const auditOn = () => { const w = auditWin(); return !!w && S.day >= w[0] && S.day < w[1]; };
 const audDef = p => 0.65 * (p?.skill ?? 50) + 0.35 * (p?.integ ?? 60);
 const audOdds = (att, def) => clamp(0.5 + (def - att) / 80, 0.2, 0.8); // 방어 측 반박 성공률(20~80%)
-// 우리가 추궁할 때 실제 공세 성공률: 상대는 audOdds+10%p 확률로 반박을 고르고, 반박은 dHit(audOdds)로 판정(auditRun·audResolve와 같은 식)
-const audAtkP = (att, def) => { const o = audOdds(att, def); return 1 - Math.min(1, o + 0.1) * Math.min(1, o * DF().fail); };
+// 공세 성공 = 사과 or 반박 실패 = 1 − 반박 고를 확률 × 반박 성공률. 최종 상한 80%: 반박 성공률은 하한 20%, 고를 확률은 audOdds+10%p에서 곱이 20% 이상 되게 올림
+const audRebP = (atk, o) => atk === 'P' ? Math.max(0.2, o * DF().fail) : o; // 반박 성공률(우리가 칠 땐 난이도 dHit 보정, 방어가 우리면 audResolve가 dOk로 따로 판정)
+const audPick = (atk, o) => Math.min(1, Math.max(o + 0.1, 0.2 / audRebP(atk, o))); // AI 단체장이 반박을 고를 확률
+// 우리가 추궁할 때 실제 공세 성공률(auditRun·audResolve와 같은 식)
+const audAtkP = (att, def) => { const o = audOdds(att, def); return 1 - audPick('P', o) * audRebP('P', o); };
 const audTargets = () => S.blun.filter(b => !b.used && b.p !== 'P' && S.rgov[b.k]?.p === b.p);
 const audDp = b => fig(S.rgov[b.k]?.fid);
 function audResolve(b, atk, att, def, rebut) {
@@ -4494,7 +4497,7 @@ function audResolve(b, atk, att, def, rebut) {
   b.used = 1;
   if (!rebut) { tr(b.p, -1); ops(-1); return 'sorry'; }
   const o = audOdds(att, def); // 우리 쪽이 방어하면 dOk(선택지의 '성공 n%'를 costTxt가 같은 식으로 보정해 보여 줌)
-  if (atk === 'P' ? dHit(o) : b.p === 'P' ? dOk(o) : rnd() < o) { if (def - att >= 15 && rnd() < 0.15) { tr(atk, -2); return 'back'; } tr(atk, -0.5); return 'ok'; }
+  if (b.p === 'P' ? dOk(o) : rnd() < audRebP(atk, o)) { if (def - att >= 15 && rnd() < 0.15) { tr(atk, -2); return 'back'; } tr(atk, -0.5); return 'ok'; }
   tr(b.p, -3); ops(-3); return 'fail';
 }
 const audAskers = () => qAskers().filter(p => !S.audQ?.includes(p.id)); // 질의자는 국감 한 번에 한 번씩만
@@ -4517,13 +4520,13 @@ function auditModal() {
       el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => auditRun(b.dataset.ab, mp()));
     } });
 }
-// 우리가 추궁: 상대 단체장(AI)은 반박 성공률 +10%p 확률로 반박을 고름
+// 우리가 추궁: 상대 단체장(AI)은 audPick 확률로 반박을 고름(반박 성공률 +10%p, 공세 성공 상한 80%가 되게 올림)
 function auditRun(k, mp) {
   const g = audGroups().find(x => x.k === k); if (!g) return;
   const b = g.bs[0], def = g.def, d = audDp(b);
   closeModal(); S.ap--; S.cd.audit = S.day + ACT.audit.cd; (S.audQ ||= []).push(mp.id); (S.audT ||= []).push(k);
   const odds = audOdds(mp.skill, def), who = `${GOVT[k]} ${S.rgov[k].n}(${pn(b.p)})`;
-  const r = audResolve(b, 'P', mp.skill, def, rnd() < odds + 0.1);
+  const r = audResolve(b, 'P', mp.skill, def, rnd() < audPick('P', odds));
   g.bs.forEach(x => x.used = 1); // 그 단체장의 실책은 한꺼번에 따짐
   let msg;
   if (r === 'sorry') { S.fame = clamp(S.fame + 1, 0, 100); pFame(mp, 1.5); msg = `${mp.name} 의원의 국감 질의에 ${who}이(가) 행정 실책을 인정하고 사과했습니다.`; }
@@ -4544,11 +4547,11 @@ function auditRiv() {
   if (b && ids.length && rnd() < 0.5) S.queue.push({ ev: 'auditHit', bid: b.id, id: pick(ids) });
   if (rnd() < 0.5) auditAI();
 }
-// 다른 당끼리: 실책 낸 당이 아닌 의석 있는 당이 추궁, 방어 단체장(AI)은 반박 성공률 +10%p 확률로 반박
+// 다른 당끼리: 실책 낸 당이 아닌 의석 있는 당이 추궁, 방어 단체장(AI)은 audPick 확률로 반박(공세 성공 상한 80%)
 function auditAI() {
   const ids = audIds(), xs = audTargets().filter(x => ids.some(id => id !== x.p)); if (!xs.length) return;
   const b = pick(xs), id = pick(ids.filter(i => i !== b.p)), atk = audAtk(id), d = audDp(b), def = audDef(d);
-  const who = `${GOVT[b.k]} ${S.rgov[b.k].n}(${pn(b.p)})`, by = `${pn(id)} ${atk.name} 의원`, r = audResolve(b, id, atk.skill, def, rnd() < audOdds(atk.skill, def) + 0.1);
+  const who = `${GOVT[b.k]} ${S.rgov[b.k].n}(${pn(b.p)})`, by = `${pn(id)} ${atk.name} 의원`, r = audResolve(b, id, atk.skill, def, rnd() < audPick(id, audOdds(atk.skill, def)));
   if (r === 'sorry' || r === 'fail') pFame(atk, r === 'fail' ? 2.5 : 1.5); else if (r === 'back' && d) pFame(d, 2);
   wire(`[국정감사] ${{ sorry: `${by} 추궁에 ${who} 행정 실책 사과`, fail: `${by} 송곳 질의… ${who} 반박 무너져`, back: `${who}, ${by}에 역공… "준비 안 된 국감"`, ok: `${who}, ${by} 추궁에 차분히 반박` }[r]}`, 'hall');
 }
