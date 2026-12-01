@@ -1433,6 +1433,12 @@ function rxOf(id) {
 }
 const rLead = id => { const x = rxOf(id); return fig(x.lead) || x.out; };
 const rHead = (id, f) => { const ld = rxOf(id).lead; return rmps(id).filter(m => m.fac === f && m.id !== ld).sort((a, b) => sway(b) - sway(a))[0]; };
+// 다른 당(20석 이상) 의원이 맡은 자리: 대표 | 당직 | 계파 수장(m은 교섭 명단 의원)
+function rTitles(m) {
+  const f = rOn(m.party) && fig(m.fid); if (!f) return [];
+  const x = rxOf(m.party);
+  return [x.lead === f.id && '대표', ...POSTS.filter(p => x.posts[p[0]] === f.id).map(p => p[1]), ...[1, 2].filter(i => rHead(m.party, i) === f).map(i => `${FACS[i]} 수장`)].filter(Boolean);
+}
 // 다른 당 의원은 계파가 주류가 아니면 비주류 쪽: 영입(이적)은 쉽고, 법안 협조로 자기 당을 설득하는 힘은 약함(교섭 명단 m은 명부 인물 기준)
 const rivFac = m => rOn(m?.party) && (fig(m.fid) ? ffac(fig(m.fid)).fac !== 0 : m.loyalty < 50);
 // AI 판단: 다음 선거까지 남은 달 동안 결속이 막아 주는 지지율(%p). 결속 50 아래 공개 비판, 30 아래 분당 위험을 손실로 봄
@@ -4219,7 +4225,7 @@ function gossip(m) {
   const others = [...TR_IDS].filter(id => id !== own), mine = S.bills.filter(b => !b.by), theirs = own ? S.bills.filter(b => b.by === own) : [];
   const news = S.wire.filter(x => x.c !== 'gov' && S.day - x.d < 21), STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
   // 그 당(20석 이상) 대표·당직자·계파 수장은 당내 분위기도 말함
-  const mf = own && rOn(own) && fig(m.fid), rx = mf && rxOf(own), inner = rx && (rx.lead === mf.id || Object.values(rx.posts).includes(mf.id) || [1, 2].some(i => rHead(own, i) === mf));
+  const inner = rTitles(m).length > 0, rx = inner && rxOf(own);
   const uni = S.runi?.[own] ?? 70, ui = uni >= 70 ? 0 : uni >= 50 ? 1 : uni >= 30 ? 2 : 3;
   const INNER = ['저희 당은 요즘 분위기 좋아요. 지도부 중심으로 잘 뭉쳐 있어요.', '저희 당이 겉으론 조용한데 물밑에선 불만이 조금씩 쌓이고 있어요.', '저희 당 의원들 불만이 커요. 표결 때 이탈표가 나와도 이상하지 않아요.', '저희 당 분위기 심각해요. 따로 살림 차리자는 얘기까지 나와요.'];
   const says = [
@@ -4309,10 +4315,10 @@ function negMpModal(mid) {
       },
       lose: () => { m.rel -= 8; if (rnd() < 0.5) { relAdd(m.party, -Math.round(6 * swMul(fig(m.fid))), `${m.name} 의원 영입 시도`); return `${who}이(가) 거절했고, 영입 시도가 언론에 새어 나갔습니다.`; } return `${who}이(가) 정중히 거절했습니다.`; } },
   ];
-  const w = negWhy('neg:m' + m.id);
+  const w = negWhy('neg:m' + m.id), ts = rTitles(m);
   openModal({
     title: `${m.name} 의원과 교섭`, wide: true,
-    html: `<p class="small">${pn_} | ${RK[m.k].n} 지역구 | 역량 ${m.skill} | 당 충성도 ${m.loyalty >= 70 ? '높음' : m.loyalty >= 45 ? '보통' : '낮음'}${rivFac(m) ? ' | 비주류' : ''} | 개인 친분 <b>${REL_N(m.rel)} (${Math.round(m.rel)})</b>${m.party in S.rel ? ` | ${pn_}과의 관계 ${REL_N(S.rel[m.party])}` : ''}</p>
+    html: `<p class="small">${pn_} | ${RK[m.k].n} 지역구 | 역량 ${m.skill} | 당 충성도 ${m.loyalty >= 70 ? '높음' : m.loyalty >= 45 ? '보통' : '낮음'}${ts.map(t => ` | <b>${t}</b>`).join('')}${rivFac(m) && !ts.some(t => t.endsWith('수장')) ? ' | 비주류' : ''} | 개인 친분 <b>${REL_N(m.rel)} (${Math.round(m.rel)})</b>${m.party in S.rel ? ` | ${pn_}과의 관계 ${REL_N(S.rel[m.party])}` : ''}</p>
       <p class="small muted">협상가: ${esc(leader().name)} 대표 (역량 ${leader().skill})</p>
       ${w ? `<p class="warn small">${w}</p>` : ''}
       <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${w || S.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${won(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, m.party, m))}</small></button>`).join('')}</div>`,
