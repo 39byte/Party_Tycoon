@@ -4061,7 +4061,10 @@ function poolTake(id, b, o = S) { const pl = o.fpool?.[id], i = pl ? pl.indexOf(
 const rCutCost = (c, id, pr) => c.type === 'nat' && !pr && rOn(id) && S.runi?.[id] != null ? Math.max(0.01, rUnityVal(id, 3) * 0.1) : 0;
 function rivCut(c, id, k, f) {
   ffac(f); const cut = (c.rcut ??= {})[id] ?? 0, d = Math.min(3, 20 - cut); c.rcut[id] = cut + d; S.runi[id] = clamp(S.runi[id] - d, 0, 100); // 우리처럼 총선 한 번에 최대 −20
-  if (rnd() >= clamp(0.2 + (50 - f.loy) / 100 + (sway(f) - 25) / 200, 0.1, 0.7)) return /* 충성이 낮고 영향력이 클수록 탈당 */ rNews(id, `공천 탈락 ${f.name} 의원 "결과 수용"`);
+  if (rnd() >= clamp(0.2 + (50 - f.loy) / 100 + (sway(f) - 25) / 200, 0.1, 0.7)) { // 충성이 낮고 영향력이 클수록 탈당
+    if (rTitles({ party: id, fid: f.id }).length) rNews(id, `공천 탈락 ${f.name} 의원 "결과 수용"`); // 수용 입장은 대표·당직·계파 수장만 기사로
+    return;
+  }
   if (f.pos === 'd' && S.seats[id].d[f.k] > 0) { S.seats[id].d[f.k]--; S.seats.O.d[f.k] = (S.seats.O.d[f.k] || 0) + 1; f.party = 'O'; S.mps.forEach(m => { if (m.fid === f.id) m.party = 'O'; }); }
   (c.rebels ??= []).push({ k, name: f.name, party: id });
   rNews(id, `공천 탈락 ${f.name} 의원 탈당… ${RK[k].n}에서 무소속 출마`);
