@@ -11,6 +11,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  // 설치판만 GitHub 릴리스에서 새 버전을 받아 두고 종료 시 설치(포터블은 자동 업데이트 미지원). 오프라인이면 조용히 넘어감
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR)
+    require('electron-updater').autoUpdater.checkForUpdatesAndNotify().catch(() => { });
   let b = {};
   try { b = JSON.parse(fs.readFileSync(BOUNDS, 'utf8')); } catch { }
   // 모니터 구성이 바뀌어 저장된 위치가 어느 화면과도 안 겹치면 위치는 버리고 가운데에 띄움
