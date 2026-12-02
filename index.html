@@ -1099,6 +1099,8 @@ class Who { // 얼굴 + 이름(title, HTML) + 아랫줄들(subs, HTML). tag: 이
   constructor(face, title, subs = [], tag = 'h3') { this.face = face; this.title = title; this.subs = subs; this.tag = tag; }
   toString() { return `<div class="who">${this.face}<div><${this.tag}>${this.title}</${this.tag}>${this.subs.map(s => `<div class="small muted">${s}</div>`).join('')}</div></div>`; }
 }
+class PCard { constructor(...parts) { this.parts = parts; } toString() { return `<div class="pcard">${this.parts.join('')}</div>`; } } // 프로필 카드 틀: 안쪽은 Who·statBars·버튼 등을 이어 붙임
+const recFoot = rec => `<div class="foot"><span class="small ${rec?.length ? 'bad' : 'muted'}">전과 ${rec?.length ? esc(rec.join(', ')) : '없음'}</span></div>`;
 const sum = a => a.reduce((x, y) => x + y, 0);
 const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
 function won(n) {
@@ -3299,9 +3301,9 @@ function cabAuto() {
   if (S.over || left) return;
   const plan = cabAutoPlan();
   if (!plan.length) return info('내각 자동 임명', '빈자리가 없습니다.', false);
-  const card = ({ c, p, cp }) => { if (!p) return `<div class="pcard"><b>${c.n}</b><p class="empty">지명할 수 있는 인재가 없습니다.</p></div>`;
+  const card = ({ c, p, cp }) => { if (!p) return new PCard(`<b>${c.n}</b>`, '<p class="empty">지명할 수 있는 인재가 없습니다.</p>');
     const col = cp === 'P' ? S.party.color : pc(cp);
-    return `<div class="pcard"><b>${c.n}</b>${new Who(face(p, col, 56), esc(p.name) + (cp !== 'P' ? ` <span class="pill" style="border-color:${col};color:${col}">${esc(pn(cp))} | 협치</span>` : p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''), [`${p.age}세 | ${esc(p.job)}`])}${statBars(p, cp !== 'P')}<div class="foot"><span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}</span></div>${c.k === 'pm' ? expT(p, cp) : hearT(p)}</div>`; };
+    return new PCard(`<b>${c.n}</b>`, new Who(face(p, col, 56), esc(p.name) + (cp !== 'P' ? ` <span class="pill" style="border-color:${col};color:${col}">${esc(pn(cp))} | 협치</span>` : p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''), [`${p.age}세 | ${esc(p.job)}`]), statBars(p, cp !== 'P'), recFoot(p.rec), c.k === 'pm' ? expT(p, cp) : hearT(p)); };
   openModal({ title: '내각 자동 임명', wide: true, html: `<p>아래 사람들을 지명합니다. 총리는 국회 임명동의를, 장관은 인사청문회를 거치고, 청문회가 난항이면 지명을 철회합니다. 바꾸고 싶은 자리는 취소하고 그 자리의 '지명'으로 직접 고르세요.</p><div class="pcards">${plan.map(card).join('')}</div>`,
     buttons: [{ t: '취소' }, { t: '지명', pri: true, fn: () => cabAutoRun(plan) }] });
 }
@@ -3318,8 +3320,8 @@ function cabAutoRun(plan) {
 function cabPick(k) {
   const c = CAB.find(x => x.k === k), xs = S.pool.filter(cabFree).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? xpmCands() : [];
   openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
-    ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="pcards">${xc.map(({ id, p }) => `<div class="pcard">${new Who(face(p, pc(id), 56), `${esc(p.name)} <span class="pill" style="border-color:${pc(id)};color:${pc(id)}">${esc(pn(id))}</span>`, [`${p.age}세 | ${esc(p.job)}`])}${statBars(p, true)}${expT(p, id)}<button class="btn pri" data-xpm="${id}">지명</button></div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
-    ${xs.length ? `<div class="pcards">${xs.map(p => `<div class="pcard">${new Who(face(p, S.party.color, 56), esc(p.name) + (p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''), [`${p.age}세 | ${esc(p.job)}`])}${statBars(p)}<div class="foot"><span class="small ${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</span></div>${pm ? expT(p, 'P') : hearT(p)}<button class="btn pri" data-cabnom="${p.id}">지명</button></div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
+    ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="pcards">${xc.map(({ id, p }) => new PCard(new Who(face(p, pc(id), 56), `${esc(p.name)} <span class="pill" style="border-color:${pc(id)};color:${pc(id)}">${esc(pn(id))}</span>`, [`${p.age}세 | ${esc(p.job)}`]), statBars(p, true), expT(p, id), `<button class="btn pri" data-xpm="${id}">지명</button>`)).join('')}</div><h3>우리 당 인재</h3>` : ''}
+    ${xs.length ? `<div class="pcards">${xs.map(p => new PCard(new Who(face(p, S.party.color, 56), esc(p.name) + (p.role ? ` <span class="pill ok">${esc(roleLabel(p.role))}</span>` : ''), [`${p.age}세 | ${esc(p.job)}`]), statBars(p), recFoot(p.rec), pm ? expT(p, 'P') : hearT(p), `<button class="btn pri" data-cabnom="${p.id}">지명</button>`)).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
     buttons: [{ t: '취소' }], onOpen: m => { m.querySelectorAll('[data-cabnom]').forEach(b => b.onclick = () => cabNom(k, +b.dataset.cabnom)); m.querySelectorAll('[data-xpm]').forEach(b => b.onclick = () => cabNom(k, null, b.dataset.xpm)); } });
 }
 // 내각 카드: 우리 당 집권이면 지명·해임·자동 임명, 다른 당 집권이면 그 당 내각을 보여 줌
@@ -4521,7 +4523,7 @@ function questionModal() {
   const xs = qAskers(), opp = !ruling(), hot = CAB.find(c => c.is.includes(S.issue));
   openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${esc(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${esc(pn(S.president.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === S.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
     <div class="pcards">${CAB.map(c => { const m = cabM(c.k), col = m && (m.party ? pc(m.party) : S.party.color);
-      return `<div class="pcard"><div><b>${c.n}</b>${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</div>${m ? `${new Who(face(m, col, 48), esc(m.name), [`역량 ${m.skill}`])}<div class="small muted">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div><button class="btn pri" data-qk="${c.k}">질문</button>` : '<p class="empty">공석</p>'}</div>`; }).join('')}</div>`,
+      return new PCard(`<div><b>${c.n}</b>${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</div>`, m ? `${new Who(face(m, col, 48), esc(m.name), [`역량 ${m.skill}`])}<div class="small muted">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div><button class="btn pri" data-qk="${c.k}">질문</button>` : '<p class="empty">공석</p>'); }).join('')}</div>`,
     buttons: [{ t: '취소' }], onOpen: el => {
       const sel = el.querySelector('[data-qmp]'), mp = () => xs.find(p => p.id === +sel.value);
       sel.onchange = () => el.querySelectorAll('[data-qodds]').forEach(b => b.textContent = Math.round(qOdds(mp(), { skill: +b.dataset.qodds }) * 100));
@@ -4593,7 +4595,7 @@ function auditModal() {
     <p>다른 당 단체장의 행정 실책을 추궁합니다. 상대가 사과하면 그 당 신뢰도가 조금 깎이고, 반박에 실패하면 크게 깎입니다. 반박은 우리 질의자 역량과 상대 단체장의 역량·청렴(65:35)으로 겨루고, 상대가 훨씬 뛰어나면 오히려 역공을 당할 수 있습니다.</p>
     <p class="small muted">단체장마다 한 번만 추궁할 수 있고, 행정 실책이 많을수록(1건 늘 때마다 방어력 −5) 몰아붙이기 쉽습니다.</p>
     <div class="pcards">${gs.map(({ k, bs, def }) => { const d = audDp(bs[0]), p = bs[0].p;
-      return `<div class="pcard"><div><b>${AREA(k)}</b> <span class="small muted">행정 실책 ${bs.length}건</span></div>${new Who(d ? face(d, pc(p), 48) : '', esc(S.rgov[k].n), [`${esc(pn(p))} | 방어력 ${Math.round(def)}`])}<ul class="small" style="margin:0;padding-left:18px">${bs.map(b => `<li>${esc(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul><div class="small muted" style="margin-top:auto">공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div><button class="btn pri" data-ab="${k}">추궁</button></div>`; }).join('')}</div>`,
+      return new PCard(`<div><b>${AREA(k)}</b> <span class="small muted">행정 실책 ${bs.length}건</span></div>`, new Who(d ? face(d, pc(p), 48) : '', esc(S.rgov[k].n), [`${esc(pn(p))} | 방어력 ${Math.round(def)}`]), `<ul class="small" style="margin:0;padding-left:18px">${bs.map(b => `<li>${esc(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul><div class="small muted" style="margin-top:auto">공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div><button class="btn pri" data-ab="${k}">추궁</button>`); }).join('')}</div>`,
     buttons: [{ t: '취소' }], onOpen: el => {
       const sel = el.querySelector('[data-amp]'), mp = () => xs.find(p => p.id === +sel.value);
       sel.onchange = () => el.querySelectorAll('[data-aodds]').forEach(b => b.textContent = Math.round(audAtkP(mp().skill, +b.dataset.aodds) * 100));
@@ -5672,7 +5674,7 @@ function randomEvent() {
 // 그 인물(명부 id)에 대해 교섭 자리에서 들은 인물평, 최근 것부터
 const abTalk = fid => fid == null ? [] : talkers().flatMap(m => (m.talk || []).filter(x => x.ab === fid).map(x => ({ ...x, who: m.name }))).sort((a, b) => b.d - a.d);
 const evTalk = fid => { const xs = abTalk(fid); return `<h3 style="margin-top:14px">들은 인물평</h3>${xs.length ? `<ul class="log">${xs.map(x => `<li><time>${fdate(x.d)}</time><span>${esc(x.t)} <span class="small muted">${esc(x.who)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">아직 들은 인물평이 없습니다. 교섭 탭 친분 쌓기 자리에서 들을 수 있습니다.</p>'}`; };
-const evProf = (p, col, aff) => `<div class="pcard">${new Who(face(p, col, 56), esc(p.name), [aff.filter(Boolean).map(esc).join(' | ')])}${p.skill != null ? statBars(p, false) : ''}</div>`;
+const evProf = (p, col, aff) => new PCard(new Who(face(p, col, 56), esc(p.name), [aff.filter(Boolean).map(esc).join(' | ')]), p.skill != null ? statBars(p, false) : '');
 const FIT_N = f => f >= 1.2 ? '매우 좋음' : f >= 1.05 ? '좋음' : f >= 1 ? '보통' : '낮음';
 const billSide = b => `<h3>문제의 법안</h3>${byPill(b.gov ? 'G' : b.by)} <b>${esc(b.t)}</b><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
   <li>${b.gov ? '정부 제출' : `${esc(pn(b.by))} ${esc(b.mp)} 의원 발의`}</li><li>${ISSUES.find(i => i.k === b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
