@@ -2124,7 +2124,7 @@ function regFacs(id, gov = true) {
   const nat = natSup(id);
   return norm(Object.fromEntries(R.map(r => {
     const k = r.k; let f = f0[k];
-    if (S.gov[k] === id && !S.gact?.[k]) { const b = clamp(nat * f0[k], 5, 95), o = id === 'P' ? S.ops[k] : S.rgov[k]?.o; f += 0.15 + ((o ?? b) - b) / 200; }
+    if (S.gov[k] === id && !S.gact?.[k]) { const b = clamp(nat * f0[k], 5, 95), o = localGov(k).ops; f += 0.15 + ((o ?? b) - b) / 200; }
     return [k, f];
   })));
 }
@@ -3892,7 +3892,7 @@ function govModal(k) {
     onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
       const pj = b.dataset.pj;
       if (S.aap < 1 || govCd(k, pj)) return;
-      const r = govRun(k, pj); closeModal(); info(`${RK[k].n} 행정`, r.msg, !r.ok);
+      const r = new OurGov(k).run(pj); closeModal(); info(`${RK[k].n} 행정`, r.msg, !r.ok);
     }),
   });
 }
@@ -3907,57 +3907,92 @@ const GOV_FLOP = [
 ];
 // 행정 실책 장부 S.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
 const blunAdd = (k, p, t) => { S.blun = S.blun.filter(x => S.day - x.d < 365).slice(-39); S.blun.push({ id: ++S.seq, k, p, t, d: S.day }); };
-// 역점사업 한 건 실행(행정 행동력 1). 창에서 고르든 자동화든 여기로
-// 자동화(auto)는 직접 챙기지 않으니 성공률 −20%p, 행정 실책 확률 43−역량/4 %(역량 50 → 30.5%, 68 이상 → 26%). 성공 상승분이 작아 자동화만으로는 행정 지지도가 대체로 조금씩 떨어짐
-function govRun(k, pj, auto) {
-  const n = RK[k].n;
-  S.cd[`govern:${k}:${pj}`] = S.day + ACT.govern.cd; S.aap--;
-  const a = pjAdj(k, pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = S.ops[k], need = desOf(k).filter(x => pjHit(realOf(x), pj));
-  const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = govAp(k), ak = ap?.apt?.[c] || 0;
-  let msg, ok = true;
-  if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { S.ops[k] -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
-  else if ((c === 'care' || c === 'safe' ? luck : dOk)(pr(p0))) { // 돌봄·안전은 대표 역량 운(luck)을 탐
-    S.ops[k] += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
-    if (c === 'dev') addMem(k, rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1;
-  } else { S.ops[k] -= dn * L.flopMul(ak, ap?.st); ok = false; msg = say(P.no) + flopSay(ak, c); }
-  // 맞는 현안을 풀면 효과 1.25배, 현안은 해결
-  if (ok && need.length) { S.ops[k] = before + (S.ops[k] - before) * 1.25; S.rcur = S.rcur.filter(x => !need.some(d => d.rid === x.id)); S.rdes = S.rdes.filter(x => !need.includes(x)); msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;
-    need.forEach(x => { resolveNews(x.nid); wire(`${govWho(k)}, '${shortT(x)}' 해결 나서… 주민 호평`, 'gov'); }); }
-  S.ops[k] = clamp(opsUp('P', k, before, S.ops[k] - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
-  later(rr(14, 42), { ev: 'admFollow', k, pj: c, ok }); // 몇 주 뒤 후속 보도(분야별)
-  if (ok) facAdd(k, pj); else blunAdd(k, 'P', msg);
-  return { k, msg, ok };
+// ---------- 지방 정부 객체 ----------
+// 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 감쌈. 집권당이 바뀌므로 캐시하지 않고 localGov(k)를 부를 때마다 S.gov[k]로 고름
+class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | ops 행정 지지도 · addOps 증감 | skill 역량 | apt 특기·성향을 가진 그 사람 | tackle 실제 문제 대응 | neglect 방치 책임론
+  constructor(k) { this.k = k; }
+  get name() { return RK[this.k].n; }
+  get title() { return GOVT[this.k]; }
+  get designated() { return desOf(this.k); } // 지정한 현안
+  get who() { const g = this.chief; return g ? `${this.title}${S.gact?.[this.k] ? ' 권한대행' : ''} ${g.n}(${party(g.p).label})` : this.title; } // 소식용 단체장 표기
+  get news() { return S.rnews.filter(x => x.k === this.k); } // 지역 소식은 따로 담지 않고 S.rnews에서 걸러 봄
+  recentNews() { return this.news.filter(x => S.day - x.d < 35); } // 최근 5주
+  get issues() { return S.rcur.filter(x => x.k === this.k); } // 실제 지역 문제(화면엔 안 보임)
+  area(c) { return L.areaSkill(this.skill, this.apt?.apt, c); } // 분야 역량(역량 + 숨은 특기)
+}
+class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으면 S.pgov 기록. 행정 지지도 S.ops
+  get chief() { return { n: govName(this.k), p: 'P' }; }
+  get ops() { return S.ops[this.k]; }
+  addOps(d) { opsAdd(this.k, d); }
+  get skill() { return govPerson(this.k)?.skill ?? 50; }
+  get apt() { return aptOf(poolGov(S, this.k) || S.pgov?.[this.k]); }
+  tackle() { return false; } // 우리 지사의 대응은 행정 사업으로 직접
+  neglect(x) { this.addOps(-1); wire(`${this.name} '${shortT(x)}' 대응 지지부진… ${this.who} 책임론`, 'gov'); }
+  // 역점사업 보정(pj 세부 사업): 지정한 현안이 진짜 문제이고 세부 사업이 맞으면 +15%p씩(못 맞히면 0). 악재는 지정과 상관없이 −20%p씩. 그달 전국 쟁점과 맞물리면 +5%p
+  // 그 지역 단체장 역량: 50 기준 ±(역량−50)/250(역량 80이면 +12%p, 30이면 −8%p)
+  // 옛 저장 파일의 현안은 pj가 분야(care 등)라 그 분야의 세부 사업 어느 것이든 맞음
+  pjAdj(pj) { return sum(this.designated.map(x => pjHit(realOf(x), pj) ? 0.15 : 0)) + sum(this.issues.map(x => x.bad === PJC[pj] ? -0.2 : 0)) + (PJ_ISSUE[PJC[pj]] === S.issue ? 0.05 : 0) + (this.area(PJC[pj]) - 50) / 250; }
+  // 역점사업 한 건 실행(행정 행동력 1). 창에서 고르든 자동화든 여기로
+  // 자동화(auto)는 직접 챙기지 않으니 성공률 −20%p, 행정 실책 확률 43−역량/4 %(역량 50 → 30.5%, 68 이상 → 26%). 성공 상승분이 작아 자동화만으로는 행정 지지도가 대체로 조금씩 떨어짐
+  run(pj, auto) {
+    const k = this.k, n = this.name;
+    S.cd[`govern:${k}:${pj}`] = S.day + ACT.govern.cd; S.aap--;
+    const a = this.pjAdj(pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = S.ops[k], need = this.designated.filter(x => pjHit(realOf(x), pj));
+    const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
+    let msg, ok = true;
+    if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { S.ops[k] -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
+    else if ((c === 'care' || c === 'safe' ? luck : dOk)(pr(p0))) { // 돌봄·안전은 대표 역량 운(luck)을 탐
+      S.ops[k] += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
+      if (c === 'dev') addMem(k, rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1;
+    } else { S.ops[k] -= dn * L.flopMul(ak, ap?.st); ok = false; msg = say(P.no) + flopSay(ak, c); }
+    // 맞는 현안을 풀면 효과 1.25배, 현안은 해결
+    if (ok && need.length) { S.ops[k] = before + (S.ops[k] - before) * 1.25; msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;
+      need.forEach(x => { new RegionNews(x.nid).resolve(); wire(`${this.who}, '${shortT(x)}' 해결 나서… 주민 호평`, 'gov'); }); }
+    S.ops[k] = clamp(opsUp('P', k, before, S.ops[k] - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
+    later(rr(14, 42), { ev: 'admFollow', k, pj: c, ok }); // 몇 주 뒤 후속 보도(분야별)
+    if (ok) facAdd(k, pj); else blunAdd(k, 'P', msg);
+    return { k, msg, ok };
+  }
 }
 // 다른 당 지사의 역점사업: 턴마다 40% 확률로 한 건. Jeff가 운영해 자동화 감점은 없고 성공률·실책은 RG_PR·RG_BLUN(역량 높으면 오르고 낮으면 깎임
 // 그 지역 악재(rcur bad)가 걸린 사업은 피함. 지사 역량은 명부(fig)의 skill
 // 다른 당 지사의 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 L.admU), 효용으로 고르기
 // RG_PR | RG_BLUN: Jeff가 운영하는 다른 당 지사의 성공률 보정 | 행정 실책 확률 [기준, 역량 1당 감소, 하한, 상한]. Jeff 가중치로 3년 평균 약 51(시간이 갈수록 60대까지 오름)
 const RG_PR = 0.05, RG_BLUN = [0.1, 1 / 400, 0, 0.1];
-const rgovPr = (k, c) => clamp(PJ_BASE[c][0] + (rgovArea(k, c) - 50) / 250 + RG_PR - (issuesOf(k).some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === S.issue ? 0.05 : 0), 0.05, 0.95);
-const rgovX = (k, c) => { const ap = rgovAp(k); return { c, p: rgovPr(k, c), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 }; };
-const rgovU = (k, c) => { const x = rgovX(k, c); return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); }; // Jeff 가중치가 있으면 그걸로
-// ?dev: 분야 고르는 상황을 쌓아 tools/jeff/collect_adm.py가 가져감(Jeff 라벨용)
-const JADM = /[?&]dev\b/.test(location.search) ? [] : null;
-const rgovPick = (k, cs) => {
-  const c = cs[L.softPick(cs.map(c => rgovU(k, c)), rnd())];
-  if (JADM && cs.length > 1) JADM.push({ k, o: S.rgov[k].o, xs: cs.map(c => ({ ...rgovX(k, c), lv: dsLv(k, c), f: L.admFeat(rgovX(k, c)) })), pick: c });
-  return c;
-};
-function rgovRun() {
-  for (const k in S.rgov) {
-    if (rnd() >= 0.4) continue;
-    const g = S.rgov[k], sk = fig(g.fid)?.skill ?? 50, n = RK[k].n, w = govWho(k), before = g.o, bad = issuesOf(k).map(x => x.bad);
-    const pjs = L.PJ_CATS.filter(c => !bad.includes(c)), pj = pjs.length ? rgovPick(k, pjs) : 'safe'; // 다른 당 지사는 분야 단위, 효용으로 고름
+class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인물은 명부(fid). 행정 지지도 S.rgov[k].o
+  get chief() { return S.rgov?.[this.k]; }
+  get ops() { return this.chief?.o; }
+  addOps(d) { rgovAdd(this.k, d); }
+  get skill() { return fig(this.chief?.fid)?.skill ?? 50; }
+  get apt() { return aptOf(fig(this.chief?.fid)); }
+  tackle(x) { if (!this.chief || rnd() >= 0.3) return false; this.addOps(0.5); wire(`${this.who}, '${shortT(x)}' 대응책 발표`, 'gov'); return true; } // 턴마다 30%
+  neglect(x) { const g = this.chief; if (!g) return; g.o = clamp(g.o - 1, 5, 95); wire(`${this.name} '${shortT(x)}' 장기화… ${this.who} 책임론`, 'gov'); }
+  pr(c) { return clamp(PJ_BASE[c][0] + (this.area(c) - 50) / 250 + RG_PR - (this.issues.some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === S.issue ? 0.05 : 0), 0.05, 0.95); }
+  x(c) { const ap = this.apt; return { c, p: this.pr(c), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(this.k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 }; }
+  u(c) { const x = this.x(c); return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); } // Jeff 가중치가 있으면 그걸로
+  pick(cs) {
+    const k = this.k, c = cs[L.softPick(cs.map(c => this.u(c)), rnd())];
+    if (JADM && cs.length > 1) JADM.push({ k, o: S.rgov[k].o, xs: cs.map(c => ({ ...this.x(c), lv: dsLv(k, c), f: L.admFeat(this.x(c)) })), pick: c });
+    return c;
+  }
+  run() {
+    const k = this.k, g = this.chief, w = this.who;
+    const sk = this.skill, n = this.name, before = this.ops, bad = this.issues.map(x => x.bad);
+    const pjs = L.PJ_CATS.filter(c => !bad.includes(c)), pj = pjs.length ? this.pick(pjs) : 'safe'; // 다른 당 지사는 분야 단위, 효용으로 고름
     const [, up, dn] = PJ_BASE[pj], T = { dev: [`${w}, ${n} 개발사업 순조롭게 착공`, `${n} 개발사업 주민 반발로 지연… ${w} 곤혹`], care: [`${w}, 돌봄센터 확충에 주민 호응`, `${n} 돌봄센터 위탁업체 특혜 논란`],
       biz: [`${w}, ${n}에 대기업 공장 유치 성공`, `${n} 투자 유치 협상 결렬`], safe: [`${w}, 재난·안전 점검 마쳐… "꼼꼼한 행정"`, `${n} 점검 시설서 사고… ${w} "형식적 점검" 비판`] }[pj];
     let d, t, ok = false;
     if (rnd() < clamp(RG_BLUN[0] - sk * RG_BLUN[1], RG_BLUN[2], RG_BLUN[3])) { d = -rr(2, 5); t = pick(GOV_FLOP)(k); }
-    else if ((ok = rnd() < rgovPr(k, pj))) [d, t] = [up * demMulK(k, pj) * L.styleMul(rgovAp(k)?.st), T[0]];
-    else [d, t] = [-dn * L.flopMul(rgovAp(k)?.apt?.[pj], rgovAp(k)?.st), T[1]];
+    else if ((ok = rnd() < this.pr(pj))) [d, t] = [up * demMulK(k, pj) * L.styleMul(this.apt?.st), T[0]];
+    else [d, t] = [-dn * L.flopMul(this.apt?.apt?.[pj], this.apt?.st), T[1]];
     g.o = clamp(opsUp(g.p, k, before, d), 5, 95); wire(t, 'gov'); if (ok) facAdd(k, pick(GOV_PROJ.filter(p => p.c === pj)).k); else blunAdd(k, g.p, t);
     later(rr(14, 42), { ev: 'admFollow', k, pj, ok }); // 몇 주 뒤 후속 보도(분야별)
   }
 }
+const localGov = k => S.gov[k] === 'P' ? new OurGov(k) : new RivalGov(k);
+// ?dev: 분야 고르는 상황을 쌓아 tools/jeff/collect_adm.py가 가져감(Jeff 라벨용)
+const JADM = /[?&]dev\b/.test(location.search) ? [] : null;
+function rgovRun() { for (const k in S.rgov) if (rnd() < 0.4) new RivalGov(k).run(); }
 // 행정 사업 자동화(S.autoK[지역], 지사마다 따로 켬): 턴을 끝낼 때 남은 행정 행동력으로 ① 우리 당 지사 지역의 최근 소식 중 현안처럼 보이는 것 지정
 // ② 지정한 현안에 맞는 사업 ③ 남으면 행정 지지도 낮은 곳부터, 지사가 자기 특기·성향과 수요·공급을 보고 고른 분야. 악재 소식이 보이는 사업은 피함
 // 현안처럼 보이는 소식(RISSUE 문구와 맞춰 봄)이 진짜 문제인지는 그 지역 단체장 역량만큼 가려냄
@@ -3966,7 +4001,7 @@ const issueHint = x => RISSUE.find(it => tplRx(it.t, x.k).test(x.t));
 // 분야별 수요(최근 5주 해결 안 된 지역 소식에서 짐작되는 주민 요구 건수) | 공급(최근 성공한 사업 건수). 지방 정부 탭 5단계 표시와 수요·공급 배율이 같은 집계를 씀
 function demSup(k) {
   const dem = {}, sup = {};
-  S.rnews.filter(x => x.k === k && !x.done && S.day - x.d < 35).forEach(x => { const c = PJC[issueHint(x)?.pj]; if (c) dem[c] = (dem[c] || 0) + 1; });
+  localGov(k).recentNews().filter(x => !x.done).forEach(x => { const c = PJC[issueHint(x)?.pj]; if (c) dem[c] = (dem[c] || 0) + 1; });
   (S.fac?.[k] || []).slice(-FAC_N).forEach(f => sup[PJC[f]] = (sup[PJC[f]] || 0) + 1);
   return { dem, sup };
 }
@@ -3977,32 +4012,32 @@ const isGovNews = x => new RegExp(`^(${Object.values(GOVT).join('|')}) | 지사\
   || Object.values(ADM_FOLLOW).some(v => [...v.ok, ...v.no].some(f => !f.need && !f.bad && tplRx(f.t, x.k).test(x.t)));
 const autoOn = k => !!S.autoK?.[k] && k in S.ops, anyAuto = () => Object.keys(S.ops).some(autoOn);
 function autoGov() {
-  const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => S.rnews.filter(y => y.k === k && S.day - y.d < 35);
+  const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => localGov(k).recentNews();
   for (const k of govs) {
     const c = 0.4 + (govPerson(k)?.skill ?? 50) / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
     for (const x of recent(k).reverse()) {
       if (desOf(k).length >= desMax) break;
-      if (x.aj || x.done || S.rdes.some(d => d.nid === x.id) || !issueHint(x)?.pj) continue;
+      if (x.aj || x.done || new RegionNews(x.id).des || !issueHint(x)?.pj) continue;
       x.aj = 1; // 한 소식은 한 번만 판단
-      if ((rnd() < c) === !!x.r) S.rdes.push({ nid: x.id, k, t: x.t, d: x.d, rid: x.r || 0 });
+      if ((rnd() < c) === !!x.r) new RegionNews(x.id).designate();
     }
   }
   const bads = {}; for (const k of govs) bads[k] = recent(k).map(y => issueHint(y)?.bad).filter(Boolean);
   for (const x of [...S.rdes]) {
     if (!autoOn(x.k)) continue; // 자동화를 끈 지역의 현안은 사용자가 직접 지정한 것
     const pj = issueHint(x)?.pj;
-    if (S.aap >= 1 && S.gov[x.k] === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(govRun(x.k, pj, true));
+    if (S.aap >= 1 && S.gov[x.k] === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(new OurGov(x.k).run(pj, true));
   }
   // 남는 행정 행동력: 행정 지지도 낮은 지역부터, 효용으로 고른 분야(지역마다 분야당 한 턴에 한 건, 그 분야 첫 세부 사업)
   const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
   // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률(자동 −20%p) | 수요·공급 | 지사 특기·성향
-  const govU = (k, c) => { const ap = govAp(k), x = { c, p: clamp(PJ_BASE[c][0] + pjAdj(k, GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
+  const govU = (k, c) => { const g = new OurGov(k), ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
     return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
   const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
   while (S.aap >= 1) {
     const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => S.ops[a[0]] - S.ops[b[0]])[0];
     if (!c) break;
-    out.push(govRun(...c, true));
+    out.push(new OurGov(c[0]).run(c[1], true));
   }
   S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
   out.forEach(r => addLog(`[${RK[r.k].n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
@@ -5874,7 +5909,7 @@ const XEV = {
           { t: '진상 규명을 촉구한다', s: '행정 지지도↓', run: () => { rgovAdd(k, -3); relAdd(id, -4, `${GOVT[k]} 의혹 공세`); S.fame += 0.5; return '도의회 행정사무조사를 요구했습니다.'; } },
           { t: '정치 공세는 자제한다', run: () => { S.trust += 0.5; return '수사를 지켜보겠다는 입장만 냈습니다.'; } }] });
     }
-    const tc = rgovPick(k, [...new Set(RGOV_PROJ.map(x => x[1]))]), [t] = pick(RGOV_PROJ.filter(x => x[1] === tc)), ok = rnd() < 0.55 + (rgovArea(k, tc) - 50) / 250;
+    const rg = new RivalGov(k), tc = rg.pick([...new Set(RGOV_PROJ.map(x => x[1]))]), [t] = pick(RGOV_PROJ.filter(x => x[1] === tc)), ok = rnd() < 0.55 + (rg.area(tc) - 50) / 250;
     wr(`${w}, '${t}' 역점사업 발표`);
     if (!S.chapters[k]) return; // 입장을 낼 우리 시·도당이 없으면 소식만
     standAdd({ kind: 'rgov', k, id, t, ok, gn: g.n, fid: g.fid, o: g.o, at: S.day + rr(28, 56) });
@@ -5902,8 +5937,9 @@ const XEV = {
   admFollow: q => {
     const f = pick(ADM_FOLLOW[q.pj][q.ok ? 'ok' : 'no']), t = fillR(f.t, q.k);
     if (f.need || f.bad) addIssue(q.k, { pj: f.need, bad: f.bad }, t); else { wire(t, 'gov'); viral(q.k, t, (f.ops || 0) < 0 ? -1 : 1); } // 새 현안이 되는 보도만 지역 소식
-    if (S.gov[q.k] === 'P') { if (f.ops) opsAdd(q.k, f.ops); if (f.mem) { if (f.mem > 0) addMem(q.k, f.mem); else S.members[q.k] += f.mem; } }
-    else if (S.rgov[q.k] && f.ops) rgovAdd(q.k, f.ops); // 다른 당 지사 사업의 후속 보도
+    const gov = localGov(q.k);
+    if (f.ops && gov.chief) gov.addOps(f.ops);
+    if (f.mem && S.gov[q.k] === 'P') { if (f.mem > 0) addMem(q.k, f.mem); else S.members[q.k] += f.mem; }
   },
   selfAct: () => selfAct(),
   // 우리가 근거 없이 고발했던 상대의 맞고소: 일부러 허위 고발했는지가 쟁점이라 유죄는 드묾
@@ -5926,17 +5962,12 @@ const rnews = (k, t, r, v) => { const x = { id: ++S.seq, d: S.day, k, t }; if (r
 // 안 읽은 지역 소식: 최근 2턴 안에 나왔고, 그 지역 소식을 마지막으로 연 뒤에 나온 것
 // 새 소식 알림(지역 버튼 점·탭 배지): 직접 켜고 끈 값(S.ralert, 1/0)이 없으면 우리 당 단체장이 있는 지역만 켬
 const rAlert = k => !!(S.ralert?.[k] ?? S.gov[k] === 'P');
-const rUnread = k => rAlert(k) && S.rnews.some(x => x.k === k && x.d > S.day - 2 * TURN && x.d > (S.rseen[k] ?? -1));
+const rUnread = k => rAlert(k) && localGov(k).news.some(x => x.d > S.day - 2 * TURN && x.d > (S.rseen[k] ?? -1));
 // NEW 표시: 마지막으로 끝난 턴(턴 진행 중이면 그 직전 턴)에 나왔고 아직 안 읽은 것. 지금 연 지역은 열기 전 읽음 시점 기준
 let rOpen = null;
 const rNew = x => x.d > (turnStart ? turnStart.day : S.day) - TURN && x.d > (rOpen?.k === x.k ? rOpen.seen : S.rseen[x.k] ?? -1);
 // 지방 정부 탭 지역 순서: 특별시 → 광역시 → 특별자치시 → 도(행정구역 표준 순서)
 const R_ADM = ['seoul', 'busan', 'daegu', 'incheon', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(k => RK[k]);
-// 지역 소식의 '현안 지정' 버튼(최근 5주 소식만)
-// 현안이 될 수 없는 소식: (옛 저장 파일의) 시·도당 대응에 대한 반응, 선거 당선·임명·지지 선언 같은 인사 소식
-const noDes = x => /시·도당|당선|임명|취임|지지 선언/.test(x.t);
-const desBtn = x => { if (!x.id || S.day - x.d >= 35 || noDes(x)) return ''; if (x.done) return '<button class="btn desbtn" disabled title="행정 사업으로 이미 성공한 현안입니다">해결됨</button>'; const on = S.rdes.some(d => d.nid === x.id), full = !on && desOf(x.k).length >= desMax;
-  return `<button class="btn desbtn" data-des="${x.id}" aria-pressed="${on}" ${full ? `disabled title="이 지역은 ${desMax}건까지 지정할 수 있습니다"` : ''}>${on ? '지정됨' : '현안 지정'}</button>`; };
 // 광역단체장 직명(특별·광역시는 시장, 도는 도지사)
 const GOVT = { seoul: '서울특별시장', busan: '부산광역시장', daegu: '대구광역시장', incheon: '인천광역시장', daejeon: '대전광역시장', ulsan: '울산광역시장', sejong: '세종특별자치시장',
   gyeonggi: '경기도지사', gangwon: '강원특별자치도지사', chungbuk: '충청북도지사', chungnam: '충청남도지사', jeonbuk: '전북특별자치도지사', jeonnam: '전남광주통합특별시장', gyeongbuk: '경상북도지사', gyeongnam: '경상남도지사', jeju: '제주특별자치도지사' };
@@ -5946,54 +5977,64 @@ const AREA = k => GOVT[k].replace(/(장|지사)$/, '');
 const govPerson = k => { const p = poolGov(S, k), x = S.pgov?.[k]; return p || (x && { name: x.n, gender: x.g, age: x.a, skill: x.s ?? 50 }) || null; };
 const govName = k => govPerson(k)?.name || '';
 // 소식용 단체장 표기: "서울특별시장 홍길동(○○당)"
-const govWho = k => { const g = S.gov[k] === 'P' ? { n: govName(k), p: 'P' } : S.rgov?.[k]; return g ? `${GOVT[k]}${S.gact?.[k] ? ' 권한대행' : ''} ${g.n}(${party(g.p).label})` : GOVT[k]; };
+const govWho = k => localGov(k).who;
 // 매주 지역 소식 몇 건: 단체장 직무 평가와 일반 지역 뉴스
 // ---------- 지역 현안: 뉴스 → 역점사업, 역점사업 → 뉴스 ----------
 // S.rcur: 실제 지역 문제(화면엔 안 보임) [{ id, k, pj | bad, t, d, until }] — pj 수요(방치하면 그 지역 지사 책임론), bad 악재(그 사업 성공률↓)
 // S.rdes: 플레이어가 '현안'으로 지정한 소식 [{ nid, k, t, d, rid }] — rid 실제 문제(0이면 헛짚은 것). 진위는 결과로만 짐작
 const fillR = (t, k) => t.replace('{n}', RK[k].n).replace('{d}', pick(DIST[k]));
-const issuesOf = k => S.rcur.filter(x => x.k === k);
 const desOf = k => S.rdes.filter(x => x.k === k);
 const realOf = x => x.rid ? S.rcur.find(i => i.id === x.rid) : null;
 function addIssue(k, it, t) {
   if (S.rcur.some(x => x.t === t)) return rnews(k, t);
-  const here = issuesOf(k);
+  const here = localGov(k).issues;
   if (here.length >= 3) S.rcur = S.rcur.filter(x => x !== here[0]); // 지역당 3건까지, 오래된 것부터 밀림
   const id = ++S.seq;
   S.rcur.push({ id, k, pj: it.pj, bad: it.bad, t, d: S.day, until: S.day + 35 });
   rnews(k, t, id, viral(k, t, -1));
 }
-// 역점사업 보정(pj 세부 사업): 지정한 현안이 진짜 문제이고 세부 사업이 맞으면 +15%p씩(못 맞히면 0). 악재는 지정과 상관없이 −20%p씩. 그달 전국 쟁점과 맞물리면 +5%p
-// 그 지역 단체장 역량: 50 기준 ±(역량−50)/250(역량 80이면 +12%p, 30이면 −8%p)
-// 옛 저장 파일의 현안은 pj가 분야(care 등)라 그 분야의 세부 사업 어느 것이든 맞음
 const pjHit = (r, pj) => !!r && (r.pj === pj || r.pj === PJC[pj]);
-const pjAdj = (k, pj) => sum(desOf(k).map(x => pjHit(realOf(x), pj) ? 0.15 : 0)) + sum(issuesOf(k).map(x => x.bad === PJC[pj] ? -0.2 : 0)) + (PJ_ISSUE[PJC[pj]] === S.issue ? 0.05 : 0) + (govArea(k, PJC[pj]) - 50) / 250;
-// 분야 역량(역량 + 숨은 특기): 우리 지사(인재풀 사람, 없으면 S.pgov 기록) | 다른 당 지사(명부 인물)
-const govAp = k => aptOf(poolGov(S, k) || S.pgov?.[k]), rgovAp = k => aptOf(fig(S.rgov[k]?.fid)); // 특기·성향을 가진 그 사람
-const govArea = (k, c) => L.areaSkill(govPerson(k)?.skill ?? 50, govAp(k)?.apt, c);
-const rgovArea = (k, c) => L.areaSkill(fig(S.rgov[k]?.fid)?.skill ?? 50, rgovAp(k)?.apt, c);
 // 잘한다던 분야에서 실패했을 때 따라붙는 말(특기 10 이상)
 const flopSay = (a, c) => a >= 10 ? ` "${PJ_N[c]}만큼은 자신 있다더니"라는 비아냥까지 나왔습니다.` : '';
 const shortT = x => x.t.replace(RK[x.k].n + ' ', '');
 // 현안 지정·해제(지역당 3건까지)
 const desMax = 3;
-// 행정 사업으로 성공한 현안: 지정에서 빠지고, 그 소식은 다시 지정할 수 없음
-const resolveNews = nid => { const n = S.rnews.find(x => x.id === nid); if (n) n.done = 1; S.rdes = S.rdes.filter(x => x.nid !== nid); };
-function toggleDes(nid) {
-  const i = S.rdes.findIndex(x => x.nid === nid);
-  if (i >= 0) S.rdes.splice(i, 1);
-  else { const n = S.rnews.find(x => x.id === nid); if (!n || n.done || noDes(n) || desOf(n.k).length >= desMax) return; S.rdes.push({ nid, k: n.k, t: n.t, d: n.d, rid: n.r || 0 }); }
-  renderAll();
+// 지역 소식 하나(S.rnews 원소를 id로 가리킴). 지정한 현안은 S.rdes, 숨은 실제 문제는 S.rcur. 소식이 밀려나 사라져도 지정은 남을 수 있음
+class RegionNews {
+  constructor(id) { this.id = id; }
+  get item() { return S.rnews.find(x => x.id === this.id); }
+  get des() { return S.rdes.find(x => x.nid === this.id); } // 지정돼 있으면 그 현안
+  // 현안이 될 수 없는 소식: (옛 저장 파일의) 시·도당 대응에 대한 반응, 선거 당선·임명·지지 선언 같은 인사 소식
+  get personnel() { return /시·도당|당선|임명|취임|지지 선언/.test(this.item.t); }
+  designate() { // 지역당 desMax건까지. 지정했으면 true
+    const n = this.item;
+    if (!n || n.done || this.personnel || this.des || desOf(n.k).length >= desMax) return false;
+    S.rdes.push({ nid: n.id, k: n.k, t: n.t, d: n.d, rid: n.r || 0 }); return true;
+  }
+  undesignate() { S.rdes = S.rdes.filter(x => x.nid !== this.id); }
+  toggle() { if (!this.des) return this.designate(); this.undesignate(); return true; }
+  // 행정 사업으로 성공한 현안: 실제 문제가 풀리고 지정에서 빠지며, 그 소식은 다시 지정할 수 없음
+  resolve() {
+    const n = this.item, rid = this.des?.rid;
+    if (n) n.done = 1;
+    if (rid) S.rcur = S.rcur.filter(x => x.id !== rid);
+    this.undesignate();
+  }
+  button() { // 지역 소식의 '현안 지정' 버튼(최근 5주 소식만)
+    const x = this.id && this.item; if (!x || S.day - x.d >= 35 || this.personnel) return '';
+    if (x.done) return '<button class="btn desbtn" disabled title="행정 사업으로 이미 성공한 현안입니다">해결됨</button>';
+    const on = !!this.des, full = !on && desOf(x.k).length >= desMax;
+    return `<button class="btn desbtn" data-des="${x.id}" aria-pressed="${on}" ${full ? `disabled title="이 지역은 ${desMax}건까지 지정할 수 있습니다"` : ''}>${on ? '지정됨' : '현안 지정'}</button>`;
+  }
 }
+function toggleDes(nid) { if (new RegionNews(nid).toggle()) renderAll(); }
 // 매 턴 지역 소식: 현안처럼 보이는 소식(65%만 실제 문제) | 동네 소식 | 지역 일반 | 단체장 평가. 5주 넘게 방치된 실제 문제는 그 지역 지사 책임론
 function regionNews() {
   S.rcur = S.rcur.filter(x => {
-    const g = S.rgov[x.k], n = RK[x.k].n;
-    // 다른 당 지사도 실제 문제에 대응함(턴마다 30%)
-    if (x.pj && g && rnd() < 0.3) { rgovAdd(x.k, 0.5); wire(`${govWho(x.k)}, '${shortT(x)}' 대응책 발표`, 'gov'); return false; }
+    const gov = localGov(x.k);
+    if (x.pj && gov.tackle(x)) return false; // 다른 당 지사도 실제 문제에 대응함
     if (x.until > S.day) return true;
-    if (x.pj && S.gov[x.k] === 'P') { opsAdd(x.k, -1); wire(`${n} '${shortT(x)}' 대응 지지부진… ${govWho(x.k)} 책임론`, 'gov'); }
-    else if (x.pj && g) { g.o = clamp(g.o - 1, 5, 95); wire(`${n} '${shortT(x)}' 장기화… ${govWho(x.k)} 책임론`, 'gov'); }
+    if (x.pj) gov.neglect(x);
     return false;
   });
   // 지정은 5주가 지나거나, 실제 문제가 풀리거나 사라지면 함께 정리
@@ -7339,10 +7380,10 @@ function pAdmin() {
     <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${esc(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - S.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. 지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).</p>`}</div></div>`;
   if (rOpen?.k !== sel) rOpen = { k: sel, seen: S.rseen[sel] ?? -1 }; // 열어 둔 동안은 NEW 유지, 다시 열면 꺼짐
   S.rseen[sel] = S.day; // 지역 소식을 열면 읽음
-  const items = S.rnews.filter(x => x.k === sel).slice(-20).reverse();
+  const items = localGov(sel).news.slice(-20).reverse();
   // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
   return `${govMapCard()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${RK[sel].n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
-    ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${desBtn(x)}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${esc(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
+    ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${esc(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
 }
 // 큰 일정은 화면 맨 위 띠로: [꼬리표, 내용, 이동할 탭, 강조]
 function bannerItems() {
