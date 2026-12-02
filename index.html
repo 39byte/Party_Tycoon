@@ -2991,38 +2991,80 @@ const newsList = (ns = S.news) => ns.length ? `<ul class="news">${ns.map(n => `<
 
 // ---------- 수사·재판 (검찰 → 법원) ----------
 const later = (days, q) => S.later.push({ d: S.day + Math.round(days), q });
-// 법원: 수사·재판 사건(S.cases)과 고발. 상태는 S에 그대로 두고 여기선 다루기만 함(화면·창은 pCourt·accuseModal)
-// 저장에 남는 예약 이벤트 이름(case·caseFinal·mugo)은 그대로. 헌법재판소 탄핵 결정(XEV.court)은 청와대 범위
-class Court {
-  // guilty: 실제로 한 일인지. mine: 우리가 고소·고발한 사건
-  open({ t, guilty, pen, mine, target, acc, bf }) { // bf: 다른 당 공세를 되받아친 사건이면 그 공세 종류(기소되면 공세 기억에 역풍으로 남음)
-    const c = { id: ++S.seq, d: S.day, t, guilty, pen, mine, target, acc, bf, stage: 0, ev: mine ? (guilty ? rr(0.4, 0.75) : rr(0.03, 0.12)) : guilty ? rr(0.55, 0.85) : rr(0.08, 0.3) };
-    S.cases.push(c);
-    if (mine) later(rr(7, 14), { ev: 'case', id: c.id }); else S.queue.push({ ev: 'case', id: c.id });
-    return c;
+// 사건 객체: 저장된 사건 JSON(S.cases 원소)은 그대로 두고 감쌈(법안의 Bill과 같은 방식). 종류마다 step(한 단계 진행)이 다름
+// 우리가 고발(AccCase) | 허위사실 고소(SmearCase) | 그 밖에 우리가 고소(SuitCase) | 피고발(ProbeCase)
+class Case {
+  constructor(d) { this.d = d; }
+  get mine() { return !!this.d.mine; }
+  get kind() { return '우리가 고소'; }
+  get stageName() { return this.d.stage ? '재판 중' : '검찰 수사 중'; } // 법원 탭 표시
+  close() { S.cases = S.cases.filter(x => x !== this.d); }
+  wait(a, b) { later(rr(a, b), { ev: 'case', id: this.d.id }); } // a~b일 뒤 다음 단계
+}
+class SuitCase extends Case { // 우리가 낸 고소·고발
+  step() {
+    const c = this.d;
+    this.close();
+    const ok = dOk(c.ev); // 우리가 낸 고소·고발: 난이도 성공 판정
+    if (ok) { S.trust += 1; S.fame += 1; if (c.target) { S.rw[c.target] -= 4; trustAll(c.target, -3); if (c.bf) amBf(c.bf, c.target, 1); } }
+    else if (c.target) S.trust -= 1.5;
+    return info(ok ? '고소·고발 사건 기소' : '고소·고발 사건 불기소', ok ? `검찰이 '${c.t}' 사건 피고소인을 재판에 넘겼습니다.` : `검찰이 '${c.t}' 사건을 증거 불충분으로 불기소했습니다.${c.target ? ' 무리한 고발이었다는 비판이 나옵니다.' : ''}`, !ok);
   }
-  // 사건 한 단계 진행. 끝난 사건(불기소·판결)은 법원 탭 수사 내역에 남김(최근 30건)
-  kindOf(c) { return c.acc ? '우리가 고발' : c.mine ? '우리가 고소' : '피고발'; }
-  run(id) {
-    const c = S.cases.find(x => x.id === id); if (!c) return;
-    infoT = null; const r = this.step(c);
-    if (!S.cases.includes(c)) { (S.caseLog ??= []).push({ t: c.t, k: this.kindOf(c), d: c.d, end: S.day, res: infoT?.title || '종결', bad: !!infoT?.bad }); if (S.caseLog.length > 30) S.caseLog.shift(); }
-    return r;
-  }
-  step(c) {
-    const id = c.id, close = () => (S.cases = S.cases.filter(x => x !== c));
-    c.ev = clamp(c.ev, 0.02, 1);
-    if (c.acc) return this.stepAccused(c, close);
-    if (c.smear) { close(); return XEV.smearCourt(c.smear); } // 허위사실 고소: 법원 탭에 '재판 중'으로 보이다 판결
-    if (c.mine) {
-      close();
-      const ok = dOk(c.ev); // 우리가 낸 고소·고발: 난이도 성공 판정
-      if (ok) { S.trust += 1; S.fame += 1; if (c.target) { S.rw[c.target] -= 4; trustAll(c.target, -3); if (c.bf) amBf(c.bf, c.target, 1); } }
-      else if (c.target) S.trust -= 1.5;
-      return info(ok ? '고소·고발 사건 기소' : '고소·고발 사건 불기소', ok ? `검찰이 '${c.t}' 사건 피고소인을 재판에 넘겼습니다.` : `검찰이 '${c.t}' 사건을 증거 불충분으로 불기소했습니다.${c.target ? ' 무리한 고발이었다는 비판이 나옵니다.' : ''}`, !ok);
+}
+class SmearCase extends SuitCase { // 허위사실 고소: 법원 탭에 '재판 중'으로 보이다 판결
+  step() { this.close(); return XEV.smearCourt(this.d.smear); }
+}
+class AccCase extends Case { // 고발장으로 연 사건
+  get kind() { return '우리가 고발'; }
+  // 결과에 따른 여론: 상대 당이면 신뢰 격차만큼 세기가 달라짐(atkMul·gapHit). 우리 당 사람이면 자정 노력과 의혹 확인이 엇갈림
+  step() {
+    const c = this.d;
+    const a = c.acc, id = c.target, riv = TR_IDS.includes(id), own = id === 'P', m = riv ? atkMul(id) : 1, f = a.fid != null && fig(a.fid), ch = chMix([a.ch].flat()), who = `${a.role} ${a.name}`;
+    const govK = f && f.pos === 'gov' && S.rgov[f.k]?.fid === f.id ? f.k : null;
+    const hit = (tr, rw) => { if (riv) { trustAll(id, tr * m); S.rw[id] += rw * m; } if (govK) rgovAdd(govK, tr * 2); };
+    if (!c.stage) {
+      if (own ? rnd() >= c.ev : !dOk(c.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
+        this.close();
+        if (own) S.trust -= 1; else { S.trust -= 1.5 * (riv ? gapHit(id) : 1); S.buzz -= 0.5; hit(1, 0.5); }
+        // 근거 없는 고발이었으면 상대가 무고로 맞고소할 수 있음(형법 제156조)
+        if (!c.guilty && !own && rnd() < 0.3) later(rr(4, 10), { ev: 'mugo', name: a.name, party: id });
+        return info('고발 사건 불기소', `검찰이 ${who}의 '${ch.n}' 혐의를 ${c.guilty ? '증거 불충분으로' : '혐의 없음으로'} 불기소했습니다. ${own ? '"내부 총질"이었다는 말이 나옵니다.' : '"무리한 정치 고발"이라는 비판이 나옵니다.'}`, true);
+      }
+      if (f) { f.hit = S.day; (f.news ??= []).push({ d: S.day, t: `${a.name}, ${ch.n} 혐의 ${a.pres ? '수사 결과 발표' : '기소'}`, k: ch.inc[0] }); }
+      wire(`검찰, ${who} '${ch.n}' 혐의 ${a.pres ? '수사 결과 발표… 재직 중이라 기소는 임기 뒤로' : '기소'}`);
+      if (a.pres) { // 헌법 제84조: 대통령은 내란·외환 말고는 재직 중 형사 소추를 받지 않음 → 수사 결과만 공개되고 퇴임 뒤로(presEnd)
+        this.close();
+        if (S.president.name === a.name) (S.president.sus ??= []).push(ch.n);
+        if (own) { S.trust -= 3; S.buzz -= 2; } else { hit(-3, -2.5); S.trust += 1; S.buzz += 1; }
+        return info('대통령 수사 결과 발표', `검찰이 ${who}의 '${ch.n}' 혐의를 상당 부분 확인했다고 발표했습니다. 대통령은 재직 중 형사 소추를 받지 않아(헌법 제84조) 기소는 임기 뒤로 미뤄졌지만, ${own ? '우리 당 정부에 큰 타격입니다' : `${pn(id)}에 큰 타격입니다`}.`, own);
+      }
+      c.stage = 1; this.wait(10, 21);
+      if (own) { S.trust -= 1.5; S.buzz -= 1.5; } else { hit(-2.5, -1.5); S.trust += 1; S.fame += 1; S.buzz += 1; }
+      return info('고발 사건 기소', `검찰이 ${who}을(를) '${ch.n}' 혐의로 재판에 넘겼습니다(${ch.law}). 선고까지 몇 주 걸립니다.${own ? ' 우리 당 사람이라 타격이 있지만 "제 식구 감싸기는 안 한다"는 평도 나옵니다.' : ''}`, own);
     }
+    this.close(); // ponytail: 한 번의 재판으로 끝. 확정 전엔 무죄추정(헌법 제27조 제4항)이라 직은 유지. 항소·당선무효가 필요해지면 stage를 늘릴 것
+    if ((own ? rnd() < (c.guilty ? 0.8 : 0.2) : dOk(c.guilty ? 0.8 : 0.2))) {
+      const tag = `${ch.n}(유죄, 항소 중)`, p = a.pid != null && person(a.pid);
+      if (f) f.rec.push(tag);
+      if (p) { p.rec.push(tag); p.integ = clamp(p.integ - 15, 0, 100); }
+      if (own) { S.trust -= 2; S.buzz -= 2; } else { hit(-4, -2.5); S.trust += 1.5; S.buzz += 1; }
+      wire(`법원, ${who} '${ch.n}' 유죄`);
+      const mpF = f && (f.pos === 'd' || f.pos === 'pr'), mpP = p && isMP(p);
+      if (mpF || mpP) later(rr(120, 240), { ev: 'caseFinal', fid: mpF ? f.id : null, pid: mpP ? p.id : null, n: a.name, ch: ch.n, tag }); // 항소·상고 끝에 확정
+      return info('판결: 유죄', `법원이 ${who}의 '${ch.n}' 혐의를 유죄로 판단했습니다. 판결이 확정되기 전까지는 직을 유지합니다.`, own);
+    }
+    if (own) S.trust -= 1; else { S.trust -= 2 * (riv ? gapHit(id) : 1); hit(1.5, 0.5); }
+    wire(`법원, ${who} '${ch.n}' 무죄`);
+    return info('판결: 무죄', `법원이 ${who}의 '${ch.n}' 혐의에 무죄를 선고했습니다. ${own ? '당이 제 사람을 무리하게 몰아세웠다는 비판이 나옵니다.' : '고발한 우리 당이 역풍을 맞았습니다.'}`, true);
+  }
+}
+class ProbeCase extends Case { // 우리가 고발당함: 수사 착수 → 처분 → 판결
+  get kind() { return '피고발'; }
+  get stageName() { return ['수사 착수 대기', '검찰 수사 중', '재판 중'][this.d.stage]; }
+  step() {
+    const c = this.d;
     if (c.stage === 0) {
-      S.trust -= 2; S.fame += 1; c.stage = 1; later(rr(7, 14), { ev: 'case', id });
+      S.trust -= 2; S.fame += 1; c.stage = 1; this.wait(7, 14);
       return showEvent({ title: '검찰 수사 착수', body: () => `검찰이 <b>${esc(c.t)}</b> 의혹으로 ${pick(['당사를 압수수색했습니다', '당직자들을 줄소환했습니다', '당 계좌 추적에 나섰습니다'])}. 몇 주 안에 기소 여부가 결정됩니다.`,
         ch: [{ t: '성실히 조사받는다', s: '협조하면 형량이 줄어듭니다', run: () => { c.ev += c.guilty ? 0.05 : -0.12; c.coop = true; return '검찰 조사에 성실히 응하겠다고 밝혔습니다.'; } },
           { t: '대형 로펌 변호인단을 꾸린다', s: '비용 1억', run: () => { spend(1e8, '법률 비용'); c.ev -= 0.15; return '검사 출신 변호사들로 변호인단을 꾸렸습니다.'; } },
@@ -3030,14 +3072,14 @@ class Court {
           { t: '관련 자료를 정리한다', s: '하드디스크 교체, 장부 파쇄', run: () => { if (dHit(0.35)) { c.ev += 0.25; S.trust -= 6; c.pen = { ...c.pen, money: (c.pen.money || 0) * 1.3 }; return '증거인멸 정황이 포착됐습니다. 수사가 더 거세졌습니다.'; } c.ev -= 0.3; return '흔적이 깨끗이 사라졌습니다.'; } }] });
     }
     if (c.stage === 1) {
-      if (!dHit(c.ev)) { close(); if (!c.guilty) S.trust += 2; return info('검찰 처분: 불기소', c.guilty ? `'${c.t}' 사건이 증거 불충분으로 불기소 처분됐습니다.` : `'${c.t}' 의혹에 무혐의 처분이 나왔습니다. 결백이 확인됐습니다.`, false); }
-      S.trust -= 3; c.stage = 2; later(rr(10, 21), { ev: 'case', id });
+      if (!dHit(c.ev)) { this.close(); if (!c.guilty) S.trust += 2; return info('검찰 처분: 불기소', c.guilty ? `'${c.t}' 사건이 증거 불충분으로 불기소 처분됐습니다.` : `'${c.t}' 의혹에 무혐의 처분이 나왔습니다. 결백이 확인됐습니다.`, false); }
+      S.trust -= 3; c.stage = 2; this.wait(10, 21);
       return showEvent({ title: '검찰, 기소 결정', body: () => `검찰이 <b>${esc(c.t)}</b> 혐의로 관계자들을 재판에 넘겼습니다. 선고까지 몇 주가 걸립니다.`,
         ch: [{ t: '무죄를 다툰다', run: () => '법정에서 끝까지 다투기로 했습니다.' },
           { t: '혐의를 인정하고 선처를 구한다', s: '유죄는 확정, 형량은 절반', run: () => { c.ev = 1; c.plea = true; S.trust += 1; return '혐의를 인정하고 국민께 사과했습니다.'; } },
           { t: '변호인단을 보강한다', s: '비용 1억', run: () => { spend(1e8, '법률 비용'); c.ev -= 0.12; return '변호인단을 보강했습니다.'; } }] });
     }
-    close(); // ponytail: 한 번의 재판으로 확정. 항소·상고가 필요해지면 stage를 늘릴 것
+    this.close(); // ponytail: 한 번의 재판으로 확정. 항소·상고가 필요해지면 stage를 늘릴 것
     if (c.plea || dHit(c.ev)) { // 혐의를 인정했으면 유죄 확정(c.ev = 1)
       const m = (c.coop ? 0.7 : 1) * (c.plea ? 0.5 : 1), pen = { ...c.pen, money: (c.pen.money || 0) * m * DF().bad, trust: (c.pen.trust || 0) * m };
       const lost = applyPen(pen);
@@ -3045,6 +3087,31 @@ class Court {
     }
     S.trust += 3; S.fame += 1;
     return info('판결: 무죄', `법원이 '${c.t}' 혐의에 무죄를 선고했습니다.`, false);
+  }
+}
+const CASE = new WeakMap(), caseOf = d => CASE.get(d) ?? (CASE.set(d, new (d.acc ? AccCase : d.smear ? SmearCase : d.mine ? SuitCase : ProbeCase)(d)), CASE.get(d)); // 사건 JSON당 객체 하나만 캐시
+// 법원: 수사·재판 사건(S.cases)과 고발. 상태는 S에 그대로 두고 여기선 다루기만 함(화면·창은 pCourt·accuseModal)
+// 저장에 남는 예약 이벤트 이름(case·caseFinal·mugo)은 그대로. 헌법재판소 탄핵 결정(XEV.court)은 청와대 범위
+class Court {
+  // guilty: 실제로 한 일인지. mine: 우리가 고소·고발한 사건
+  open({ t, guilty, pen, mine, target, acc, bf }) { // bf: 다른 당 공세를 되받아친 사건이면 그 공세 종류(기소되면 공세 기억에 역풍으로 남음)
+    const c = { id: ++S.seq, d: S.day, t, guilty, pen, mine, target, acc, bf, stage: 0, ev: mine ? (guilty ? rr(0.4, 0.75) : rr(0.03, 0.12)) : guilty ? rr(0.55, 0.85) : rr(0.08, 0.3) };
+    S.cases.push(c);
+    if (mine) caseOf(c).wait(7, 14); else S.queue.push({ ev: 'case', id: c.id });
+    return c;
+  }
+  // 허위사실 고소(조작·비방 대응): 처음부터 재판 단계, 30~60일 뒤 판결
+  openSmear(title, hit) {
+    const c = { id: ++S.seq, d: S.day, t: `'${title}' 허위사실 고소`, mine: true, stage: 1, smear: { hit, t: title } };
+    S.cases.push(c); caseOf(c).wait(30, 60);
+  }
+  // 사건 한 단계 진행. 끝난 사건(불기소·판결)은 법원 탭 수사 내역에 남김(최근 30건)
+  run(id) {
+    const c = S.cases.find(x => x.id === id); if (!c) return;
+    const o = caseOf(c); c.ev = clamp(c.ev, 0.02, 1);
+    infoT = null; const r = o.step();
+    if (!S.cases.includes(c)) { (S.caseLog ??= []).push({ t: c.t, k: o.kind, d: c.d, end: S.day, res: infoT?.title || '종결', bad: !!infoT?.bad }); if (S.caseLog.length > 30) S.caseLog.shift(); }
+    return r;
   }
   // 대상: 현직 국회의원·광역단체장(모든 당) | 대통령 | 원외 인사 | 등록을 마친 이번 선거 후보(사퇴·단일화로 내려오면 '후보'로는 못 고름)
   // t: { key, name, party, role, grp, fid | pid, integ }
@@ -3097,46 +3164,6 @@ class Court {
     wire(`${S.party.name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`);
     const msg = `${t.grp === 'pty' ? t.name : (!t.party || party(t.party).label + ' 소속') + ` ${t.role} ${t.name}`}을(를) '${ch.n}' 혐의로 고발했습니다. 검찰 처분은 몇 주 뒤 나옵니다.`;
     addLog(msg); toast(msg); Snd.sfx('ok'); renderAll();
-  }
-  // 결과에 따른 여론: 상대 당이면 신뢰 격차만큼 세기가 달라짐(atkMul·gapHit). 우리 당 사람이면 자정 노력과 의혹 확인이 엇갈림
-  stepAccused(c, close) {
-    const a = c.acc, id = c.target, riv = TR_IDS.includes(id), own = id === 'P', m = riv ? atkMul(id) : 1, f = a.fid != null && fig(a.fid), ch = chMix([a.ch].flat()), who = `${a.role} ${a.name}`;
-    const govK = f && f.pos === 'gov' && S.rgov[f.k]?.fid === f.id ? f.k : null;
-    const hit = (tr, rw) => { if (riv) { trustAll(id, tr * m); S.rw[id] += rw * m; } if (govK) rgovAdd(govK, tr * 2); };
-    if (!c.stage) {
-      if (own ? rnd() >= c.ev : !dOk(c.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
-        close();
-        if (own) S.trust -= 1; else { S.trust -= 1.5 * (riv ? gapHit(id) : 1); S.buzz -= 0.5; hit(1, 0.5); }
-        // 근거 없는 고발이었으면 상대가 무고로 맞고소할 수 있음(형법 제156조)
-        if (!c.guilty && !own && rnd() < 0.3) later(rr(4, 10), { ev: 'mugo', name: a.name, party: id });
-        return info('고발 사건 불기소', `검찰이 ${who}의 '${ch.n}' 혐의를 ${c.guilty ? '증거 불충분으로' : '혐의 없음으로'} 불기소했습니다. ${own ? '"내부 총질"이었다는 말이 나옵니다.' : '"무리한 정치 고발"이라는 비판이 나옵니다.'}`, true);
-      }
-      if (f) { f.hit = S.day; (f.news ??= []).push({ d: S.day, t: `${a.name}, ${ch.n} 혐의 ${a.pres ? '수사 결과 발표' : '기소'}`, k: ch.inc[0] }); }
-      wire(`검찰, ${who} '${ch.n}' 혐의 ${a.pres ? '수사 결과 발표… 재직 중이라 기소는 임기 뒤로' : '기소'}`);
-      if (a.pres) { // 헌법 제84조: 대통령은 내란·외환 말고는 재직 중 형사 소추를 받지 않음 → 수사 결과만 공개되고 퇴임 뒤로(presEnd)
-        close();
-        if (S.president.name === a.name) (S.president.sus ??= []).push(ch.n);
-        if (own) { S.trust -= 3; S.buzz -= 2; } else { hit(-3, -2.5); S.trust += 1; S.buzz += 1; }
-        return info('대통령 수사 결과 발표', `검찰이 ${who}의 '${ch.n}' 혐의를 상당 부분 확인했다고 발표했습니다. 대통령은 재직 중 형사 소추를 받지 않아(헌법 제84조) 기소는 임기 뒤로 미뤄졌지만, ${own ? '우리 당 정부에 큰 타격입니다' : `${pn(id)}에 큰 타격입니다`}.`, own);
-      }
-      c.stage = 1; later(rr(10, 21), { ev: 'case', id: c.id });
-      if (own) { S.trust -= 1.5; S.buzz -= 1.5; } else { hit(-2.5, -1.5); S.trust += 1; S.fame += 1; S.buzz += 1; }
-      return info('고발 사건 기소', `검찰이 ${who}을(를) '${ch.n}' 혐의로 재판에 넘겼습니다(${ch.law}). 선고까지 몇 주 걸립니다.${own ? ' 우리 당 사람이라 타격이 있지만 "제 식구 감싸기는 안 한다"는 평도 나옵니다.' : ''}`, own);
-    }
-    close(); // ponytail: 한 번의 재판으로 끝. 확정 전엔 무죄추정(헌법 제27조 제4항)이라 직은 유지. 항소·당선무효가 필요해지면 stage를 늘릴 것
-    if ((own ? rnd() < (c.guilty ? 0.8 : 0.2) : dOk(c.guilty ? 0.8 : 0.2))) {
-      const tag = `${ch.n}(유죄, 항소 중)`, p = a.pid != null && person(a.pid);
-      if (f) f.rec.push(tag);
-      if (p) { p.rec.push(tag); p.integ = clamp(p.integ - 15, 0, 100); }
-      if (own) { S.trust -= 2; S.buzz -= 2; } else { hit(-4, -2.5); S.trust += 1.5; S.buzz += 1; }
-      wire(`법원, ${who} '${ch.n}' 유죄`);
-      const mpF = f && (f.pos === 'd' || f.pos === 'pr'), mpP = p && isMP(p);
-      if (mpF || mpP) later(rr(120, 240), { ev: 'caseFinal', fid: mpF ? f.id : null, pid: mpP ? p.id : null, n: a.name, ch: ch.n, tag }); // 항소·상고 끝에 확정
-      return info('판결: 유죄', `법원이 ${who}의 '${ch.n}' 혐의를 유죄로 판단했습니다. 판결이 확정되기 전까지는 직을 유지합니다.`, own);
-    }
-    if (own) S.trust -= 1; else { S.trust -= 2 * (riv ? gapHit(id) : 1); hit(1.5, 0.5); }
-    wire(`법원, ${who} '${ch.n}' 무죄`);
-    return info('판결: 무죄', `법원이 ${who}의 '${ch.n}' 혐의에 무죄를 선고했습니다. ${own ? '당이 제 사람을 무리하게 몰아세웠다는 비판이 나옵니다.' : '고발한 우리 당이 역풍을 맞았습니다.'}`, true);
   }
   // 숨긴 일 하나를 수사로 넘김(국정감사·내부 제보·고발)
   exposeRisk(k = pick(S.risks)) { if (!k) return null; S.risks = S.risks.filter(x => x !== k); return this.open({ t: k.label, guilty: true, pen: k.pen }); }
@@ -5241,7 +5268,7 @@ const SMEAR = (id, title, body) => ({ id, w: 2.5, cond: () => S.fame > 3, title,
     if (a) { relAdd(a.id, -2 * a.s, title); amAtk('smear', a.id, a.s); } wire(`${title}… ${atkSay(a, '공세', '논평으로 거들어')}`); },
   body: () => `${body()} ${esc(atkBody(ET.a, '이를 받아 공세에 나섰고,', '논평으로 거들었고,'))} 우리 당 지지율이 출렁입니다.${esc(gapNote(ET.att))}`,
   ch: [{ t: '팩트체크 자료로 정면 반박', s: '통하면 회복, 아니면 더 번짐', run: () => { if (vsLuck(0.5, ET.att)) { S.buzz += ET.hit * 0.8; if (!ET.a) return '반박 자료가 퍼지며 논란이 잦아들었습니다.'; S.rw[ET.att] -= 0.5 * ET.a.s; trustAll(ET.att, -ET.a.s); amBf('smear', ET.att, ET.a.s); return '반박 자료가 퍼지며 오히려 상대 당이 머쓱해졌습니다.'; } S.buzz -= ET.hit * 0.4; return '반박이 논란을 더 키웠습니다. "해명이 더 수상하다"는 반응도 나옵니다.'; } },
-    { t: '허위사실로 고소한다', s: '비용 1천만 | 결과는 몇 주 뒤', run: () => { spend(1e7, '법률 비용'); const c = { id: ++S.seq, d: S.day, t: `'${ET.title}' 허위사실 고소`, mine: true, stage: 1, smear: { hit: ET.hit, t: ET.title } }; S.cases.push(c); later(rr(30, 60), { ev: 'case', id: c.id }); return '고소장을 냈습니다. 결과는 몇 주 뒤 나옵니다.'; } },
+    { t: '허위사실로 고소한다', s: '비용 1천만 | 결과는 몇 주 뒤', run: () => { spend(1e7, '법률 비용'); court.openSmear(ET.title, ET.hit); return '고소장을 냈습니다. 결과는 몇 주 뒤 나옵니다.'; } },
     { t: '유머로 받아친다', s: '대박 아니면 쪽박', run: () => { if (vsLuck(0.4, ET.att)) { S.buzz += ET.hit * 1.3; S.fame += 1; return '재치 있는 대응이 밈이 되며 오히려 호감도가 올랐습니다.'; } S.buzz -= ET.hit * 0.5; S.trust -= 1; return '"상황 파악을 못 한다"는 비판이 쏟아졌습니다.'; } },
     { t: '대응하지 않는다', run: () => '무대응으로 일관했습니다. 논란은 시간이 지나야 잦아들 것 같습니다.' }] });
 const SMEARS = [
@@ -7068,10 +7095,10 @@ function pFin() {
 }
 // 법원: 수사·재판
 function pCourt() {
-  const cases = S.cases, stage = c => c.mine ? (c.stage ? '재판 중' : '검찰 수사 중') : ['수사 착수 대기', '검찰 수사 중', '재판 중'][c.stage];
+  const cases = S.cases.map(caseOf);
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;align-items:start"><div class="card" style="margin-top:0"><h2>고발</h2><div class="acts">${actBtn('accuse')}</div>
     <p class="tip">교섭 자리에서 들은 의혹을 근거로 상대 당·우리 당 현직 의원과 단체장, 대통령, 원외 인사, 등록을 마친 선거 후보를 고발할 수 있습니다. 후보에서 내려온 사람은 후보로는 고를 수 없습니다. 기소·유죄가 나오면 그 당의 신뢰와 지지율이 떨어지고, 불기소·무죄면 우리 당이 역풍을 맞습니다.</p></div>
-    <div class="card" style="margin-top:0"><h2>수사·재판</h2>${cases.length ? `<ul class="log">${cases.map(c => `<li class="${c.mine ? '' : 'bad'}"><span><b>${esc(c.t)}</b> <span class="pill">${court.kindOf(c)}</span><div class="small">${stage(c)}</div></span></li>`).join('')}</ul>` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>
+    <div class="card" style="margin-top:0"><h2>수사·재판</h2>${cases.length ? `<ul class="log">${cases.map(c => `<li class="${c.mine ? '' : 'bad'}"><span><b>${esc(c.d.t)}</b> <span class="pill">${c.kind}</span><div class="small">${c.stageName}</div></span></li>`).join('')}</ul>` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>
     </div><div class="card" style="margin-top:14px"><h2>수사 내역${S.caseLog?.length ? ` <span class="pill">${S.caseLog.length}건</span>` : ''}</h2>${S.caseLog?.length ? `<ul class="log">${[...S.caseLog].reverse().map(x => `<li><time>${fdate(x.end)}</time><span><b>${esc(x.t)}</b> <span class="pill">${x.k}</span> <span class="pill ${x.bad ? 'bad' : 'ok'}">${esc(x.res)}</span>${x.d != null ? `<div class="small muted">${fdate(x.d)} 접수 | ${Math.max(1, Math.round((x.end - x.d) / 7))}주 걸림</div>` : ''}</span></li>`).join('')}</ul><p class="tip">최근 끝난 사건 30건입니다. 결과 색은 우리 당에 좋은 일(초록)인지 나쁜 일(빨강)인지를 나타냅니다.</p>` : '<p class="small muted">아직 끝난 사건이 없습니다. 불기소 처분이나 판결이 나오면 여기에 남습니다.</p>'}</div>`;
 }
 // 의회: 교섭 | 법안·대정부 질문 | 다른 당/정부 동향
