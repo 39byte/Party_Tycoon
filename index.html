@@ -3136,33 +3136,56 @@ const fxMul = k => S.fx.filter(f => f.k === k && f.until > S.day).reduce((m, f) 
 // 의원 한 명의 [찬성, 기권] 확률(나머지는 반대). 당론이 있으면 90%는 당론을 따르고 나머지는 자기 판단(billLean)대로 = 이탈표. 표 단속(b.whip)이 따르는 비율을 올림
 // 기권: 자기 판단이 당론과 어긋나면 절반은 반대표 대신 기권으로 피하고, 판단이 애매할수록(billLean 0.5 근처) 최대 15%가 기권
 // 당론: 발의 당은 찬성 | 우리 당은 stance | 다른 당은 본회의 상정 때 정한 b.lines(없으면 자유투표) | 우리 법안엔 우리 당 전원 찬성
-const billLine = (b, id) => id === 'P' ? (!b.by ? 1 : b.stance ? +(b.stance > 0) : null) : id === b.by ? 1 : b.lines?.[id] ?? null; // 1 찬성 | 0 반대 | null 자유투표
-function voteProb(b, id) {
-  if (!b.by && id === 'P') return [1, 0];
-  const a = billLean(b, id), line = billLine(b, id), q = 0.15 * (1 - Math.abs(2 * a - 1));
-  if (line == null) return [a * (1 - q), q];
-  const d = 1 - Math.min(1, 0.9 + (b.whip?.[id] || 0));
-  return line ? [1 - d + d * a * (1 - q), d * (a * q + (1 - a) / 2)] : [d * a / 2, d * (a / 2 + (1 - a) * q)];
+// 법안 객체: 저장된 법안 JSON(S.bills 원소)은 그대로 두고 읽기만 감쌈. 우리 법안(OurBill)·다른 당·정부 법안(RivalBill)이 같은 인터페이스를 다르게 구현
+// 당론: 발의 당은 찬성 | 우리 당은 stance | 다른 당은 본회의 상정 때 정한 b.lines(없으면 자유투표) | 우리 법안엔 우리 당 전원 찬성
+class Bill {
+  constructor(d) { this.d = d; }
+  get actor() { return this.d.gov ? 'G' : this.d.by || 'P'; } // 기록용 발의 주체: 정부 'G' | 발의 당 | 우리 'P'
+  get pill() { return byPill(this.actor); }
+  record(res) { return { t: this.d.t, d: S.day, by: this.actor, gp: S.president.party, res }; } // 최근 법안·표결 기록의 공통 부분
+  // 의원 한 명의 [찬성, 기권] 확률(나머지는 반대). 당론이 있으면 90%는 당론을 따르고 나머지는 자기 판단(lean)대로 = 이탈표. 표 단속(whip)이 따르는 비율을 올림
+  // 기권: 자기 판단이 당론과 어긋나면 절반은 반대표 대신 기권으로 피하고, 판단이 애매할수록(lean 0.5 근처) 최대 15%가 기권
+  voteProb(id) {
+    const a = this.lean(id), line = this.line(id), q = 0.15 * (1 - Math.abs(2 * a - 1));
+    if (line == null) return [a * (1 - q), q];
+    const d = 1 - Math.min(1, 0.9 + (this.d.whip?.[id] || 0));
+    return line ? [1 - d + d * a * (1 - q), d * (a * q + (1 - a) / 2)] : [d * a / 2, d * (a / 2 + (1 - a) * q)];
+  }
 }
-const billAgree = (b, id) => voteProb(b, id)[0];
-// 다른 당 당론: 상임위 통과(본회의 상정) 때 그 당 성향에 약간의 운을 더해 정함. 0.5 이상 찬성 | 0.3 이하 반대 | 그 사이(애매한 법안)는 자유투표
-const partyLines = b => Object.fromEntries([...TR_IDS].filter(id => id !== b.by).map(id => { const a = billLean(b, id) + gauss() * 0.05; return [id, a >= 0.5 ? 1 : a <= 0.3 ? 0 : null]; }));
-const LINE_N = l => l == null ? '자유투표' : l ? '찬성' : '반대';
-// 의원 개인 판단(당론이 없을 때의 찬성 확률)
-function billLean(b, id) {
-  if (b.by) { // 다른 당·정부 법안: 노선·여론·여야 구도
-    const ide = ideoOf(id);
+class OurBill extends Bill { // 우리 당 발의
+  get mine() { return true; } get stanceable() { return false; } // 우리 법안엔 당론 버튼이 없음
+  line(id) { return id === 'P' ? 1 : this.d.lines?.[id] ?? null; } // 1 찬성 | 0 반대 | null 자유투표
+  voteProb(id) { return id === 'P' ? [1, 0] : super.voteProb(id); }
+  lean(id) {
+    const b = this.d, lob = b.plob?.[id] || 0; // plob: 교섭 탭 '법안 협조 요청'으로 그 의원의 당에만 붙는 찬성
+    if (id === 'O') return clamp(0.45 + b.appeal + lob, 0.03, 0.95);
+    const ide = ideoOf(id), fit = ISSUES.find(i => i.k === b.issue).fit[Math.round(ide) + 1];
+    let a = 0.55 - 0.3 * Math.abs(ide - S.party.ideo) + 0.8 * (fit - 1) + b.appeal + lob + party(id).rel / 500 + (S.pacts[id] > S.day ? 0.2 : 0);
+    if (S.president.party === id) a -= 0.12; // 여당은 다른 당 법안에 소극적
+    return clamp(a, 0.03, 0.95);
+  }
+  sub() { return ''; }
+}
+class RivalBill extends Bill { // 다른 당·정부 발의
+  get mine() { return false; } get stanceable() { return true; }
+  get who() { return this.d.gov ? '정부' : pn(this.d.by); }
+  sponsor(tail = '') { return this.d.gov ? '정부 제출' : `${esc(pn(this.d.by))} ${esc(this.d.mp)} 의원${tail}`; }
+  line(id) { return id === 'P' ? (this.d.stance ? +(this.d.stance > 0) : null) : id === this.d.by ? 1 : this.d.lines?.[id] ?? null; }
+  lean(id) { // 노선·여론·여야 구도
+    const b = this.d, ide = ideoOf(id);
     let a = 0.6 - 0.35 * Math.abs(ide - b.side) + (b.pop - 0.5) * 0.6;
     if (id !== b.by) { if (b.gov) a -= 0.1; else if (S.president.party === id) a -= 0.12; }
     return clamp(a, 0.03, 0.95);
   }
-  const lob = b.plob?.[id] || 0; // plob: 교섭 탭 '법안 협조 요청'으로 그 의원의 당에만 붙는 찬성
-  if (id === 'O') return clamp(0.45 + b.appeal + lob, 0.03, 0.95);
-  const ide = RIV[id].ideo, fit = ISSUES.find(i => i.k === b.issue).fit[Math.round(ide) + 1];
-  let a = 0.55 - 0.3 * Math.abs(ide - S.party.ideo) + 0.8 * (fit - 1) + b.appeal + lob + party(id).rel / 500 + (S.pacts[id] > S.day ? 0.2 : 0);
-  if (S.president.party === id) a -= 0.12; // 여당은 다른 당 법안에 소극적
-  return clamp(a, 0.03, 0.95);
+  sub() { return `${this.sponsor()} | 여론 찬성 ${this.d.poll}% | `; }
 }
+const BILL = new WeakMap(), billOf = d => BILL.get(d) ?? (BILL.set(d, d.by ? new RivalBill(d) : new OurBill(d)), BILL.get(d)); // 법안 JSON당 객체 하나만 캐시
+const ourBills = () => S.bills.filter(b => !b.by), rivalBills = () => S.bills.filter(b => b.by);
+const billLine = (b, id) => billOf(b).line(id), voteProb = (b, id) => billOf(b).voteProb(id), billLean = (b, id) => billOf(b).lean(id);
+const billAgree = (b, id) => voteProb(b, id)[0];
+// 다른 당 당론: 상임위 통과(본회의 상정) 때 그 당 성향에 약간의 운을 더해 정함. 0.5 이상 찬성 | 0.3 이하 반대 | 그 사이(애매한 법안)는 자유투표
+const partyLines = b => Object.fromEntries([...TR_IDS].filter(id => id !== b.by).map(id => { const a = billLean(b, id) + gauss() * 0.05; return [id, a >= 0.5 ? 1 : a <= 0.3 ? 0 : null]; }));
+const LINE_N = l => l == null ? '자유투표' : l ? '찬성' : '반대';
 // 의결 정족수는 정원(300)이 아니라 재적의원(지금 의석을 가진 의원 수) 기준. 표결엔 모두 출석한다고 봄
 // 일반 의결: 재적 과반 출석·출석 과반 찬성(헌법 제49조) | 거부권 재의결: 출석 3분의 2 이상(제53조④) | 대통령 탄핵소추: 재적 3분의 2 이상(제65조②)
 const seatsNow = () => sum(Object.keys(S.seats).map(seatTotal));
@@ -3182,7 +3205,7 @@ const rollCall = b => ['P', ...TR_IDS, 'O'].flatMap(id => {
 const VOTE_N = { 1: '찬성', 0: '반대', '-1': '기권' };
 const tally = (xs, s) => xs.filter(x => x[3] === s).length;
 // 본회의 표결 기록: 최근 20건(최근 통과 법안 상세 보기·본회의 표결 기록). 이름은 표결 당시 그대로 저장
-const voteLog = (b, roll, res) => { b.vid = ++S.seq; (S.votes ??= []).push({ id: b.vid, t: b.t, d: S.day, by: b.gov ? 'G' : b.by || 'P', gp: S.president.party, res, need: passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }); if (S.votes.length > 20) S.votes.shift(); };
+const voteLog = (b, roll, res) => { b.vid = ++S.seq; (S.votes ??= []).push({ id: b.vid, ...billOf(b).record(res), need: passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }); if (S.votes.length > 20) S.votes.shift(); };
 const STAGE_N = ['상임위 심사 중', '본회의 상정 대기'];
 function billStep() {
   const notes = [];
@@ -3216,7 +3239,7 @@ function billStep() {
 // 다른 당 의원·정부도 법안을 낸다
 // who를 주면(개원 직후 몰아서 발의) 확률·상한 없이 그 당이 냄
 function rivalBill(notes, who) {
-  if (!who && (S.bills.filter(b => b.by).length >= 4 || rnd() > 0.45)) return;
+  if (!who && (rivalBills().length >= 4 || rnd() > 0.45)) return;
   const gov = !who && !ruling() && rnd() < 0.3, ids = [...TR_IDS], w = ids.map(id => seatTotal(id) + 2);
   let x = rnd() * sum(w);
   const by = who || (gov ? S.president.party : ids.find((id, i) => (x -= w[i]) < 0));
@@ -3233,7 +3256,7 @@ function rivalBill(notes, who) {
 }
 // 다른 당·정부 법안 본회의: 우리 당론은 신뢰(여론과 맞는지)와 발의 당과의 관계에, 통과되면 제도가 바뀜
 // 국회 탭 '최근 법안'용: 어느 당이든 본회의·상임위 결과 최근 20건(res: 가결·재의결 가결·부결·거부권 폐기·상임위 폐기)
-const passLog = (b, res = '가결') => { (S.passed ??= []).push({ t: b.t, d: S.day, by: b.gov ? 'G' : b.by || 'P', gp: S.president.party, vid: b.vid, res }); if (S.passed.length > 20) S.passed.shift(); };
+const passLog = (b, res = '가결') => { (S.passed ??= []).push({ ...billOf(b).record(res), vid: b.vid }); if (S.passed.length > 20) S.passed.shift(); };
 const resPill = r => { const ok = /가결/.test(r); return `<span class="pill" style="border-color:var(--${ok ? 'ok' : 'danger'});color:var(--${ok ? 'ok' : 'danger'})">${ok ? '통과' : esc(r)}</span>`; };
 const byPill = (by, gp) => { const c = pc(by === 'G' ? gp || S.president.party : by); return `<span class="pill" style="border-color:${c};color:${c}">${by === 'G' ? '정부' : esc(pn(by))}</span>`; }; // 정부 발의는 여당(대통령 당) 색
 // ---------- 영수회담: 야당 대표가 대통령에게 제안 ----------
@@ -3241,7 +3264,7 @@ const byPill = (by, gp) => { const c = pc(by === 'G' ? gp || S.president.party :
 const talkOdds = () => clamp(0.3 + (party(S.president.party).rel || 0) / 150 + (S.president.a0 - S.president.appr) / 100 + seatTotal('P') / 300 * 0.6 + (leader().skill - 60) / 200, 0.05, 0.9);
 const talkWhy = () => !seatTotal('P') ? '원내 의석이 있어야 제안할 수 있습니다' : S.ap < 1 ? '행동력이 없습니다' : (S.cd.yeongsu || 0) > S.day ? `${S.cd.yeongsu - S.day}일 뒤에 다시 제안할 수 있습니다` : '';
 function talkModal() {
-  const pr = S.president.party, mine = S.bills.filter(b => !b.by), T = {
+  const pr = S.president.party, mine = ourBills(), T = {
     bill: { t: '우리 법안 협조를 요청한다', d: mine.length ? `'${mine[mine.length - 1].t}'에 여당 표를 끌어옵니다.` : '계류 중인 우리 법안이 없습니다.', off: !mine.length,
       win: () => { const b = mine[mine.length - 1]; (b.plob ??= {})[pr] = (b.plob[pr] || 0) + 0.25; relAdd(pr, 4, '영수회담 법안 합의'); S.trust += 1; return `대통령이 '${b.t}' 협조를 약속했습니다. 여당 표가 늘어납니다.`; },
       lose: () => { relAdd(pr, -3, '영수회담 법안 결렬'); return '법안 합의에 실패했습니다. 서로 책임을 떠넘깁니다.'; } },
@@ -3379,7 +3402,7 @@ function cabFire(k) {
 }
 // 다른 당 법안이 법률이 됨. 알림 문구를 돌려줌
 function rivalLaw(b, y) {
-  const who = b.gov ? '정부' : pn(b.by);
+  const who = billOf(b).who;
   S.rw[b.by] += 0.5 + (b.pop - 0.5) * 4; rfameAdd(b.by, 1); S.rdone = [...S.rdone.filter(x => x.t !== b.t), { t: b.t, d: S.day }]; passLog(b);
   if (b.fx && !S.fx.some(f => f.t === b.t)) S.fx.push({ ...b.fx, t: b.t, until: 1e9 });
   addLog(`${who} '${b.t}' 국회 통과${b.fx ? ` (${b.fx.n})` : ''}`);
@@ -3399,7 +3422,7 @@ function vetoDo(b) {
   return `'${b.t}' 거부권 행사. 재의결에서 찬성 ${again}표로 ${twoThirds()}표에 못 미쳐 폐기됐습니다.`;
 }
 function rivalVote(b, y, notes, roll) {
-  const seats = seatTotal('P'), s = seats ? b.stance : 0, who = b.gov ? '정부' : pn(b.by), pr = S.president.party;
+  const seats = seatTotal('P'), s = seats ? b.stance : 0, who = billOf(b).who, pr = S.president.party;
   // 우리 대통령: 자동이면 반대 당론 법안이 3분의 2 미만일 때 행사, 직접이면 반대 당론·노선과 어긋나는 법안마다 물어봄
   const mine = pr === 'P' && !b.gov && y >= passNeed(), ask = mine && !S.vetoAuto && (s < 0 || (!s && billLean(b, 'P') < 0.45));
   let pass = y >= passNeed();
@@ -4278,7 +4301,7 @@ function poolTalk(id) {
 // 친분 쌓기 자리에서 듣는 얘기. 게임 상태(숨은 사건·계류 법안·선거 일정·지역 민심)에서 뽑으니 귀띔은 대체로 맞음
 function gossip(m) {
   const own = [...TR_IDS].includes(m.party) ? m.party : null, near = m.rel >= 20, ne = nextElection(), tp = talkTrue(m), cat = jobCat(m);
-  const others = [...TR_IDS].filter(id => id !== own), mine = S.bills.filter(b => !b.by), theirs = own ? S.bills.filter(b => b.by === own) : [];
+  const others = [...TR_IDS].filter(id => id !== own), mine = ourBills(), theirs = own ? rivalBills().filter(b => b.by === own) : [];
   const news = S.wire.filter(x => x.c !== 'gov' && S.day - x.d < 21), STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
   // 그 당(20석 이상) 대표·당직자·계파 수장은 당내 분위기도 말함
   const inner = rTitles(m).length > 0, rx = inner && rxOf(own);
@@ -4358,8 +4381,8 @@ function negMpModal(mid) {
     { k: 'mpMeet', t: '친분 쌓기', d: '식사하며 개인적 신뢰를 쌓고 정치권 이야기를 듣습니다.', c: 3e6,
       win: () => { m.rel = clamp(m.rel + 12, -100, 100); relAdd(m.party, 1, `${m.name} 의원과 회동`); return `${who}과(와) 가까워졌습니다.${gossip(m)}`; },
       lose: () => { m.rel -= 3; return `${who}이(가) 바쁘다며 자리를 피했습니다.`; } },
-    ...(S.bills.some(b => !b.by) ? [{ k: 'mpBill', t: '법안 협조 요청', d: `계류 중인 우리 법안 전체에 ${pn_} 의원들의 찬성을 끌어옵니다. 그 의원의 당내 영향력이 클수록 많이 움직입니다.`, c: 5e6,
-      win: () => { S.bills.filter(b => !b.by).forEach(b => { b.plob ??= {}; b.plob[m.party] = (b.plob[m.party] || 0) + (rivFac(m) ? 0.04 : 0.08) * swMul(fig(m.fid)); /* 주류가, 영향력이 큰 의원이 나설수록 당을 더 크게 움직임 */ }); m.rel += 3; return `${who}이(가) 같은 당 의원들을 설득해 주기로 했습니다.`; },
+    ...(ourBills().length ? [{ k: 'mpBill', t: '법안 협조 요청', d: `계류 중인 우리 법안 전체에 ${pn_} 의원들의 찬성을 끌어옵니다. 그 의원의 당내 영향력이 클수록 많이 움직입니다.`, c: 5e6,
+      win: () => { ourBills().forEach(b => { b.plob ??= {}; b.plob[m.party] = (b.plob[m.party] || 0) + (rivFac(m) ? 0.04 : 0.08) * swMul(fig(m.fid)); /* 주류가, 영향력이 큰 의원이 나설수록 당을 더 크게 움직임 */ }); m.rel += 3; return `${who}이(가) 같은 당 의원들을 설득해 주기로 했습니다.`; },
       lose: () => { m.rel -= 2; return `${who}이(가) "당론을 거스를 수 없다"며 거절했습니다.`; } }] : []),
     { k: 'mpJoin', t: '입당(이적) 제안', d: '성공하면 그 지역구 의석이 우리 당으로 넘어옵니다. 상대 당이 불쾌해하고, 그 의원의 당내 영향력이 클수록 더 크게 반발합니다.', c: 3e7,
       win: () => {
@@ -5716,8 +5739,8 @@ const abTalk = fid => fid == null ? [] : talkers().flatMap(m => (m.talk || []).f
 const evTalk = fid => { const xs = abTalk(fid); return `<h3 style="margin-top:14px">들은 인물평</h3>${xs.length ? `<ul class="log">${xs.map(x => `<li><time>${fdate(x.d)}</time><span>${esc(x.t)} <span class="small muted">${esc(x.who)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">아직 들은 인물평이 없습니다. 교섭 탭 친분 쌓기 자리에서 들을 수 있습니다.</p>'}`; };
 const evProf = (p, col, aff) => new PCard(new Who(face(p, col, 56), esc(p.name), [aff.filter(Boolean).map(esc).join(' | ')]), p.skill != null ? statBars(p, false) : '');
 const FIT_N = f => f >= 1.2 ? '매우 좋음' : f >= 1.05 ? '좋음' : f >= 1 ? '보통' : '낮음';
-const billSide = b => `<h3>문제의 법안</h3>${byPill(b.gov ? 'G' : b.by)} <b>${esc(b.t)}</b><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
-  <li>${b.gov ? '정부 제출' : `${esc(pn(b.by))} ${esc(b.mp)} 의원 발의`}</li><li>${ISSUES.find(i => i.k === b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
+const billSide = b => `<h3>문제의 법안</h3>${billOf(b).pill} <b>${esc(b.t)}</b><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
+  <li>${billOf(b).sponsor(' 발의')}</li><li>${ISSUES.find(i => i.k === b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
   <li>여론 찬성 ${b.poll}% | ${STAGE_N[b.stage]}</li><li>지금 당론: ${b.stance > 0 ? '찬성' : '자유투표'} | 예상 찬성 ${Math.round(billYes(b))} / ${passNeed()}표</li>${b.fx ? `<li><b>통과 시 ${esc(b.fx.n)}</b></li>` : ''}</ul>`;
 const joinSide = p => '<h3>입당 희망자</h3>' + evProf(p, '#64748B', [`${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${homeTxt(p)}`, `출신 직업: ${p.job}`, `전과: ${p.rec.length ? p.rec.join(', ') : '없음'}`]);
 let evCard = ''; // 선택 결과 창에 덧붙일 인물 프로필(run이 채움)
@@ -6940,11 +6963,11 @@ function pOffice() {
   const bill = b => { const y = billYes(b), st = (s, t) => `<button class="btn${b.stance === s ? ' pri' : ''}" data-stance="${b.id}|${s}" aria-pressed="${b.stance === s}" ${left || b.lobbied ? 'disabled' : ''}>${t}</button>`;
     // 다른 당 법안: 당론 버튼 왼쪽, 표 단속은 오른쪽 끝
     const lob = `<button class="btn" data-lobby="${b.id}" ${lobbyOk(b) ? '' : 'disabled'} data-n="표 단속">표 단속${b.lobbied ? ' 완료' : ''}</button>`;
-    return `<li><div class="billh"><div>${byPill(b.gov ? 'G' : b.by || 'P')} <b>${esc(b.t)}</b><div class="small muted">${b.by ? `${b.gov ? '정부 제출' : `${esc(pn(b.by))} ${esc(b.mp)} 의원`} | 여론 찬성 ${b.poll}% | ` : ''}${ISSUES.find(i => i.k === b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${esc(b.fx.n)}</b>` : ''}</div></div></div>
+    return `<li><div class="billh"><div>${billOf(b).pill} <b>${esc(b.t)}</b><div class="small muted">${billOf(b).sub()}${ISSUES.find(i => i.k === b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${esc(b.fx.n)}</b>` : ''}</div></div></div>
     ${new Meter('<span class="small muted">예상 찬성</span>', new Bar(y / seatsNow() * 100, y >= passNeed() ? 'var(--ok)' : 'var(--warn)'), `<span class="small num">${Math.round(y)} / ${passNeed()}표</span>`)}
-    ${seats && b.by ? `<div class="btns">${st(1, '찬성') + st(-1, '반대') + st(0, '자유투표')}<span class="push"></span>${lob}</div>` : ''}</li>`; };
+    ${seats && billOf(b).stanceable ? `<div class="btns">${st(1, '찬성') + st(-1, '반대') + st(0, '자유투표')}<span class="push"></span>${lob}</div>` : ''}</li>`; };
   const list = bs => `<ul class="bills">${bs.map(bill).join('')}</ul>`;
-  const mine = S.bills.filter(b => !b.by).reverse(), theirs = S.bills.filter(b => b.by).reverse(), fxs = S.fx.filter(f => f.until > S.day);
+  const mine = ourBills().reverse(), theirs = rivalBills().reverse(), fxs = S.fx.filter(f => f.until > S.day);
   // 맨 위: 법안 한 영역, 왼쪽 우리 법안·다른 당·정부 법안(위아래) / 오른쪽 의회 활동·최근 통과 법안(좁으면 위아래)
   const bills = `<div class="card"><h2>법안 <span class="pill">계류 ${S.bills.length}건</span></h2><div class="split billsplit">
     <section><h3>우리 법안</h3>${!seats ? '<p class="empty">국회의원을 배출하면 법안을 발의할 수 있습니다.</p>' : mine.length ? `${list(mine)}
@@ -7172,9 +7195,9 @@ function nextSteps() {
   }
   const cs = S.cases.filter(c => !c.mine).length;
   if (cs) out.push([`수사·재판 중인 사건이 ${cs}건 있습니다. 단계마다 대응을 고르게 됩니다.`, 'court', true]);
-  const vote = S.bills.filter(b => b.by && b.stage === 1 && !b.stance).length;
+  const vote = rivalBills().filter(b => b.stage === 1 && !b.stance).length;
   if (seatTotal('P') && vote) out.push([`본회의 표결을 앞둔 다른 당·정부 법안이 ${vote}건 있습니다. 국회 탭에서 당론을 정하세요.`, 'office']);
-  if (seatTotal('P') && !S.bills.some(b => !b.by)) out.push(['국회 의석이 있습니다. 법안을 발의해 통과시키면 지지율에 오래 남습니다.', 'office']);
+  if (seatTotal('P') && !ourBills().length) out.push(['국회 의석이 있습니다. 법안을 발의해 통과시키면 지지율에 오래 남습니다.', 'office']);
   const gv = Object.keys(S.ops).filter(k => !why('govern', k));
   const ni = S.rdes.filter(x => S.gov[x.k] === 'P').length;
   if (gv.length) out.push([ni ? `우리 당 지사 지역에 지정한 현안이 ${ni}건 있습니다. 제대로 짚었다면 맞는 역점사업으로 대응할 때 효과가 큽니다.` : `${gv.map(k => RK[k].n).join('·')} 행정 역점사업을 펼칠 수 있습니다.`, 'admin']);
