@@ -2318,27 +2318,30 @@ function natResultHTML(g, c) {
     const won_ = g.pDist.filter(d => d.win).length;
     const best = [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8);
     mine = `<h3 style="margin-top:14px">${esc(S.party.name)} 성적</h3><p>지역구 ${g.pDist.length}곳 출마 → <b>${won_}곳 당선</b> | 비례대표 ${S.seats.P.pr}석${g.lostPR ? ` <span class="bad">(명부 부족으로 ${g.lostPR}석이 다른 정당에 넘어감 — 비례 후보를 더 등록했어야 합니다)</span>` : ''}</p>
-    ${best.length ? `<div class="tblwrap"><table><thead><tr><th>지역</th><th>후보</th><th class="r">득표 수</th><th class="r">득표율</th><th>결과</th></tr></thead><tbody>${best.map(d => `<tr><td>${esc(distFull(d.k, d.i))}</td><td>${esc(d.name)}</td><td class="r num">${d.votes != null ? nf(d.votes) : ''}</td><td class="r num">${pct(d.share)}</td><td>${d.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(d.winner))} 당선)`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    ${candTable('후보', best.map(d => [distFull(d.k, d.i), d.name, d.votes, d.share, d.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(d.winner))} 당선)`]))}`;
   }
   return `${hemicycle()}<div class="tblwrap" style="margin-top:10px"><table><thead><tr><th>정당</th><th class="r">지역구</th><th class="r">비례</th><th class="r">합계</th><th class="r">비례 득표 수</th><th class="r">비례 득표율</th></tr></thead><tbody>${rows}</tbody></table></div>
-  ${g.prB ? `<p class="small muted">선거인 ${nf(g.prB.e)}명 | 투표율 ${pct(g.prB.t)} | 비례 무효 ${nf(g.prB.bad)}표</p>` : ''}
+  ${g.prB ? turnoutLine(g.prB.e, g.prB.t, g.prB.bad, '비례 무효') : ''}
   <p class="small muted">비례대표 46석은 준연동형(공직선거법 제189조)으로 배분: 득표율 3% 이상 또는 지역구 5석 이상 정당만 참여.</p>${mine}${RES_TIP.replace('시·도별', '지역구별')}`;
 }
 const nf = n => Math.round(n).toLocaleString();
+const turnoutLine = (e, t, bad, badLabel = '무효') => `<p class="small muted">선거인 ${nf(e)}명 | 투표율 ${pct(t)} | ${badLabel} ${nf(bad)}표</p>`;
+// 선거 결과의 '우리 후보 성적' 표. rows: [지역, 이름, 득표 수, 득표율, 결과 HTML]
+const candTable = (who, rows, style = '') => rows.length ? `<div class="tblwrap"${style}><table><thead><tr><th>지역</th><th>${who}</th><th class="r">득표 수</th><th class="r">득표율</th><th>결과</th></tr></thead><tbody>${rows.map(([k, n, v, sh, res]) => `<tr><td>${esc(k)}</td><td>${esc(n)}</td><td class="r num">${v != null ? nf(v) : ''}</td><td class="r num">${pct(sh)}</td><td>${res}</td></tr>`).join('')}</tbody></table></div>` : '';
 const RES_TIP = '<p class="small muted">시·도별 득표 수·득표율은 지난 선거 결과(선거 탭)에서 볼 수 있습니다.</p>';
 function govResultHTML(g) {
   // 당선 정당 색으로 칠한 지도 + 우리 후보 성적 표
-  const mine = g.mine.map(m => `<tr><td>${RK[m.k].n}</td><td>${esc(m.name)}</td><td class="r num">${m.votes != null ? nf(m.votes) : ''}</td><td class="r num">${pct(m.share)}</td><td>${m.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(g.win[m.k]))})`}</td></tr>`).join('');
+  const mine = candTable('우리 후보', g.mine.map(m => [RK[m.k].n, m.name, m.votes, m.share, m.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(g.win[m.k]))})`]), ' style="margin-top:10px"');
   return `<div class="mapwrap"><div>${ART.map({ fill: k => pc(g.win[k]), label: k => pn(g.win[k]), aria: k => `${RK[k].n}: ${pn(g.win[k])} 당선` })}</div>
   <div><p>${esc(S.party.name)} 광역단체장: <b>${govCount('P')}곳</b></p><div class="legend">${partyOrder().filter(id => R.some(r => g.win[r.k] === id)).map(id => `<span><i style="background:${pc(id)}"></i>${esc(pn(id))} ${R.filter(r => g.win[r.k] === id).length}</span>`).join('')}</div>
   <p class="small muted">전국 투표율 ${pct(g.to)}</p>
-  ${mine ? `<div class="tblwrap" style="margin-top:10px"><table><thead><tr><th>지역</th><th>우리 후보</th><th class="r">득표 수</th><th class="r">득표율</th><th>결과</th></tr></thead><tbody>${mine}</tbody></table></div>` : ''}${RES_TIP}</div></div>`;
+  ${mine}${RES_TIP}</div></div>`;
 }
 function presResultHTML(g, c) {
   const top = k => g.ids.reduce((a, b) => g.regs[k].v[b] > g.regs[k].v[a] ? b : a);
   return `<div class="mapwrap"><div>${ART.map({ fill: k => pc(top(k)), label: k => pn(top(k)), aria: k => `${RK[k].n}: ${pn(top(k))} 1위` })}</div><div>` +
     [...g.ids].sort((a, b) => g.votes[b] - g.votes[a]).map(id => { const n = id === 'P' ? c.reg.cand.name : c.rivals[id].name; return `<div class="who" style="margin:10px 0">${face(id === 'P' ? c.reg.cand : { name: n, age: 60 }, pc(id), 48)}<div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${esc(n)}</b> <span class="muted">${esc(pn(id))}</span> ${id === g.win ? '<b class="ok">당선</b>' : ''}</span><span class="num"><span class="small muted">${nf(g.votes[id])}표</span> <b>${pct(g.v[id])}</b></span></div><div class="bar"><i style="width:${(g.v[id] * 100).toFixed(1)}%;background:${pc(id)}"></i></div></div></div>`; }).join('') +
-    `<p class="small muted">선거인 ${nf(LAW.voters)}명 | 투표율 ${pct(g.to)} | 무효 ${nf(g.bad)}표</p>
+    turnoutLine(LAW.voters, g.to, g.bad) + `
     <p class="small muted">대통령은 단순다수 득표자로 당선되며 결선투표는 없습니다(헌법 제67조). 게임에서는 2년마다 선거를 치르며, 단임이라 한 번 대통령을 지낸 사람은 다시 출마할 수 없습니다.</p>${RES_TIP}</div></div>`;
 }
 
@@ -6829,7 +6832,7 @@ function resultModal(r, keep) {
   // 대선은 첫 칸(전국)이 '당선', 지역은 '1위'
   const cand = ([id, n, v, p, nv], i, top) => `<details class="rcand${i ? '' : ' win'}"><summary>${face({ name: n || '후보', gender: p?.g, age: p?.a }, col(id), 36)}<span class="rcn"><b>${esc(n || '후보')}${i ? '' : ` <span class="pill">${top}</span>`}</b><span class="small muted">${byPill(id)}${p?.j ? ` | ${esc(p.j)}` : ''}</span></span><span class="rcv"><b class="num">${pct(v)}</b>${nv != null ? `<span class="small muted num">${nf(nv)}표</span>` : ''}<span class="bar"><i style="width:${v * 100}%;background:${col(id)}"></i></span></span></summary>
     ${p ? `<div class="small muted" style="margin:6px 0">${p.g === 'F' ? '여' : '남'} | ${p.a}세${p.h && RK[p.h] ? ` | ${RK[p.h].n} 출신` : ''}${p.j ? ` | 출신 직업: ${esc(p.j)}` : ''}</div>${statBars({ fame: p.fa, skill: p.sk, integ: p.ig })}<p class="small ${p.rec ? 'bad' : 'muted'}" style="margin-top:6px">전과: ${p.rec ? esc(p.rec.join(', ')) : '없음'}</p>` : '<p class="small muted">프로필 기록이 없습니다.</p>'}</details>`;
-  const head = x => x.e ? `<p class="small muted">선거인 ${nf(x.e)}명 | 투표율 ${pct(x.t)} | 무효 ${nf(x.bad)}표</p>` : '';
+  const head = x => x.e ? turnoutLine(x.e, x.t, x.bad) : '';
   const kOf = x => x.k ?? R.find(q => x.n === q.n || x.n.startsWith(q.n + ' '))?.k, nat = r.races.some(x => x.k === 'nat'), regs = [...(nat ? [{ k: 'nat', n: '전국' }] : []), ...R_ADM.filter(q => r.races.some(x => kOf(x) === q.k && (!resMine || x.c.some(c => c[0] === 'P'))))]; // 토글을 켜면 출마 안 한 시·도 버튼은 숨김. 대선은 맨 앞 '전국'
   if (!keep || !regs.some(q => q.k === resReg)) resReg = regs.length > 1 ? regs[0].k : 'all'; // 전체 보기 없음: 처음엔 첫 지역(대선은 전국)
   const races = r.races.filter(x => (resReg === 'all' || kOf(x) === resReg) && (!resMine || x.c.some(c => c[0] === 'P')));
