@@ -1358,12 +1358,38 @@ const homeTxt = p => homeOf(p) && RK[homeOf(p)] ? `${RK[homeOf(p)].n} 출신` : 
 const candMul = p => Math.exp(L.candScore(p?.party && p.party !== 'P' && p.skill > DF().rivCap ? { ...p, skill: DF().rivCap } : p));
 // ---------- 인물 목록 창구 ----------
 // 실행 중 코드는 다섯 인물 목록(우리 인재 pool·명부 figs·교섭 의원 mps·원외 인사 outs·다른 당 인재풀 fpool)을 이 함수들로만 읽고 바꿈.
-// 저장 모양을 바꿀 때 여기만 고치면 됨. 옛 저장을 손보는 migrate 계열(mergeGJ·posMigrate·migrate·uidMigrate)은 저장 모양 그대로 직접 접근
-const poolList = (o = S) => o.pool, figList = (o = S) => o.figs, mpList = (o = S) => o.mps, outList = (o = S) => o.outs;
-const addTo = (o, kind, p) => o[kind].push(p);
-const keepIn = (o, kind, keep) => { o[kind] = o[kind].filter(keep); };
-const setList = (o, kind, list) => { o[kind] = list; };
-const removeFrom = (o, kind, p) => { const a = o[kind], i = a.indexOf(p); if (i >= 0) a.splice(i, 1); };
+// 저장 모양: 앞의 네 목록은 S.people 한 배열에 담고 각 인물의 box(pool|figs|mps|outs)로 나눔. 목록 안 순서는 S.people에 담긴 순서.
+// migrate는 시작할 때 네 배열로 풀어(unpackPeople) 예전 모양 그대로 손보고 끝에서 다시 묶음(packPeople). o.people이 없는 동안 창구는 그 배열을 그대로 씀
+const BOXES = ['pool', 'figs', 'mps', 'outs'];
+const LISTS = new WeakMap(); // S.people 배열 → 상자별 배열(저장 안 함). 넣고 빼기는 같은 배열을 고치고, 거르기·통째로 바꾸기는 새 배열(예전 배열 때와 같음)
+function boxes(o) {
+  let c = LISTS.get(o.people);
+  if (!c) { c = { pool: [], figs: [], mps: [], outs: [] }; for (const p of o.people) c[p.box].push(p); LISTS.set(o.people, c); }
+  return c;
+}
+const listOf = (o, kind) => o.people ? boxes(o)[kind] : o[kind];
+const poolList = (o = S) => listOf(o, 'pool'), figList = (o = S) => listOf(o, 'figs'), mpList = (o = S) => listOf(o, 'mps'), outList = (o = S) => listOf(o, 'outs');
+function addTo(o, kind, p) {
+  if (!o.people) return o[kind].push(p);
+  const c = boxes(o); p.box = kind; o.people.push(p); c[kind].push(p);
+}
+function setList(o, kind, list) {
+  if (!o.people) { o[kind] = list; return; }
+  const c = { ...boxes(o), [kind]: list }, rest = o.people.filter(p => p.box !== kind);
+  for (const p of list) p.box = kind;
+  o.people = rest.concat(list); LISTS.set(o.people, c);
+}
+const keepIn = (o, kind, keep) => setList(o, kind, listOf(o, kind).filter(keep));
+function removeFrom(o, kind, p) {
+  const a = listOf(o, kind), i = a.indexOf(p); if (i < 0) return;
+  a.splice(i, 1); if (o.people) o.people.splice(o.people.indexOf(p), 1);
+}
+function unpackPeople(o) { if (!o.people) return; const c = boxes(o); for (const k of BOXES) o[k] = c[k]; delete o.people; }
+function packPeople(o) {
+  const all = [];
+  for (const k of BOXES) { for (const p of o[k] || []) { p.box = k; all.push(p); } delete o[k]; }
+  o.people = all;
+}
 const fpoolRows = (id, o = S) => o.fpool?.[id], hasPool = id => id in (S.fpool || {});
 const fpoolInit = o => { o.fpool ??= {}; };
 const fpoolTrim = (o, id, n) => { const a = (o.fpool[id] ??= []); a.length = Math.min(a.length, n); };
@@ -1839,6 +1865,7 @@ function posMigrate(o) {
   o.posv = 1;
 }
 function migrate(o) {
+  unpackPeople(o);
   if (o.eParty) { (o.xp ??= {}).E ??= { ...o.eParty, from: 'P' }; delete o.eParty; } // 옛 저장(분당 당 하나)
   xSync(o);
   for (const k in o.members) o.members[k] = Math.round(o.members[k]); // 옛 저장 파일의 소수점 당원 수 정리
@@ -1917,6 +1944,7 @@ function migrate(o) {
   for (const p of o.pool) if (!okImg(p.img)) delete p.img;
   for (const m of [...o.mps || [], ...o.outs || [], ...o.pool, ...(o.figs || []).flatMap(f => f.mp ? [f.mp] : [])]) if (Number.isNaN(m.rel)) m.rel = 0; // 친분 NaN 오염 복구
   uidMigrate(o);
+  packPeople(o);
   return o;
 }
 // 인물 번호(uid) 통일: 예전엔 우리 인재가 S.nid, 명부·교섭 의원·원외 인사가 S.seq로 따로 번호를 매겨 서로 겹쳤음(대표 0번은 그대로).
