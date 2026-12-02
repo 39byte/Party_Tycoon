@@ -3031,6 +3031,9 @@ const talkers = () => [...S.mps, ...S.outs, ...S.pool, ...S.figs.flatMap(f => f.
 // 영입해도 친분·대화 내역은 이어짐
 // 교섭한 사람(교섭을 해 봤거나 대화 내역이 있는 사람)은 어떤 경우에도 친분·대화 내역을 지우거나 처음으로 되돌리지 않음
 const talked = m => !!(m && (m.met || m.talk?.length));
+// 인물 능력치 묶음: 인재풀 사람·명부 인물(fig)·교섭 의원(mp)·원외 인사 어느 모양에서든 같은 필드를 뽑음. 나이가 없으면 ageRange 안에서 무작위
+const statBlock = (s, ageRange = [45, 65]) => ({ name: s.name, gender: s.gender || 'M', age: s.age || Math.round(rr(...ageRange)), job: s.job, fame: s.fame, skill: s.skill, integ: s.integ, rec: [...(s.rec || [])], ban: !!s.ban, ...(s.wins && { wins: s.wins }) });
+const toPool = (src, extra, ageRange) => ({ id: S.nid++, ...statBlock(src, ageRange), ...extra }); // 다른 당·원외 인물을 우리 인재풀 사람으로
 const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
 // 직을 잃은 교섭 상대 → 원외 인사('전 ○○', 교섭 명단에). 친분·대화 내역은 그대로
 const exOut = (o, m, role) => ({ ...m, role, neg: 1, party: m.party === 'O' ? null : m.party, ideo: m.party && m.party !== 'O' ? RIV[m.party].ideo : 0, act: o.day });
@@ -4387,9 +4390,9 @@ function negMpModal(mid) {
     { k: 'mpJoin', t: '입당(이적) 제안', d: '성공하면 그 지역구 의석이 우리 당으로 넘어옵니다. 상대 당이 불쾌해하고, 그 의원의 당내 영향력이 클수록 더 크게 반발합니다.', c: 3e7,
       win: () => {
         party(m.party).seatRec.d[m.k]--; S.seats.P.d[m.k] = (S.seats.P.d[m.k] || 0) + 1;
-        S.mps = S.mps.filter(x => x !== m); relAdd(m.party, -Math.round(15 * swMul(fig(m.fid))), `${m.name} 의원 빼가기`);
-        const np = { id: S.nid++, name: m.name, gender: m.gender || 'M', age: fig(m.fid)?.age || m.age || Math.round(rr(45, 65)), job: `전 ${pn_} 의원`, mov: 1, ...(fig(m.fid)?.wins && { wins: fig(m.fid).wins }), fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: `국회의원(${RK[m.k].n})`, home: m.k, ...talkKeep(m), ...aptKeep(fig(m.fid) || m) };
-        S.pool.push(np); incMove(m.fid, np.id); figDrop(S, fig(m.fid));
+        const fg = fig(m.fid); S.mps = S.mps.filter(x => x !== m); relAdd(m.party, -Math.round(15 * swMul(fg)), `${m.name} 의원 빼가기`);
+        const np = toPool({ ...m, age: fg?.age || m.age, wins: fg?.wins }, { job: `전 ${pn_} 의원`, mov: 1, role: `국회의원(${RK[m.k].n})`, home: m.k, ...talkKeep(m), ...aptKeep(fg || m) });
+        S.pool.push(np); incMove(m.fid, np.id); figDrop(S, fg);
         checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
       },
       lose: () => { m.rel -= 8; if (rnd() < 0.5) { relAdd(m.party, -Math.round(6 * swMul(fig(m.fid))), `${m.name} 의원 영입 시도`); return `${who}이(가) 거절했고, 영입 시도가 언론에 새어 나갔습니다.`; } return `${who}이(가) 정중히 거절했습니다.`; } },
@@ -4419,7 +4422,7 @@ function negOutModal(oid) {
     { k: 'outJoin', t: '영입 제안', d: '성공하면 인재로 합류합니다. 다음 선거 후보로 쓸 수 있습니다.', c: 2e7,
       win: () => {
         S.outs = S.outs.filter(x => x !== m); S.outs.push(genOut(S)); if (m.party) relAdd(m.party, -Math.round(8 * swMul({ ...m, id: -1 })), `${m.name} ${m.role} 영입`); // 원외 인사도 그 당 영향력만큼(당직은 없다고 봄) S.fame += 1; // 영입한 만큼 새 인사로 채움
-        const np = { id: S.nid++, name: m.name, gender: m.gender || 'M', age: m.age || Math.round(rr(40, 68)), job: m.role, ...(m.party && { mov: 1 }), fame: m.fame, skill: m.skill, integ: m.integ, rec: [...m.rec], ban: m.ban, role: '', home: m.k, ...talkKeep(m), ...aptKeep(m) };
+        const np = toPool(m, { job: m.role, ...(m.party && { mov: 1 }), role: '', home: m.k, ...talkKeep(m), ...aptKeep(m) }, [40, 68]);
         S.pool.push(np); lateRec(np, m.role);
         return `${who}이(가) 우리 당에 합류했습니다! 인재 탭에서 볼 수 있습니다.`;
       },
@@ -5533,7 +5536,7 @@ const XEV = {
         const got = fs.filter(() => rnd() < 0.5);
         for (const f of got) {
           party(to).seatRec.d[f.k]--; S.seats.P.d[f.k] = (S.seats.P.d[f.k] || 0) + 1; S.mps = S.mps.filter(m => m.fid !== f.id);
-          const np = { id: S.nid++, name: f.name, gender: f.gender || 'M', age: f.age || Math.round(rr(45, 65)), job: `전 ${nm} 의원`, mov: 1, wins: f.wins || 0, fame: f.fame, skill: f.skill, integ: f.integ, rec: [...(f.rec || [])], ban: !!f.ban, role: `국회의원(${RK[f.k].n})`, home: f.k, ...aptKeep(f) };
+          const np = toPool(f, { job: `전 ${nm} 의원`, mov: 1, role: `국회의원(${RK[f.k].n})`, home: f.k, ...aptKeep(f) });
           S.pool.push(np); incMove(f.id, np.id); figDrop(S, f);
         }
         checkAch(); return got.length ? `${got.map(f => f.name).join(', ')} 의원이 우리 당에 들어왔습니다. 의석이 ${got.length}석 늘었습니다(비주류로 시작).` : '아무도 오지 않았습니다. 돈만 썼습니다.'; } },
@@ -6641,7 +6644,7 @@ function pPeople() {
 // 교섭한 적이 있는 사람은 친분·대화 내역을 이어 감: 지역구 의원은 교섭 명단에, 비례·지사는 보관(직을 잃으면 원외 인사로), 직이 없으면 원외 인사로
 function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표는 퇴직·승계). 제명·출당은 직 유지. to: 옮겨 갈 당(분당이면 새 당)
   const dk = (R.find(r => p.role === `국회의원(${r.n})`) || {}).k, pr = /비례/.test(p.role), gk = (R.find(r => p.role === `${r.n} 시·도지사`) || {}).k;
-  const x = { name: p.name, gender: p.gender, age: p.age, job: p.job, fame: p.fame, skill: p.skill, integ: p.integ, rec: [...p.rec], ban: p.ban, ...(p.wins && { wins: p.wins }), ...aptKeep(p) };
+  const x = { ...statBlock(p), ...aptKeep(p) };
   let f = null;
   if (dk && S.seats.P.d[dk] > 0) { S.seats.P.d[dk]--; party(to).seatRec.d[dk] = (party(to).seatRec.d[dk] || 0) + 1; f = genFig(S, to, dk, 'd', x); }
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
