@@ -867,40 +867,12 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 'use strict';
 const { LAW } = L;
 // ---------- 지역 객체 ----------
-// 지역마다 공통으로 갖는 값과 계산. 고정값은 logic.js REGIONS(k·n·seats·voters·lean·c·r·to·sw·dists)에 REGION_INFO를 얹고,
-// 게임마다 바뀌는 값(S)은 저장 형식 그대로 두고 getter로 그때그때 읽음. 객체 자체 필드(lean·voters 등)와 계산값 이름은 겹치지 않게
-// title: 광역단체장 직명(특별·광역시는 시장, 도는 도지사) | towns: 시·군·구(동네 단위 소식) | border: 휴전선·NLL 접경 시·도
-const REGION_INFO = {
-  seoul: { title: '서울특별시장', towns: ['강남구', '마포구', '노원구', '관악구', '송파구', '은평구', '구로구'] },
-  busan: { title: '부산광역시장', towns: ['해운대구', '사하구', '부산진구', '영도구', '기장군'] },
-  daegu: { title: '대구광역시장', towns: ['수성구', '달서구', '북구', '동구', '군위군'] },
-  incheon: { title: '인천광역시장', border: true, towns: ['연수구', '남동구', '부평구', '강화군', '미추홀구'] },
-  daejeon: { title: '대전광역시장', towns: ['유성구', '서구', '대덕구', '중구'] },
-  ulsan: { title: '울산광역시장', towns: ['남구', '동구', '북구', '울주군'] },
-  sejong: { title: '세종특별자치시장', towns: ['조치원읍', '나성동', '보람동', '고운동'] },
-  gyeonggi: { title: '경기도지사', border: true, towns: ['수원시', '성남시', '고양시', '평택시', '화성시', '포천시', '안산시', '남양주시'] },
-  gangwon: { title: '강원특별자치도지사', border: true, towns: ['춘천시', '원주시', '강릉시', '정선군', '속초시'] },
-  chungbuk: { title: '충청북도지사', towns: ['청주시', '충주시', '제천시', '괴산군', '음성군'] },
-  chungnam: { title: '충청남도지사', towns: ['천안시', '아산시', '당진시', '서산시', '논산시', '보령시'] },
-  jeonbuk: { title: '전북특별자치도지사', towns: ['전주시', '군산시', '익산시', '남원시', '김제시'] },
-  jeonnam: { title: '전남광주통합특별시장', towns: ['광주 북구', '광주 광산구', '광주 서구', '여수시', '순천시', '목포시', '나주시', '신안군', '해남군'] },
-  gyeongbuk: { title: '경상북도지사', towns: ['포항시', '구미시', '경주시', '안동시', '의성군', '영천시'] },
-  gyeongnam: { title: '경상남도지사', towns: ['창원시', '김해시', '진주시', '거제시', '통영시', '양산시'] },
-  jeju: { title: '제주특별자치도지사', towns: ['제주시', '서귀포시', '애월읍', '성산읍'] },
-};
-const NO_SEOUL = /응급실|신입생 미달/; // 서울에선 안 나오는 지역 소식
-class Region {
-  constructor(d) { Object.assign(this, { border: false }, d, REGION_INFO[d.k]); }
-  get area() { return this.title.replace(/(장|지사)$/, ''); } // 행정구역 이름: 서울특별시, 경기도, 전남광주통합특별시
-  get electors() { return Math.round(this.voters * 1e6); } // 선거인 수(명)
+// 고정값과 S 없이 되는 계산은 logic.js L.Region. 여기선 게임 상태(S)를 읽는 값만 얹음. S는 저장 형식 그대로 두고 getter로 그때그때 읽음
+// 객체 자체 필드(lean·voters 등)와 계산값 이름은 겹치지 않게
+class Region extends L.Region {
   get leanNow() { return S?.lean?.[this.k] ?? this.lean; } // 이번 게임의 지역 성향: 새 게임 때 역대 출렁임(sw)만큼 흔든 값. 옛 저장·게임 전 화면은 기본값
-  // 총선 지역구 i: 이름(22대 국회 선거구) | 지역 이름을 붙인 이름(전남광주의 광주 선거구는 이름에 이미 '광주'가 있어 그대로) | 선거인(지역 선거인을 22대 총선 선거인 비율로 나눔)
-  distName(i) { return this.dists[i][0]; }
-  distFull(i) { const n = this.distName(i); return /^광주 /.test(n) ? n : `${this.n} ${n}`; }
-  distElectors(i) { return Math.round(this.electors * this.dists[i][1] / sum(this.dists.map(d => d[1]))); }
   get distOrder() { return this.dists.map((_, i) => i).sort((a, b) => dFac('P', this.k, b) - dFac('P', this.k, a)); } // 우리 지역구 후보 자리 순서: 우리 당 배율이 높은 선거구부터(자리 j → 선거구 distOrder[j])
   pub(id = 'P') { return S.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
-  allows(headline) { return !(this.k === 'seoul' && NO_SEOUL.test(headline)) && !(/접경/.test(headline) && !this.border); } // 이 지역에 나올 수 있는 소식인지
 }
 const R = L.REGIONS.map(d => new Region(d));
 const RK = Object.fromEntries(R.map(r => [r.k, r]));

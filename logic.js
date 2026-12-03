@@ -26,6 +26,37 @@
     busan: [["중구·영도구", 132866, -0.0], ["서구·동구", 172850, -0.07], ["부산진구 갑", 160658, 0.04], ["부산진구 을", 161857, -0.02], ["동래구", 230465, -0.04], ["남구", 223869, 0.0], ["북구 갑", 121889, 0.14], ["북구 을", 117612, 0.04], ["해운대구 갑", 185494, 0.0], ["해운대구 을", 141382, -0.07], ["사하구 갑", 131310, 0.08], ["사하구 을", 130588, -0.04], ["금정구", 192113, -0.04], ["강서구", 111554, -0.02], ["연제구", 184060, 0.0], ["수영구", 155728, -0.02], ["사상구", 181823, 0.04], ["기장군", 146425, 0.05]],
     jeju: [["제주시 갑", 213825, 0.01], ["제주시 을", 194949, 0.12], ["서귀포시", 155750, -0.16]],
   };
+  // 지역 객체: REGIONS의 고정값에 REGION_INFO를 얹고, 게임 상태 없이 되는 계산을 담음(게임 상태를 읽는 값은 index.html의 Region)
+  // title: 광역단체장 직명(특별·광역시는 시장, 도는 도지사) | towns: 시·군·구(동네 단위 소식) | border: 휴전선·NLL 접경 시·도
+  const REGION_INFO = {
+    seoul: { title: '서울특별시장', towns: ['강남구', '마포구', '노원구', '관악구', '송파구', '은평구', '구로구'] },
+    busan: { title: '부산광역시장', towns: ['해운대구', '사하구', '부산진구', '영도구', '기장군'] },
+    daegu: { title: '대구광역시장', towns: ['수성구', '달서구', '북구', '동구', '군위군'] },
+    incheon: { title: '인천광역시장', border: true, towns: ['연수구', '남동구', '부평구', '강화군', '미추홀구'] },
+    daejeon: { title: '대전광역시장', towns: ['유성구', '서구', '대덕구', '중구'] },
+    ulsan: { title: '울산광역시장', towns: ['남구', '동구', '북구', '울주군'] },
+    sejong: { title: '세종특별자치시장', towns: ['조치원읍', '나성동', '보람동', '고운동'] },
+    gyeonggi: { title: '경기도지사', border: true, towns: ['수원시', '성남시', '고양시', '평택시', '화성시', '포천시', '안산시', '남양주시'] },
+    gangwon: { title: '강원특별자치도지사', border: true, towns: ['춘천시', '원주시', '강릉시', '정선군', '속초시'] },
+    chungbuk: { title: '충청북도지사', towns: ['청주시', '충주시', '제천시', '괴산군', '음성군'] },
+    chungnam: { title: '충청남도지사', towns: ['천안시', '아산시', '당진시', '서산시', '논산시', '보령시'] },
+    jeonbuk: { title: '전북특별자치도지사', towns: ['전주시', '군산시', '익산시', '남원시', '김제시'] },
+    jeonnam: { title: '전남광주통합특별시장', towns: ['광주 북구', '광주 광산구', '광주 서구', '여수시', '순천시', '목포시', '나주시', '신안군', '해남군'] },
+    gyeongbuk: { title: '경상북도지사', towns: ['포항시', '구미시', '경주시', '안동시', '의성군', '영천시'] },
+    gyeongnam: { title: '경상남도지사', towns: ['창원시', '김해시', '진주시', '거제시', '통영시', '양산시'] },
+    jeju: { title: '제주특별자치도지사', towns: ['제주시', '서귀포시', '애월읍', '성산읍'] },
+  };
+  const NO_SEOUL = /응급실|신입생 미달/; // 서울에선 안 나오는 지역 소식
+  class Region {
+    constructor(d) { Object.assign(this, { border: false }, d, REGION_INFO[d.k]); }
+    get area() { return this.title.replace(/(장|지사)$/, ''); } // 행정구역 이름: 서울특별시, 경기도, 전남광주통합특별시
+    get electors() { return Math.round(this.voters * 1e6); } // 선거인 수(명)
+    // 총선 지역구 i: 이름(22대 국회 선거구) | 지역 이름을 붙인 이름(전남광주의 광주 선거구는 이름에 이미 '광주'가 있어 그대로) | 선거인(지역 선거인을 22대 총선 선거인 비율로 나눔)
+    distName(i) { return this.dists[i][0]; }
+    distFull(i) { const n = this.distName(i); return /^광주 /.test(n) ? n : `${this.n} ${n}`; }
+    distElectors(i) { return Math.round(this.electors * this.dists[i][1] / this.dists.reduce((a, d) => a + d[1], 0)); }
+    allows(headline) { return !(this.k === 'seoul' && NO_SEOUL.test(headline)) && !(/접경/.test(headline) && !this.border); } // 이 지역에 나올 수 있는 소식인지
+  }
   const REGIONS = [
     ['incheon', '인천', 14, 2.619348, 0.10, 0, 0, 77.7, 0.05], ['seoul', '서울', 48, 8.293885, 0.12, 1, 0, 80.1, 0.07],
     ['gyeonggi', '경기', 60, 11.715343, 0.15, 2, 0, 79.4, 0.05], ['gangwon', '강원', 8, 1.327019, -0.25, 3, 0, 77.6, 0.07],
@@ -37,7 +68,7 @@
     ['jeonnam', '전남광주', 18, 2.753902, 0.8, 0, 3, 83.7, 0.08],
     ['gyeongnam', '경남', 16, 2.776028, -0.3, 2, 3, 78.5, 0.07], ['busan', '부산', 18, 2.865552, -0.3, 3, 3, 78.4, 0.08],
     ['jeju', '제주', 3, 0.565255, 0.15, 0, 4, 74.6, 0.08],
-  ].map(([k, n, seats, voters, lean, c, r, to, sw]) => ({ k, n, seats, voters, lean, c, r, to, sw, dists: DISTS[k] }));
+  ].map(([k, n, seats, voters, lean, c, r, to, sw]) => new Region({ k, n, seats, voters, lean, c, r, to, sw, dists: DISTS[k] }));
 
   const LAW = {
     founders: 200, chapterFounders: 100,        // 정당법 제6조
@@ -399,7 +430,7 @@
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
+  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, Region, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = L; else G.L = L;
 })(this);
