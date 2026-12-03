@@ -873,6 +873,9 @@ class Region extends L.Region {
   get leanNow() { return S?.lean?.[this.k] ?? this.lean; } // 이번 게임의 지역 성향: 새 게임 때 역대 출렁임(sw)만큼 흔든 값. 옛 저장·게임 전 화면은 기본값
   get distOrder() { return this.districts.map((_, i) => i).sort((a, b) => dFac('P', this.k, b) - dFac('P', this.k, a)); } // 우리 지역구 후보 자리 순서: 우리 당 배율이 높은 선거구부터(자리 j → 선거구 distOrder[j])
   pub(id = 'P') { return S.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
+  // 행정 지지도(우리 당 지사) | 다른 당·무소속 지사 기록. 지사 지역인지(k in S.ops)와 자리 비우기(delete)는 S를 직접 씀
+  get ops() { return S.ops[this.k]; } set ops(v) { S.ops[this.k] = v; }
+  get rgov() { return S.rgov[this.k]; } set rgov(v) { S.rgov[this.k] = v; }
   // 지방 정부: govParty 단체장 당 | local 지방 정부 객체(집권당이 바뀌므로 캐시 안 함)
   get govParty() { return S.gov[this.k]; } set govParty(v) { S.gov[this.k] = v; }
   get local() { return localGov(this.k); }
@@ -2156,8 +2159,8 @@ const opsUp = (id, k, x, d) => {
   const s = opsSoft(id, k) + (id === 'P' ? 0 : 5), u =Math.max(0, Math.min(d, s - x)); x += u; d -= u;
   return d > 0 ? s + TRUST_K * Math.log(Math.exp((x - s) / TRUST_K) + d / TRUST_K) : x;
 };
-const opsAdd = (k, d) => (S.ops[k] = clamp(opsUp('P', k, S.ops[k], L.goodBad(d, DF())), 5, 95));
-const rgovAdd = (k, d) => { const g = S.rgov[k]; g.o = clamp(opsUp(g.p, k, g.o, d), 5, 95); };
+const opsAdd = (k, d) => (region(k).ops = clamp(opsUp('P', k, region(k).ops, L.goodBad(d, DF())), 5, 95));
+const rgovAdd = (k, d) => { const g = region(k).rgov; g.o = clamp(opsUp(g.p, k, g.o, d), 5, 95); };
 
 // ---------- 선거 시뮬레이션 ----------
 // ponytail: 지역 성향×전국 지지율×로그정규 잡음의 단순 모델. 세대·이슈별 유권자 모델은 필요해지면 추가
@@ -2206,7 +2209,7 @@ function natMods(c, r, i, slot, ids) {
 // 지선 한 지역 배율: 우리 후보(현직이면 행정 지지도) | 최근 의혹 | 선거운동 | 후보 개인
 function govMods(c, r, slot, ids) {
   const cand = c?.reg?.gov[r.k], mods = {};
-  if (cand) { const lp = live(cand); if (!ids.includes('P')) ids.push('P'); mods.P = candMul(lp) * campMul(c, 'P', r.k, r.k) * (1 + cand.spendB) * (region(r).govParty === 'P' ? 1 + ((S.ops[r.k] ?? opsBase('P', r.k)) - opsBase('P', r.k)) / 100 : 1); }
+  if (cand) { const lp = live(cand); if (!ids.includes('P')) ids.push('P'); mods.P = candMul(lp) * campMul(c, 'P', r.k, r.k) * (1 + cand.spendB) * (region(r).govParty === 'P' ? 1 + ((region(r).ops ?? opsBase('P', r.k)) - opsBase('P', r.k)) / 100 : 1); }
   for (const id of ids) if (S.day - (fig(slot?.[id]?.fid)?.hit ?? -999) < 120) mods[id] = (mods[id] || 1) * 0.88;
   for (const id of ids) if (id !== 'P') { const f = fig(slot?.[id]?.fid); mods[id] = (mods[id] || 1) * campMul(c, id, r.k, r.k) * candMul(f); }
   return mods;
@@ -2401,9 +2404,9 @@ function resolveElection(c) {
     const g = simGov(c); races = g.races;
     S.gov = g.win;
     // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지)
-    for (const w of g.wins) if (w.id !== 'P') { const f = fig(w.fid), old = S.rgov[w.k]; S.rgov[w.k] = { p: w.id, n: f ? f.name : genName('M', f?.age ?? rr(45, 68)), fid: f?.id, o: old && f && old.fid === f.id ? old.o : w.sh }; }
+    for (const w of g.wins) if (w.id !== 'P') { const f = fig(w.fid), old = region(w).rgov; region(w).rgov = { p: w.id, n: f ? f.name : genName('M', f?.age ?? rr(45, 68)), fid: f?.id, o: old && f && old.fid === f.id ? old.o : w.sh }; }
     rgovSync(S); figElect(c, 'gov', g.wins);
-    S.ops = Object.fromEntries(g.wins.filter(w => w.id === 'P').map(w => [w.k, S.ops[w.k] ?? w.sh])); // 새 지사는 득표율에서 시작
+    S.ops = Object.fromEntries(g.wins.filter(w => w.id === 'P').map(w => [w.k, region(w).ops ?? w.sh])); // 새 지사는 득표율에서 시작
     S.aap = Math.min(S.aap, aapMax());
     poolList().forEach(p => { if (isGovP(p)) setPos(p, 'pool'); });
     if (c.reg) {
@@ -2413,7 +2416,7 @@ function resolveElection(c) {
     S.pgov = Object.fromEntries((c.reg ? g.mine : []).filter(d => d.win && d.pid == null).map(d => [d.k, { n: d.name, g: d.g, a: d.age, s: d.sk }])); pgovSync(S);
     psum = partyOrder().map(id => [id, R.filter(r => g.win[r.k] === id).length]).filter(x => x[1]);
     html = govResultHTML(g);
-    R.forEach(r => rnews(r.k, `${r.n} 시·도지사 선거: ${region(r).govParty === 'P' ? `${govName(r.k) || '우리 당 후보'}(${S.party.name})` : `${S.rgov[r.k].n}(${pn(S.rgov[r.k].p)})`} 당선`));
+    R.forEach(r => rnews(r.k, `${r.n} 시·도지사 선거: ${region(r).govParty === 'P' ? `${govName(r.k) || '우리 당 후보'}(${S.party.name})` : `${region(r).rgov.n}(${pn(region(r).rgov.p)})`} 당선`));
     lines.push(`${c.name} 결과: ${S.party.name} 광역단체장 ${govCount('P')}곳`);
   } else {
     const g = simPres(c);
@@ -2850,9 +2853,9 @@ function monthly(dt) {
   for (const m of talkers()) { const r = m.rel ?? 0; m.rel = r + ((party(m.party).rel ?? 0) * 0.5 - r) * 0.1; } // 인재풀 사람은 rel이 없을 수 있음
   fameDrift();
   // 행정 지지도는 가만두면 그 지역 소속 정당 지지율로 수렴
-  for (const k in S.ops) S.ops[k] += (opsBase('P', k) - S.ops[k]) * 0.05;
+  for (const k in S.ops) region(k).ops += (opsBase('P', k) - region(k).ops) * 0.05;
   rgovSync(S);
-  for (const k in S.rgov) S.rgov[k].o = clamp(S.rgov[k].o + (opsBase(S.rgov[k].p, k) - S.rgov[k].o) * 0.05, 5, 95);
+  for (const k in S.rgov) region(k).rgov.o = clamp(region(k).rgov.o + (opsBase(region(k).rgov.p, k) - region(k).rgov.o) * 0.05, 5, 95);
   if (Object.keys(S.rgov).length && rnd() < 0.5) S.queue.push({ ev: 'rgov' }); // 다른 당 지사도 행정을 편다
   S.fx = S.fx.filter(f => f.until > S.day);
   presidency.monthly();
@@ -3262,7 +3265,7 @@ class AccCase extends Case { // 고발장으로 연 사건
   step() {
     const c = this.d;
     const a = c.acc, id = c.target, riv = TR_IDS.includes(id), own = id === 'P', m = riv ? atkMul(id) : 1, f = a.fid != null && fig(a.fid), ch = chMix([a.ch].flat()), who = `${a.role} ${a.name}`;
-    const govK = f && f.pos === 'gov' && S.rgov[f.k]?.fid === f.id ? f.k : null;
+    const govK = f && f.pos === 'gov' && region(f).rgov?.fid === f.id ? f.k : null;
     const hit = (tr, rw) => { if (riv) { trustAll(id, tr * m); S.rw[id] += rw * m; } if (govK) rgovAdd(govK, tr * 2); };
     if (!c.stage) {
       if (own ? rnd() >= c.ev : !dOk(c.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
@@ -3713,12 +3716,12 @@ class Assembly {
     return [a, a + AUDIT_DAYS];
   }
   auditOpen() { const w = this.auditWindow(); return !!w && S.day >= w[0] && S.day < w[1]; }
-  auditTargets() { return S.blun.filter(b => !b.used && b.p !== 'P' && S.rgov[b.k]?.p === b.p); }
+  auditTargets() { return S.blun.filter(b => !b.used && b.p !== 'P' && region(b).rgov?.p === b.p); }
   // 국정감사: 행정 실책을 짚으면 방어 측은 반박 또는 사과. 반박은 질의자 역량 vs 방어자 역량·청렴(65:35)
   // 사과: 방어 측 신뢰도 −1·행정 지지도 −1 / 반박 성공: 공격 측 신뢰도 −0.5(방어자가 15 이상 앞서면 15%로 역공: −2) / 반박 실패: 방어 측 신뢰도 −3·행정 지지도 −3
   resolveAudit(b, atk, att, def, rebut) {
     const tr = (id, d) => id === 'P' ? (S.trust = clamp(S.trust + d, 0, 100)) : trustAll(id, d);
-    const ops = d => b.p === 'P' ? region(b).govParty === 'P' && b.k in S.ops && opsAdd(b.k, d) : S.rgov[b.k]?.p === b.p && rgovAdd(b.k, d);
+    const ops = d => b.p === 'P' ? region(b).govParty === 'P' && b.k in S.ops && opsAdd(b.k, d) : region(b).rgov?.p === b.p && rgovAdd(b.k, d);
     b.used = 1;
     if (!rebut) { tr(b.p, -1); ops(-1); return 'sorry'; }
     const o = audOdds(att, def); // 우리 쪽이 방어하면 dOk(선택지의 '성공 n%'를 costTxt가 같은 식으로 보정해 보여 줌)
@@ -3737,7 +3740,7 @@ class Assembly {
     const g = this.auditGroups().find(x => x.k === k); if (!g) return;
     const b = g.bs[0], def = g.def, d = audDp(b);
     closeModal(); S.ap--; S.cd.audit = S.day + ACT.audit.cd; (S.audQ ||= []).push(mp.id); (S.audT ||= []).push(k);
-    const odds = audOdds(mp.skill, def), who = `${region(k).title} ${S.rgov[k].n}(${pn(b.p)})`;
+    const odds = audOdds(mp.skill, def), who = `${region(k).title} ${region(k).rgov.n}(${pn(b.p)})`;
     const r = this.resolveAudit(b, 'P', mp.skill, def, rnd() < audPick(odds));
     g.bs.forEach(x => x.used = 1); // 그 단체장의 실책은 한꺼번에 따짐
     let msg;
@@ -3763,7 +3766,7 @@ class Assembly {
   auditAmongRivals() {
     const ids = this.auditParties(), xs = this.auditTargets().filter(x => ids.some(id => id !== x.p)); if (!xs.length) return;
     const b = pick(xs), id = pick(ids.filter(i => i !== b.p)), atk = this.pickAuditor(id), d = audDp(b), def = audDef(d);
-    const who = `${region(b).title} ${S.rgov[b.k].n}(${pn(b.p)})`, by = `${pn(id)} ${atk.name} 의원`, r = this.resolveAudit(b, id, atk.skill, def, rnd() < audPick(audOdds(atk.skill, def)));
+    const who = `${region(b).title} ${region(b).rgov.n}(${pn(b.p)})`, by = `${pn(id)} ${atk.name} 의원`, r = this.resolveAudit(b, id, atk.skill, def, rnd() < audPick(audOdds(atk.skill, def)));
     if (r === 'sorry' || r === 'fail') pFame(atk, r === 'fail' ? 2.5 : 1.5); else if (r === 'back' && d) pFame(d, 2);
     wire(`[국정감사] ${{ sorry: `${by} 추궁에 ${who} 행정 실책 사과`, fail: `${by} 송곳 질의… ${who} 반박 무너져`, back: `${who}, ${by}에 역공… "준비 안 된 국감"`, ok: `${who}, ${by} 추궁에 차분히 반박` }[r]}`, 'hall');
   }
@@ -3880,7 +3883,7 @@ function govModal(k) {
   openModal({
     title: `${region(k).area} 행정 사업`, wide: true,
     tip: '<p class="tip">행정 지지도가 높으면 이 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다.</p><p class="tip">단체장 역량이 높을수록 모든 사업의 성공률이 오릅니다. 단체장마다 출신에 따라 잘하는 분야와 서툰 분야가 있지만 겉으로 드러나지 않습니다. 같은 지역에서 여러 사업을 펼칠 수 있지만, 한 분야에서는 한 턴에 사업 하나만 할 수 있습니다. 지정한 현안이 진짜 지역 문제이고 세부 사업이 맞으면 성공률과 효과가 오르고 문제가 풀립니다. 같은 분야라도 세부 사업이 다르면 보탬이 없습니다. 헛짚으면 보탬이 없습니다. 드러나지 않은 악재가 성공률을 깎기도 합니다.</p>',
-    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(S.ops[k])}</b> | 단체장 역량 <b class="num">${govPerson(k)?.skill ?? 50}</b> | 남은 행정 행동력 <b class="num">${S.aap}</b></p>
+    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${govPerson(k)?.skill ?? 50}</b> | 남은 행정 행동력 <b class="num">${S.aap}</b></p>
       ${desOf(k).length ? `<h3>지정한 ${region(k).n} 현안</h3><ul class="log">${desOf(k).map(x => `<li><span>${esc(shortT(x))}</span></li>`).join('')}</ul>` : `<p class="small muted">이 지역에 지정한 현안이 없습니다. 지방 정부 탭 지역 소식에서 '현안 지정'을 눌러 담을 수 있습니다.</p>`}
       <div class="pjgrid" style="--n:${2 + Math.max(...Object.keys(PJ_D).map(c => GOV_PROJ.filter(p => p.c === c).length))}">${Object.keys(PJ_D).map(cat => `<div><h3>${PJ_N[cat]} <span class="pill dsc ds${dsLv(k, cat)}">공급 ${L.DS_LV[dsLv(k, cat)]}</span></h3><p class="small muted">${PJ_D[cat]}</p><div class="choices">${GOV_PROJ.filter(p => p.c === cat).map(p => { const c = govCd(k, p.k);
         return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - S.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
@@ -3918,7 +3921,7 @@ class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | ops 
 }
 class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으면 S.pgov 기록. 행정 지지도 S.ops
   get chief() { return { n: govName(this.k), p: 'P' }; }
-  get ops() { return S.ops[this.k]; }
+  get ops() { return region(this).ops; }
   addOps(d) { opsAdd(this.k, d); }
   get skill() { return govPerson(this.k)?.skill ?? 50; }
   get apt() { return aptOf(poolGov(S, this.k) || S.pgov?.[this.k]); }
@@ -3933,18 +3936,18 @@ class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으�
   run(pj, auto) {
     const k = this.k, n = this.name;
     S.cd[`govern:${k}:${pj}`] = S.day + ACT.govern.cd; S.aap--;
-    const a = this.pjAdj(pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = S.ops[k], need = this.designated.filter(x => pjHit(realOf(x), pj));
+    const a = this.pjAdj(pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
     const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
     let msg, ok = true;
-    if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { S.ops[k] -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
+    if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { region(k).ops -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
     else if ((c === 'care' || c === 'safe' ? luck : dOk)(pr(p0))) { // 돌봄·안전은 대표 역량 운(luck)을 탐
-      S.ops[k] += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
+      region(k).ops += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
       if (c === 'dev') region(k).addMembers(rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1;
-    } else { S.ops[k] -= dn * L.flopMul(ak, ap?.st); ok = false; msg = say(P.no) + flopSay(ak, c); }
+    } else { region(k).ops -= dn * L.flopMul(ak, ap?.st); ok = false; msg = say(P.no) + flopSay(ak, c); }
     // 맞는 현안을 풀면 효과 1.25배, 현안은 해결
-    if (ok && need.length) { S.ops[k] = before + (S.ops[k] - before) * 1.25; msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;
+    if (ok && need.length) { region(k).ops = before + (region(k).ops - before) * 1.25; msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;
       need.forEach(x => { new RegionNews(x.nid).resolve(); wire(`${this.who}, '${shortT(x)}' 해결 나서… 주민 호평`, 'gov'); }); }
-    S.ops[k] = clamp(opsUp('P', k, before, S.ops[k] - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
+    region(k).ops = clamp(opsUp('P', k, before, region(k).ops - before), 5, 95); wire(`${auto ? '[자동] ' : ''}${msg}`, 'gov');
     later(rr(14, 42), { ev: 'admFollow', k, pj: c, ok }); // 몇 주 뒤 후속 보도(분야별)
     if (ok) facAdd(k, pj); else blunAdd(k, 'P', msg);
     return { k, msg, ok };
@@ -3955,7 +3958,7 @@ class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으�
 // 다른 당 지사의 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 L.admU), 효용으로 고르기
 // RG_PR | RG_BLUN: Jeff가 운영하는 다른 당 지사의 성공률 보정 | 행정 실책 확률 [기준, 역량 1당 감소, 하한, 상한]. Jeff 가중치로 3년 평균 약 51(시간이 갈수록 60대까지 오름)
 const RG_PR = 0.05, RG_BLUN = [0.1, 1 / 400, 0, 0.1];
-class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인물은 명부(fid). 행정 지지도 S.rgov[k].o
+class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인물은 명부(fid). 행정 지지도 region(k).rgov.o
   get chief() { return S.rgov?.[this.k]; }
   get ops() { return this.chief?.o; }
   addOps(d) { rgovAdd(this.k, d); }
@@ -3968,7 +3971,7 @@ class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인�
   u(c) { const x = this.x(c); return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); } // Jeff 가중치가 있으면 그걸로
   pick(cs) {
     const k = this.k, c = cs[L.softPick(cs.map(c => this.u(c)), rnd())];
-    if (JADM && cs.length > 1) JADM.push({ k, o: S.rgov[k].o, xs: cs.map(c => ({ ...this.x(c), lv: dsLv(k, c), f: L.admFeat(this.x(c)) })), pick: c });
+    if (JADM && cs.length > 1) JADM.push({ k, o: region(k).rgov.o, xs: cs.map(c => ({ ...this.x(c), lv: dsLv(k, c), f: L.admFeat(this.x(c)) })), pick: c });
     return c;
   }
   run() {
@@ -4031,7 +4034,7 @@ function autoGov() {
     return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
   const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
   while (S.aap >= 1) {
-    const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => S.ops[a[0]] - S.ops[b[0]])[0];
+    const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => region(a[0]).ops - region(b[0]).ops)[0];
     if (!c) break;
     out.push(new OurGov(c[0]).run(c[1], true));
   }
@@ -4382,7 +4385,7 @@ function figRun(f, k, why) {
 }
 // 단체장이 물러남: 그 자리는 권한대행 체제가 되고(S.gact) 단체장 보궐선거를 치름(임기 6개월 미만이면 다음 지선까지 권한대행)
 function govVacate(k, id, why, who) {
-  const g = S.rgov[k];
+  const g = region(k).rgov;
   if (id !== 'P' && g) { g.fid = null; g.n = genName(rnd() < 0.2 ? 'F' : 'M', rr(45, 68)); } // figSync가 권한대행 인물을 새로 채움(같은 이름의 중복 인물 방지)
   S.gact[k] = { d0: S.day, why };
   byeNew(k, id, why, who, 'gov');
@@ -4497,7 +4500,7 @@ function byeResolve(b) {
   const gov = byeGov(b), r = region(b), ids = Object.keys(b.c), mods = {}, lp = b.mine && person(b.mine.pid), label = byeLabel(b);
   if (!gov) for (const id of ['A', 'B']) mods[id] = 1 + 0.12 * ((party(id).seatRec.d[b.k] || 0) / r.seats);
   for (const id of ids) { const f = fig(b.c[id].fid); mods[id] = (mods[id] || 1) * candMul(f) * (S.day - (f?.hit ?? -999) < 120 ? 0.88 : 1); }
-  if (lp) { ids.push('P'); mods.P = candMul(lp) * (1 + (b.mine.b ?? NAT_SPEND[b.mine.idx].b)) * (gov && region(b).govParty === 'P' && !S.gact[b.k] ? 1 + ((S.ops[b.k] ?? opsBase('P', b.k)) - opsBase('P', b.k)) / 100 : 1); }
+  if (lp) { ids.push('P'); mods.P = candMul(lp) * (1 + (b.mine.b ?? NAT_SPEND[b.mine.idx].b)) * (gov && region(b).govParty === 'P' && !S.gact[b.k] ? 1 + ((region(b).ops ?? opsBase('P', b.k)) - opsBase('P', b.k)) / 100 : 1); }
   const tp = gov ? 'gov' : 'nat', { v, win } = shareRace(b.k, ids, mods), e = gov ? r.electors : Math.round(r.electors / r.seats), t = b.wt ? turnouts(b.wt)[b.k] : turnouts(tp)[b.k] * BYE_TO, bl = ballots(e, t, v, LAW.invalid[tp]);
   const row = raceRow(ids, v, b.c, b.mine && { id: b.mine.pid }, bl), wf = win !== 'P' && fig(b.c[win].fid);
   for (const id of ids) { // 당선자는 현직으로, 낙선한 다른 당 후보는 명부에서 뺌
@@ -4507,8 +4510,8 @@ function byeResolve(b) {
   if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
     region(b).govParty = win; delete S.gact[b.k];
     poolList().forEach(p => { if (isGovP(p) && p.k === b.k) setPos(p, 'pool'); });
-    if (win === 'P') { setPos(lp, 'gov', b.k); S.ops[b.k] = clamp(v.P * 100, 5, 95); }
-    else { delete S.ops[b.k]; S.rgov[b.k] = { p: win, n: wf?.name || genName('M', wf?.age ?? rr(45, 68)), fid: wf?.id, o: clamp(v[win] * 100, 5, 95) }; }
+    if (win === 'P') { setPos(lp, 'gov', b.k); region(b).ops = clamp(v.P * 100, 5, 95); }
+    else { delete S.ops[b.k]; region(b).rgov = { p: win, n: wf?.name || genName('M', wf?.age ?? rr(45, 68)), fid: wf?.id, o: clamp(v[win] * 100, 5, 95) }; }
     rgovSync(S); pgovSync(S); S.aap = Math.min(S.aap, aapMax());
   } else party(win).seatRec.d[b.k] = (party(win).seatRec.d[b.k] || 0) + 1;
   const winner = win === 'P' ? `${S.party.name} ${lp.name}` : `${party(win).label} ${wf?.name || ''}`;
@@ -4715,8 +4718,8 @@ function aptLine(p, who, ok) {
 const presAb = () => `pres:${S.president.since}:${S.president.name}`;
 function aptSay(m, tp) {
   const P = S.president; if (P?.name && P.party !== 'P' && rnd() < 0.25) return aptOf(P) && ['인물평', aptLine(P, `${pn(P.party)} ${P.name} 대통령${P.acting ? ' 권한대행' : ''}`, rnd() < tp), null, 'apt', null, null, presAb()];
-  const r = rnd(), me = fidOf(m) != null ? fig(fidOf(m)) : m, gs = Object.keys(S.rgov).filter(k => fig(S.rgov[k].fid) && fig(S.rgov[k].fid) !== me), ms = mpList().filter(x => x !== m && fig(x.id));
-  const [p, who] = r < 0.5 && gs.length ? (k => [fig(S.rgov[k].fid), govWho(k)])(pick(gs)) : r < 0.8 || !ms.length ? [me, null] : (x => [fig(x.id), `${party(x.party).label} ${x.name} 의원`])(pick(ms));
+  const r = rnd(), me = fidOf(m) != null ? fig(fidOf(m)) : m, gs = Object.keys(S.rgov).filter(k => fig(region(k).rgov.fid) && fig(region(k).rgov.fid) !== me), ms = mpList().filter(x => x !== m && fig(x.id));
+  const [p, who] = r < 0.5 && gs.length ? (k => [fig(region(k).rgov.fid), govWho(k)])(pick(gs)) : r < 0.8 || !ms.length ? [me, null] : (x => [fig(x.id), `${party(x.party).label} ${x.name} 의원`])(pick(ms));
   return aptOf(p) && ['인물평', aptLine(p, who, rnd() < tp), null, 'apt', null, null, figList().includes(p) ? p.id : null]; // 끝: 누구 얘기인지(명부 id, 입장 고르는 창에 모아 봄)
 }
 // 우리 당 인물과 대화(행동력 1, 같은 사람은 4턴에 한 번): 본인이 말하는 자기 강점·성향. 청렴이 낮을수록 약한 분야를 강하다고 자랑함(맞을 확률 청렴 0 → 30%, 100 → 90%)
@@ -4769,7 +4772,7 @@ const figBtn = (fid, name) => fig(fid) ? `<button class="lnk" data-pinfo="f${fid
 // 우리 당 광역단체장(인재풀 사람, 없으면 옛 저장 파일의 이름만 남은 기록)
 function govInfo(k) {
   const p = govPerson(k); if (!p) return;
-  openModal({ title: p.name, html: `<div class="who" style="margin-bottom:12px">${face(p, S.party.color, 64)}<div><div class="small">${esc(S.party.name)} | ${region(k).title}</div><div class="small muted">${p.gender === 'F' ? '여' : '남'}${p.age ? ` | ${p.age}세` : ''}${p.job ? ` | ${esc(p.job)}` : ''}</div><div class="small muted">행정 지지도 ${Math.round(S.ops[k] ?? 50)}</div></div></div>${statBars({ fame: p.fame ?? 0, skill: p.skill ?? 50, integ: p.integ }, p.integ == null)}
+  openModal({ title: p.name, html: `<div class="who" style="margin-bottom:12px">${face(p, S.party.color, 64)}<div><div class="small">${esc(S.party.name)} | ${region(k).title}</div><div class="small muted">${p.gender === 'F' ? '여' : '남'}${p.age ? ` | ${p.age}세` : ''}${p.job ? ` | ${esc(p.job)}` : ''}</div><div class="small muted">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div></div></div>${statBars({ fame: p.fame ?? 0, skill: p.skill ?? 50, integ: p.integ }, p.integ == null)}
       ${p.rec ? `<p class="small ${p.rec.length ? 'bad' : 'muted'}" style="margin-top:10px">전과: ${p.rec.length ? esc(p.rec.join(', ')) : '없음'}</p>` : ''}`, buttons: [{ t: '닫기' }] });
 }
 // 우리 당 인재 프로필
@@ -5033,14 +5036,14 @@ const audRebP = (atk, o) => atk === 'P' ? o * DF().fail : o; // 반박 성공률
 const audPick = o => Math.min(1, Math.max(o + 0.1, 0.2 / o)); // AI 단체장이 반박을 고를 확률
 // 우리가 추궁할 때 실제 공세 성공률(assembly.audit·assembly.resolveAudit와 같은 식)
 const audAtkP = (att, def) => { const o = audOdds(att, def); return 1 - audPick(o) * audRebP('P', o); };
-const audDp = b => fig(S.rgov[b.k]?.fid);
+const audDp = b => fig(region(b).rgov?.fid);
 function auditModal() {
   const xs = assembly.auditAskers(), gs = assembly.auditGroups();
   openModal({ title: '국정감사', wide: true, html: `<p><label>질의자 <select data-amp aria-label="질의할 의원">${xs.map(p => `<option value="${p.id}">${esc(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>
     <p>다른 당 단체장의 행정 실책을 추궁합니다. 상대가 사과하면 그 당 신뢰도가 조금 깎이고, 반박에 실패하면 크게 깎입니다. 반박은 우리 질의자 역량과 상대 단체장의 역량·청렴(65:35)으로 겨루고, 상대가 훨씬 뛰어나면 오히려 역공을 당할 수 있습니다.</p>
     <p class="small muted">단체장마다 한 번만 추궁할 수 있고, 행정 실책이 많을수록(1건 늘 때마다 방어력 −5) 몰아붙이기 쉽습니다.</p>
     <div class="pcards">${gs.map(({ k, bs, def }) => { const d = audDp(bs[0]), p = bs[0].p;
-      return new PCard(`<div><b>${region(k).area}</b> <span class="small muted">행정 실책 ${bs.length}건</span></div>`, new Who(d ? face(d, pc(p), 48) : '', esc(S.rgov[k].n), [`${esc(pn(p))} | 방어력 ${Math.round(def)}`]), `<ul class="small" style="margin:0;padding-left:18px">${bs.map(b => `<li>${esc(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul><div class="small muted" style="margin-top:auto">공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div><button class="btn pri" data-ab="${k}">추궁</button>`); }).join('')}</div>`,
+      return new PCard(`<div><b>${region(k).area}</b> <span class="small muted">행정 실책 ${bs.length}건</span></div>`, new Who(d ? face(d, pc(p), 48) : '', esc(region(k).rgov.n), [`${esc(pn(p))} | 방어력 ${Math.round(def)}`]), `<ul class="small" style="margin:0;padding-left:18px">${bs.map(b => `<li>${esc(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul><div class="small muted" style="margin-top:auto">공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div><button class="btn pri" data-ab="${k}">추궁</button>`); }).join('')}</div>`,
     buttons: [{ t: '취소' }], onOpen: el => {
       const sel = el.querySelector('[data-amp]'), mp = () => xs.find(p => p.id === +sel.value);
       sel.onchange = () => el.querySelectorAll('[data-aodds]').forEach(b => b.textContent = Math.round(audAtkP(mp().skill, +b.dataset.aodds) * 100));
@@ -5402,7 +5405,7 @@ const ET = {}; // 이벤트 사이에 넘길 임시값
 // 사소한 지역 소식도 20%는 화제가 됨 → 그 지역 단체장 소속 정당 지지율이 출렁임(sign: +1 호재, −1 악재). 화제가 되면 true
 function viral(k, t, sign) {
   if (rnd() > 0.2) return false;
-  const id = region(k).govParty === 'P' ? 'P' : S.rgov[k] ? S.rgov[k].p : null;
+  const id = region(k).govParty === 'P' ? 'P' : region(k).rgov ? region(k).rgov.p : null;
   if (!id || id === 'O') return false;
   const v = sign * rr(0.6, 1.8);
   if (id === 'P') { S.buzz += v; S.trust += v * 0.3; } else { S.rw[id] = Math.max(1, S.rw[id] + v); trustAll(id, v * 0.3); }
@@ -5889,7 +5892,7 @@ const XEV = {
   rgov: () => {
     rgovSync(S);
     const ks = Object.keys(S.rgov); if (!ks.length) return;
-    const k = pick(ks), g = S.rgov[k], id = g.p, n = region(k).n, who = `${region(k).title} ${esc(g.n)}(${esc(pn(id))})`, mine = Object.keys(S.ops), roll = rnd();
+    const k = pick(ks), g = region(k).rgov, id = g.p, n = region(k).n, who = `${region(k).title} ${esc(g.n)}(${esc(pn(id))})`, mine = Object.keys(S.ops), roll = rnd();
     const w = govWho(k), wr = t => wire(t, 'gov');
     if (mine.length && roll < 0.2) {
       const m = pick(mine);
@@ -5911,7 +5914,7 @@ const XEV = {
     standAdd({ kind: 'rgov', k, id, t, ok, gn: g.n, fid: g.fid, o: g.o, at: S.day + rr(28, 56) });
   },
   rgovRes: q => {
-    const g = S.rgov[q.k], n = region(q).n, d = q.s * (q.ok ? 1 : -1);
+    const g = region(q).rgov, n = region(q).n, d = q.s * (q.ok ? 1 : -1);
     if (g && g.p === q.id) rgovAdd(q.k, q.ok ? 7 : -5);
     wire(`${n} '${q.t}' ${q.ok ? '첫 성과' : '좌초 위기'}`, 'gov');
     S.trust += d * 1.5;
@@ -6031,11 +6034,11 @@ function regionNews() {
   // 지정은 5주가 지나거나, 실제 문제가 풀리거나 사라지면 함께 정리
   S.rdes = S.rdes.filter(x => S.day - x.d < 35 && (!x.rid || S.rcur.some(i => i.id === x.rid)));
   for (let i = 0; i < 7; i++) {
-    const r = pick(R), k = r.k, g = S.rgov[k], x = rnd();
+    const r = pick(R), k = r.k, g = region(k).rgov, x = rnd();
     if (x < 0.45) { const it = pick(RISSUE); if (!r.allows(it.t)) continue; const t = fillR(it.t, k); if (rnd() < 0.65) addIssue(k, it, t); else rnews(k, t, 0, viral(k, t, -1)); }
     else if (x < 0.75) { const t = fillR(pick(RMICRO), k); rnews(k, t, 0, viral(k, t, 1)); }
     else if (x < 0.88) { const t = pick(RNEWS); if (r.allows(t)) rnews(k, fillR(t, k)); }
-    else if (region(k).govParty === 'P') wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(S.ops[k])}%`, 'gov');
+    else if (region(k).govParty === 'P') wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(region(k).ops)}%`, 'gov');
     else if (g) wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(g.o)}%`, 'gov');
     else rnews(k, fillR(pick(RMICRO), k));
   }
@@ -6961,7 +6964,7 @@ function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표�
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
   else if (pr && S.seats.P.pr > 0) { S.seats.P.pr--; S.seats.O.pr++; f = genFig(S, 'O', p.home || figHome('O'), 'pr', x); }
   else if (dk || pr) loseSeat(false);
-  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(S, 'O', gk, 'gov', x); S.rgov[gk] = { p: 'O', n: p.name, fid: f.id, o: S.ops[gk] ?? 50 }; delete S.ops[gk]; S.aap = Math.min(S.aap, aapMax()); }
+  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(S, 'O', gk, 'gov', x); region(gk).rgov = { p: 'O', n: p.name, fid: f.id, o: region(gk).ops ?? 50 }; delete S.ops[gk]; S.aap = Math.min(S.aap, aapMax()); }
   keepIn(S, 'pool', q => q !== p); pgovSync(S);
   if (!talked(p)) return;
   if (f) { Object.assign(mpOf(S, f), talkKeep(p)); if (f.pos !== 'd') delete f.neg; }
@@ -7345,21 +7348,21 @@ function govMapCard() {
   return `<details class="card seatd" data-gmapd style="margin-bottom:14px" ${gmapOpen ? 'open' : ''}><summary><h2>광역단체장 지도</h2></summary>${gmapOpen ? `<div class="gmap">${ART.map({ fill: col, aria: k => `${region(k).n}: ${name(k)}` })}</div><div class="legend" style="justify-content:center;margin-top:10px">${legend}</div>` : ''}</details>`;
 }
 function pAdmin() {
-  const govs = R_ADM.filter(r => r.k in S.ops).map(r => r.k), ks = R_ADM.filter(r => S.rgov[r.k]).map(r => r.k);
+  const govs = R_ADM.filter(r => r.k in S.ops).map(r => r.k), ks = R_ADM.filter(r => region(r).rgov).map(r => r.k);
   const meter = (o, c) => new Meter('<span class="small">행정 지지도</span>', new Bar(o, c), `<b class="small num">${Math.round(o)}</b>`);
   if (admSide === 'P' ? !govs.length : !ks.length) admSide = govs.length ? 'P' : 'O';
-  const sel = admSel && (admSel in S.ops || S.rgov[admSel]) ? admSel : govs[0] || ks[0] || R_ADM[0].k;
+  const sel = admSel && (admSel in S.ops || region(admSel).rgov) ? admSel : govs[0] || ks[0] || R_ADM[0].k;
   // 왼쪽: 지사 목록(우리 당 | 다른 당 분류), 누르면 가운데에 그 지역
   const dot = x => rUnread(x) ? ' <i class="dot" aria-hidden="true"></i><span class="sr">(새 소식)</span>' : '';
   const tile = (x, inner, extra = '') => `<li><button class="admtile${x === sel ? ' on' : ''}${x !== sel && rUnread(x) ? ' new' : ''}" data-admsel="${x}" aria-pressed="${x === sel}">${inner}</button>${extra}</li>`;
   const fb = (key, p, c, n) => p ? `<button class="facebtn admface" data-pinfo="${key}" aria-label="${esc(n)} 정보 보기" title="인물 정보">${face(p, c, 40)}</button>` : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
-  const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${esc(govName(x))}${dot(x)}</b></span></span>${meter(S.ops[x])}`,
+  const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${esc(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
     fb(`g${x}`, govPerson(x), S.party.color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${esc(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
-  const oTile = x => { const g = S.rgov[x]; return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${esc(pn(g.p))}</span><b>${esc(g.n)}${dot(x)}</b></span></span>${meter(g.o, pc(g.p))}`, fb(`f${g.fid}`, fig(g.fid), pc(g.p), g.n)); };
+  const oTile = x => { const g = region(x).rgov; return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${esc(pn(g.p))}</span><b>${esc(g.n)}${dot(x)}</b></span></span>${meter(g.o, pc(g.p))}`, fb(`f${g.fid}`, fig(g.fid), pc(g.p), g.n)); };
   const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', ks.length]].map(([x, n, c]) => `<button class="btn${admSide === x ? ' pri' : ''}" data-admside="${x}" aria-pressed="${admSide === x}" ${c ? '' : 'disabled'}>${n} ${c}</button>`).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
     ${(admSide === 'P' ? govs : ks).length ? `<ul class="admlist follow">${admSide === 'P' ? govs.map(pTile).join('') : ks.map(oTile).join('')}</ul>` : '<p class="small muted">광역단체장이 없습니다.</p>'}<button class="admnew" data-admnew hidden aria-label="새 소식이 나온 지역으로 스크롤" title="새 소식이 나온 지역 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>`;
   // 가운데: 고른 지역의 집무실(단체장·행정 지지도·행동) + 우리 당 지역 정보 + 사업별 수요·공급 + 그 지역 현안
-  const mineK = sel in S.ops, g = S.rgov[sel], col = mineK ? S.party.color : g ? pc(g.p) : 'var(--other)';
+  const mineK = sel in S.ops, g = region(sel).rgov, col = mineK ? S.party.color : g ? pc(g.p) : 'var(--other)';
   const w = mineK && why('govern', sel);
   const info = `<p class="small admfac">우리 당 지역 지지율 <b class="num">${region(sel).pub().toFixed(1)}%</b> | 당원 <b class="num">${region(sel).members.toLocaleString()}</b>명${S.gact?.[sel] ? ' | <b class="warn">권한대행 체제</b>' : ''}</p>`;
   // 분야(대분류)별 수요·공급: 수치 없이 5단계만(dsLv)
