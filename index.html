@@ -905,7 +905,9 @@ class Region {
 const R = L.REGIONS.map(d => new Region(d));
 const RK = Object.fromEntries(R.map(r => [r.k, r]));
 // 지역 값은 덕 타이핑으로 읽음: 타입을 따지지 않고 k(지역 키)가 있으면 그 지역. 지역 키 글자 | Region | 인물·보궐선거·지역 소식·당선 기록 등
-const region = x => RK[x?.k ?? x];
+// 전국 자리(지역 키 '', 대선): 지역처럼 읽히는 객체. 시·도를 도는 R·RK에는 넣지 않음
+const NATION = { k: '', n: '전국', electors: LAW.voters };
+const region = x => { const k = x?.k ?? x; return k === '' ? NATION : RK[k]; };
 const BASE_SCHED = L.schedule(40);
 let SCHED = BASE_SCHED;
 // 선거 템포: 실제 법정 주기(총선·지방선거 4년, 대선 5년)보다 빠르게 — 총선·지방선거·대선 모두 2년 주기. 세 선거가 총선 → 지선 → 대선 순으로 돌아가며 약 243일(8개월)마다 하나씩 열림(L.cadence). 대선은 단임(헌법 제70조)
@@ -7138,8 +7140,8 @@ function nomForm(c) {
 }
 // 총선 지역구·지방선거 시·도지사 후보 목록: 등록했으면 등록 명단, 아니면 지금 배치안. 지역마다 후보 카드(누르면 능력치·전과)
 const distWho = c => c.type === 'gov' ? '시·도지사 후보' : c.type === 'pres' ? '대통령 후보' : '지역구 후보';
-const distReg = k => k ? region(k).n : '전국'; // 대선 자리는 지역 ''
-const distRs = (c, has) => (c.type === 'pres' ? [{ k: '', n: '전국' }] : R_ADM).filter(r => has(r.k));
+const distReg = k => region(k).n; // 대선 자리는 지역 ''(전국)
+const distRs = (c, has) => (c.type === 'pres' ? [NATION] : R_ADM).filter(r => has(r.k));
 function distModal(c, k) {
   if (!c.reg) return distEdit(c, k);
   const d = c.type === 'pres' ? { '': [c.reg.cand] } : c.type === 'gov' ? Object.fromEntries(R_ADM.filter(r => c.reg.gov[r.k]).map(r => [r.k, [c.reg.gov[r.k]]])) : c.reg.dist, rs = distRs(c, k => d[k]?.length);
