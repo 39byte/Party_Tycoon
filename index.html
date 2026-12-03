@@ -871,7 +871,7 @@ const { LAW } = L;
 // 객체 자체 필드(lean·voters 등)와 계산값 이름은 겹치지 않게
 class Region extends L.Region {
   get leanNow() { return S?.lean?.[this.k] ?? this.lean; } // 이번 게임의 지역 성향: 새 게임 때 역대 출렁임(sw)만큼 흔든 값. 옛 저장·게임 전 화면은 기본값
-  get distOrder() { return this.dists.map((_, i) => i).sort((a, b) => dFac('P', this.k, b) - dFac('P', this.k, a)); } // 우리 지역구 후보 자리 순서: 우리 당 배율이 높은 선거구부터(자리 j → 선거구 distOrder[j])
+  get distOrder() { return this.districts.map((_, i) => i).sort((a, b) => dFac('P', this.k, b) - dFac('P', this.k, a)); } // 우리 지역구 후보 자리 순서: 우리 당 배율이 높은 선거구부터(자리 j → 선거구 distOrder[j])
   pub(id = 'P') { return S.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
 }
 const R = L.REGIONS.map(d => new Region(d));
@@ -1344,7 +1344,7 @@ const DFC = new WeakMap();
 function dFac(id, k, i) {
   if (id === 'O') return 1;
   let t = DFC.get(S); if (!t || t.ideo !== S.party.ideo) DFC.set(S, t = { ideo: S.party.ideo });
-  return (t[id + k] ??= (() => { const r = region(k), f = r.dists.map(d => ideoFit(ideoOf(id), clamp(r.leanNow + d[2], -1, 1))), a = sum(f.map((x, j) => x * r.dists[j][1])) / sum(r.dists.map(d => d[1])); return f.map(x => x / a); })())[i];
+  return (t[id + k] ??= (() => { const r = region(k), f = r.districts.map(d => ideoFit(ideoOf(id), clamp(r.leanNow + d.lean, -1, 1))), a = sum(f.map((x, j) => x * r.districts[j].weight)) / sum(r.districts.map(d => d.weight)); return f.map(x => x / a); })())[i];
 }
 // myDist = 선거구 i에 낸 우리 후보(자리 순서는 Region.distOrder)
 const myDist = (c, k, i) => c?.reg?.dist[k]?.[region(k).distOrder.indexOf(i)];
@@ -2210,7 +2210,7 @@ function simGeneral(c) {
   for (const x of c?.rebels || []) { const key = `${x.party || 'P'}:${x.k}`; reb[key] = (reb[key] || 0) + 1; } // 당:지역 → 무소속으로 나온 그 당 탈락 현역 수
   for (const r of R) {
     for (let i = 0; i < r.seats; i++) {
-      const e = r.distElectors(i), slot = c?.rv?.[r.k]?.[i], ids = slot ? Object.keys(slot) : ['A', 'B'], race = `${r.k}:${i}`;
+      const e = r.districts[i].electors, slot = c?.rv?.[r.k]?.[i], ids = slot ? Object.keys(slot) : ['A', 'B'], race = `${r.k}:${i}`;
       if (!slot) { if (rnd() < 0.35) ids.push('C'); if (rnd() < 0.35) ids.push('D'); if (rnd() < 0.5) ids.push('O'); }
       const cand = myDist(c, r.k, i); // 탈락 현역은 그 당 후보가 있는 그 지역 첫 선거구에 무소속 출마해 그 당 표를 28% 나눠 감
       const rbs = Object.keys(reb).filter(key => reb[key] > 0 && key.endsWith(':' + r.k)).map(key => key.split(':')[0]).filter(id => id === 'P' ? !!cand : ids.includes(id));
@@ -2219,7 +2219,7 @@ function simGeneral(c) {
       const mods = natMods(c, r, i, slot, ids);
       if (rbs.length) { const ns = natShares(); for (const id of rbs) { mods[id] = (mods[id] || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns[id] * pf(id, r.k) / Math.max(ns.O, 0.005)); } }
       const { v, win } = shareRace(r.k, ids, mods, i), b = ballots(e, to[r.k], v, LAW.invalid.nat);
-      seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: r.distFull(i), e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
+      seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: r.districts[i].full, e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
       if (win !== 'P') wins.push({ k: r.k, fid: slot?.[win]?.fid });
       if (cand) pDist.push({ k: r.k, i, name: cand.name, pid: cand.id, share: v.P, votes: b.v.P, win: win === 'P', winner: win, cost: cand.dep + cand.spend });
     }
@@ -2480,7 +2480,7 @@ function natResultHTML(g, c) {
     const won_ = g.pDist.filter(d => d.win).length;
     const best = [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8);
     mine = `<h3 style="margin-top:14px">${esc(S.party.name)} 성적</h3><p>지역구 ${g.pDist.length}곳 출마 → <b>${won_}곳 당선</b> | 비례대표 ${S.seats.P.pr}석${g.lostPR ? ` <span class="bad">(명부 부족으로 ${g.lostPR}석이 다른 정당에 넘어감 — 비례 후보를 더 등록했어야 합니다)</span>` : ''}</p>
-    ${candTable('후보', best.map(d => [region(d).distFull(d.i), d.name, d.votes, d.share, d.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(d.winner))} 당선)`]))}`;
+    ${candTable('후보', best.map(d => [region(d).districts[d.i].full, d.name, d.votes, d.share, d.win ? '<b class="ok">당선</b>' : `낙선 (${esc(pn(d.winner))} 당선)`]))}`;
   }
   return `${hemicycle()}<div class="tblwrap" style="margin-top:10px"><table><thead><tr><th>정당</th><th class="r">지역구</th><th class="r">비례</th><th class="r">합계</th><th class="r">비례 득표 수</th><th class="r">비례 득표율</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${g.prB ? turnoutLine(g.prB.e, g.prB.t, g.prB.bad, '비례 무효') : ''}
@@ -5217,7 +5217,7 @@ function nomAuto(key) {
     const prPick = (xs, n) => { const F = xs.filter(isF); n = Math.min(n, 2 * F.length, xs.length); const f = F.slice(F.length - Math.ceil(n / 2)), o = xs.filter(p => !f.includes(p)); return [...f, ...o.slice(o.length - (n - f.length))]; };
     // 자리 순서: 승산 높은 선거구부터(몰기) 또는 지역마다 한 자리씩 돌아가며(고르게). 지역 안에선 늘 우리 당 성향이 맞는 선거구부터 채움(distOrder)
     const rs = [...R].sort((a, b) => distOdds(c, b.k) - distOdds(c, a.k));
-    const seats = focus ? R.flatMap(r => r.dists.map((_, j) => [r, distOdds(c, r.k, null, j)])).sort((a, b) => b[1] - a[1]).map(x => x[0]) : Array.from({ length: Math.max(...R.map(r => r.seats)) }, (_, j) => rs.filter(r => r.seats > j)).flat();
+    const seats = focus ? R.flatMap(r => r.districts.map((_, j) => [r, distOdds(c, r.k, null, j)])).sort((a, b) => b[1] - a[1]).map(x => x[0]) : Array.from({ length: Math.max(...R.map(r => r.seats)) }, (_, j) => rs.filter(r => r.seats > j)).flat();
     // 능력 우선이면 비례도 당선 뒤 일할 사람이라 능력 높은 쪽에서 뗌(prPick은 목록 끝에서 뗌)
     const prFrom = xs => abil ? [...xs].reverse() : xs;
     let pr = nomPref.first === 'pr' ? prPick(prFrom(ps), rec) : [];
@@ -6897,7 +6897,7 @@ function pOrg() {
         ${byeInfo(r.k) ? `<tr><th>공석·보궐</th><td><b class="warn">${byeInfo(r.k, '<br>')}</b></td></tr>` : ''}
       </tbody></table></div></div>
       <details style="margin-top:10px"><summary class="small">선거구별 지지율 추정 (${r.seats}곳)</summary><p class="small muted">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>
-        <div class="small" style="columns:2;column-gap:24px">${r.dists.map((d, i) => [d[0], r.pub() * dFac('P', r.k, i)]).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);break-inside:avoid"><span>${esc(n)}</span><b class="num">${v.toFixed(v < 5 ? 2 : 1)}%</b></div>`).join('')}</div></details>
+        <div class="small" style="columns:2;column-gap:24px">${r.districts.map((d, i) => [d.name, r.pub() * dFac('P', r.k, i)]).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);break-inside:avoid"><span>${esc(n)}</span><b class="num">${v.toFixed(v < 5 ? 2 : 1)}%</b></div>`).join('')}</div></details>
       ${!S.chapters[r.k] ? `<div style="margin:10px 0"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${S.members[r.k].toLocaleString()} / 1,000</span></div>${new Bar(S.members[r.k] / 10)}</div>` : ''}
       <div class="acts n2" style="margin-top:24px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${S.chapters[r.k] ? '' : actBtn('chapter', r.k)}</div>
     </div></div>`;
@@ -7123,7 +7123,7 @@ function distModal(c, k) {
   const draw = m => {
     const shown = fk ? rs.filter(r => r.k === fk) : rs;
     m.querySelector('[data-dm]').innerHTML = (!flat && rs.length > 1 ? `<div class="filters chips" role="group" aria-label="지역 선택">${[['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => `<button class="btn${v === fk ? ' pri' : ''}" data-fk="${v}" aria-pressed="${v === fk}">${n} <span class="num">${N}</span></button>`).join('')}</div>` : '')
-      + (rs.length ? `<div style="max-height:62vh;overflow:auto">${flat ? `<div class="rcands${gov ? ' g3' : ''}">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map((x, i) => cand(x, r.distName(r.distOrder[i]))).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(c)}가 없습니다.</p>`);
+      + (rs.length ? `<div style="max-height:62vh;overflow:auto">${flat ? `<div class="rcands${gov ? ' g3' : ''}">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map((x, i) => cand(x, r.districts[r.distOrder[i]].name)).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(c)}가 없습니다.</p>`);
     m.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { fk = b.dataset.fk; draw(m); });
     m.querySelectorAll('.rcand.fixed summary').forEach(x => x.onclick = e => e.preventDefault());
   };
@@ -7149,7 +7149,7 @@ function distEdit(c, k) {
     const ss = nomSlots(c), at = rk => ss.flatMap(([o, f, x], i) => x === rk ? [[o[f], i]] : []);
     const rs = distRs(c, rk => at(rk).length); if (!rs.some(r => r.k === k)) k = rs[0]?.k;
     const by = new Map(poolList().filter(p => eligible(p, kind)).map(p => [p.id, p]));
-    const slot = ([v, si], i) => { const p = by.get(v), dn = c.type === 'nat' && region(k).distName(region(k).distOrder[i]);
+    const slot = ([v, si], i) => { const p = by.get(v), dn = c.type === 'nat' && region(k).districts[region(k).distOrder[i]].name;
       return `<div class="dslot">${p ? face(p, pc('P'), 36) : ''}<div>${dn ? `<b class="small">${esc(dn)}</b>` : ''}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${p ? `${esc(p.name)} <span class="small muted num">(${candPts(p)})</span>` : '<span class="muted">인재 부족</span>'}</b><button class="btn nomb" data-pick="${si}" aria-label="${distReg(k)} ${dn ? esc(dn) + ' ' : ''}${distWho(c)} 고르기">${p ? '변경' : '고르기'}</button>${p && nomTag(p, c) ? `<span class="pill warn">${nomTag(p, c)}</span>` : ''}</div>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${esc(p.job)}` : ''} | ${esc(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
     m.querySelector('[data-dm]').innerHTML = rs.length ? `<div class="filters chips" role="group" aria-label="지역 선택" ${c.type === 'pres' ? 'hidden' : ''}>${rs.map(r => `<button class="btn${r.k === k ? ' pri' : ''}" data-dk="${r.k}" aria-pressed="${r.k === k}">${r.n} ${at(r.k).length}</button>`).join('')}</div>
       <div class="dslots">${at(k).map(slot).join('')}</div>` : `<p class="empty">${c.type === 'gov' ? '출마할 지역을 고르면' : '출마 지역구 수를 정하면'} 후보가 배치됩니다.</p>`;
@@ -7166,7 +7166,7 @@ function nomPick(c, k, si) {
   if (!uni && (npSort === 'loy' || npSort === 'sway')) npSort = 'score';
   // 지금 자리: id → '서울 종로구' 같은 이름(총선은 선거구, 지선은 시·도, 대선은 대선 후보)
   const ss = nomSlots(c), at = new Map(), n = {};
-  ss.forEach(([o, f, rk]) => { const j = n[rk] = (n[rk] ?? -1) + 1; if (o[f] !== '') at.set(o[f], c.type === 'pres' ? '대선 후보' : c.type === 'nat' ? `${region(rk).n} ${region(rk).distName(region(rk).distOrder[j]) || ''}`.trim() : region(rk).n); });
+  ss.forEach(([o, f, rk]) => { const j = n[rk] = (n[rk] ?? -1) + 1; if (o[f] !== '') at.set(o[f], c.type === 'pres' ? '대선 후보' : c.type === 'nat' ? `${region(rk).n} ${region(rk).districts[region(rk).distOrder[j]].name || ''}`.trim() : region(rk).n); });
   const cur = ss[si][0][ss[si][1]];
   const val = p => npSort === 'score' ? L.candScore(p) : npSort === 'sway' ? sway(p) : p[npSort] ?? 0;
   const chips = (lab, xs, on, attr) => `<div class="filters psort chips" role="group" aria-label="${lab}" style="margin-bottom:6px"><span class="small muted" style="align-self:center">${lab}</span>${[['', '전체'], ...xs].map(([v, t]) => { const a = v === '' ? !xs.some(([x]) => on[x]) : !!on[v]; return `<button class="btn${a ? ' pri' : ''}" data-${attr}="${v}" aria-pressed="${a}">${t}</button>`; }).join('')}</div>`;
@@ -7187,7 +7187,7 @@ function nomPick(c, k, si) {
     m.querySelectorAll('[data-npp]').forEach(b => b.onclick = () => { npPage = +b.dataset.npp; draw(m); });
     m.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { Snd.sfx('click'); draftChange({ dataset: { camp: c.key, f: 'slot', s: si }, value: b.dataset.np }); distEdit(c, k); });
   };
-  const where = c.type === 'pres' ? '대통령 후보' : c.type === 'nat' ? `${region(k).n} ${region(k).distName(region(k).distOrder[ss.slice(0, si).filter(x => x[2] === k).length]) || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
+  const where = c.type === 'pres' ? '대통령 후보' : c.type === 'nat' ? `${region(k).n} ${region(k).districts[region(k).distOrder[ss.slice(0, si).filter(x => x[2] === k).length]].name || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
   openModal({ title: `${where} 고르기`, wide: true, html: `<p class="small muted">같은 기준을 다시 누르면 순서가 뒤집힙니다. 분류는 여러 개 고를 수 있습니다.</p><div data-npm></div>`, buttons: [{ t: '뒤로', fn: () => distEdit(c, k) }], onOpen: draw });
 }
 // 지난 선거 결과 상세: 선거구마다 후보·정당·득표율(높은 순, 1위 당선)

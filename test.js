@@ -52,9 +52,10 @@ for (const r of L.REGIONS) { // 선거구 성향 편차: ±0.5 안, 선거인 �
   assert.strictEqual(rk.seoul.area, '서울특별시');
   assert.strictEqual(rk.gyeonggi.area, '경기도');
   assert.strictEqual(rk.jeonnam.area, '전남광주통합특별시');
-  assert.strictEqual(rk.seoul.distFull(0), '서울 종로구');
-  assert.strictEqual(rk.jeonnam.distFull(0), '광주 동구·남구 갑'); // 광주 선거구엔 지역 이름을 덧붙이지 않음
-  for (const r of L.REGIONS) assert(Math.abs(r.dists.reduce((a, _, i) => a + r.distElectors(i), 0) - r.electors) <= r.seats, `${r.n} 선거구 선거인 합`);
+  assert.strictEqual(rk.seoul.districts[0].full, '서울 종로구');
+  assert.strictEqual(rk.jeonnam.districts[0].full, '광주 동구·남구 갑'); // 광주 선거구엔 지역 이름을 덧붙이지 않음
+  for (const r of L.REGIONS) assert(Math.abs(r.districts.reduce((a, d) => a + d.electors, 0) - r.electors) <= r.seats, `${r.n} 선거구 선거인 합`);
+  assert(L.REGIONS.every(r => r.districts.length === r.seats && r.districts.every((d, i) => d instanceof L.District && d.name === r.dists[i][0])));
   assert(!rk.seoul.allows('응급실 야간 진료 중단') && rk.busan.allows('응급실 야간 진료 중단'));
   assert(!rk.busan.allows('접경지역 주민 불안') && rk.gangwon.allows('접경지역 주민 불안')); }
 

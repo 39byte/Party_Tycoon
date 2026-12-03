@@ -47,14 +47,21 @@
     jeju: { title: '제주특별자치도지사', towns: ['제주시', '서귀포시', '애월읍', '성산읍'] },
   };
   const NO_SEOUL = /응급실|신입생 미달/; // 서울에선 안 나오는 지역 소식
+  // 총선 지역구(22대 국회 선거구) 하나. name: 선거구 이름 | full: 지역 이름을 붙인 이름(전남광주의 광주 선거구는 이름에 이미 '광주'가 있어 그대로)
+  // weight: 22대 총선 선거인 | electors: 게임 선거인(지역 선거인을 weight 비율로 나눔) | lean: 지역 성향에서 벗어난 폭
+  class District {
+    constructor(r, [name, weight, lean], total) {
+      Object.assign(this, { name, weight, lean, full: /^광주 /.test(name) ? name : `${r.n} ${name}`, electors: Math.round(r.electors * weight / total) });
+    }
+  }
   class Region {
-    constructor(d) { Object.assign(this, { border: false }, d, REGION_INFO[d.k]); }
+    constructor(d) {
+      Object.assign(this, { border: false }, d, REGION_INFO[d.k]);
+      const total = this.dists.reduce((a, x) => a + x[1], 0);
+      this.districts = this.dists.map(x => new District(this, x, total)); // dists(원본 [이름, 선거인, 성향 편차])를 객체로
+    }
     get area() { return this.title.replace(/(장|지사)$/, ''); } // 행정구역 이름: 서울특별시, 경기도, 전남광주통합특별시
     get electors() { return Math.round(this.voters * 1e6); } // 선거인 수(명)
-    // 총선 지역구 i: 이름(22대 국회 선거구) | 지역 이름을 붙인 이름(전남광주의 광주 선거구는 이름에 이미 '광주'가 있어 그대로) | 선거인(지역 선거인을 22대 총선 선거인 비율로 나눔)
-    distName(i) { return this.dists[i][0]; }
-    distFull(i) { const n = this.distName(i); return /^광주 /.test(n) ? n : `${this.n} ${n}`; }
-    distElectors(i) { return Math.round(this.electors * this.dists[i][1] / this.dists.reduce((a, d) => a + d[1], 0)); }
     allows(headline) { return !(this.k === 'seoul' && NO_SEOUL.test(headline)) && !(/접경/.test(headline) && !this.border); } // 이 지역에 나올 수 있는 소식인지
   }
   const REGIONS = [
@@ -430,7 +437,7 @@
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, Region, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
+  const L = { DIFF, unityDrift, convVote, okP, goodBad, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = L; else G.L = L;
 })(this);
