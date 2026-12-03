@@ -2131,7 +2131,7 @@ function regFacs(id, gov = true) {
   const nat = natSup(id);
   return norm(Object.fromEntries(R.map(r => {
     const k = r.k; let f = f0[k];
-    if (region(k).govParty === id && !S.gact?.[k]) { const b = clamp(nat * f0[k], 5, 95), o = localGov(k).ops; f += 0.15 + ((o ?? b) - b) / 200; }
+    if (region(k).govParty === id && !S.gact?.[k]) { const b = clamp(nat * f0[k], 5, 95), o = region(k).local.ops; f += 0.15 + ((o ?? b) - b) / 200; }
     return [k, f];
   })));
 }
@@ -3907,7 +3907,7 @@ const GOV_FLOP = [
 // 행정 실책 장부 S.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
 const blunAdd = (k, p, t) => { S.blun = S.blun.filter(x => S.day - x.d < 365).slice(-39); S.blun.push({ id: ++S.seq, k, p, t, d: S.day }); };
 // ---------- 지방 정부 객체 ----------
-// 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 감쌈. 집권당이 바뀌므로 캐시하지 않고 localGov(k)를 부를 때마다 region(k).govParty로 고름
+// 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 감쌈. 집권당이 바뀌므로 캐시하지 않고 region(k).local를 부를 때마다 region(k).govParty로 고름
 class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | ops 행정 지지도 · addOps 증감 | skill 역량 | apt 특기·성향을 가진 그 사람 | tackle 실제 문제 대응 | neglect 방치 책임론
   constructor(k) { this.k = k; }
   get name() { return region(this).n; }
@@ -4000,7 +4000,7 @@ const issueHint = x => RISSUE.find(it => tplRx(it.t, x.k).test(x.t));
 // 분야별 수요(최근 5주 해결 안 된 지역 소식에서 짐작되는 주민 요구 건수) | 공급(최근 성공한 사업 건수). 지방 정부 탭 5단계 표시와 수요·공급 배율이 같은 집계를 씀
 function demSup(k) {
   const dem = {}, sup = {};
-  localGov(k).recentNews().filter(x => !x.done).forEach(x => { const c = PJC[issueHint(x)?.pj]; if (c) dem[c] = (dem[c] || 0) + 1; });
+  region(k).local.recentNews().filter(x => !x.done).forEach(x => { const c = PJC[issueHint(x)?.pj]; if (c) dem[c] = (dem[c] || 0) + 1; });
   (S.fac?.[k] || []).slice(-FAC_N).forEach(f => sup[PJC[f]] = (sup[PJC[f]] || 0) + 1);
   return { dem, sup };
 }
@@ -4011,7 +4011,7 @@ const isGovNews = x => new RegExp(`^(${R.map(r => r.title).join('|')}) | 지사\
   || Object.values(ADM_FOLLOW).some(v => [...v.ok, ...v.no].some(f => !f.need && !f.bad && tplRx(f.t, x.k).test(x.t)));
 const autoOn = k => !!S.autoK?.[k] && k in S.ops, anyAuto = () => Object.keys(S.ops).some(autoOn);
 function autoGov() {
-  const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => localGov(k).recentNews();
+  const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => region(k).local.recentNews();
   for (const k of govs) {
     const c = 0.4 + (govPerson(k)?.skill ?? 50) / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
     for (const x of recent(k).reverse()) {
@@ -5936,7 +5936,7 @@ const XEV = {
   admFollow: q => {
     const f = pick(ADM_FOLLOW[q.pj][q.ok ? 'ok' : 'no']), t = fillR(f.t, q.k);
     if (f.need || f.bad) addIssue(q.k, { pj: f.need, bad: f.bad }, t); else { wire(t, 'gov'); viral(q.k, t, (f.ops || 0) < 0 ? -1 : 1); } // 새 현안이 되는 보도만 지역 소식
-    const gov = localGov(q.k);
+    const gov = region(q).local;
     if (f.ops && gov.chief) gov.addOps(f.ops);
     if (f.mem && region(q).govParty === 'P') { if (f.mem > 0) region(q).addMembers(f.mem); else region(q).members += f.mem; }
   },
@@ -5961,7 +5961,7 @@ const rnews = (k, t, r, v) => { const x = { id: ++S.seq, d: S.day, k, t }; if (r
 // 안 읽은 지역 소식: 최근 2턴 안에 나왔고, 그 지역 소식을 마지막으로 연 뒤에 나온 것
 // 새 소식 알림(지역 버튼 점·탭 배지): 직접 켜고 끈 값(S.ralert, 1/0)이 없으면 우리 당 단체장이 있는 지역만 켬
 const rAlert = k => !!(S.ralert?.[k] ?? region(k).govParty === 'P');
-const rUnread = k => rAlert(k) && localGov(k).news.some(x => x.d > S.day - 2 * TURN && x.d > (S.rseen[k] ?? -1));
+const rUnread = k => rAlert(k) && region(k).local.news.some(x => x.d > S.day - 2 * TURN && x.d > (S.rseen[k] ?? -1));
 // NEW 표시: 마지막으로 끝난 턴(턴 진행 중이면 그 직전 턴)에 나왔고 아직 안 읽은 것. 지금 연 지역은 열기 전 읽음 시점 기준
 let rOpen = null;
 const rNew = x => x.d > (turnStart ? turnStart.day : S.day) - TURN && x.d > (rOpen?.k === x.k ? rOpen.seen : S.rseen[x.k] ?? -1);
@@ -5971,7 +5971,7 @@ const R_ADM = ['seoul', 'busan', 'daegu', 'incheon', 'daejeon', 'ulsan', 'sejong
 const govPerson = k => { const p = poolGov(S, k), x = S.pgov?.[k]; return p || (x && { name: x.n, gender: x.g, age: x.a, skill: x.s ?? 50 }) || null; };
 const govName = k => govPerson(k)?.name || '';
 // 소식용 단체장 표기: "서울특별시장 홍길동(○○당)"
-const govWho = k => localGov(k).who;
+const govWho = k => region(k).local.who;
 // 매주 지역 소식 몇 건: 단체장 직무 평가와 일반 지역 뉴스
 // ---------- 지역 현안: 뉴스 → 역점사업, 역점사업 → 뉴스 ----------
 // S.rcur: 실제 지역 문제(화면엔 안 보임) [{ id, k, pj | bad, t, d, until }] — pj 수요(방치하면 그 지역 지사 책임론), bad 악재(그 사업 성공률↓)
@@ -5981,7 +5981,7 @@ const desOf = k => S.rdes.filter(x => x.k === k);
 const realOf = x => x.rid ? S.rcur.find(i => i.id === x.rid) : null;
 function addIssue(k, it, t) {
   if (S.rcur.some(x => x.t === t)) return rnews(k, t);
-  const here = localGov(k).issues;
+  const here = region(k).local.issues;
   if (here.length >= 3) S.rcur = S.rcur.filter(x => x !== here[0]); // 지역당 3건까지, 오래된 것부터 밀림
   const id = ++S.seq;
   S.rcur.push({ id, k, pj: it.pj, bad: it.bad, t, d: S.day, until: S.day + 35 });
@@ -6025,7 +6025,7 @@ function toggleDes(nid) { if (new RegionNews(nid).toggle()) renderAll(); }
 // 매 턴 지역 소식: 현안처럼 보이는 소식(65%만 실제 문제) | 동네 소식 | 지역 일반 | 단체장 평가. 5주 넘게 방치된 실제 문제는 그 지역 지사 책임론
 function regionNews() {
   S.rcur = S.rcur.filter(x => {
-    const gov = localGov(x.k);
+    const gov = region(x).local;
     if (x.pj && gov.tackle(x)) return false; // 다른 당 지사도 실제 문제에 대응함
     if (x.until > S.day) return true;
     if (x.pj) gov.neglect(x);
@@ -7374,7 +7374,7 @@ function pAdmin() {
     <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${esc(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - S.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. 지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).</p>`}</div></div>`;
   if (rOpen?.k !== sel) rOpen = { k: sel, seen: S.rseen[sel] ?? -1 }; // 열어 둔 동안은 NEW 유지, 다시 열면 꺼짐
   S.rseen[sel] = S.day; // 지역 소식을 열면 읽음
-  const items = localGov(sel).news.slice(-20).reverse();
+  const items = region(sel).local.news.slice(-20).reverse();
   // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
   return `${govMapCard()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${region(sel).n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
     ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${esc(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
