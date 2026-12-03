@@ -7143,17 +7143,17 @@ const distRs = (c, has) => (c.type === 'pres' ? [{ k: '', n: '전국' }] : R_ADM
 function distModal(c, k) {
   if (!c.reg) return distEdit(c, k);
   const d = c.type === 'pres' ? { '': [c.reg.cand] } : c.type === 'gov' ? Object.fromEntries(R_ADM.filter(r => c.reg.gov[r.k]).map(r => [r.k, [c.reg.gov[r.k]]])) : c.reg.dist, rs = distRs(c, k => d[k]?.length);
-  // 지방선거는 지역마다 한 명이라 지역 이름을 카드에 달고 3열로 늘 펼쳐 보임. 총선은 지역 칩으로 한 지역만 골라 볼 수 있음
-  const gov = c.type === 'gov', cand = (x, reg) => rcand(x, reg, gov);
+  // 지방선거·대선은 지역(대선은 전국)마다 한 명이라 지역 이름을 카드에 달고 늘 펼쳐 보임(지방선거는 3열). 총선은 지역 칩으로 한 지역만 골라 볼 수 있음
+  const gov = c.type === 'gov', flat = c.type !== 'nat', cand = (x, reg) => rcand(x, reg, flat);
   let fk = '';
   const draw = m => {
     const shown = fk ? rs.filter(r => r.k === fk) : rs;
-    m.querySelector('[data-dm]').innerHTML = (!gov && rs.length > 1 ? `<div class="filters chips" role="group" aria-label="지역 선택">${[['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => `<button class="btn${v === fk ? ' pri' : ''}" data-fk="${v}" aria-pressed="${v === fk}">${n} <span class="num">${N}</span></button>`).join('')}</div>` : '')
-      + (rs.length ? `<div style="max-height:62vh;overflow:auto">${gov ? `<div class="rcands g3">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map((x, i) => cand(x, r.distName(r.distOrder[i]))).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(c)}가 없습니다.</p>`);
+    m.querySelector('[data-dm]').innerHTML = (!flat && rs.length > 1 ? `<div class="filters chips" role="group" aria-label="지역 선택">${[['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => `<button class="btn${v === fk ? ' pri' : ''}" data-fk="${v}" aria-pressed="${v === fk}">${n} <span class="num">${N}</span></button>`).join('')}</div>` : '')
+      + (rs.length ? `<div style="max-height:62vh;overflow:auto">${flat ? `<div class="rcands${gov ? ' g3' : ''}">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map((x, i) => cand(x, r.distName(r.distOrder[i]))).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(c)}가 없습니다.</p>`);
     m.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { fk = b.dataset.fk; draw(m); });
     m.querySelectorAll('.rcand.fixed summary').forEach(x => x.onclick = e => e.preventDefault());
   };
-  openModal({ title: `${c.name} ${distWho(c)} ${sum(rs.map(r => d[r.k].length))}명`, wide: true, html: `<p class="small muted">등록한 후보입니다.${gov ? '' : ' 후보를 누르면 능력치와 전과를 볼 수 있습니다.'}</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
+  openModal({ title: `${c.name} ${distWho(c)} ${sum(rs.map(r => d[r.k].length))}명`, wide: true, html: `<p class="small muted">등록한 후보입니다.${flat ? '' : ' 후보를 누르면 능력치와 전과를 볼 수 있습니다.'}</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
 }
 // 후보 카드(누르면 능력치·전과). fixed: 늘 펼침
 function rcand(x, tag, fixed) {
