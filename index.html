@@ -823,9 +823,9 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 /* 활동 카드 */
 .acts:not(.wide):not(.ups)>.act.dos,.act.dos{container-type:inline-size;display:flex;flex-direction:column;grid-row:auto;padding:5px;min-width:0}
 .act.dos:hover,.act.dos:focus-within{border-color:var(--edge);box-shadow:inset 0 0 0 1px var(--gilt),0 8px 16px -8px rgba(0,0,0,.65)}
-.act.dos .sheet{flex:1;display:grid;grid-template-columns:clamp(52px,17cqi,100px) minmax(0,1fr) clamp(62px,17cqi,104px);gap:7px;padding:5px 6px}
+.act.dos .sheet{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(74px,25cqi,116px);gap:7px;padding:5px 6px}
 .act.dos .sent{display:inline} /* 카드가 낮도록 문장을 이어서 씀 */
-.act.dos .illu{position:relative;align-self:stretch;min-height:clamp(66px,18cqi,92px);border:2px solid var(--gilt);outline:1px solid var(--edge);border-radius:7px;overflow:hidden}
+.act.dos .illu{position:relative;flex:1 0 clamp(60px,20cqi,92px);border:2px solid var(--gilt);outline:1px solid var(--edge);border-radius:7px;overflow:hidden}
 .act.dos .illu svg{position:absolute;inset:0;width:100%;height:100%}
 .act.dos .main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .act.dos .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
@@ -839,17 +839,11 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 .act.dos .chipsd .cost{background:#cdad70}.act.dos .chipsd .ap{background:#87a698}
 .act.dos .chipsd .ic{width:13px;height:13px}
 .act.dos .why{line-height:1.3;font-size:11.5px;font-weight:700;color:#8f2f22}
-.act.dos .side{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:3px;padding-left:8px;border-left:1.5px solid var(--edge);text-align:center}
+.act.dos .side{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding-left:8px;border-left:1.5px solid var(--edge);text-align:center}
 .act.dos .side span{font-size:11.5px;font-weight:800;color:#47474b;white-space:nowrap}
 .act.dos .btn.run,html[data-theme="light"] .act.dos .btn.run{min-height:30px;padding:2px 4px;font-size:13.5px;font-weight:900;color:var(--pink);background:var(--gilt);border:2px solid var(--edge);border-radius:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.18)}
 .act.dos .btn.run:hover:not(:disabled){background:#dcb25c}
 html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4d463a;box-shadow:none}
-@container (max-width:339px){
-  .act.dos .sheet{grid-template-columns:54px minmax(0,1fr)}
-  .act.dos .illu{align-self:start;min-height:0;height:68px}
-  .act.dos .side{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;padding:4px 0 0;border-left:0;border-top:1.5px solid var(--edge)}
-  .act.dos .side .btn{flex:1}
-}
 /* 인물 카드 */
 .dp{container-type:inline-size;min-width:0;display:flex}
 .dp .in{flex:1;display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr);gap:6px;padding:5px 7px}
@@ -6647,16 +6641,16 @@ function bindPanel(m) {
 }
 // 서류철 틀 모서리 꺾쇠(나사 포함) 4개. 활동 카드와 인물 카드가 같이 씀
 const BK = '<i class="bk" aria-hidden="true"></i>'.repeat(4);
-// 활동 카드(asset/remake 시안): 왼쪽 그림 | 제목(+종)·설명·비용·행동력 | 오른쪽 실행·재사용 턴. 폭에 따라 CSS 컨테이너 쿼리로 접힘
+// 활동 카드(asset/remake 시안): 왼쪽 제목(+종)·설명·비용·행동력 | 오른쪽 그림 아래 실행·재사용 턴
 // watch: 재사용 알림 토글을 붙임(활동 탭의 전국 활동)
 function actBtn(key, k, watch) {
   const a = ACT[key], w = why(key, k), cost = dCost(a.c()), on = !!S.watch[key];
   const bell = watch && a.cd ? `<button class="ib bell" data-watch="${key}" aria-pressed="${on}" aria-label="재사용 알림" title="재사용 알림 ${on ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button>` : '';
   const run = `<button class="btn pri run" data-act="${key}" ${k ? `data-k="${k}"` : ''} ${w ? 'disabled' : ''}>${key === 'talent' && talOpen() ? '이어서 영입' : '실행'}</button>`;
-  return `<div class="act dos">${BK}<div class="sheet"><div class="illu bd bd-${a.seat ? 'na' : 'hq'}">${ART.act(key)}</div>
+  return `<div class="act dos">${BK}<div class="sheet">
     <div class="main"><div class="hd"><h3>${a.n}${fresh.includes(key) ? ' <span class="pill ok">다시 가능</span>' : ''}</h3>${bell}</div><p>${a.d}</p>
       <div class="chipsd"><span class="cost">${icon('i-coin')}${cost ? `비용 ${won(cost)}` : '무료'}</span><span class="ap">${icon('i-bolt')}행동력 1</span></div>${w ? `<div class="why">${esc(w)}</div>` : ''}</div>
-    <div class="side">${run}${a.cd ? `<span>재사용 ${Math.ceil(a.cd / TURN)}턴</span>` : ''}</div></div></div>`;
+    <div class="side"><div class="illu bd bd-${a.seat ? 'na' : 'hq'}">${ART.act(key)}</div>${run}${a.cd ? `<span>재사용 ${Math.ceil(a.cd / TURN)}턴</span>` : ''}</div></div></div>`;
 }
 
 const NAME_MAX = 3, nameErr = n => [...n].length > NAME_MAX ? `이름은 ${NAME_MAX}글자까지 지을 수 있습니다.` : ''; // 인물 이름(당 이름 제외)
