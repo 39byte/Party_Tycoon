@@ -3883,7 +3883,7 @@ function govModal(k) {
   openModal({
     title: `${region(k).area} 행정 사업`, wide: true,
     tip: '<p class="tip">행정 지지도가 높으면 이 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다.</p><p class="tip">단체장 역량이 높을수록 모든 사업의 성공률이 오릅니다. 단체장마다 출신에 따라 잘하는 분야와 서툰 분야가 있지만 겉으로 드러나지 않습니다. 같은 지역에서 여러 사업을 펼칠 수 있지만, 한 분야에서는 한 턴에 사업 하나만 할 수 있습니다. 지정한 현안이 진짜 지역 문제이고 세부 사업이 맞으면 성공률과 효과가 오르고 문제가 풀립니다. 같은 분야라도 세부 사업이 다르면 보탬이 없습니다. 헛짚으면 보탬이 없습니다. 드러나지 않은 악재가 성공률을 깎기도 합니다.</p>',
-    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${govPerson(k)?.skill ?? 50}</b> | 남은 행정 행동력 <b class="num">${S.aap}</b></p>
+    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${region(k).local.skill}</b> | 남은 행정 행동력 <b class="num">${S.aap}</b></p>
       ${desOf(k).length ? `<h3>지정한 ${region(k).n} 현안</h3><ul class="log">${desOf(k).map(x => `<li><span>${esc(shortT(x))}</span></li>`).join('')}</ul>` : `<p class="small muted">이 지역에 지정한 현안이 없습니다. 지방 정부 탭 지역 소식에서 '현안 지정'을 눌러 담을 수 있습니다.</p>`}
       <div class="pjgrid" style="--n:${2 + Math.max(...Object.keys(PJ_D).map(c => GOV_PROJ.filter(p => p.c === c).length))}">${Object.keys(PJ_D).map(cat => `<div><h3>${PJ_N[cat]} <span class="pill dsc ds${dsLv(k, cat)}">공급 ${L.DS_LV[dsLv(k, cat)]}</span></h3><p class="small muted">${PJ_D[cat]}</p><div class="choices">${GOV_PROJ.filter(p => p.c === cat).map(p => { const c = govCd(k, p.k);
         return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - S.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
@@ -3908,7 +3908,7 @@ const GOV_FLOP = [
 const blunAdd = (k, p, t) => { S.blun = S.blun.filter(x => S.day - x.d < 365).slice(-39); S.blun.push({ id: ++S.seq, k, p, t, d: S.day }); };
 // ---------- 지방 정부 객체 ----------
 // 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 감쌈. 집권당이 바뀌므로 캐시하지 않고 region(k).local를 부를 때마다 region(k).govParty로 고름
-class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | ops 행정 지지도 · addOps 증감 | skill 역량 | apt 특기·성향을 가진 그 사람 | tackle 실제 문제 대응 | neglect 방치 책임론
+class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | person 단체장 인물(출처 상관없이 name·skill) | ops 행정 지지도 · addOps 증감 | apt 특기·성향을 가진 그 사람 | tackle 실제 문제 대응 | neglect 방치 책임론
   constructor(k) { this.k = k; }
   get name() { return region(this).n; }
   get title() { return region(this).title; }
@@ -3917,13 +3917,14 @@ class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | ops 
   get news() { return S.rnews.filter(x => x.k === this.k); } // 지역 소식은 따로 담지 않고 S.rnews에서 걸러 봄
   recentNews() { return this.news.filter(x => S.day - x.d < 35); } // 최근 5주
   get issues() { return S.rcur.filter(x => x.k === this.k); } // 실제 지역 문제(화면엔 안 보임)
+  get skill() { return this.person?.skill ?? 50; }
   area(c) { return L.areaSkill(this.skill, this.apt?.apt, c); } // 분야 역량(역량 + 숨은 특기)
 }
 class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으면 S.pgov 기록. 행정 지지도 S.ops
   get chief() { return { n: govName(this.k), p: 'P' }; }
   get ops() { return region(this).ops; }
   addOps(d) { opsAdd(this.k, d); }
-  get skill() { return govPerson(this.k)?.skill ?? 50; }
+  get person() { return govPerson(this.k); }
   get apt() { return aptOf(poolGov(S, this.k) || S.pgov?.[this.k]); }
   tackle() { return false; } // 우리 지사의 대응은 행정 사업으로 직접
   neglect(x) { this.addOps(-1); wire(`${this.name} '${shortT(x)}' 대응 지지부진… ${this.who} 책임론`, 'gov'); }
@@ -3939,7 +3940,7 @@ class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으�
     const a = this.pjAdj(pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
     const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
     let msg, ok = true;
-    if (auto && DF().autoFlop && dHit(clamp(0.43 - (govPerson(k)?.skill ?? 50) / 400, 0.26, 0.43))) { region(k).ops -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
+    if (auto && DF().autoFlop && dHit(clamp(0.43 - this.skill / 400, 0.26, 0.43))) { region(k).ops -= rr(2, 5); S.trust -= 0.5; ok = false; msg = pick(GOV_FLOP)(k); } // 신인 인사는 자동화 실책 없음
     else if ((c === 'care' || c === 'safe' ? luck : dOk)(pr(p0))) { // 돌봄·안전은 대표 역량 운(luck)을 탐
       region(k).ops += up * dm * L.styleMul(ap?.st); msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
       if (c === 'dev') region(k).addMembers(rr(200, 600)); else if (c === 'care') S.trust += 0.5; else if (c === 'biz') S.fame += 1; else S.trust += 1;
@@ -3962,7 +3963,7 @@ class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인�
   get chief() { return S.rgov?.[this.k]; }
   get ops() { return this.chief?.o; }
   addOps(d) { rgovAdd(this.k, d); }
-  get skill() { return fig(this.chief?.fid)?.skill ?? 50; }
+  get person() { return fig(this.chief?.fid); }
   get apt() { return aptOf(fig(this.chief?.fid)); }
   tackle(x) { if (!this.chief || rnd() >= 0.3) return false; this.addOps(0.5); wire(`${this.who}, '${shortT(x)}' 대응책 발표`, 'gov'); return true; } // 턴마다 30%
   neglect(x) { const g = this.chief; if (!g) return; g.o = clamp(g.o - 1, 5, 95); wire(`${this.name} '${shortT(x)}' 장기화… ${this.who} 책임론`, 'gov'); }
@@ -4013,7 +4014,7 @@ const autoOn = k => !!S.autoK?.[k] && k in S.ops, anyAuto = () => Object.keys(S.
 function autoGov() {
   const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => region(k).local.recentNews();
   for (const k of govs) {
-    const c = 0.4 + (govPerson(k)?.skill ?? 50) / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
+    const c = 0.4 + region(k).local.skill / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
     for (const x of recent(k).reverse()) {
       if (desOf(k).length >= desMax) break;
       if (x.aj || x.done || new RegionNews(x.id).des || !issueHint(x)?.pj) continue;
