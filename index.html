@@ -800,7 +800,6 @@ html[data-theme="light"]{
 html[data-theme="light"] body{background:radial-gradient(1200px 500px at 85% -10%,rgba(47,85,200,.10),transparent 60%),var(--bg);background-attachment:fixed}
 html[data-theme="light"] :is(.card>h2:first-child,.lawtoc b){color:var(--fg)}
 html[data-theme="light"] main :is(input[type=number],select,input[type=text]),html[data-theme="light"] .modal :is(input[type=number],select,input[type=text]){background:var(--surface);color:var(--fg);box-shadow:inset 0 1px 2px rgba(15,23,42,.12)}
-html[data-theme="light"] .btn:not(.pri),html[data-theme="light"] .modal .ib{color:var(--fg)}
 html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
 html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 /* ---------- 서류철 카드(asset/remake 시안): 청회색 금속 틀 + 종이. 테마와 무관한 고정 색. 격자 열과 크기는 예전 카드 수준, 카드 폭(cqi)에 따라 조금씩 늘고 줆 ---------- */
@@ -891,6 +890,28 @@ html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4
   .dp .in{grid-template-columns:minmax(0,1fr)}
   .dp .l{padding:0;border:0;box-shadow:none}.dp .frame{flex:none;aspect-ratio:1;min-height:0}
 }
+/* ---------- 버튼 그림체: 서류철 카드와 같은 짙은 윤곽선 + 아랫면 그늘. 강철(기본) | 금색(주 버튼·선택됨) | 종이+붉은 테(위험). 테마와 무관한 고정 색 ---------- */
+.btn,.ib:not(.bell,.fav){--fg:#eef1f5;--muted:#b9c2cf;--ok:#4ade80;--warn:#fbbf24;--danger:#ff8a85;--face:#38425380;color:var(--fg);background:#354052;border:2px solid #10141c;border-radius:7px;box-shadow:inset 0 0 0 1px #525d72,inset 0 -3px 0 rgba(0,0,0,.22);font-weight:800}
+.btn.pri,.btn[aria-pressed="true"],.ib:not(.bell,.fav)[aria-pressed="true"],.top #endTurn{--fg:#241d16;--muted:#4a3a1c;--ok:#14532d;--warn:#6b3206;--danger:#7f1d1d;color:#241d16;background:#c99d4a;border:2px solid #10141c;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
+.btn.danger{--fg:#93292b;--muted:#6f4a3a;color:#93292b;background:#f0e5c9;border:2px solid #93292b;box-shadow:0 0 0 1px #10141c,inset 0 -3px 0 rgba(0,0,0,.12)}
+@media (hover:hover){
+  .btn:hover:not(:disabled),.ib:not(.bell,.fav):hover:not(:disabled){border-color:#10141c;background:#414d62;box-shadow:inset 0 0 0 1px var(--gilt,#c99d4a),inset 0 -3px 0 rgba(0,0,0,.22)}
+  .btn.pri:hover:not(:disabled),.btn[aria-pressed="true"]:hover:not(:disabled),.ib:not(.bell,.fav)[aria-pressed="true"]:hover:not(:disabled),.top #endTurn:hover:not(:disabled){background:#dcb25c;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
+  .btn.danger:hover:not(:disabled){border-color:#93292b;background:#fff4da;box-shadow:0 0 0 1px #10141c}
+}
+.top #endTurn:disabled{color:var(--on-hud-muted);background:var(--hud2);box-shadow:none}
+html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
+.sloganrow .ib:not(.bell,.fav),.sloganrow .ib:not(.bell,.fav):hover:not(:disabled){color:inherit;background:none;border:0;box-shadow:none}
+.pager .btn:not(.pri),.pager .btn:not(.pri):hover:not(:disabled){color:var(--muted);background:none;border-color:transparent;box-shadow:none}
+/* 인물 카드: 폭이 달라져도 비율 고정 */
+.pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(278px,100%),1fr))}
+.presgrid .pcards:has(.dp){grid-template-columns:repeat(2,minmax(0,1fr))}
+.pcards:has(.dp){align-items:start}
+.dp{width:100%;max-width:360px;align-self:start}.dp .in{aspect-ratio:10/7;align-self:flex-start;width:100%}
+.modal .dp{max-width:340px;margin-inline:auto}
+@container (max-width:289px){.dp .bio{font-size:10.5px}.dp .abil{line-height:1.18}.dp .photo{min-height:0}}
+@container (max-width:229px){.dp .in{aspect-ratio:auto}}
+@media (max-width:600px){.presgrid .pcards:has(.dp){grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -6638,6 +6659,7 @@ function actBtn(key, k, watch) {
     <div class="side">${run}${a.cd ? `<span>재사용 ${Math.ceil(a.cd / TURN)}턴</span>` : ''}</div></div></div>`;
 }
 
+const NAME_MAX = 3, nameErr = n => [...n].length > NAME_MAX ? `이름은 ${NAME_MAX}글자까지 지을 수 있습니다.` : ''; // 인물 이름(당 이름 제외)
 const partyNameErr = name => {
   const clash = Object.values(RIV).find(x => name.replace(/당$/, '') && (x.name.includes(name.replace(/당$/, '')) || name.includes(x.name.replace(/당$/, ''))));
   return !name ? '정당 이름을 입력하세요.' : clash ? `기존 등록 정당 '${clash.name}'과(와) 뚜렷이 구별되지 않습니다 (정당법 제41조).` : '';
@@ -6716,7 +6738,7 @@ function personEdit(id) {
   const p = poolList().find(x => x.id === id); if (!p) return;
   const cur = p.leader ? S.party.img : p.img, imgTag = u => `<img class="face" src="${u}" width="56" height="56" alt="">`;
   openModal({ title: '이름·사진 변경', html: `<form id="pp" style="display:flex;flex-direction:column;gap:12px">
-      <label class="f">이름 *<input type="text" name="name" maxlength="8" required value="${esc(p.name)}" autocomplete="off"><span class="h" id="ppErr" role="alert"></span></label>
+      <label class="f">이름 *<input type="text" name="name" maxlength="${NAME_MAX}" required value="${esc(p.name)}" autocomplete="off"><span class="h" id="ppErr" role="alert"></span></label>
       <div class="f">프로필 사진<div class="imgpick">
         <label><input type="radio" name="imgmode" value="def" ${cur ? '' : 'checked'}>${ART.face({ name: p.name, gender: p.gender, age: p.age }, S.party.color, 56)}<span>기본 그림</span></label>
         <label><input type="radio" name="imgmode" value="up" ${cur ? 'checked' : ''}><span id="ppImg">${cur ? imgTag(cur) : '<span class="face noimg">+</span>'}</span><span>사진 업로드</span></label>
@@ -6733,7 +6755,8 @@ function personEdit(id) {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), old = p.name, u = v.imgmode === 'up' && img ? img : null;
         if (!name) return;
-        if (poolList().some(q => q !== p && q.name === name)) { const x = m.querySelector('#ppErr'); x.textContent = '우리 당에 같은 이름의 인재가 이미 있습니다.'; x.className = 'h bad'; Snd.sfx('bad'); return; }
+        const bad = name !== old && nameErr(name) || (poolList().some(q => q !== p && q.name === name) ? '우리 당에 같은 이름의 인재가 이미 있습니다.' : '');
+        if (bad) { const x = m.querySelector('#ppErr'); x.textContent = bad; x.className = 'h bad'; Snd.sfx('bad'); return; }
         if (p.leader) { if (u) S.party.img = u; else delete S.party.img; } else if (u) p.img = u; else delete p.img;
         if (name !== old) { p.name = name; if (S.president.pid === p.id) S.president.name = name; addLog(`${old}의 이름을 '${name}'(으)로 바꿨습니다.`, 'ok'); }
         save(); closeModal(); renderAll(); Snd.sfx('ok'); toast(`${name} | 이름과 사진을 저장했습니다.`, 'ok', '인재 정보 변경');
@@ -7788,7 +7811,7 @@ function settingsModal() {
       <div class="stabs" role="tablist" aria-label="설정 분류">${SET_TABS.map(([k, n]) => `<button role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === setTab}" tabindex="${k === setTab ? 0 : -1}" data-st="${k}">${n}</button>`).join('')}</div>
       ${pane('gfx', `<h3>화면 비율</h3><p class="small muted">PC에서 게임 화면을 고른 비율로 가운데에 고정하고 남는 곳은 검게 둡니다. 휴대폰·좁은 창에서는 늘 전체 화면입니다.</p>
       ${seg('sRatio', RATIOS, s.ratio)}
-      <h3 style="margin-top:16px">밝기</h3><p class="small muted">상단 상황판과 메뉴는 두 모드 모두 남색입니다.</p>
+      <h3 style="margin-top:16px">밝기</h3><p class="small muted">상단 상황판과 메뉴는 두 모드 모두 어두운 색입니다.</p>
       ${seg('sTheme', [['dark', '다크'], ['light', '라이트']], s.theme)}`)}
       ${pane('snd', `<h3>소리</h3><p class="small muted">소리는 게임 진행에 필요하지 않습니다. 모든 정보는 화면에 표시됩니다.</p>
       <div class="keys">
@@ -7871,7 +7894,7 @@ function newGameModal() {
             <label class="f">창당 본거지<select name="home">${R.map(r => `<option value="${r.k}" ${r.k === 'seoul' ? 'selected' : ''}>${r.n}</option>`).join('')}</select></label>
           </div>
           <div class="row ngwho">
-            <label class="f">당 대표 이름 *<input type="text" name="leader" maxlength="8" required value="${genName('M', 45)}"></label>
+            <label class="f">당 대표 이름 *<input type="text" name="leader" maxlength="${NAME_MAX}" required value="${genName('M', 45)}"></label>
             <label class="f">나이<input type="number" name="age" min="18" max="85" value="45"><span class="h">대선 출마는 40세 이상</span></label>
             <label class="f">성별<select name="gender"><option value="M">남</option><option value="F">여</option></select></label>
           </div>
@@ -7889,7 +7912,7 @@ function newGameModal() {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f));
         v.name = v.name.trim(); v.leader = v.leader.trim();
-        const err = partyNameErr(v.name) || (!v.leader ? '대표 이름을 입력하세요.' : '');
+        const err = partyNameErr(v.name) || (!v.leader ? '대표 이름을 입력하세요.' : nameErr(v.leader));
         if (err) { m.querySelector('#ngErr').textContent = err; m.querySelector('#ngErr').className = 'h bad'; Snd.sfx('bad'); return; }
         v.age = clamp(+v.age || 45, 18, 85);
         newState(v); save(); closeModal(); tab = 'home'; selReg = v.home; tutKey = ''; renderAll(); Snd.sfx('ok'); // 안내는 튜토리얼이 맡음(건너뛰면 그때 알림)
