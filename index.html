@@ -761,7 +761,8 @@ main{container:main/inline-size;padding:clamp(10px,2vw,22px)}
   .app{grid-template-columns:clamp(150px,17vw,196px) 1fr}.top{padding:6px 12px;gap:6px 12px}
 }
 @media (max-aspect-ratio:3/5) and (max-width:640px){.stats{gap:3px 10px}.stat span{font-size:11px}}
-/* 설정 창: 상단 분류 탭(그래픽|사운드|게임플레이|단축키|저장) */
+/* 설정 창: 상단 분류 탭(그래픽|사운드|게임플레이|단축키) */
+.stabs[hidden]{display:none}
 .stabs{display:flex;gap:2px;margin:-14px -20px 14px;padding:0 12px;border-bottom:1px solid var(--leaf2);background:var(--hud2);overflow-x:auto;scrollbar-width:none}
 .stabs button{flex:1 0 auto;min-height:44px;padding:0 12px;border:0;background:none;color:var(--on-hud-muted);font:700 14px var(--font);white-space:nowrap;cursor:pointer}
 .stabs button:hover{color:var(--on-hud)}
@@ -898,6 +899,41 @@ html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 @media (min-width:641px){.pi2:has(.dp){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}} /* 대화 | 프로필: 프로필 쪽을 넓게 */
 /* 인재 탭: 한 줄 최대 4장. 창이 좁아도 카드가 190px까지 줄며 4열 유지 */
 .pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(190px,calc((100% - 30px) / 4))),1fr));gap:10px;align-items:start}
+/* ---------- 상단바(asset/remake/상단바 시안): 문장+당명 | 채색 아이콘 현황 칸 | 설정 · 저장 · 턴 종료 ---------- */
+.top{background:#232c39;border-bottom:3px solid #10141c;box-shadow:inset 0 1px 0 #46536a,inset 0 -1px 0 #46536a,0 3px 10px rgba(0,0,0,.35);gap:8px 14px;padding:7px 14px}
+.brand{gap:9px;font-size:21px;font-weight:900}
+.brand .emb{width:38px;height:38px;flex:none}
+.stats{justify-content:flex-end;gap:7px}
+.stat,.stat:hover{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:8px;align-content:center;min-height:46px;padding:3px 12px 3px 9px;background:#19202b;border:2px solid #0b0e14;border-radius:9px;box-shadow:0 0 0 1px #3d495d,inset 0 1px 0 rgba(255,255,255,.05)}
+.stat .hic{grid-row:1/3;align-self:center;width:28px;height:28px}
+.stat span{font-size:12px;font-weight:700;color:#dfe4ec}
+.stat b{font-size:14.5px;font-weight:900;color:#f6ecd4}
+.stat b.bad{color:#ff9a9a}
+.stat[data-s=date]{grid-template-areas:"i v" "i l"}.stat[data-s=date] .hic{grid-area:i}.stat[data-s=date] b{grid-area:v}.stat[data-s=date] span{grid-area:l}
+.ctrls{gap:8px;padding-left:12px;border-left:2px solid #10141c;box-shadow:-1px 0 0 #46536a inset}
+.top .ib:not(.bell,.fav){width:46px;height:46px;min-width:46px;padding:0;border-radius:9px}
+.top .ib .hic{width:28px;height:28px}
+.top #endTurn{min-height:46px;padding:6px 22px;border-radius:9px;font-size:18px;font-weight:900}
+@media (max-width:640px){
+  .brand{font-size:17px}.brand .emb{width:30px;height:30px}
+  .stats{justify-content:stretch}
+  .stat,.stat:hover{display:flex;flex-direction:column;min-height:0;padding:3px 6px;column-gap:0}.stat .hic{display:none}
+  .ctrls{gap:5px;padding-left:0;border-left:0;box-shadow:none}
+  .top .ib:not(.bell,.fav){width:44px;height:44px;min-width:44px}
+  .top #endTurn{padding:6px 12px;font-size:15px}
+}
+/* ---------- 사이드바(asset/remake/사이드바 시안): 탭마다 윤곽선 두른 건메탈 타일, 현재 탭은 금테 + 호박빛. 탭 구성·아이콘은 그대로 ---------- */
+nav{background:#232c39;border-right:3px solid #10141c;box-shadow:inset -1px 0 0 #46536a}
+nav button{color:#f0e5c9;background:#2f3949;border:2px solid #0b0e14;border-radius:10px;box-shadow:inset 0 0 0 1px #4a5870,inset 0 -3px 0 rgba(0,0,0,.22);font-weight:800}
+nav button .ic{width:30px;height:30px;stroke-width:1.9}
+nav button:hover{color:#fff3d6;background:#3a465a;border-color:#0b0e14}
+nav button[aria-current="page"],nav button[aria-current="page"]:hover{color:#ffdc8e;background:radial-gradient(circle at 50% 36%,#96652a,#573c22 52%,#332b27);border-color:#dfb259;box-shadow:0 0 0 1px #10141c,inset 0 0 0 1px #f3d58c,0 0 10px rgba(223,178,89,.35);font-weight:900}
+nav button[aria-current="page"] .ic{color:#ffdc8e}
+html[data-camp="1"] nav button[aria-current="page"]{border-color:var(--danger);box-shadow:0 0 0 1px #10141c,0 0 10px rgba(248,113,113,.4)}
+nav .navsep{border-top:2px solid #10141c;box-shadow:0 1px 0 #46536a}
+@media (min-width:901px){nav{gap:5px}}
+@media (max-width:900px){nav button .ic{width:24px;height:24px}}
+@media (max-width:640px){nav{gap:4px;border-right:0;border-top:3px solid #10141c;box-shadow:inset 0 1px 0 #46536a}nav button .ic{width:22px;height:22px}}
 </style>
 </head>
 <body>
@@ -6165,7 +6201,7 @@ const ACHS = [
 function checkAch() { for (const [k, n, f] of ACHS) if (!S.ach[k] && f()) { S.ach[k] = S.day; addLog(`업적 달성: ${n}`, 'ok'); toast(`업적 달성: ${n}`, 'ok'); } }
 
 // ---------- 저장 ----------
-function save() { if (!S) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { toast('브라우저 저장소를 쓸 수 없습니다. 설정에서 파일로 내보내세요.', 'sys', '자동 저장 실패'); } }
+function save() { if (!S) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패'); } }
 function loadSave() { try { const t = localStorage.getItem(SAVE_KEY); const o = t && JSON.parse(t); if (!(o && o.v === 1 && o.party)) return null; return migrate(o); } catch (e) { return null; } }
 function exportSave() {
   save();
@@ -6254,13 +6290,13 @@ async function pickSaveDir() {
     let d = await showDirectoryPicker({ id: 'save', mode: 'readwrite' });
     if (d.name !== 'save') d = await d.getDirectoryHandle('save', { create: true });
     saveDir = d; await kv('readwrite', s => s.put(d, 'saveDir')); await saveToDir();
-    toast(`'${d.name}' 폴더에 매 턴 자동 저장합니다.`, 'sys', '저장 폴더 지정'); settingsModal();
+    toast(`'${d.name}' 폴더에 매 턴 자동 저장합니다.`, 'sys', '저장 폴더 지정'); settingsModal(true);
   } catch (e) { if (e.name !== 'AbortError') toast('그 폴더에는 저장할 수 없습니다.', 'sys', '저장 폴더 실패'); }
 }
 async function saveToDir() {
   if (!saveDir || !S) return;
   try {
-    if (await saveDir.queryPermission({ mode: 'readwrite' }) !== 'granted') return toast('폴더 쓰기 권한이 없어 저장하지 못했습니다. 설정에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패');
+    if (await saveDir.queryPermission({ mode: 'readwrite' }) !== 'granted') return toast('폴더 쓰기 권한이 없어 저장하지 못했습니다. 저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패');
     const name = saveName(new Date().toISOString()), dir = await saveDir.getDirectoryHandle(fsSafe(S.party.name), { create: true }); // 정당별 하위 폴더
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
     await w.write(JSON.stringify(S)); await w.close();
@@ -6269,7 +6305,7 @@ async function saveToDir() {
     for await (const [n, h] of dir.entries()) if (h.kind === 'file' && n.startsWith('정당키우기_') && n.endsWith('.json')) files.push({ n, t: (await h.getFile()).lastModified });
     files.sort((a, b) => a.t - b.t);
     for (const f of files.slice(0, Math.max(0, files.length - SAVE_MAX))) await dir.removeEntry(f.n);
-  } catch (e) { toast('설정에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패'); }
+  } catch (e) { toast('저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패'); }
 }
 // 이 브라우저의 게임 데이터(진행 중 세이브·설정·자동 저장 목록·저장 폴더 지정)만 지우고 새로고침. 오프라인용 게임 파일 캐시, 같은 주소의 다른 사이트 데이터, 폴더에 저장된 파일은 그대로
 function wipeData() {
@@ -6389,28 +6425,58 @@ const NAV_SEP = { fin: '', admin: ' wide' };
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
 function renderAll() { if (!S) return; renderTop(); renderPanel(); renderNav(); }
+// 상단바 그림(asset/remake/상단바): 짙은 윤곽선의 채색 아이콘 | 당 문장
+const hudSvg = (b, c = 'hic') => `<svg class="${c}" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#10141c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${b}</g></svg>`;
+const HUD_IC = {
+  cal: '<rect x="4" y="6" width="24" height="22" rx="3" fill="#f0e5c9"/><path d="M4 9a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3v4H4z" fill="#c4473a"/><path d="M10 3v6M22 3v6" fill="none"/><path d="M9 18h3M15 18h3M21 18h2M9 23h3M15 23h3" fill="none" stroke="#5c5142"/>',
+  coin: '<circle cx="16" cy="16" r="13" fill="#c99d4a"/><circle cx="16" cy="16" r="8.5" fill="#e8c46a"/><path d="M12 13l2 7 2-5 2 5 2-7M11 16h10" fill="none"/>',
+  up: '<path d="M16 3L29 17h-7v12H10V17H3z" fill="#6fa394"/>',
+  down: '<path d="M16 29L3 15h7V3h12v12h7z" fill="#d0594b"/>',
+  flat: '<path d="M29 16L17 4v7H3v10h14v7z" fill="#b8a98a"/>',
+  stamp: '<path d="M12 4h8l-2 6v7h6a3 3 0 0 1 3 3v3H5v-3a3 3 0 0 1 3-3h6v-7z" fill="#c99d4a"/><rect x="5" y="25" width="22" height="4" rx="1.5" fill="#8a6a2e"/>',
+  city: '<path d="M4 29V13h8v16zM14 29V4h14v25z" fill="#8fa6bd"/><path d="M18 10h2M23 10h1M18 16h2M23 16h1M18 22h2M23 22h1M7 18h2M7 23h2" fill="none"/>',
+  users: '<circle cx="22" cy="11" r="5" fill="#b8a98a"/><path d="M15 28c0-7 3-9 7-9s8 2 8 9z" fill="#b8a98a"/><circle cx="11" cy="10" r="6" fill="#f0e5c9"/><path d="M2 29c0-8 4-11 9-11s9 3 9 11z" fill="#f0e5c9"/>',
+  gov: '<path d="M16 3L30 12H2z" fill="#f0e5c9"/><path d="M6 13h4v12H6zM14 13h4v12h-4zM22 13h4v12h-4z" fill="#f0e5c9"/><rect x="3" y="25" width="26" height="4" fill="#b8a98a"/>',
+  vote: '<path d="M10 3h12v13H10z" fill="#f0e5c9"/><path d="M13 9l3 3 4-5" fill="none"/><path d="M4 16h24v13H4z" fill="#5d76a6"/><path d="M9 16h14" fill="none"/>',
+  gear: '<path d="M13.5 3h5l.8 3.6 2.4 1 3.1-2 3.5 3.6-2 3.1 1 2.4 3.7.8v5l-3.700 .8-1 2.4 2 3.1-3.500 3.5-3.100-2-2.4 1-.8 3.700h-5l-.8-3.700-2.4-1-3.100 2-3.600-3.500 2-3.100-1-2.4-3.600-.8v-5l3.600-.8 1-2.4-2-3.1 3.600-3.600 3.100 2 2.4-1z" transform="translate(1.6 1.2) scale(.9)" fill="#d5dae2"/><circle cx="16" cy="16" r="4.5" fill="#354052"/>',
+  disk: '<path d="M4 6a2 2 0 0 1 2-2h18l4 4v18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#d5dae2"/><path d="M9 4h13v9H9z" fill="#354052"/><path d="M8 28V18h16v10z" fill="#f0e5c9"/><path d="M12 22h8M12 25h8" fill="none"/>',
+};
+const hudIc = k => hudSvg(HUD_IC[k]);
+// 당 문장: 금색 다섯 꽃잎 + 당 색 원
+const EMBLEM = hudSvg(`${[0, 72, 144, 216, 288].map(a => `<path transform="rotate(${a} 16 16)" d="M16 16C7 13 8 2 16 2s9 11 0 14z" fill="#d9ae55"/>`).join('')}<circle cx="16" cy="16" r="6" fill="var(--party)"/><circle cx="16" cy="16" r="2" fill="#f0d48e"/>`, 'emb');
 function renderTop() {
   if (!S) return;
   document.documentElement.style.setProperty('--party', S.party.color);
   { const [r, g, b] = [1, 3, 5].map(i => parseInt(S.party.color.slice(i, i + 2), 16)); document.documentElement.style.setProperty('--on-party', .299 * r + .587 * g + .114 * b > 150 ? '#0B1220' : '#FFFFFF'); } // 당 색 위 글자색(밝은 당 색은 검정)
   document.documentElement.dataset.ap = S.ap < 1 ? '0' : ''; document.documentElement.dataset.camp = activeCamps().length ? '1' : ''; // 스킨(그래픽 노블)이 띠 색·CTA 반짝임에 씀
   const ne = nextElection(), q = S.pub, ban = pollBanned();
-  const st = (v, l, cls = '', ic = 'i-chart') => `<div class="stat">${icon(ic)}<b class="num ${cls}">${v}</b><span>${l}</span></div>`;
+  const prev = S.hist.at(-2)?.P, diff = prev == null ? 0 : +(+q.P.toFixed(1) - prev).toFixed(1), trend = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'; // 지난 조사 대비 지지율 추세
+  const st = (k, ic, l, v, cls = '', tip = '') => `<div class="stat" data-s="${k}" ${tip ? `title="${tip}"` : ''}>${tip ? `<span class="sr">${tip}</span>` : ''}${hudIc(ic)}<span>${l}</span><b class="num ${cls}">${v}</b></div>`;
   // 버튼은 한 번만 만들고 숫자만 갱신 (매 틱 다시 그리면 빠른 속도에서 클릭이 씹힘)
   if (!$('#stats')) {
-    $('#top').innerHTML = `<div class="brand"><span class="chip"></span><span id="pname"></span></div><div class="stats num" id="stats"></div>
+    $('#top').innerHTML = `<div class="brand">${EMBLEM}<span id="pname"></span></div><div class="stats num" id="stats"></div>
     <div class="ctrls">
+      <button class="ib" id="setBtn" aria-label="설정" title="설정">${hudIc('gear')}</button>
+      <button class="ib" id="saveBtn" aria-label="저장" title="저장">${hudIc('disk')}</button>
       <button class="btn pri" id="endTurn" title="턴 종료 (${esc(endKey())})" aria-keyshortcuts="${esc(endKey())}"></button>
-      <button class="ib" id="setBtn" aria-label="설정·저장" title="설정·저장">${icon('i-set')}</button>
     </div><div class="banner" id="banner" role="region" aria-label="주요 일정" hidden></div>`;
     lastBn = null;
     $('#endTurn').onclick = endTurn;
-    $('#setBtn').onclick = settingsModal;
+    $('#setBtn').onclick = () => settingsModal();
+    $('#saveBtn').onclick = () => settingsModal(true);
   }
   $('#pname').textContent = S.party.name;
-  $('#stats').innerHTML = `${st(turnNo() + '턴', '1턴 = 1주', '', 'i-turn')}${st(`${S.ap}/${apMax()}`, '행동력', S.ap ? '' : 'bad', 'i-bolt')}${aapMax() ? st(`${S.aap}/${aapMax()}`, '행정 행동력', S.aap ? '' : 'bad', 'i-city') : ''}${st(fdate(S.day), S.phase === 'prep' ? `창준위 D-${Math.max(0, LAW.prepDays - S.day)}` : '정식 정당', '', 'i-cal')}${st(won(S.money), '자금', S.money < 0 ? 'bad' : '', 'i-coin')}${st(totalMembers().toLocaleString(), '당원', '', 'i-users')}${st(q.P.toFixed(1) + '%', ban ? '지지율(내부조사)' : '지지율')}${st(seatTotal('P'), '국회 의석', '', 'i-gov')}${ne ? st('D-' + (ne.day - S.day), ne.name.replace(/^제\d+(대|회) /, ''), '', 'i-vote') : ''}`;
+  $('#stats').innerHTML = [ // 순서는 시안(상단바): 날짜 | 자금 | 지지율 | 행동력, 그 뒤 나머지
+    st('date', 'cal', `${turnNo()}턴 | ${S.phase === 'prep' ? `창준위 D-${Math.max(0, LAW.prepDays - S.day)}` : '정식 정당'}`, fdate(S.day)),
+    st('money', 'coin', '자금', won(S.money), S.money < 0 ? 'bad' : ''),
+    st('poll', trend, ban ? '지지율(내부조사)' : '지지율', q.P.toFixed(1) + '%', '', trend === 'flat' ? '지난 조사와 같음' : `지난 조사보다 ${diff > 0 ? '+' : ''}${diff}%p`),
+    st('ap', 'stamp', '행동력', `${S.ap}/${apMax()}`, S.ap ? '' : 'bad'),
+    aapMax() ? st('aap', 'city', '행정 행동력', `${S.aap}/${aapMax()}`, S.aap ? '' : 'bad') : '',
+    st('mem', 'users', '당원', totalMembers().toLocaleString()),
+    st('seat', 'gov', '국회 의석', seatTotal('P')),
+    ne ? st('next', 'vote', ne.name.replace(/^제\d+(대|회) /, ''), 'D-' + (ne.day - S.day)) : ''].join('');
   renderBanner();
-  const eb = $('#endTurn'); eb.disabled = !!left || !!turnStart || !!S.over; eb.textContent = left ? `진행 중 ${TURN - left}/${TURN}일` : '턴 종료 ▸';
+  const eb = $('#endTurn'); eb.disabled = !!left || !!turnStart || !!S.over; eb.textContent = left ? `진행 중 ${TURN - left}/${TURN}일` : '턴 종료';
 }
 function renderNav() {
   const nav = $('#nav'), vis = (tutUnlock(), TABS.filter(([k]) => tabOk(k)));
@@ -7624,7 +7690,7 @@ function pLog() {
 // ---------- 가이드 ----------
 // 현재 상태에서 급한 일부터: [문구, 이동할 탭, 경고 여부]
 function nextSteps() {
-  if (S.over) return [['게임이 끝났습니다. 설정에서 새 게임을 시작하세요.', '', true]];
+  if (S.over) return [['게임이 끝났습니다. 저장 창에서 새 게임을 시작하세요.', '', true]];
   const out = [];
   if (S.money < 0) out.push([`자금이 바닥났습니다(${S.negDays}일째). ${Math.max(0, DF().broke - S.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
   if (S.money >= 0 && !why('fund') && fundCap() > (S.fund.year === L.dayToDate(S.day).getUTCFullYear() ? S.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
@@ -7778,7 +7844,7 @@ function pGuide() {
       <li>등록 뒤 시·도당 요건(5곳, 각 1,000명)이 깨지고 90일 유예 안에 회복 실패</li>
       <li>4년간 국회의원선거·지방선거에 한 번도 참여하지 않음</li>
       <li>자금이 마이너스인 채로 ${DF().broke}일 경과</li></ul>`)}
-    ${sec('조작', `<ul><li>${esc(endKey())}: 턴 종료, 팝업에서 ${esc(['c1', 'c2', 'c3', 'c4'].map(c => keyName(Snd.set.keys[c])).join('·'))}: 선택지 고르기 (설정 → 단축키에서 바꿈)</li><li>오른쪽 위 설정 버튼: 화면, 소리, 단축키, 저장 파일 내보내기·불러오기, 새 게임</li><li>자동 저장은 매 턴이 끝날 때 됩니다. 크롬·엣지는 설정에서 고른 폴더의 save/에도 저장합니다. 저장 파일을 불러오거나 자동 저장분으로 이어하면 난이도 확인 창이 떠 난이도를 바꿀 수 있습니다(시작 자금은 다시 주지 않음).</li><li>인물 카드: 전과가 있으면 사진 오른쪽 위에 빨간 천칭이 뜨고, 올리거나 누르면 내역이 보입니다. 계파는 교섭단체가 되기 전에도 카드에서 볼 수 있습니다.</li><li>인재 탭: 기본·인지도·역량·청렴·영향력·충성 순 정렬, 직책(국회의원·단체장·내각·당직·무직책)·계파 분류, 이름 검색. 카드의 연필 버튼으로 이름과 사진을 바꾸고, 사진은 드래그·확대로 영역을 잘라 넣습니다.</li></ul>`)}
+    ${sec('조작', `<ul><li>${esc(endKey())}: 턴 종료, 팝업에서 ${esc(['c1', 'c2', 'c3', 'c4'].map(c => keyName(Snd.set.keys[c])).join('·'))}: 선택지 고르기 (설정 → 단축키에서 바꿈)</li><li>오른쪽 위 톱니 버튼: 화면, 소리, 게임플레이, 단축키</li><li>오른쪽 위 저장 버튼: 저장 파일 내보내기·불러오기, 새 게임</li><li>자동 저장은 매 턴이 끝날 때 됩니다. 크롬·엣지는 설정에서 고른 폴더의 save/에도 저장합니다. 저장 파일을 불러오거나 자동 저장분으로 이어하면 난이도 확인 창이 떠 난이도를 바꿀 수 있습니다(시작 자금은 다시 주지 않음).</li><li>인물 카드: 전과가 있으면 사진 오른쪽 위에 빨간 천칭이 뜨고, 올리거나 누르면 내역이 보입니다. 계파는 교섭단체가 되기 전에도 카드에서 볼 수 있습니다.</li><li>인재 탭: 기본·인지도·역량·청렴·영향력·충성 순 정렬, 직책(국회의원·단체장·내각·당직·무직책)·계파 분류, 이름 검색. 카드의 연필 버튼으로 이름과 사진을 바꾸고, 사진은 드래그·확대로 영역을 잘라 넣습니다.</li></ul>`)}
   </div>`;
 }
 
@@ -7790,18 +7856,19 @@ function applyView() {
   h.dataset.theme = s.theme === 'light' ? 'light' : 'dark';
   if (s.ratio === 'full') { delete h.dataset.ratio; h.style.removeProperty('--ratio'); } else { h.dataset.ratio = s.ratio; h.style.setProperty('--ratio', s.ratio); }
 }
-const SET_TABS = [['gfx', '그래픽'], ['snd', '사운드'], ['play', '게임플레이'], ['key', '단축키'], ['save', '저장']];
+const SET_TABS = [['gfx', '그래픽'], ['snd', '사운드'], ['play', '게임플레이'], ['key', '단축키']];
 const KEY_ROWS = [['end', '턴 종료', '행동력을 다 쓴 뒤 다음 주로 넘깁니다.'], ['c1', '선택지 1', '팝업의 첫 번째 선택지'], ['c2', '선택지 2', '두 번째 선택지'], ['c3', '선택지 3', '세 번째 선택지'], ['c4', '선택지 4', '네 번째 선택지']];
 const KEY_BAD = ['F11', 'Escape', 'Tab', 'Enter', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Process', 'Dead', 'Unidentified', 'HangulMode', 'HanjaMode'];
 let setTab = 'gfx';
-function settingsModal() {
+// saveOnly: 상단바 저장 버튼. 칸은 모두 그려 두고(아래 연결 코드 공용) 보일 것만 고름
+function settingsModal(saveOnly) {
   Snd.sfx('click');
-  const s = Snd.set;
+  const s = Snd.set, cur = saveOnly ? 'save' : setTab;
   const seg = (id, opts, cur) => `<div class="chips seg" role="radiogroup" id="${id}">${opts.map(([v, n]) => `<button class="btn ${v === cur ? 'pri' : ''}" role="radio" aria-checked="${v === cur}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  const pane = (k, h) => `<div class="spane" role="tabpanel" id="sp-${k}" aria-labelledby="st-${k}" ${k === setTab ? '' : 'hidden'}>${h}</div>`;
+  const pane = (k, h) => `<div class="spane" role="tabpanel" id="sp-${k}" aria-labelledby="st-${k}" ${k === cur ? '' : 'hidden'}>${h}</div>`;
   openModal({
-    title: '설정·저장', html: `
-      <div class="stabs" role="tablist" aria-label="설정 분류">${SET_TABS.map(([k, n]) => `<button role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === setTab}" tabindex="${k === setTab ? 0 : -1}" data-st="${k}">${n}</button>`).join('')}</div>
+    title: saveOnly ? '저장' : '설정', html: `
+      <div class="stabs" role="tablist" aria-label="설정 분류" ${saveOnly ? 'hidden' : ''}>${SET_TABS.map(([k, n]) => `<button role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === setTab}" tabindex="${k === setTab ? 0 : -1}" data-st="${k}">${n}</button>`).join('')}</div>
       ${pane('gfx', `<h3>화면 비율</h3><p class="small muted">PC에서 게임 화면을 고른 비율로 가운데에 고정하고 남는 곳은 검게 둡니다. 휴대폰·좁은 창에서는 늘 전체 화면입니다.</p>
       ${seg('sRatio', RATIOS, s.ratio)}
       <h3 style="margin-top:16px">밝기</h3><p class="small muted">상단 상황판과 메뉴는 두 모드 모두 어두운 색입니다.</p>
@@ -7820,7 +7887,7 @@ function settingsModal() {
       ${pane('key', `<h3>단축키</h3><p class="small muted">바꿀 칸을 누른 뒤 새 키를 누르세요(Esc는 취소). 이미 쓰는 키를 고르면 두 칸의 키가 서로 바뀝니다. 선택지 키는 팝업 버튼 앞에 번호로 표시됩니다.</p>
       <div class="keys">${KEY_ROWS.map(([k, n, d]) => `<div class="krow"><div><b>${n}</b><span class="small muted">${d}</span></div><button class="btn kbind" data-kb="${k}">${esc(keyName(s.keys[k]))}</button></div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" id="sKeyReset">기본값으로</button></div>`)}
-      ${pane('save', `<h3>저장</h3><p class="small muted">매 턴이 끝날 때, 창을 닫거나 내릴 때 이 브라우저에 자동 저장됩니다. 브라우저 데이터를 지우면 사라지므로 가끔 파일로 내보내 두세요.</p>
+      ${pane('save', `<p class="small muted">매 턴이 끝날 때, 창을 닫거나 내릴 때 이 브라우저에 자동 저장됩니다. 브라우저 데이터를 지우면 사라지므로 가끔 파일로 내보내 두세요.</p>
       <div class="btns"><button class="btn" id="sExp">파일로 내보내기</button><button class="btn" id="sImp">파일 불러오기</button><button class="btn" id="sQr">QR로 보내기</button><button class="btn" id="sQrIn">링크로 받기</button><button class="btn danger" id="sNew">새 게임</button><button class="btn danger" id="sWipe">게임 데이터 지우기</button></div>
       <p class="small muted" style="margin-top:8px">${SLOTS ? `이 브라우저는 폴더를 직접 고를 수 없어, 매 턴 브라우저 안에 세이브를 새로 만들고 정당마다 최근 ${SAVE_MAX}개만 남깁니다. 목록에서 불러오거나 '파일' 앱 등으로 내보낼 수 있습니다.` : !window.showDirectoryPicker ? '이 브라우저는 폴더 자동 저장을 지원하지 않습니다.' : saveDir ? `폴더 자동 저장 중: <b>${esc(saveDir.name)}</b>/${esc(fsSafe(S.party.name))}/정당키우기_${esc(S.party.name)}_날짜_시각.json (정당마다 하위 폴더, 매 턴 새 파일, 정당마다 최근 ${SAVE_MAX}개만 남김, 불러오기는 '파일 불러오기'로)` : '폴더를 고르면 그 안의 save 폴더에 정당별로 나눠 매 턴 자동 저장합니다.'}</p>
       ${window.showDirectoryPicker ? `<div class="btns"><button class="btn" id="sDir">${saveDir ? '저장 폴더 바꾸기' : '저장 폴더 고르기'}</button></div>` : SLOTS ? '<div class="btns"><button class="btn" id="sSlots">자동 저장 목록</button></div>' : ''}`)}`,
@@ -7932,9 +7999,9 @@ const TUT = {
   main: [
     { intro: 1, t: '정당 키우기에 오신 것을 환영합니다', get d() { return '당신은 막 창당준비위원회를 꾸린 신생 정당의 대표입니다. 정식 정당 등록 → 선거 승리 → <b>대통령 배출</b>이 최종 목표예요. 화면을 하나씩 짚으며 무엇을 눌러야 하는지 차근차근 알려 드릴게요. 이미 해 본 게임이라면 건너뛰어도 됩니다.' + `<br><br><b>${DF().n}</b>: ${DF().tip}`; } },
     { at: '#stats', t: '상단 현황판', d: '턴·행동력·날짜·자금·당원·지지율·의석 같은 핵심 숫자가 언제나 여기에 떠 있습니다. 1턴은 1주(7일)예요.' },
-    { at: '#stats .stat:nth-child(2)', t: '행동력', d: `매 턴 행동력 ${AP}을 받습니다. 활동·교섭 하나에 1씩 쓰고, <b>남은 행동력은 다음 턴으로 넘어가지 않으니</b> 매 턴 다 쓰는 게 이득이에요. 공식 선거운동기간엔 1을 더 받습니다.` },
-    { at: '#stats .stat:nth-child(3)', t: '창당 기한', d: `창준위는 ${LAW.prepDays}일(약 ${Math.ceil(LAW.prepDays / TURN)}턴) 안에 정식 정당으로 등록해야 합니다. 기한을 넘기면 해산(게임 오버)! 아래 D-day를 자주 확인하세요.` },
-    { at: '#stats .stat:nth-child(4)', t: '자금', get d() { return `활동마다 돈이 들고, 매달 사무처 운영비${DF().upkeep ? '·시설 유지비' : ''}가 빠져나갑니다. 자금이 마이너스인 채로 ${DF().broke}일이 지나면 해산하니 바닥나지 않게 관리하세요.`; } },
+    { at: '#stats [data-s=ap]', t: '행동력', d: `매 턴 행동력 ${AP}을 받습니다. 활동·교섭 하나에 1씩 쓰고, <b>남은 행동력은 다음 턴으로 넘어가지 않으니</b> 매 턴 다 쓰는 게 이득이에요. 공식 선거운동기간엔 1을 더 받습니다.` },
+    { at: '#stats [data-s=date]', t: '창당 기한', d: `창준위는 ${LAW.prepDays}일(약 ${Math.ceil(LAW.prepDays / TURN)}턴) 안에 정식 정당으로 등록해야 합니다. 기한을 넘기면 해산(게임 오버)! 아래 D-day를 자주 확인하세요.` },
+    { at: '#stats [data-s=money]', t: '자금', get d() { return `활동마다 돈이 들고, 매달 사무처 운영비${DF().upkeep ? '·시설 유지비' : ''}가 빠져나갑니다. 자금이 마이너스인 채로 ${DF().broke}일이 지나면 해산하니 바닥나지 않게 관리하세요.`; } },
     { at: '#nav', t: '메뉴', d: '탭을 눌러 화면을 바꿉니다. 지금은 창당 단계라 <b>쓸 수 있는 탭만</b> 보여요. 정당 등록, 국회의원·단체장 배출 같은 조건을 채우면 선거·교섭·국회 등 새 탭이 열리고, 그때마다 사용법을 다시 알려 드립니다.' },
     { tab: 'home', at: '#main .grid.home .card', t: '본부: 창당 진행 상황', d: '창당까지 할 일이 체크리스트로 나옵니다. ① 결성 신고(완료) ② <b>시·도당 5곳 창당</b>(각 당원 1,000명) ③ 선관위 등록 신청. 지금 목표는 ②예요.' },
     { tab: 'home', at: '#regParty', t: '등록 신청 버튼', d: '시·도당이 5곳이 되면 이 버튼이 켜집니다. 눌러서 정식 정당이 되어야 선거에 후보를 내고 교섭·고발도 할 수 있어요.' },
@@ -7954,7 +8021,7 @@ const TUT = {
     { tab: 'act', at: up('#main .acts.ups', '.card'), t: '당 시설·조직', get d() { return `한 번 설치하면 계속 효과를 내는 시설입니다. ${DF().upkeep ? '대신 설치비와 매달 유지비가 드니 자금에 여유가 생기면 고르세요.' : '설치비만 들고 유지비는 없으니 자금에 여유가 생기면 하나씩 갖춰 두세요.'}`; } },
     { at: nb('people'), tap: 1, t: '인재 탭', d: '선거에 내보낼 인재를 모으고 관리합니다.', do: '인재 탭을 눌러 보세요.' },
     { tab: 'people', at: '#main [data-act="talent"]', tap: 1, t: '인재 영입', get d() { return `탐색비 ${won(dCost(ACT.talent.c()))} 원과 행동력 1로 후보 25명을 불러 원하는 만큼 영입합니다. <b>공천은 인재풀에 있는 사람만</b> 할 수 있어요. 마지막 행동력을 여기에 써 봅시다.`; }, do: '인재 영입을 눌러 보세요. 영입 창에서도 안내가 이어집니다.' },
-    { at: '#stats .stat:nth-child(2)', t: '행동력을 다 썼습니다', d: '당원 모집·SNS 홍보·인재 영입으로 이번 턴 행동력 3을 모두 썼어요. 행동력은 다음 턴으로 넘어가지 않으니, 앞으로도 매 턴 이렇게 다 쓰고 넘기는 게 기본입니다. 남은 탭을 마저 둘러볼게요.' },
+    { at: '#stats [data-s=ap]', t: '행동력을 다 썼습니다', d: '당원 모집·SNS 홍보·인재 영입으로 이번 턴 행동력 3을 모두 썼어요. 행동력은 다음 턴으로 넘어가지 않으니, 앞으로도 매 턴 이렇게 다 쓰고 넘기는 게 기본입니다. 남은 탭을 마저 둘러볼게요.' },
     { tab: 'party', at: '#main [data-polld]', t: '정당 탭: 정당별 지지율', d: '매주 여론조사로 나오는 정당별 지지율 추이와 현재 여론입니다. 제목을 누르면 접고 펼 수 있어요. 선거일 6일 전부터는 여론조사 공표가 금지돼 우리 당 내부조사만 보입니다.' },
     { tab: 'party', at: up('#main .ptys', '.card'), t: '정당별 현황', d: '우리 당과 경쟁 정당 넷의 노선, 그리고 우리와의 관계(막대: 초록은 우호, 빨강은 적대)가 나옵니다. 카드에는 지지층 원 그래프·의석·광역단체장·인지도·신뢰도까지 펼쳐져 있고, <b>접기</b>를 누르면 간단히 볼 수 있어요. 정식 정당이 되면 카드마다 교섭 버튼이 생깁니다.' },
     { at: nb('fin'), t: '재정 탭', d: '자금의 들고 나는 내역, 국고보조금(정식 정당이 되면 분기마다 지급), 후원회 모금 한도, 불법 제안을 받아들여 남은 \'숨긴 일\'을 볼 수 있습니다. 돈이 빠듯할 때 들러 보세요.' },
@@ -7962,7 +8029,7 @@ const TUT = {
     { at: nb('law'), t: '법령 탭', d: '게임 규칙의 바탕이 된 정당법·공직선거법·정치자금법 요약입니다.' },
     { at: nb('guide'), tap: 1, t: '가이드 탭', d: '막힐 땐 여기로 오세요.', do: '가이드 탭을 눌러 보세요.' },
     { tab: 'guide', at: '#main .card', t: '지금 할 일', d: '현재 상황에 맞춰 할 일이 바뀌어 나옵니다. 오른쪽 버튼을 누르면 그 탭으로 바로 갑니다. 아래 \'게임 방법\'엔 자세한 규칙이 있어요.' },
-    { at: '#setBtn', t: '설정·저장', d: '매 턴 자동 저장됩니다. 여기서 파일 내보내기·불러오기, 소리, 확인 창 설정을 바꿀 수 있어요.' },
+    { at: '#saveBtn', t: '저장', d: '매 턴 자동 저장됩니다. 여기서 파일 내보내기·불러오기를 합니다. 소리·확인 창 같은 설정은 옆의 톱니 버튼에 있어요.' },
     { at: '#endTurn', tap: 1, until: () => S.day > S.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
     { t: '튜토리얼 완료!', d: '이제 매 턴 <b>당원 모집 → 시·도당 창당 → 정당 등록</b>을 목표로 움직이세요. 등록하면 선거·교섭·법원 탭이 열리고, 새 기능이 열릴 때마다 다시 안내해 드립니다. 튜토리얼은 가이드 탭에서 다시 볼 수 있어요.' },
   ],
@@ -8019,7 +8086,7 @@ const TUT = {
   ],
   admin: [
     { intro: 1, at: nb('admin'), t: '지방 정부 탭이 열렸습니다', d: '광역단체장을 배출했습니다! 이제 그 지역 살림을 맡아 역점사업을 펼칠 수 있어요. 사용법을 안내해 드릴까요?' },
-    { tab: 'admin', at: '#stats .stat:nth-child(3)', t: '행정 행동력', d: '단체장이 있으면 일반 행동력과 따로 <b>행정 행동력</b>을 받습니다. 우리 당 단체장 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 한 지역에 몰아 써도 됩니다. 사업비는 도 예산이라 당 자금은 들지 않아요. 일반 행동력처럼 다음 턴으로 넘어가지 않습니다.' },
+    { tab: 'admin', at: '#stats [data-s=aap]', t: '행정 행동력', d: '단체장이 있으면 일반 행동력과 따로 <b>행정 행동력</b>을 받습니다. 우리 당 단체장 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 한 지역에 몰아 써도 됩니다. 사업비는 도 예산이라 당 자금은 들지 않아요. 일반 행동력처럼 다음 턴으로 넘어가지 않습니다.' },
     { tab: 'admin', at: '#main .admside', t: '지사 목록과 자동화', get d() { return `지사를 고르면 가운데에 그 지역 집무실, 오른쪽에 지역 소식이 나옵니다. 막대는 <b>행정 지지도</b>로, 높을수록 그 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다. <b>자동</b> 스위치를 켜면 턴을 끝낼 때 지사가 알아서 사업을 펼치지만, 성공률이 20%p 낮고 ${DF().autoFlop ? '네 번에 한 번꼴로 행정 실책을 저질러 대체로 지지도가 조금씩 떨어져요.' : '오르는 폭도 작아요. 이 난이도에선 자동화한 지사가 행정 실책을 저지르지 않습니다.'}`; } },
     { tab: 'admin', at: '#main .pjds', t: '사업별 공급 현황', d: '주민 요구(최근 지역 소식)와 최근 성공한 사업 6건을 견줘 분야마다 공급이 <b>공백 | 부족 | 보통 | 과잉 | 포화</b> 중 어디인지 보여 줍니다. 공백·부족한 분야에서 성공하면 지지도가 많이 오르고, 보통·과잉으로 갈수록 효과가 줄며, <b>포화면 성공해도 예산 낭비 비판에 오히려 깎입니다.</b> 한 분야만 거듭하지 말고 돌아가며 펼치세요.' },
     { tab: 'admin', at: '#main .admnews', t: '지역 소식과 현안 지정', d: `우리 당 단체장 지역의 소식 날짜 줄에서 <b>현안 지정</b>을 누르면 가운데 '지역 현안'에 담깁니다(지역당 ${desMax}건, 5주 유지). 다만 그 소식이 진짜 지역 문제인지는 알 수 없어요. 진료 대기·사고·대기 명단처럼 주민이 불편을 겪는 소식이 유력합니다. 지정하지 않았더라도 진짜 문제를 5턴 넘게 방치하면 지사가 책임론에 시달립니다.` },
