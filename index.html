@@ -825,7 +825,7 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 .act.dos .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
 .act.dos h3{font-size:15px;font-weight:900;color:var(--pink)}
 .act.dos p{margin:0;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--pink)}
-.act.dos .ib.bell{flex:none;margin:0;min-width:28px;width:28px;height:28px;padding:0;color:var(--pink);background:var(--gilt);border:1.5px solid var(--edge);border-radius:6px;opacity:1}
+.act.dos .ib.bell{flex:none;margin:0;min-width:30px;width:30px;height:30px;padding:0;color:var(--pink);background:var(--gilt);border:1.5px solid var(--edge);border-radius:6px;opacity:1}
 .act.dos .ib.bell[aria-pressed="false"]{background:var(--page2);color:#4b4234}
 .act.dos .ib.bell .ic{width:16px;height:16px}.act.dos .ib.bell::after{width:19px}
 .act.dos .chipsd{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
@@ -840,7 +840,7 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4d463a;box-shadow:none}
 @container (max-width:339px){
   .act.dos .sheet{grid-template-columns:58px minmax(0,1fr)}
-  .act.dos .illu{min-height:72px}
+  .act.dos .illu{align-self:start;min-height:0;height:76px}
   .act.dos .side{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;padding:6px 0 0;border-left:0;border-top:1.5px solid var(--edge)}
   .act.dos .side .btn{flex:1}
 }
@@ -862,7 +862,7 @@ html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4
 .dp .r{display:flex;flex-direction:column;gap:5px;min-width:0;padding:7px 6px 6px}
 .dp .dhd{display:flex;align-items:flex-start;gap:2px}
 .dp .bio{flex:1;min-width:0;font-size:11.5px;font-weight:800;line-height:1.4}
-.dp .pedit{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:-4px -3px 0 0;padding:0;border:0;background:none;color:var(--pink);cursor:pointer}
+.dp .pedit{flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-5px -4px 0 0;padding:0;border:0;background:none;color:var(--pink);cursor:pointer}
 .dp .pedit .ic{width:15px;height:15px}
 .dp .roles{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;min-height:24px}
 .dp .roles span{padding:0 6px;font-size:11.5px;font-weight:900;line-height:1.5;color:#3f6b47;border:1.5px solid currentColor;outline:1px solid currentColor;outline-offset:1.5px;border-radius:2px;transform:rotate(-4deg);text-align:center}
@@ -6964,7 +6964,7 @@ function dosCard(p, o) {
       <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${esc(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
       <div class="abil">${stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
 }
-const basicInfo = p => [p.gender && (p.gender === 'F' ? '여' : '남'), p.age && `${p.age}세`, p.job && esc(p.job), esc(homeTxt(p))];
+const basicInfo = p => [p.gender && (p.gender === 'F' ? '여' : '남'), p.age && `${p.age}세`, p.job && !(p.leader && p.job === '당 대표') && esc(p.job), esc(homeTxt(p))];
 // 우리 당 사람. 계파는 교섭단체 전에도 '조회'만 됨(수장 표시·충성도·면담은 unityOn일 때)
 function poolCard(p, o = {}) {
   facInit(p);
@@ -7357,7 +7357,7 @@ function pOffice() {
     <h3 style="margin-top:32px">다른 당·정부 법안</h3>${theirs.length ? list(theirs) + `<p class="tip">${seats ? '당론을 정하지 않으면 우리 의원들이 각자 판단해 표결합니다(자유투표). 여론과 맞는 당론은 신뢰를 올리고 적대·혐오층을 끌어오며, 노선과 맞는 당론은 충성·우호층을 굳히지만 적대·혐오층도 굳힙니다. 노선이 다른 법안에 거듭 찬성하면 지지층 비판이 나옵니다. 발의한 당과의 관계는 찬반에 따라 오르내립니다. 당론을 정해도 노선·여론과 어긋나는 법안이면 우리 의원 일부가 이탈표를 던질 수 있고, 표 단속(법안마다 한 번)으로 이탈을 줄일 수 있습니다.' : '국회 의석이 생기면 당론을 정해 표결에 참여할 수 있습니다.'}</p>` : '<p class="small muted">계류 중인 법안이 없습니다.</p>'}
       <p class="tip">${presidency.ruling() ? `우리 당이 집권 중입니다. 반대 당론 법안이 통과되면 공포와 거부권 중에서 고릅니다. 재의결선은 ${assembly.twoThirds()}표이고, 청와대 탭에서 자동 처리를 켤 수 있습니다.` : `${presidency.titleHtml()}도 수시로 정책을 발표합니다. 입장을 정하면 몇 주 뒤 여론조사로 성패가 갈립니다.`}</p>
 </section>
-    <section><h3>의회 활동${seats ? ` <span class="pill">${seats}석</span>` : ''}</h3>${seats ? `<div class="acts" style="margin-top:12px">${assembly.auditOpen() ? `<div class="audrow">${actBtn('audit', undefined, true)}</div>` : ''}${actBtn('bill')}${actBtn('question')}</div>
+    <section><h3>의회 활동${seats ? ` <span class="pill">${seats}석</span>` : ''}</h3>${seats ? `<div class="acts" style="margin-top:12px">${assembly.auditOpen() ? `<div class="audrow">${actBtn('audit', undefined, true)}</div>` : ''}${actBtn('bill', undefined, true)}${actBtn('question', undefined, true)}</div>
       <p class="tip">선거와 선거 사이(앞 선거에서 5분의 3쯤 지난 때) 4주간 열리는 국정감사에선 다른 당 단체장의 행정 실책을 추궁하고, 우리 단체장도 추궁받습니다. 12월엔 예산안 심사가 열립니다.</p>` : '<p class="empty">국회의원을 배출하면 법안 발의, 대정부 질문, 국정감사에 참여할 수 있습니다.</p>'}
     <h3 style="margin:28px 0 10px">최근 법안</h3>${(xs => xs.length ? voteList(xs) : '<p class="small muted">아직 표결된 법안이 없습니다.</p>')(assembly.recentBills())}</section></div></div>`;
   const rules = `<div class="card"><h2>바뀐 제도</h2>${fxs.length ? `<ul class="log">${fxs.map(f => `<li><span><b>${esc(f.n)}</b><div class="small muted">${esc(f.t)}${f.until < 1e9 ? ` | ${fdate(f.until)}까지` : ''}</div></span></li>`).join('')}</ul>` : '<p class="small muted">아직 바뀐 제도가 없습니다.</p>'}</div>`;
