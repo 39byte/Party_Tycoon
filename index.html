@@ -847,46 +847,41 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4d463a;box-shadow:none}
 html[data-ap] main .act.dos .btn.run.on:disabled{opacity:1;filter:none;background:#87a698;border-color:var(--edge)} /* 설립한 시설 */
 .act.dos .chipsd .ap:not(:has(.ic)){padding-left:7px}
-/* 인물 카드 */
-.dp{container-type:inline-size;min-width:0;display:flex}
-.dp .in{flex:1;display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);gap:6px;padding:5px 7px}
-.dp .l{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding-right:6px;border-right:2px solid var(--edge);box-shadow:1px 0 0 #4a5467}
+/* 인물 카드: 8:5 고정. 안의 크기는 모두 카드 폭(cqi) 비례라 어느 폭에서도 같은 모양(270px에서 1px ≈ .37cqi) */
+.dp{container-type:inline-size;min-width:0;width:100%;max-width:420px;align-self:start;justify-self:center}
+.dp .in{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);grid-template-rows:100%;gap:2cqi;aspect-ratio:8/5;padding:1.5cqi 2.2cqi}
+.dp .l{display:flex;flex-direction:column;justify-content:center;gap:.9cqi;min-width:0;min-height:0;padding-right:1.8cqi;border-right:2px solid var(--edge);box-shadow:1px 0 0 #4a5467}
 .dp .frame{position:relative;flex:none;aspect-ratio:1;display:flex} /* 사진 칸은 늘 1:1 */
-.dp .photo{position:relative;flex:1;border:2px solid var(--gilt);outline:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.dp .photo{position:relative;flex:1;border:2px solid var(--gilt);outline:1px solid var(--edge);border-radius:4cqi;overflow:hidden}
 .dp .photo .face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;border-radius:0;box-shadow:none!important}
-.dp .rec{position:absolute;top:4px;right:4px;z-index:3;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:none;color:#ff4438;cursor:help}
-.dp .rec .ic{width:21px;height:21px;stroke-width:2.4}
-.dp .rectip{position:absolute;z-index:4;top:32px;left:0;width:max-content;max-width:min(220px,80cqi);padding:5px 8px;border:1px solid #ff4438;border-radius:6px;background:#10141c;color:#fff;font-size:12px;font-weight:700;line-height:1.4;visibility:hidden;pointer-events:none}
+.dp .rec{position:absolute;top:1cqi;right:1cqi;z-index:3;display:grid;place-items:center;width:max(24px,9cqi);aspect-ratio:1;padding:0;border:0;background:none;color:#ff4438;cursor:help}
+.dp .rec .ic{width:80%;height:80%;stroke-width:2.4}
+.dp .rectip{position:absolute;z-index:4;top:11cqi;left:0;width:max-content;max-width:min(220px,80cqi);padding:5px 8px;border:1px solid #ff4438;border-radius:6px;background:#10141c;color:#fff;font-size:12px;font-weight:700;line-height:1.4;visibility:hidden;pointer-events:none}
 .dp .rec:hover+.rectip,.dp .rec:focus+.rectip{visibility:visible}
-.dp .nm{padding:0 4px;line-height:1.35;text-align:center;font-size:clamp(14px,5.4cqi,18px);font-weight:900;color:#f6ecd4;background:#1a1f2a;border:1.5px solid var(--edge);border-radius:6px}
-.dp .tags{display:flex;flex-wrap:wrap;gap:4px}
-.dp .tags span{flex:1 1 auto;min-width:0;display:grid;place-items:center;padding:1px 4px;text-align:center;font-size:11px;font-weight:900;line-height:1.4;border:1.5px solid var(--edge);border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.dp .nm{padding:0 1cqi;line-height:1.25;text-align:center;font-size:5.4cqi;font-weight:900;color:#f6ecd4;background:#1a1f2a;border:1.5px solid var(--edge);border-radius:2cqi}
+.dp .tags{display:flex;flex-wrap:wrap;gap:1cqi}
+.dp .tags span{flex:1 1 auto;min-width:0;display:grid;place-items:center;padding:0 1cqi;text-align:center;font-size:3.7cqi;font-weight:900;line-height:1.35;border:1.5px solid var(--edge);border-radius:2cqi;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .dp .tags .post{background:var(--gilt);color:var(--pink)}.dp .tags .fac{background:#35497a;color:#f6ecd4}
-.dp .r{display:flex;flex-direction:column;gap:3px;min-width:0;padding:4px 5px}
-.dp .dhd{display:flex;align-items:flex-start;gap:2px}
-.dp .bio{flex:1;min-width:0;font-size:11px;font-weight:800;line-height:1.3}
-.dp .pedit{flex:none;display:grid;place-items:center;width:26px;height:26px;margin:-5px -4px -7px 0;padding:0;border:0;background:none;color:var(--pink);cursor:pointer}
-.dp .pedit .ic{width:15px;height:15px}
-.dp .roles{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;min-height:19px}
-.dp .roles span{padding:0 5px;font-size:11px;font-weight:900;line-height:1.3;color:#3f6b47;border:1.5px solid currentColor;outline:1px solid currentColor;outline-offset:1.5px;border-radius:2px;transform:rotate(-4deg);text-align:center}
+.dp .r{display:flex;flex-direction:column;gap:.9cqi;min-width:0;min-height:0;padding:1.2cqi 1.8cqi}
+.dp .bio{font-size:3.7cqi;font-weight:800;line-height:1.25}
+.dp .pedit{float:right;display:grid;place-items:center;width:max(24px,8cqi);aspect-ratio:1;margin:-1.5cqi -1.5cqi 0 0;padding:0;border:0;background:none;color:var(--pink);cursor:pointer}
+.dp .pedit .ic{width:60%;height:60%}
+.dp .roles{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1.8cqi;min-height:5.6cqi;clear:both}
+.dp .roles span{padding:0 1.8cqi;font-size:3.6cqi;font-weight:900;line-height:1.3;color:#3f6b47;border:1.5px solid currentColor;outline:1px solid currentColor;outline-offset:1.5px;border-radius:2px;transform:rotate(-4deg);text-align:center}
 .dp .roles .none{color:#6f6553}
-.dp .extra{font-size:11.5px;font-weight:700;text-align:center}
-.dp .abil{display:grid;grid-template-columns:auto minmax(0,1fr) 2em;align-content:center;align-items:center;gap:1px 5px;flex:1;padding:3px 5px;background:#e2d4b2;border:1px solid #c3b08a;font-size:clamp(11px,3.8cqi,12.5px);font-weight:900;line-height:1.28;white-space:nowrap}
-.dp .abil .bar{height:8px;margin:0;padding:0;background:var(--page);border:1.5px solid var(--edge);border-radius:2px;box-shadow:none}
+.dp .extra{font-size:3.7cqi;font-weight:700;line-height:1.25;text-align:center}
+.dp .abil{display:grid;grid-template-columns:auto minmax(0,1fr) 2em;align-content:center;align-items:center;gap:0 1.8cqi;flex:1;min-height:0;padding:.7cqi 1.8cqi;background:#e2d4b2;border:1px solid #c3b08a;font-size:3.8cqi;font-weight:900;line-height:1.22;white-space:nowrap}
+.dp .abil .bar{height:2.9cqi;margin:0;padding:0;background:var(--page);border:1.5px solid var(--edge);border-radius:2px;box-shadow:none}
 .dp .abil .bar>i{border-radius:0;border-right:1.5px solid var(--edge)}
 .dp .abil b{text-align:right}
-.dp .acts2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.dp .acts2 button{display:flex;align-items:center;justify-content:center;gap:3px;min-height:24px;padding:0 4px;font-size:12px;font-weight:900;white-space:nowrap;border-radius:6px;cursor:pointer}
-.dp .acts2 .ic{width:14px;height:14px}
+.dp .acts2{display:grid;grid-template-columns:1fr 1fr;gap:1.8cqi}
+.dp .acts2 button{display:flex;align-items:center;justify-content:center;gap:1cqi;min-height:8cqi;padding:0 1cqi;font-size:4.1cqi;font-weight:900;line-height:1.2;white-space:nowrap;border-radius:2cqi;cursor:pointer}
+.dp .acts2 .ic{width:4.8cqi;height:4.8cqi}
 .dp .acts2 .talk{color:var(--pink);background:var(--gilt);border:2px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.18)}
 .dp .acts2 .fire{color:#93292b;background:var(--page);border:2px solid #93292b;box-shadow:0 0 0 1px var(--edge),inset 0 0 0 1px var(--page2)}
 .dp .acts2 button:hover:not(:disabled){filter:brightness(1.07)}.dp .acts2 button:disabled{opacity:.5;cursor:not-allowed}
-.modal .dp{margin-bottom:4px}
-@media (pointer:coarse){.act.dos .btn.run{min-height:44px}.dp .acts2 button{min-height:36px}}
-@container (max-width:229px){
-  .dp .in{grid-template-columns:minmax(0,1fr)}
-  .dp .l{padding:0;border:0;box-shadow:none}
-}
+.modal .dp{max-width:520px;margin:0 auto 4px} /* 팝업에서는 창 폭을 채움 */
+@media (pointer:coarse){.act.dos .btn.run{min-height:44px}.dp .acts2 button{min-height:max(30px,8cqi)}}
 /* ---------- 버튼 그림체: 서류철 카드와 같은 짙은 윤곽선 + 아랫면 그늘. 강철(기본) | 금색(주 버튼·선택됨) | 종이+붉은 테(위험). 테마와 무관한 고정 색 ---------- */
 .btn,.ib:not(.bell,.fav){--fg:#eef1f5;--muted:#b9c2cf;--ok:#4ade80;--warn:#fbbf24;--danger:#ff8a85;--face:#38425380;color:var(--fg);background:#354052;border:2px solid #10141c;border-radius:7px;box-shadow:inset 0 0 0 1px #525d72,inset 0 -3px 0 rgba(0,0,0,.22);font-weight:800}
 .btn.pri,.btn[aria-pressed="true"],.ib:not(.bell,.fav)[aria-pressed="true"],.top #endTurn{--fg:#241d16;--muted:#4a3a1c;--ok:#14532d;--warn:#6b3206;--danger:#7f1d1d;color:#241d16;background:#c99d4a;border:2px solid #10141c;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
@@ -900,15 +895,9 @@ html[data-ap] main .act.dos .btn.run.on:disabled{opacity:1;filter:none;backgroun
 html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 .sloganrow .ib:not(.bell,.fav),.sloganrow .ib:not(.bell,.fav):hover:not(:disabled){color:inherit;background:none;border:0;box-shadow:none}
 .pager .btn:not(.pri),.pager .btn:not(.pri):hover:not(:disabled){color:var(--muted);background:none;border-color:transparent;box-shadow:none}
-/* 인물 카드: 폭이 달라져도 비율 고정 */
-.pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(278px,100%),1fr))}
-.presgrid .pcards:has(.dp){grid-template-columns:repeat(2,minmax(0,1fr))}
-.pcards:has(.dp){align-items:start}
-.dp{width:100%;max-width:360px;align-self:start;justify-self:center}.dp .in{aspect-ratio:10/7;align-self:flex-start;width:100%}
-.modal .dp{max-width:340px;margin-inline:auto}
-@container (max-width:289px){.dp .bio{font-size:10.5px}.dp .abil{line-height:1.18}}
-@container (max-width:229px){.dp .in{aspect-ratio:auto}}
-@media (max-width:600px){.presgrid .pcards:has(.dp){grid-template-columns:minmax(0,1fr)}}
+@media (min-width:641px){.pi2:has(.dp){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}} /* 대화 | 프로필: 프로필 쪽을 넓게 */
+/* 인재 탭: 한 줄 최대 4장. 창이 좁아도 카드가 190px까지 줄며 4열 유지 */
+.pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(190px,calc((100% - 30px) / 4))),1fr));gap:10px;align-items:start}
 </style>
 </head>
 <body>
@@ -6996,7 +6985,7 @@ function dosCard(p, o) {
   const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
   return `<div class="dp"><div class="in">${BK}<div class="l"><div class="frame"><div class="photo bd bd-${o.bd || bdOf(p)}" style="--pc:${o.c}">${dosFace(p, o.c)}</div>${rec ? `<button type="button" class="rec" aria-label="${esc(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${esc(rec)}</span>` : ''}</div>
     <h3 class="nm">${esc(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${esc(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${esc(o.fac)}</span>` : ''}</div>` : ''}</div>
-    <div class="r"><div class="dhd"><div class="bio">${o.info.filter(Boolean).join(' | ')}</div>${o.edit || ''}</div>
+    <div class="r"><div class="dhd">${o.edit || ''}<div class="bio">${o.info.filter(Boolean).join(' | ')}</div></div>
       <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${esc(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
       <div class="abil">${stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
 }
