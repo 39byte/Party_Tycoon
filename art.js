@@ -150,5 +150,55 @@
     return sceneCache[key];
   }
 
-  G.ART = { map, face, faceSvg, scene, MAP };
+  // ---------- 서류철 카드(활동·인물) ----------
+  // 뒤 배경: 노을빛 돔 청사. CSS 변수 --dome으로 한 번만 심어 두 카드가 같이 씀
+  const arch = (x, y, w, h, f) => `<path d="M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z" fill="${f}"/>`;
+  const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  function dome() {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" preserveAspectRatio="xMidYMid slice">
+    <defs><radialGradient id="g" cx=".5" cy=".56" r=".62"><stop offset="0" stop-color="#e39a4c"/><stop offset=".5" stop-color="#9c5a30"/><stop offset="1" stop-color="#3b2a26"/></radialGradient>
+    <linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7a583"/><stop offset="1" stop-color="#6d6a50"/></linearGradient></defs>
+    <rect width="320" height="380" fill="url(#g)"/>
+    <g stroke="#2a1d18" stroke-width="2.5">
+    <path d="M52 140C56 68 104 38 160 36s104 32 108 104z" fill="url(#d)"/>
+    <path d="M160 36v104M160 36C132 52 116 92 112 140M160 36c28 16 44 56 48 104M160 36C106 50 80 94 78 140M160 36c54 14 80 58 82 104" fill="none" stroke="#4d4a36" stroke-width="2"/>
+    <path d="M148 38v-10h24v10zM160 28V12" fill="#c9a766"/>
+    <rect x="42" y="138" width="236" height="12" fill="#d3aa72"/><rect x="52" y="150" width="216" height="42" fill="#b98a5c"/>
+    ${rep(11, i => arch(60 + i * 19, 156, 10, 32, '#5e3c2a'))}
+    <rect x="24" y="192" width="272" height="16" fill="#dcb47c"/>
+    <rect x="-4" y="214" width="62" height="166" fill="#6f4a37"/><rect x="262" y="214" width="62" height="166" fill="#6f4a37"/>
+    ${rep(2, s => rep(8, i => `<rect x="${(s ? 272 : 8) + (i % 2) * 24}" y="${226 + Math.floor(i / 2) * 34}" width="14" height="20" fill="${(i + s) % 3 ? '#f2b45e' : '#8a5a36'}"/>`))}
+    <rect x="58" y="208" width="204" height="130" fill="#a8713f"/>
+    ${rep(6, i => `<rect x="${64 + i * 36}" y="214" width="12" height="124" fill="#d7ac75"/><rect x="${61 + i * 36}" y="208" width="18" height="8" fill="#e5c08a"/>`)}
+    ${rep(4, i => `<rect x="${44 - i * 14}" y="${336 + i * 11}" width="${232 + i * 28}" height="11" fill="${i % 2 ? '#8c6242' : '#a67a52'}"/>`)}
+    </g></svg>`;
+  }
+  if (G.document) G.document.documentElement.style.setProperty('--dome', `url("data:image/svg+xml,${encodeURIComponent(dome())}")`);
+  // 활동별 앞 소품(배경 위에 겹침). 좌표는 배경과 같은 320×380
+  const mic = (x, y, bx, a) => `<path d="M${bx} 262Q${bx} ${y + 40} ${x} ${y + 12}" fill="none" stroke="#22252e" stroke-width="6"/><g transform="translate(${x} ${y}) rotate(${a})"><rect x="-11" y="-24" width="22" height="42" rx="11" fill="#3b404c"/><path d="M-11-8h22M-11 2h22" fill="none"/></g>`;
+  const podium = `<path d="M78 262h164l-8 24H86z" fill="#6a4636"/><path d="M98 286h124l-8 100H106z" fill="#4a302a"/><rect x="122" y="304" width="76" height="76" fill="#5c3c30"/>`;
+  const sheet = (x, y, w, h, a = 0) => `<g transform="rotate(${a} ${x + w / 2} ${y + h / 2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#f1e6c9"/>${rep(Math.floor((h - 36) / 22), i => `<path d="M${x + 16} ${y + 30 + i * 22}h${w - 32 - (i % 3) * 18}" fill="none" stroke="#8a7b63" stroke-width="5"/>`)}</g>`;
+  const man = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-42 90V56q0-34 42-34t42 34v34z" fill="${c}"/><circle r="22" fill="#e4b793"/></g>`;
+  const coin = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="11" fill="#e8b53f"/>`;
+  const lens = (x, y) => `<path d="M${x + 38} ${y + 38}l44 48" stroke="#4a302a" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="52" fill="#bfe0e6" fill-opacity=".55" stroke="#c99a45" stroke-width="12"/>`;
+  const banner = (x, y, w, c) => `<path d="M${x} ${y}h${w}v96l-${w / 2}-20-${w / 2} 20z" fill="${c}"/><circle cx="${x + w / 2}" cy="${y + 36}" r="18" fill="#f1e6c9"/>`;
+  const PROPS = {
+    media: () => podium + mic(110, 204, 128, -34) + mic(147, 190, 150, -12) + mic(184, 190, 172, 14) + mic(218, 206, 194, 36),
+    question: () => podium + mic(160, 204, 160, 0) + `<circle cx="244" cy="150" r="38" fill="#f1e6c9"/><path d="M231 139q1-15 14-15t13 13q0 8-8 12t-6 13M244 174v1" fill="none" stroke="#7a2e3b" stroke-width="8" stroke-linecap="round"/>`,
+    policy: () => podium + sheet(100, 142, 120, 150, -4) + `<circle cx="196" cy="262" r="17" fill="#b5453b"/>`,
+    bill: () => sheet(86, 176, 148, 190) + `<rect x="70" y="160" width="180" height="26" rx="13" fill="#d9c597"/><circle cx="198" cy="326" r="22" fill="#b5453b"/><path d="M188 344l-6 28 16-10 16 10-6-28" fill="#b5453b"/>`,
+    online: () => `<rect x="94" y="156" width="132" height="224" rx="18" fill="#2b3142"/><rect x="106" y="178" width="108" height="180" fill="#bfd8e2"/><path d="M120 200h66v34h-44l-12 12v-12h-10z" fill="#f1e6c9"/><path d="M200 256h-66v34h44l12 12v-12h10z" fill="#d7a047"/><path d="M244 168q22 24 0 48M262 152q38 40 0 80M76 168q-22 24 0 48" fill="none" stroke="#f4d28a" stroke-width="7" stroke-linecap="round"/>`,
+    tvad: () => `<path d="M126 172l-26-40M194 172l30-44" fill="none" stroke="#22252e" stroke-width="6"/><rect x="62" y="170" width="196" height="148" rx="16" fill="#3b404c"/><rect x="78" y="186" width="138" height="116" rx="8" fill="#7fb0b8"/><path d="M128 216l48 28-48 28z" fill="#f1e6c9"/><circle cx="237" cy="212" r="9" fill="#d7a047"/><circle cx="237" cy="244" r="9" fill="#d7a047"/><path d="M104 318l-14 62M216 318l14 62" fill="none" stroke="#22252e" stroke-width="12"/>`,
+    fund: () => rep(5, i => coin(104, 352 - i * 20)) + rep(8, i => coin(206, 354 - i * 20)) + `<circle cx="132" cy="190" r="40" fill="#f0c257"/><circle cx="132" cy="190" r="26" fill="none"/><path d="M118 180l7 22 7-18 7 18 7-22M116 189h32" fill="none" stroke-width="4"/>`,
+    rally: () => `<path d="M86 380V150" fill="none" stroke-width="8"/><path d="M90 154q34-12 62 2t58-2v52q-30 14-58 0t-62 2z" fill="#b5453b"/><path d="M132 274l108-46v128l-108-44z" fill="#e9dcc0"/><rect x="100" y="270" width="34" height="46" rx="8" fill="#b5453b"/><path d="M150 314l14 52h26l-14-44" fill="#3b404c"/><path d="M258 256l30-14M262 292h34M258 328l30 14" fill="none" stroke="#f4d28a" stroke-width="7" stroke-linecap="round"/>`,
+    recruit: () => man(86, 268, 1, '#5b7f76') + man(234, 268, 1, '#7a4e5b') + man(160, 258, 1.35, '#2d3a5a') + `<circle cx="248" cy="188" r="32" fill="#d7a047"/><path d="M248 172v32M232 188h32" fill="none" stroke="#f1e6c9" stroke-width="9"/>`,
+    volunteer: () => `<path d="M160 296C60 232 82 156 128 158q22 2 32 24 10-22 32-24c46-2 68 74-32 138z" fill="#b5453b"/><path d="M40 380l34-70q10-16 30-6l56 30 56-30q20-10 30 6l34 70z" fill="#e4b793"/>`,
+    chapter: () => `<path d="M64 380V146M256 380V146" fill="none" stroke-width="9"/>` + banner(72, 164, 176, '#2d3a5a') + `<rect x="46" y="318" width="228" height="62" fill="#6a4636"/>`,
+    accuse: () => sheet(70, 180, 130, 180, -8) + `<g transform="rotate(-32 218 252)"><rect x="176" y="214" width="92" height="46" rx="8" fill="#8a5a36"/><path d="M192 214v46M252 214v46" fill="none"/><rect x="212" y="260" width="20" height="104" rx="8" fill="#6a4636"/></g>`,
+    talent: () => sheet(62, 180, 140, 176, -6) + man(130, 220, .85, '#2d3a5a') + lens(206, 262),
+    audit: () => sheet(70, 168, 128, 180, -7) + sheet(112, 186, 128, 180, 6) + lens(180, 258),
+  };
+  const act = k => `<svg viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="#1d1512" stroke-width="3" stroke-linejoin="round">${(PROPS[k] || PROPS.media)()}</g></svg>`;
+
+  G.ART = { map, face, faceSvg, scene, act, MAP };
 })(typeof window !== 'undefined' ? window : globalThis);
