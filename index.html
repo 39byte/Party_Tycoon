@@ -842,13 +842,16 @@ html[data-theme="light"] .ck{background:var(--surface2);color:var(--muted)}
 .act.dos .side{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding-left:8px;border-left:1.5px solid var(--edge);text-align:center}
 .act.dos .side span{font-size:11.5px;font-weight:800;color:#47474b;white-space:nowrap}
 .act.dos .btn.run,html[data-theme="light"] .act.dos .btn.run{min-height:30px;padding:2px 4px;font-size:13.5px;font-weight:900;color:var(--pink);background:var(--gilt);border:2px solid var(--edge);border-radius:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.18)}
+.act.dos .btn.run{white-space:nowrap}
 .act.dos .btn.run:hover:not(:disabled){background:#dcb25c}
 html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4d463a;box-shadow:none}
+html[data-ap] main .act.dos .btn.run.on:disabled{opacity:1;filter:none;background:#87a698;border-color:var(--edge)} /* 설립한 시설 */
+.act.dos .chipsd .ap:not(:has(.ic)){padding-left:7px}
 /* 인물 카드 */
 .dp{container-type:inline-size;min-width:0;display:flex}
-.dp .in{flex:1;display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr);gap:6px;padding:5px 7px}
-.dp .l{display:flex;flex-direction:column;gap:3px;min-width:0;padding-right:6px;border-right:2px solid var(--edge);box-shadow:1px 0 0 #4a5467}
-.dp .frame{position:relative;flex:1;min-height:clamp(88px,32cqi,140px);display:flex}
+.dp .in{flex:1;display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);gap:6px;padding:5px 7px}
+.dp .l{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding-right:6px;border-right:2px solid var(--edge);box-shadow:1px 0 0 #4a5467}
+.dp .frame{position:relative;flex:none;aspect-ratio:1;display:flex} /* 사진 칸은 늘 1:1 */
 .dp .photo{position:relative;flex:1;border:2px solid var(--gilt);outline:1px solid var(--edge);border-radius:12px;overflow:hidden}
 .dp .photo .face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;border-radius:0;box-shadow:none!important}
 .dp .rec{position:absolute;top:4px;right:4px;z-index:3;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:none;color:#ff4438;cursor:help}
@@ -882,7 +885,7 @@ html[data-ap] main .act.dos .btn.run:disabled{background:#b9ab8c;border-color:#4
 @media (pointer:coarse){.act.dos .btn.run{min-height:44px}.dp .acts2 button{min-height:36px}}
 @container (max-width:229px){
   .dp .in{grid-template-columns:minmax(0,1fr)}
-  .dp .l{padding:0;border:0;box-shadow:none}.dp .frame{flex:none;aspect-ratio:1;min-height:0}
+  .dp .l{padding:0;border:0;box-shadow:none}
 }
 /* ---------- 버튼 그림체: 서류철 카드와 같은 짙은 윤곽선 + 아랫면 그늘. 강철(기본) | 금색(주 버튼·선택됨) | 종이+붉은 테(위험). 테마와 무관한 고정 색 ---------- */
 .btn,.ib:not(.bell,.fav){--fg:#eef1f5;--muted:#b9c2cf;--ok:#4ade80;--warn:#fbbf24;--danger:#ff8a85;--face:#38425380;color:var(--fg);background:#354052;border:2px solid #10141c;border-radius:7px;box-shadow:inset 0 0 0 1px #525d72,inset 0 -3px 0 rgba(0,0,0,.22);font-weight:800}
@@ -901,9 +904,9 @@ html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 .pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(278px,100%),1fr))}
 .presgrid .pcards:has(.dp){grid-template-columns:repeat(2,minmax(0,1fr))}
 .pcards:has(.dp){align-items:start}
-.dp{width:100%;max-width:360px;align-self:start}.dp .in{aspect-ratio:10/7;align-self:flex-start;width:100%}
+.dp{width:100%;max-width:360px;align-self:start;justify-self:center}.dp .in{aspect-ratio:10/7;align-self:flex-start;width:100%}
 .modal .dp{max-width:340px;margin-inline:auto}
-@container (max-width:289px){.dp .bio{font-size:10.5px}.dp .abil{line-height:1.18}.dp .photo{min-height:0}}
+@container (max-width:289px){.dp .bio{font-size:10.5px}.dp .abil{line-height:1.18}}
 @container (max-width:229px){.dp .in{aspect-ratio:auto}}
 @media (max-width:600px){.presgrid .pcards:has(.dp){grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -6970,10 +6973,17 @@ function pOrg() {
       <div class="acts n2" style="margin-top:24px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${region(r).chapter ? '' : actBtn('chapter', r.k)}</div>
     </div></div>`;
 }
+// 당 시설·조직 카드: 활동 카드와 같은 서류철 모양(설립비·유지비 | 그림 아래 설립 버튼)
+function upCard(u) {
+  const on = S.up[u.k], poor = S.money < dCost(u.c);
+  return `<div class="act dos">${BK}<div class="sheet"><div class="main"><div class="hd"><h3>${u.n}</h3></div><p>${u.d}</p>
+      <div class="chipsd"><span class="cost">${icon('i-coin')}설립 ${won(dCost(u.c))}</span><span class="ap">${DF().upkeep ? `월 ${won(u.m * DF().upkeep)}` : '유지비 없음'}</span></div></div>
+    <div class="side"><div class="illu bd bd-hq">${ART.act(u.k)}</div><button class="btn pri run${on ? ' on' : ''}" data-up="${u.k}" ${S.over || on || poor ? 'disabled' : ''}>${on ? '운영 중' : poor ? '자금 부족' : '설립'}</button></div></div></div>`;
+}
 function pAct() {
   return `<div class="card"><h2>전국 활동</h2><div class="acts wide">${['online', 'policy', 'media', 'fund', 'tvad'].map(k => actBtn(k, undefined, true)).join('')}</div>
     <p class="tip">종 버튼으로 재사용 알림을 켜 둔 활동은 재사용 대기가 끝나면 메뉴의 '활동' 옆에 숫자로 알려 줍니다. 지역별 활동(당원 모집·봉사·유세)은 '조직·지역' 탭에 있습니다.</p></div>
-    <div class="card" style="margin-top:14px"><h2>당 시설·조직</h2><div class="acts ups">${UPS.map(u => `<div class="act"><h3>${u.n}</h3><p>${u.d}</p><div class="meta"><span>설립 ${won(dCost(u.c))}</span><span>${DF().upkeep ? `월 ${won(u.m * DF().upkeep)}` : '유지비 없음'}</span></div><button class="btn ${S.up[u.k] ? '' : 'pri'}" data-up="${u.k}" ${S.over || S.up[u.k] || S.money < dCost(u.c) ? 'disabled' : ''}>${S.up[u.k] ? '운영 중' : S.money < dCost(u.c) ? '자금 부족' : '설립'}</button></div>`).join('')}</div></div>`;
+    <div class="card" style="margin-top:14px"><h2>당 시설·조직</h2><div class="acts ups">${UPS.map(upCard).join('')}</div></div>`;
 }
 const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [['충성', p.loy, 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
 // 인물 서류철 카드(asset/remake 시안): 왼쪽 사진·이름·당직·계파 | 오른쪽 기본 정보·당직 외 직책·능력치·버튼
