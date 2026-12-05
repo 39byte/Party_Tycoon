@@ -876,9 +876,9 @@ class Region extends L.Region {
   // 행정 지지도(우리 당 지사) | 다른 당·무소속 지사 기록. 지사 지역인지(k in S.ops)와 자리 비우기(delete)는 S를 직접 씀
   get ops() { return S.ops[this.k]; } set ops(v) { S.ops[this.k] = v; }
   get rgov() { return S.rgov[this.k]; } set rgov(v) { S.rgov[this.k] = v; }
-  // 지방 정부: govParty 단체장 당 | local 지방 정부 객체(집권당이 바뀌므로 캐시 안 함)
+  // 지방 정부: govParty 단체장 당 | local 지방 정부 객체(지역마다 하나, GOVS)
   get govParty() { return S.gov[this.k]; } set govParty(v) { S.gov[this.k] = v; }
-  get local() { return localGov(this.k); }
+  get local() { return GOVS[this.k]; }
   // 당원 | 시·도당(창당했으면 true)
   get members() { return S.members[this.k]; } set members(v) { S.members[this.k] = v; }
   get chapter() { return S.chapters[this.k]; } set chapter(v) { S.chapters[this.k] = v; }
@@ -3891,7 +3891,7 @@ function govModal(k) {
     onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
       const pj = b.dataset.pj;
       if (S.aap < 1 || govCd(k, pj)) return;
-      const r = new OurGov(k).run(pj); closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);
+      const r = region(k).local.run(pj); closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);
     }),
   });
 }
@@ -3907,9 +3907,21 @@ const GOV_FLOP = [
 // 행정 실책 장부 S.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
 const blunAdd = (k, p, t) => { S.blun = S.blun.filter(x => S.day - x.d < 365).slice(-39); S.blun.push({ id: ++S.seq, k, p, t, d: S.day }); };
 // ---------- 지방 정부 객체 ----------
-// 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 감쌈. 집권당이 바뀌므로 캐시하지 않고 region(k).local를 부를 때마다 region(k).govParty로 고름
-class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | person 단체장 인물(출처 상관없이 name·skill) | ops 행정 지지도 · addOps 증감 | apt 특기·성향을 가진 그 사람 | tackle 실제 문제 대응 | neglect 방치 책임론
+// 지역마다 객체 하나(GOVS, region(k).local). 저장 상태(S.gov·S.ops·S.rgov·S.pgov·S.gact·S.rnews·S.rdes·S.rcur)는 그대로 두고 값을 담지 않은 채 그때그때 읽음
+// 단체장 당(govParty)이 우리 당이면(mine) 우리 규칙, 아니면(다른 당·무소속·공석) 다른 당 규칙. 집권당이 바뀌어도 객체는 그대로
+// 다른 당 지사의 역점사업(autoRun)은 턴마다 40% 확률로 한 건. Jeff가 운영해 자동화 감점은 없고 성공률·실책은 RG_PR·RG_BLUN(역량 높으면 오르고 낮으면 깎임). 그 지역 악재(rcur bad)가 걸린 사업은 피함
+// RG_PR | RG_BLUN: 다른 당 지사의 성공률 보정 | 행정 실책 확률 [기준, 역량 1당 감소, 하한, 상한]. Jeff 가중치로 3년 평균 약 51(시간이 갈수록 60대까지 오름)
+const RG_PR = 0.05, RG_BLUN = [0.1, 1 / 400, 0, 0.1];
+class LocalGov {
   constructor(k) { this.k = k; }
+  get mine() { return region(this).govParty === 'P'; }
+  // 단체장: chief { n 이름, p 당 }(공석이면 없음) | person 인물(출처 상관없이 name·skill) | apt 특기·성향이 저장되는 원본 기록(우리 당: 인재풀, 없으면 S.pgov | 다른 당: 명부)
+  get chief() { return this.mine ? { n: govName(this.k), p: 'P' } : S.rgov?.[this.k]; }
+  get person() { return this.mine ? govPerson(this.k) : fig(this.chief?.fid); }
+  get apt() { return aptOf(this.mine ? poolGov(S, this.k) || S.pgov?.[this.k] : fig(this.chief?.fid)); }
+  // 행정 지지도: 우리 당 S.ops | 다른 당 S.rgov의 o
+  get ops() { return this.mine ? region(this).ops : this.chief?.o; }
+  addOps(d) { (this.mine ? opsAdd : rgovAdd)(this.k, d); }
   get name() { return region(this).n; }
   get title() { return region(this).title; }
   get designated() { return desOf(this.k); } // 지정한 현안
@@ -3919,15 +3931,14 @@ class LocalGov { // 하위 클래스: chief 단체장 { n 이름, p 당 } | pers
   get issues() { return S.rcur.filter(x => x.k === this.k); } // 실제 지역 문제(화면엔 안 보임)
   get skill() { return this.person?.skill ?? 50; }
   area(c) { return L.areaSkill(this.skill, this.apt?.apt, c); } // 분야 역량(역량 + 숨은 특기)
-}
-class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으면 S.pgov 기록. 행정 지지도 S.ops
-  get chief() { return { n: govName(this.k), p: 'P' }; }
-  get ops() { return region(this).ops; }
-  addOps(d) { opsAdd(this.k, d); }
-  get person() { return govPerson(this.k); }
-  get apt() { return aptOf(poolGov(S, this.k) || S.pgov?.[this.k]); }
-  tackle() { return false; } // 우리 지사의 대응은 행정 사업으로 직접
-  neglect(x) { this.addOps(-1); wire(`${this.name} '${shortT(x)}' 대응 지지부진… ${this.who} 책임론`, 'gov'); }
+  // 실제 문제 대응: 다른 당 지사만 턴마다 30%. 우리 지사의 대응은 행정 사업으로 직접
+  tackle(x) { if (this.mine || !this.chief || rnd() >= 0.3) return false; this.addOps(0.5); wire(`${this.who}, '${shortT(x)}' 대응책 발표`, 'gov'); return true; }
+  // 방치 책임론: 우리 당 감점은 난이도·지지층 보정(opsAdd)을 거치고, 다른 당은 1 그대로
+  neglect(x) {
+    if (this.mine) { this.addOps(-1); return wire(`${this.name} '${shortT(x)}' 대응 지지부진… ${this.who} 책임론`, 'gov'); }
+    const g = this.chief; if (!g) return; g.o = clamp(g.o - 1, 5, 95); wire(`${this.name} '${shortT(x)}' 장기화… ${this.who} 책임론`, 'gov');
+  }
+  // ---- 우리 당 역점사업 ----
   // 역점사업 보정(pj 세부 사업): 지정한 현안이 진짜 문제이고 세부 사업이 맞으면 +15%p씩(못 맞히면 0). 악재는 지정과 상관없이 −20%p씩. 그달 전국 쟁점과 맞물리면 +5%p
   // 그 지역 단체장 역량: 50 기준 ±(역량−50)/250(역량 80이면 +12%p, 30이면 −8%p)
   // 옛 저장 파일의 현안은 pj가 분야(care 등)라 그 분야의 세부 사업 어느 것이든 맞음
@@ -3935,6 +3946,7 @@ class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으�
   // 역점사업 한 건 실행(행정 행동력 1). 창에서 고르든 자동화든 여기로
   // 자동화(auto)는 직접 챙기지 않으니 성공률 −20%p, 행정 실책 확률 43−역량/4 %(역량 50 → 30.5%, 68 이상 → 26%). 성공 상승분이 작아 자동화만으로는 행정 지지도가 대체로 조금씩 떨어짐
   run(pj, auto) {
+    if (!this.mine) return;
     const k = this.k, n = this.name;
     S.cd[`govern:${k}:${pj}`] = S.day + ACT.govern.cd; S.aap--;
     const a = this.pjAdj(pj) - (auto ? 0.2 : 0), pr = x => clamp(x + a, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
@@ -3953,20 +3965,8 @@ class OurGov extends LocalGov { // 우리 당 지사: 인재풀 사람, 없으�
     if (ok) facAdd(k, pj); else blunAdd(k, 'P', msg);
     return { k, msg, ok };
   }
-}
-// 다른 당 지사의 역점사업: 턴마다 40% 확률로 한 건. Jeff가 운영해 자동화 감점은 없고 성공률·실책은 RG_PR·RG_BLUN(역량 높으면 오르고 낮으면 깎임
-// 그 지역 악재(rcur bad)가 걸린 사업은 피함. 지사 역량은 명부(fig)의 skill
-// 다른 당 지사의 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 L.admU), 효용으로 고르기
-// RG_PR | RG_BLUN: Jeff가 운영하는 다른 당 지사의 성공률 보정 | 행정 실책 확률 [기준, 역량 1당 감소, 하한, 상한]. Jeff 가중치로 3년 평균 약 51(시간이 갈수록 60대까지 오름)
-const RG_PR = 0.05, RG_BLUN = [0.1, 1 / 400, 0, 0.1];
-class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인물은 명부(fid). 행정 지지도 region(k).rgov.o
-  get chief() { return S.rgov?.[this.k]; }
-  get ops() { return this.chief?.o; }
-  addOps(d) { rgovAdd(this.k, d); }
-  get person() { return fig(this.chief?.fid); }
-  get apt() { return aptOf(fig(this.chief?.fid)); }
-  tackle(x) { if (!this.chief || rnd() >= 0.3) return false; this.addOps(0.5); wire(`${this.who}, '${shortT(x)}' 대응책 발표`, 'gov'); return true; } // 턴마다 30%
-  neglect(x) { const g = this.chief; if (!g) return; g.o = clamp(g.o - 1, 5, 95); wire(`${this.name} '${shortT(x)}' 장기화… ${this.who} 책임론`, 'gov'); }
+  // ---- 다른 당 지사의 역점사업 ----
+  // 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 L.admU), 효용으로 고르기
   pr(c) { return clamp(PJ_BASE[c][0] + (this.area(c) - 50) / 250 + RG_PR - (this.issues.some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === S.issue ? 0.05 : 0), 0.05, 0.95); }
   x(c) { const ap = this.apt; return { c, p: this.pr(c), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(this.k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 }; }
   u(c) { const x = this.x(c); return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); } // Jeff 가중치가 있으면 그걸로
@@ -3975,7 +3975,8 @@ class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인�
     if (JADM && cs.length > 1) JADM.push({ k, o: region(k).rgov.o, xs: cs.map(c => ({ ...this.x(c), lv: dsLv(k, c), f: L.admFeat(this.x(c)) })), pick: c });
     return c;
   }
-  run() {
+  autoRun() {
+    if (this.mine) return;
     const k = this.k, g = this.chief, w = this.who;
     const sk = this.skill, n = this.name, before = this.ops, bad = this.issues.map(x => x.bad);
     const pjs = L.PJ_CATS.filter(c => !bad.includes(c)), pj = pjs.length ? this.pick(pjs) : 'safe'; // 다른 당 지사는 분야 단위, 효용으로 고름
@@ -3989,10 +3990,10 @@ class RivalGov extends LocalGov { // 다른 당·무소속 지사: S.rgov, 인�
     later(rr(14, 42), { ev: 'admFollow', k, pj, ok }); // 몇 주 뒤 후속 보도(분야별)
   }
 }
-const localGov = k => region(k).govParty === 'P' ? new OurGov(k) : new RivalGov(k);
+const GOVS = Object.fromEntries(R.map(r => [r.k, new LocalGov(r.k)]));
 // ?dev: 분야 고르는 상황을 쌓아 tools/jeff/collect_adm.py가 가져감(Jeff 라벨용)
 const JADM = /[?&]dev\b/.test(location.search) ? [] : null;
-function rgovRun() { for (const k in S.rgov) if (rnd() < 0.4) new RivalGov(k).run(); }
+function rgovRun() { for (const k in S.rgov) if (rnd() < 0.4) region(k).local.autoRun(); }
 // 행정 사업 자동화(S.autoK[지역], 지사마다 따로 켬): 턴을 끝낼 때 남은 행정 행동력으로 ① 우리 당 지사 지역의 최근 소식 중 현안처럼 보이는 것 지정
 // ② 지정한 현안에 맞는 사업 ③ 남으면 행정 지지도 낮은 곳부터, 지사가 자기 특기·성향과 수요·공급을 보고 고른 분야. 악재 소식이 보이는 사업은 피함
 // 현안처럼 보이는 소식(RISSUE 문구와 맞춰 봄)이 진짜 문제인지는 그 지역 단체장 역량만큼 가려냄
@@ -4026,18 +4027,18 @@ function autoGov() {
   for (const x of [...S.rdes]) {
     if (!autoOn(x.k)) continue; // 자동화를 끈 지역의 현안은 사용자가 직접 지정한 것
     const pj = issueHint(x)?.pj;
-    if (S.aap >= 1 && region(x).govParty === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(new OurGov(x.k).run(pj, true));
+    if (S.aap >= 1 && region(x).govParty === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(region(x).local.run(pj, true));
   }
   // 남는 행정 행동력: 행정 지지도 낮은 지역부터, 효용으로 고른 분야(지역마다 분야당 한 턴에 한 건, 그 분야 첫 세부 사업)
   const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
   // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률(자동 −20%p) | 수요·공급 | 지사 특기·성향
-  const govU = (k, c) => { const g = new OurGov(k), ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
+  const govU = (k, c) => { const g = region(k).local, ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
     return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
   const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
   while (S.aap >= 1) {
     const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => region(a[0]).ops - region(b[0]).ops)[0];
     if (!c) break;
-    out.push(new OurGov(c[0]).run(c[1], true));
+    out.push(region(c[0]).local.run(c[1], true));
   }
   S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
   out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
@@ -5909,7 +5910,7 @@ const XEV = {
           { t: '진상 규명을 촉구한다', s: '행정 지지도↓', run: () => { rgovAdd(k, -3); relAdd(id, -4, `${region(k).title} 의혹 공세`); S.fame += 0.5; return '도의회 행정사무조사를 요구했습니다.'; } },
           { t: '정치 공세는 자제한다', run: () => { S.trust += 0.5; return '수사를 지켜보겠다는 입장만 냈습니다.'; } }] });
     }
-    const rg = new RivalGov(k), tc = rg.pick([...new Set(RGOV_PROJ.map(x => x[1]))]), [t] = pick(RGOV_PROJ.filter(x => x[1] === tc)), ok = rnd() < 0.55 + (rg.area(tc) - 50) / 250;
+    const rg = region(k).local, tc = rg.pick([...new Set(RGOV_PROJ.map(x => x[1]))]), [t] = pick(RGOV_PROJ.filter(x => x[1] === tc)), ok = rnd() < 0.55 + (rg.area(tc) - 50) / 250;
     wr(`${w}, '${t}' 역점사업 발표`);
     if (!region(k).chapter) return; // 입장을 낼 우리 시·도당이 없으면 소식만
     standAdd({ kind: 'rgov', k, id, t, ok, gn: g.n, fid: g.fid, o: g.o, at: S.day + rr(28, 56) });
