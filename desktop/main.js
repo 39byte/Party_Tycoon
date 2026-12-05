@@ -21,7 +21,7 @@ app.whenReady().then(() => {
     b.x < a.x + a.width && b.x + (b.width || 0) > a.x && b.y < a.y + a.height && b.y + (b.height || 0) > a.y);
   const win = new BrowserWindow({
     width: b.width || 1440, height: b.height || 900, ...(onScreen ? { x: b.x, y: b.y } : {}),
-    minWidth: 960, minHeight: 640, backgroundColor: '#0E1A33', show: false,
+    minWidth: 960, minHeight: 640, backgroundColor: '#1C252F', show: false,
     icon: path.join(ROOT, 'asset', 'icon', 'icon-512.png'),
   });
   // maximize()는 숨긴 창도 바로 보여 주므로 그림이 준비된 뒤에

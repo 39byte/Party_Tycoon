@@ -151,29 +151,22 @@
   }
 
   // ---------- 서류철 카드(활동·인물) ----------
-  // 뒤 배경: 노을빛 돔 청사. CSS 변수 --dome으로 한 번만 심어 두 카드가 같이 씀
-  const arch = (x, y, w, h, f) => `<path d="M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}z" fill="${f}"/>`;
+  // 뒤 건물(배경 투명, 당 색 바탕에 겹침): hq 당사 | na 국회 | blue 청와대 | city 시청. CSS 변수 --b-이름으로 한 번만 심음
   const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-  function dome() {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" preserveAspectRatio="xMidYMid slice">
-    <defs><radialGradient id="g" cx=".5" cy=".56" r=".62"><stop offset="0" stop-color="#e39a4c"/><stop offset=".5" stop-color="#9c5a30"/><stop offset="1" stop-color="#3b2a26"/></radialGradient>
-    <linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7a583"/><stop offset="1" stop-color="#6d6a50"/></linearGradient></defs>
-    <rect width="320" height="380" fill="url(#g)"/>
-    <g stroke="#2a1d18" stroke-width="2.5">
-    <path d="M52 140C56 68 104 38 160 36s104 32 108 104z" fill="url(#d)"/>
-    <path d="M160 36v104M160 36C132 52 116 92 112 140M160 36c28 16 44 56 48 104M160 36C106 50 80 94 78 140M160 36c54 14 80 58 82 104" fill="none" stroke="#4d4a36" stroke-width="2"/>
-    <path d="M148 38v-10h24v10zM160 28V12" fill="#c9a766"/>
-    <rect x="42" y="138" width="236" height="12" fill="#d3aa72"/><rect x="52" y="150" width="216" height="42" fill="#b98a5c"/>
-    ${rep(11, i => arch(60 + i * 19, 156, 10, 32, '#5e3c2a'))}
-    <rect x="24" y="192" width="272" height="16" fill="#dcb47c"/>
-    <rect x="-4" y="214" width="62" height="166" fill="#6f4a37"/><rect x="262" y="214" width="62" height="166" fill="#6f4a37"/>
-    ${rep(2, s => rep(8, i => `<rect x="${(s ? 272 : 8) + (i % 2) * 24}" y="${226 + Math.floor(i / 2) * 34}" width="14" height="20" fill="${(i + s) % 3 ? '#f2b45e' : '#8a5a36'}"/>`))}
-    <rect x="58" y="208" width="204" height="130" fill="#a8713f"/>
-    ${rep(6, i => `<rect x="${64 + i * 36}" y="214" width="12" height="124" fill="#d7ac75"/><rect x="${61 + i * 36}" y="208" width="18" height="8" fill="#e5c08a"/>`)}
-    ${rep(4, i => `<rect x="${44 - i * 14}" y="${336 + i * 11}" width="${232 + i * 28}" height="11" fill="${i % 2 ? '#8c6242' : '#a67a52'}"/>`)}
-    </g></svg>`;
-  }
-  if (G.document) G.document.documentElement.style.setProperty('--dome', `url("data:image/svg+xml,${encodeURIComponent(dome())}")`);
+  const glass = (x, y, w, h, cols, rows, base) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${base}"/>${rep(cols, i => rep(rows, j => `<rect x="${(x + 4 + i * (w - 4) / cols).toFixed(1)}" y="${(y + 5 + j * (h - 5) / rows).toFixed(1)}" width="${((w - 4) / cols - 4).toFixed(1)}" height="${((h - 5) / rows - 5).toFixed(1)}" fill="${(i * 7 + j * 3) % 5 ? '#9fc3d4' : '#f6d58c'}"/>`))}`;
+  const roof = (x, y, w, h) => `<path d="M${x - 22} ${y + h}Q${x + 14} ${y + h - 8} ${x + w * .2} ${y}H${x + w * .8}Q${x + w - 14} ${y + h - 8} ${x + w + 22} ${y + h}z" fill="#2f6f9f"/>${rep(Math.floor(w / 22), i => `<path d="M${x + w * .2 + i * w * .6 / Math.floor(w / 22)} ${y + 4}L${x + 6 + i * (w - 12) / Math.floor(w / 22)} ${y + h - 4}" stroke="#1f4d73" fill="none"/>`)}<rect x="${x + w * .18}" y="${y - 8}" width="${w * .64}" height="9" rx="3" fill="#24577f"/>`;
+  const BUILDINGS = {
+    // 국회의사당: 낮고 넓은 청동 돔, 평지붕, 가는 열주와 짙은 유리벽
+    na: () => `<path d="M84 112C90 62 122 44 160 44s70 18 76 68z" fill="#86ab9c"/><path d="M160 44v68M124 52q-14 22-14 60M196 52q14 22 14 60" fill="none" stroke="#5b8274"/><rect x="154" y="30" width="12" height="16" fill="#86ab9c"/><rect x="72" y="110" width="176" height="24" fill="#cfcbc1"/><rect x="-4" y="134" width="328" height="26" fill="#e4e0d6"/><rect x="6" y="160" width="308" height="176" fill="#46566a"/>${rep(9, i => `<rect x="${8 + i * 36}" y="160" width="14" height="176" fill="#dcd8ce"/>`)}<rect x="-4" y="336" width="328" height="16" fill="#cfcbc1"/><rect x="-4" y="352" width="328" height="30" fill="#aaa79e"/>`,
+    // 청와대: 북악산 앞 청기와 본관과 별채
+    blue: () => `<path d="M-4 190L70 66l52 62 44-86 62 92 34-44 56 100v190H-4z" fill="#233a33" fill-opacity=".75" stroke="none"/>${roof(70, 96, 180, 62)}<rect x="76" y="158" width="168" height="34" fill="#efe7d6"/>${roof(40, 188, 240, 46)}<rect x="46" y="234" width="228" height="104" fill="#efe7d6"/>${rep(8, i => `<rect x="${54 + i * 30}" y="234" width="9" height="104" fill="#8e4a38"/>`)}${rep(7, i => `<rect x="${68 + i * 30}" y="252" width="12" height="62" fill="#5d7488"/>`)}${roof(-40, 270, 66, 28)}${roof(294, 270, 66, 28)}<rect x="-4" y="298" width="54" height="40" fill="#efe7d6"/><rect x="270" y="298" width="54" height="40" fill="#efe7d6"/><rect x="-4" y="338" width="328" height="44" fill="#b9b3a6"/>`,
+    // 시청: 물결치는 처마를 얹은 현대식 유리 청사
+    city: () => `${glass(-4, 168, 66, 214, 3, 9, '#3c5468')}${glass(262, 146, 62, 236, 3, 10, '#3c5468')}${glass(46, 108, 228, 274, 8, 11, '#35647a')}<path d="M30 112Q40 52 112 62t96-16q66-18 84 34 6 30-22 36-40-26-92-8t-98 2q-30-8-50 2z" fill="#c4dfe3"/><path d="M44 92q40-22 80-14t92-14q40-8 62 14" fill="none" stroke="#6f9aa8"/><rect x="118" y="318" width="84" height="64" fill="#1f3442"/>`,
+    // 당사: 낮은 유리 업무 동(위로 당 색 하늘이 보이게)
+    hq: () => `${glass(-4, 236, 78, 146, 3, 6, '#39465a')}${glass(246, 210, 78, 172, 3, 7, '#39465a')}${glass(60, 168, 200, 214, 7, 8, '#4a5a72')}<rect x="52" y="154" width="216" height="16" fill="#d7d9de"/><rect x="156" y="120" width="8" height="34" fill="#d7d9de"/><rect x="112" y="312" width="96" height="12" fill="#d7d9de"/><rect x="124" y="324" width="72" height="58" fill="#222b3a"/>`,
+  };
+  const building = k => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice"><g stroke="#1b1f2a" stroke-width="2.5" stroke-linejoin="round">${BUILDINGS[k]()}</g></svg>`;
+  if (G.document) for (const k in BUILDINGS) G.document.documentElement.style.setProperty('--b-' + k, `url("data:image/svg+xml,${encodeURIComponent(building(k))}")`);
   // 활동별 앞 소품(배경 위에 겹침). 좌표는 배경과 같은 320×380
   const mic = (x, y, bx, a) => `<path d="M${bx} 262Q${bx} ${y + 40} ${x} ${y + 12}" fill="none" stroke="#22252e" stroke-width="6"/><g transform="translate(${x} ${y}) rotate(${a})"><rect x="-11" y="-24" width="22" height="42" rx="11" fill="#3b404c"/><path d="M-11-8h22M-11 2h22" fill="none"/></g>`;
   const podium = `<path d="M78 262h164l-8 24H86z" fill="#6a4636"/><path d="M98 286h124l-8 100H106z" fill="#4a302a"/><rect x="122" y="304" width="76" height="76" fill="#5c3c30"/>`;
