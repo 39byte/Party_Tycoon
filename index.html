@@ -3134,7 +3134,7 @@ function endTurn(sure) {
   // 권한 요청은 사용자 입력 중에만 됨. 이미 허용됐으면 창 없이 넘어감
   if (saveDir) saveDir.requestPermission({ mode: 'readwrite' }).catch(() => { });
   turnStart = { day: S.day, money: S.money, mem: totalMembers(), sup: S.pub.P };
-  if (anyAuto()) autoGov();
+  if (anyAuto()) localAdmin.autoRun();
   left = TURN; runTurn();
 }
 // 이벤트 모달이 뜨면 멈추고, 닫히면 closeModal이 다시 이어감. 7일이 끝나면 주간 브리핑
@@ -3150,7 +3150,7 @@ function runTurn() {
       pollTake(); S.hist.push(snapPoll()); if (S.hist.length > 260) S.hist.shift(); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
       if (turnNo() % 3 === 0) outFill(S, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
       if (turnNo() % 2 === 0) S.issue = pick(ISSUES.filter(i => i.k !== S.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
-      turnStart.pactEnd = Object.keys(S.pacts).filter(id => S.pacts[id] <= S.day); turnStart.pactEnd.forEach(id => delete S.pacts[id]); S.news = makeNews(); regionNews(); rgovRun(); standExpire();
+      turnStart.pactEnd = Object.keys(S.pacts).filter(id => S.pacts[id] <= S.day); turnStart.pactEnd.forEach(id => delete S.pacts[id]); S.news = makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
       const ready = readyWatched(turnStart.day); addAlerts(ready); save(); saveToDir(); saveToSlots(); renderAll();
       // 배지는 그 탭을 보고 있으면 바로 사라지므로, 어느 탭에 있든 보이게 토스트로도 알림
       if (ready.length) toast(ready.map(k => isNeg(k) ? negLabel(k) : ACT[k].n).join(', '), '', '턴 회복');
@@ -3993,7 +3993,6 @@ class LocalGov {
 const GOVS = Object.fromEntries(R.map(r => [r.k, new LocalGov(r.k)]));
 // ?dev: 분야 고르는 상황을 쌓아 tools/jeff/collect_adm.py가 가져감(Jeff 라벨용)
 const JADM = /[?&]dev\b/.test(location.search) ? [] : null;
-function rgovRun() { for (const k in S.rgov) if (rnd() < 0.4) region(k).local.autoRun(); }
 // 행정 사업 자동화(S.autoK[지역], 지사마다 따로 켬): 턴을 끝낼 때 남은 행정 행동력으로 ① 우리 당 지사 지역의 최근 소식 중 현안처럼 보이는 것 지정
 // ② 지정한 현안에 맞는 사업 ③ 남으면 행정 지지도 낮은 곳부터, 지사가 자기 특기·성향과 수요·공급을 보고 고른 분야. 악재 소식이 보이는 사업은 피함
 // 현안처럼 보이는 소식(RISSUE 문구와 맞춰 봄)이 진짜 문제인지는 그 지역 단체장 역량만큼 가려냄
@@ -4012,38 +4011,6 @@ const dsLv = (k, c) => { const { dem, sup } = demSup(k); return L.demLvl(L.demGa
 const isGovNews = x => new RegExp(`^(${R.map(r => r.title).join('|')}) | 지사\\(|' (해결 나서… 주민 호평|대응책 발표|첫 성과|좌초 위기)$| 책임론$|개발사업이 (순조롭게|주민 반발)|돌봄센터 (확충으로|위탁업체)|공장 유치 성공|투자 유치 협상이 결렬|재난·안전 점검을 마쳤|"형식적 점검"|도시개발 특혜 의혹|국제 청소년 행사 파행`).test(x.t)
   || Object.values(ADM_FOLLOW).some(v => [...v.ok, ...v.no].some(f => !f.need && !f.bad && tplRx(f.t, x.k).test(x.t)));
 const autoOn = k => !!S.autoK?.[k] && k in S.ops, anyAuto = () => Object.keys(S.ops).some(autoOn);
-function autoGov() {
-  const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => region(k).local.recentNews();
-  for (const k of govs) {
-    const c = 0.4 + region(k).local.skill / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
-    for (const x of recent(k).reverse()) {
-      if (desOf(k).length >= desMax) break;
-      if (x.aj || x.done || new RegionNews(x.id).des || !issueHint(x)?.pj) continue;
-      x.aj = 1; // 한 소식은 한 번만 판단
-      if ((rnd() < c) === !!x.r) new RegionNews(x.id).designate();
-    }
-  }
-  const bads = {}; for (const k of govs) bads[k] = recent(k).map(y => issueHint(y)?.bad).filter(Boolean);
-  for (const x of [...S.rdes]) {
-    if (!autoOn(x.k)) continue; // 자동화를 끈 지역의 현안은 사용자가 직접 지정한 것
-    const pj = issueHint(x)?.pj;
-    if (S.aap >= 1 && region(x).govParty === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(region(x).local.run(pj, true));
-  }
-  // 남는 행정 행동력: 행정 지지도 낮은 지역부터, 효용으로 고른 분야(지역마다 분야당 한 턴에 한 건, 그 분야 첫 세부 사업)
-  const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
-  // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률(자동 −20%p) | 수요·공급 | 지사 특기·성향
-  const govU = (k, c) => { const g = region(k).local, ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
-    return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
-  const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
-  while (S.aap >= 1) {
-    const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => region(a[0]).ops - region(b[0]).ops)[0];
-    if (!c) break;
-    out.push(region(c[0]).local.run(c[1], true));
-  }
-  S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
-  out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
-  if (out.length) toast(`${out.length}건 중 ${out.filter(r => r.ok).length}건 성공`, out.every(r => r.ok) ? 'ok' : out.some(r => r.ok) ? '' : 'bad', "행정 사업 자동 진행 결과");
-}
 
 // ---------- 교섭: 결과 = 대표 역량 + 상대 진영(노선 차이) + 그동안의 관계 ----------
 const REL_N = r => r >= 50 ? '동맹' : r >= 20 ? '우호' : r > -20 ? '보통' : r > -50 ? '냉랭' : '적대';
@@ -6383,7 +6350,7 @@ function renderPanel() {
   if (tab === 'office') S.billNew = 0;
   if (al && al.length) { fresh = [...fresh, ...al]; S.alerts[tab] = []; }
   shownTab = tab;
-  main.innerHTML = sceneHead() + ({ pres: pPres, home: pHome, party: pParty, org: pOrg, act: pAct, people: pPeople, elec: pElec, office: pOffice, court: pCourt, admin: pAdmin, neg: pNeg, fin: pFin, law: pLaw, log: pLog, ach: pAch, guide: pGuide })[tab]();
+  main.innerHTML = sceneHead() + ({ pres: pPres, home: pHome, party: pParty, org: pOrg, act: pAct, people: pPeople, elec: pElec, office: pOffice, court: pCourt, admin: () => localAdmin.tab(), neg: pNeg, fin: pFin, law: pLaw, log: pLog, ach: pAch, guide: pGuide })[tab]();
   main.scrollTop = y; main.querySelectorAll('.follow').forEach((e, i) => e.scrollTop = fy[i] || 0);
   main.querySelectorAll('[data-go]').forEach(b => b.hidden = !tabOk(b.dataset.go)); // 아직 안 열린 탭으로 가는 버튼은 숨김
   tipify(main); sentWrap(main); fitAppr();
@@ -7340,48 +7307,91 @@ function apprChart(W = 400, H = 180) {
 }
 // 행정: 우리 당 단체장 | 다른 당 단체장 | 지역별 소식
 let admSel = null, admSide = 'P'; // 고른 지사 지역(집무실·지역 소식) | 왼쪽 목록 분류(P 우리 당, O 다른 당)
+// ---------- 지방 행정 최상위 객체 ----------
+// 지역별 지방 정부(region(x).local) 위에서 하는 일: 지역 정렬 | 목록 | 지방 정부 탭 화면·광역단체장 지도 | 턴 처리(우리 당 행정 자동화·다른 당 사업)
+const localAdmin = {
+  get regions() { return R_ADM; }, // 행정구역 표준 순서
+  get ours() { return this.regions.filter(r => r.k in S.ops).map(r => r.k); }, // 우리 당 단체장 지역
+  get others() { return this.regions.filter(r => r.rgov).map(r => r.k); }, // 다른 당·무소속 단체장 지역
+  // 행정 사업 자동화(턴을 끝낼 때): 순회 순서는 S.ops의 키 순서
+  autoRun() {
+    const govs = Object.keys(S.ops).filter(autoOn), out = [], recent = k => region(k).local.recentNews();
+    for (const k of govs) {
+      const c = 0.4 + region(k).local.skill / 200; // 판단이 맞을 확률: 역량 40 → 60%, 80 → 80%. 맞으면 진짜 문제는 짚고 헛짚을 소식은 거름
+      for (const x of recent(k).reverse()) {
+        if (desOf(k).length >= desMax) break;
+        if (x.aj || x.done || new RegionNews(x.id).des || !issueHint(x)?.pj) continue;
+        x.aj = 1; // 한 소식은 한 번만 판단
+        if ((rnd() < c) === !!x.r) new RegionNews(x.id).designate();
+      }
+    }
+    const bads = {}; for (const k of govs) bads[k] = recent(k).map(y => issueHint(y)?.bad).filter(Boolean);
+    for (const x of [...S.rdes]) {
+      if (!autoOn(x.k)) continue; // 자동화를 끈 지역의 현안은 사용자가 직접 지정한 것
+      const pj = issueHint(x)?.pj;
+      if (S.aap >= 1 && region(x).govParty === 'P' && pj && !govCd(x.k, pj) && !bads[x.k].includes(PJC[pj])) out.push(region(x).local.run(pj, true));
+    }
+    // 남는 행정 행동력: 행정 지지도 낮은 지역부터, 효용으로 고른 분야(지역마다 분야당 한 턴에 한 건, 그 분야 첫 세부 사업)
+    const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
+    // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 L.admU). 특징은 그 분야 첫 세부 사업의 성공률(자동 −20%p) | 수요·공급 | 지사 특기·성향
+    const govU = (k, c) => { const g = region(k).local, ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k) - 0.2, 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
+      return L.admJ(x) ?? L.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
+    const autoCat = k => { const cs = L.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[L.softPick(cs.map(c => govU(k, c)), rnd())] : null; };
+    while (S.aap >= 1) {
+      const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => region(a[0]).ops - region(b[0]).ops)[0];
+      if (!c) break;
+      out.push(region(c[0]).local.run(c[1], true));
+    }
+    S.trust = clamp(S.trust, 0, 100); S.fame = clamp(S.fame, 0, 100);
+    out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
+    if (out.length) toast(`${out.length}건 중 ${out.filter(r => r.ok).length}건 성공`, out.every(r => r.ok) ? 'ok' : out.some(r => r.ok) ? '' : 'bad', "행정 사업 자동 진행 결과");
+  },
+  // 다른 당 지사: 턴마다 40% 확률로 사업 한 건
+  rivalRun() { for (const k in S.rgov) if (rnd() < 0.4) region(k).local.autoRun(); },
+  // 지방 정부 탭 맨 위 토글: 시·도마다 단체장 당 색으로 칠한 지도
+  map() {
+    const col = k => region(k).govParty ? (region(k).govParty === 'O' ? '#64748B' : pc(region(k).govParty)) : 'var(--land)', name = k => region(k).govParty ? pn(region(k).govParty) : '공석';
+    const legend = ['P', ...TR_IDS, 'O'].filter(id => govCount(id)).map(id => `<span><i style="background:${party(id).faceColor}"></i>${esc(pn(id))} <b class="num">${govCount(id)}</b>곳</span>`).join('');
+    // 토글을 펼쳤을 때만 지도를 그림(접혀 있으면 빈 칸)
+    return `<details class="card seatd" data-gmapd style="margin-bottom:14px" ${gmapOpen ? 'open' : ''}><summary><h2>광역단체장 지도</h2></summary>${gmapOpen ? `<div class="gmap">${ART.map({ fill: col, aria: k => `${region(k).n}: ${name(k)}` })}</div><div class="legend" style="justify-content:center;margin-top:10px">${legend}</div>` : ''}</details>`;
+  },
+  // 지방 정부 탭 화면
+  tab() {
+    const govs = this.ours, ks = this.others;
+    const meter = (o, c) => new Meter('<span class="small">행정 지지도</span>', new Bar(o, c), `<b class="small num">${Math.round(o)}</b>`);
+    if (admSide === 'P' ? !govs.length : !ks.length) admSide = govs.length ? 'P' : 'O';
+    const sel = admSel && (admSel in S.ops || region(admSel).rgov) ? admSel : govs[0] || ks[0] || this.regions[0].k;
+    // 왼쪽: 지사 목록(우리 당 | 다른 당 분류), 누르면 가운데에 그 지역
+    const dot = x => rUnread(x) ? ' <i class="dot" aria-hidden="true"></i><span class="sr">(새 소식)</span>' : '';
+    const tile = (x, inner, extra = '') => `<li><button class="admtile${x === sel ? ' on' : ''}${x !== sel && rUnread(x) ? ' new' : ''}" data-admsel="${x}" aria-pressed="${x === sel}">${inner}</button>${extra}</li>`;
+    const fb = (key, p, c, n) => p ? `<button class="facebtn admface" data-pinfo="${key}" aria-label="${esc(n)} 정보 보기" title="인물 정보">${face(p, c, 40)}</button>` : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
+    const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${esc(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
+      fb(`g${x}`, govPerson(x), S.party.color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${esc(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
+    const oTile = x => { const g = region(x).rgov; return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${esc(pn(g.p))}</span><b>${esc(g.n)}${dot(x)}</b></span></span>${meter(g.o, pc(g.p))}`, fb(`f${g.fid}`, fig(g.fid), pc(g.p), g.n)); };
+    const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', ks.length]].map(([x, n, c]) => `<button class="btn${admSide === x ? ' pri' : ''}" data-admside="${x}" aria-pressed="${admSide === x}" ${c ? '' : 'disabled'}>${n} ${c}</button>`).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
+      ${(admSide === 'P' ? govs : ks).length ? `<ul class="admlist follow">${admSide === 'P' ? govs.map(pTile).join('') : ks.map(oTile).join('')}</ul>` : '<p class="small muted">광역단체장이 없습니다.</p>'}<button class="admnew" data-admnew hidden aria-label="새 소식이 나온 지역으로 스크롤" title="새 소식이 나온 지역 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>`;
+    // 가운데: 고른 지역의 집무실(단체장·행정 지지도·행동) + 우리 당 지역 정보 + 사업별 수요·공급 + 그 지역 현안
+    const mineK = sel in S.ops, g = region(sel).rgov, col = mineK ? S.party.color : g ? pc(g.p) : 'var(--other)';
+    const w = mineK && why('govern', sel);
+    const info = `<p class="small admfac">우리 당 지역 지지율 <b class="num">${region(sel).pub().toFixed(1)}%</b> | 당원 <b class="num">${region(sel).members.toLocaleString()}</b>명${S.gact?.[sel] ? ' | <b class="warn">권한대행 체제</b>' : ''}</p>`;
+    // 분야(대분류)별 수요·공급: 수치 없이 5단계만(dsLv)
+    const ds = `<h3 class="dsh">사업별 수요·공급${mineK ? `<button class="btn pri sm nowrap" data-act="govern" data-k="${sel}" title="역점사업 | 행정 행동력 1" ${w ? 'disabled' : ''}>행정 사업</button>` : ''}</h3>${w ? `<p class="small warn" style="margin:4px 0 0">${esc(w)}</p>` : ''}<div class="pjds">${Object.keys(PJ_D).map(c => `<div><span>${PJ_N[c]}</span><b class="dsc ds${dsLv(sel, c)}">${L.DS_LV[dsLv(sel, c)]}</b></div>`).join('')}</div>`;
+    const iss = desOf(sel).sort((a, b) => b.d - a.d);
+    const issBtns = x => `${mineK ? `<button class="btn" data-act="govern" data-k="${x.k}" title="역점사업 | 행정 행동력 1" ${w ? 'disabled' : ''}>행정 사업</button>` : ''}<button class="btn" data-des="${x.nid}">해제</button>`;
+    const center = `<div class="card admcity"><h2>${region(sel).n} <span class="small muted">${region(sel).title}</span></h2>${info}${ds}
+      <h3 style="margin-top:18px">지역 현안 <span class="pill">${iss.length}/${desMax}건</span></h3>
+      <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${esc(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - S.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. ${mineK ? `지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).` : '현안 지정은 우리 당 단체장이 있는 지역에서만 할 수 있습니다.'}</p>`}</div></div>`;
+    if (rOpen?.k !== sel) rOpen = { k: sel, seen: S.rseen[sel] ?? -1 }; // 열어 둔 동안은 NEW 유지, 다시 열면 꺼짐
+    S.rseen[sel] = S.day; // 지역 소식을 열면 읽음
+    const items = region(sel).local.news.slice(-20).reverse();
+    // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
+    return `${this.map()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${region(sel).n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
+      ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${esc(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
+  },
+};
 // 교섭: 정당 | 원내 의원 | 원외 인사
 const pNeg = () => negCard();
-// 지방 정부 탭 맨 위 토글: 시·도마다 단체장 당 색으로 칠한 지도
-let gmapOpen = false;
-function govMapCard() {
-  const col = k => region(k).govParty ? (region(k).govParty === 'O' ? '#64748B' : pc(region(k).govParty)) : 'var(--land)', name = k => region(k).govParty ? pn(region(k).govParty) : '공석';
-  const legend = ['P', ...TR_IDS, 'O'].filter(id => govCount(id)).map(id => `<span><i style="background:${party(id).faceColor}"></i>${esc(pn(id))} <b class="num">${govCount(id)}</b>곳</span>`).join('');
-  // 토글을 펼쳤을 때만 지도를 그림(접혀 있으면 빈 칸)
-  return `<details class="card seatd" data-gmapd style="margin-bottom:14px" ${gmapOpen ? 'open' : ''}><summary><h2>광역단체장 지도</h2></summary>${gmapOpen ? `<div class="gmap">${ART.map({ fill: col, aria: k => `${region(k).n}: ${name(k)}` })}</div><div class="legend" style="justify-content:center;margin-top:10px">${legend}</div>` : ''}</details>`;
-}
-function pAdmin() {
-  const govs = R_ADM.filter(r => r.k in S.ops).map(r => r.k), ks = R_ADM.filter(r => region(r).rgov).map(r => r.k);
-  const meter = (o, c) => new Meter('<span class="small">행정 지지도</span>', new Bar(o, c), `<b class="small num">${Math.round(o)}</b>`);
-  if (admSide === 'P' ? !govs.length : !ks.length) admSide = govs.length ? 'P' : 'O';
-  const sel = admSel && (admSel in S.ops || region(admSel).rgov) ? admSel : govs[0] || ks[0] || R_ADM[0].k;
-  // 왼쪽: 지사 목록(우리 당 | 다른 당 분류), 누르면 가운데에 그 지역
-  const dot = x => rUnread(x) ? ' <i class="dot" aria-hidden="true"></i><span class="sr">(새 소식)</span>' : '';
-  const tile = (x, inner, extra = '') => `<li><button class="admtile${x === sel ? ' on' : ''}${x !== sel && rUnread(x) ? ' new' : ''}" data-admsel="${x}" aria-pressed="${x === sel}">${inner}</button>${extra}</li>`;
-  const fb = (key, p, c, n) => p ? `<button class="facebtn admface" data-pinfo="${key}" aria-label="${esc(n)} 정보 보기" title="인물 정보">${face(p, c, 40)}</button>` : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
-  const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${esc(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
-    fb(`g${x}`, govPerson(x), S.party.color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${esc(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
-  const oTile = x => { const g = region(x).rgov; return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${esc(pn(g.p))}</span><b>${esc(g.n)}${dot(x)}</b></span></span>${meter(g.o, pc(g.p))}`, fb(`f${g.fid}`, fig(g.fid), pc(g.p), g.n)); };
-  const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', ks.length]].map(([x, n, c]) => `<button class="btn${admSide === x ? ' pri' : ''}" data-admside="${x}" aria-pressed="${admSide === x}" ${c ? '' : 'disabled'}>${n} ${c}</button>`).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
-    ${(admSide === 'P' ? govs : ks).length ? `<ul class="admlist follow">${admSide === 'P' ? govs.map(pTile).join('') : ks.map(oTile).join('')}</ul>` : '<p class="small muted">광역단체장이 없습니다.</p>'}<button class="admnew" data-admnew hidden aria-label="새 소식이 나온 지역으로 스크롤" title="새 소식이 나온 지역 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>`;
-  // 가운데: 고른 지역의 집무실(단체장·행정 지지도·행동) + 우리 당 지역 정보 + 사업별 수요·공급 + 그 지역 현안
-  const mineK = sel in S.ops, g = region(sel).rgov, col = mineK ? S.party.color : g ? pc(g.p) : 'var(--other)';
-  const w = mineK && why('govern', sel);
-  const info = `<p class="small admfac">우리 당 지역 지지율 <b class="num">${region(sel).pub().toFixed(1)}%</b> | 당원 <b class="num">${region(sel).members.toLocaleString()}</b>명${S.gact?.[sel] ? ' | <b class="warn">권한대행 체제</b>' : ''}</p>`;
-  // 분야(대분류)별 수요·공급: 수치 없이 5단계만(dsLv)
-  const ds = `<h3 class="dsh">사업별 수요·공급${mineK ? `<button class="btn pri sm nowrap" data-act="govern" data-k="${sel}" title="역점사업 | 행정 행동력 1" ${w ? 'disabled' : ''}>행정 사업</button>` : ''}</h3>${w ? `<p class="small warn" style="margin:4px 0 0">${esc(w)}</p>` : ''}<div class="pjds">${Object.keys(PJ_D).map(c => `<div><span>${PJ_N[c]}</span><b class="dsc ds${dsLv(sel, c)}">${L.DS_LV[dsLv(sel, c)]}</b></div>`).join('')}</div>`;
-  const iss = desOf(sel).sort((a, b) => b.d - a.d);
-  const issBtns = x => `${mineK ? `<button class="btn" data-act="govern" data-k="${x.k}" title="역점사업 | 행정 행동력 1" ${w ? 'disabled' : ''}>행정 사업</button>` : ''}<button class="btn" data-des="${x.nid}">해제</button>`;
-  const center = `<div class="card admcity"><h2>${region(sel).n} <span class="small muted">${region(sel).title}</span></h2>${info}${ds}
-    <h3 style="margin-top:18px">지역 현안 <span class="pill">${iss.length}/${desMax}건</span></h3>
-    <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${esc(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - S.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. ${mineK ? `지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).` : '현안 지정은 우리 당 단체장이 있는 지역에서만 할 수 있습니다.'}</p>`}</div></div>`;
-  if (rOpen?.k !== sel) rOpen = { k: sel, seen: S.rseen[sel] ?? -1 }; // 열어 둔 동안은 NEW 유지, 다시 열면 꺼짐
-  S.rseen[sel] = S.day; // 지역 소식을 열면 읽음
-  const items = region(sel).local.news.slice(-20).reverse();
-  // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
-  return `${govMapCard()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${region(sel).n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
-    ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${esc(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
-}
+let gmapOpen = false; // 광역단체장 지도를 펼쳤는지
 // 큰 일정은 화면 맨 위 띠로: [꼬리표, 내용, 이동할 탭, 강조]
 function bannerItems() {
   const out = [], ne = nextElection(), camps = Object.values(S.camps);
