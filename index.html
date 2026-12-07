@@ -811,11 +811,6 @@ html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
 .act.dos .sheet::before,.act.dos .sheet::after,.dp .r::before,.dp .r::after{content:"";position:absolute;inset:0;z-index:-1;border:1.5px solid var(--edge);border-radius:2px;background:var(--page2)}
 .act.dos .sheet::before,.dp .r::before{transform:rotate(.8deg)}
 .act.dos .sheet::after,.dp .r::after{background:var(--page);box-shadow:0 2px 5px rgba(0,0,0,.3)}
-/* 기본 정보 종이: 네 모서리에 철제 사진 모서리와 못 */
-.dp .r::after{background:radial-gradient(circle at .9cqi .9cqi,#9aa5b8 0,#38404f .3cqi,#10141c .38cqi,transparent .7cqi) left top/2.8cqi 2.8cqi no-repeat,linear-gradient(135deg,var(--steel2) 0 calc(50% - 1px),var(--edge) calc(50% - 1px) 50%,transparent 50%) left top/2.8cqi 2.8cqi no-repeat,
-  radial-gradient(circle at 1.9cqi .9cqi,#9aa5b8 0,#38404f .3cqi,#10141c .38cqi,transparent .7cqi) right top/2.8cqi 2.8cqi no-repeat,linear-gradient(225deg,var(--steel2) 0 calc(50% - 1px),var(--edge) calc(50% - 1px) 50%,transparent 50%) right top/2.8cqi 2.8cqi no-repeat,
-  radial-gradient(circle at .9cqi 1.9cqi,#9aa5b8 0,#38404f .3cqi,#10141c .38cqi,transparent .7cqi) left bottom/2.8cqi 2.8cqi no-repeat,linear-gradient(45deg,var(--steel2) 0 calc(50% - 1px),var(--edge) calc(50% - 1px) 50%,transparent 50%) left bottom/2.8cqi 2.8cqi no-repeat,
-  radial-gradient(circle at 1.9cqi 1.9cqi,#9aa5b8 0,#38404f .3cqi,#10141c .38cqi,transparent .7cqi) right bottom/2.8cqi 2.8cqi no-repeat,linear-gradient(315deg,var(--steel2) 0 calc(50% - 1px),var(--edge) calc(50% - 1px) 50%,transparent 50%) right bottom/2.8cqi 2.8cqi no-repeat,var(--page)}
 /* 그림 칸 배경: 당 색 노을 위에 건물 */
 .act.dos .illu.bd,.dp .photo.bd{background:var(--b) center bottom/cover no-repeat,radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--pc,var(--party)) 55%,#fff),var(--pc,var(--party)) 48%,color-mix(in srgb,var(--pc,var(--party)) 45%,#10141c))}
 .bd-hq{--b:var(--b-hq)}.bd-na{--b:var(--b-na)}.bd-blue{--b:var(--b-blue)}.bd-city{--b:var(--b-city)}
@@ -7065,7 +7060,7 @@ const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fa
 // 뒤 건물: 내각·대통령은 청와대 | 국회의원은 국회 | 단체장은 시청 | 나머지는 당사
 const bdOf = p => p.pos === 'min' || p.pos === 'pres' ? 'blue' : p.pos === 'd' || p.pos === 'pr' ? 'na' : p.pos === 'gov' ? 'city' : 'hq';
 // o: c 당 색 | bd 뒤 건물(없으면 bdOf) | info 기본 정보(HTML 조각들) | roles 당직 외 직책 | post 당직(없으면 계파가 그 자리까지 차지) | fac 계파 | key 사진을 누르면 여는 인물 정보 | rec 전과(null이면 비공개) | hide 청렴 '?' | loy 충성 | sw 영향력 | extra·edit·foot HTML
-const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
+const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-(?!m-senior-4)[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
 function dosCard(p, o) {
   const stats = [['인지도', p.fame, '#37536e'], ['역량', p.skill, '#c79a46'], ['청렴', o.hide ? null : p.integ, '#6c9489'], ...(o.loy && p.loy != null ? [['충성도', p.loy, '#2b344d']] : []), ...(o.sw != null ? [['영향력', o.sw, '#a5793f']] : [])];
   const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
