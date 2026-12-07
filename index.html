@@ -1029,7 +1029,7 @@ class Region extends L.Region {
     for (const f in r) if (r[f] === undefined) delete r[f];
     return r;
   }
-  get distOrder() { return this.districts.map((_, i) => i).sort((a, b) => dFac('P', this.districts[b]) - dFac('P', this.districts[a])); } // 우리 지역구 후보 자리 순서: 우리 당 배율이 높은 선거구부터(자리 j → 선거구 distOrder[j])
+  get distOrder() { return [...this.districts].sort((a, b) => dFac('P', b) - dFac('P', a)); } // 우리 선거구 순서(선거구 객체): 우리 당 배율이 높은 선거구부터. 자동 배치·초안이 n곳 낼 때 앞에서 n곳을 고름
   pub(id = 'P') { return S.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
   get local() { return GOVS[this.k]; } // 지방 정부 객체(지역마다 하나)
   get memCap() { return Math.round(this.voters * 1e6 * party('P').sup[this.k] / 100 * DF().memJoin); } // 난이도마다 지지자 중 입당 상한(배후 세력 30%)
@@ -1313,7 +1313,7 @@ class Party {
   }
   record(o) { // 저장 기록. 키 순서는 항상 같고 값이 없는 칸은 빠짐. o: 인물 저장소를 가진 저장 대상(당직 Person 참조를 uid로)
     const r = { name: this.name, color: this.color, ideo: this.ideo, slogan: this.slogan, home: this.home, img: this.img, base: this.base, vol: this.vol, refFame: this.refFame, from: this.from,
-      fame: this.id === 'P' ? this.fameRaw : this.fame, seats: this.seatRec, rel: this.rel, lastVote: this.lastVote, trust: this.regTrust, sup: this.sup, tier: this.tier, rx: this.rx?.posts && typeof this.rx.posts === 'object' ? { ...this.rx, posts: postsOut(o, this.rx.posts) } : this.rx };
+      fame: this.id === 'P' ? this.fameRaw : this.fame, seats: this.seatRec, rel: this.rel, lastVote: this.lastVote, trust: this.regTrust, sup: this.sup, tier: this.tier, rx: this.rx && typeof this.rx === 'object' ? { ...this.rx, ...(this.rx.posts && typeof this.rx.posts === 'object' && { posts: postsOut(o, this.rx.posts, FIGS) }), ...(this.rx.lead instanceof Person && { lead: refLive(o, this.rx.lead, FIGS) ? this.rx.lead.id : undefined }) } : this.rx };
     for (const k in r) if (r[k] === undefined) delete r[k];
     return r;
   }
@@ -1558,7 +1558,7 @@ class Person {
   // 평평한 객체를 그 자리에서 Person으로 바꿈(같은 객체라 참조가 그대로 유지됨)
   static of(p) { return p instanceof Person ? p : Object.setPrototypeOf(p, Person.prototype); }
   static fromRecord(r) { return Person.of(SF.personFlat(r)); }
-  record() { return SF.personRecord(this); }
+  record(people) { return SF.personRecord(this, people && (q => people.get(q.id) === q)); } // people: 인물 저장소(Map). 주면 낡은 참조(대화 출처·was)는 칸을 뺌
 }
 const LISTS = new WeakMap(); // S.people Map → 상자별 배열(저장 안 함). 넣고 빼기는 같은 배열을 고치고, 거르기·통째로 바꾸기는 새 배열(예전 배열 때와 같음)
 function boxes(o) {
@@ -1584,6 +1584,13 @@ function removeFrom(o, kind, p) {
   const a = listOf(o, kind) || [], i = a.indexOf(p); if (i < 0) return;
   a.splice(i, 1); if (o.people.get(p.id) === p) o.people.delete(p.id);
 }
+// 인물을 상자 사이로 옮김: 새 사람을 만들어 필드를 복사하지 않고 같은 Person 인스턴스를 그대로 둠. 번호(id)와 그 사람을 가리키던 참조(직책·사건·교섭·보궐·공천 자리…)는 이어지고,
+// 소속(box)과 하위 필드만 shape(옮겨 간 자리의 모양)로 바뀜. shape는 옮기기 전 필드를 읽어 미리 만들어 둠(옛 필드는 여기서 모두 지워짐)
+function recast(o, p, kind, shape) {
+  const id = p.id; if (p.box) removeFrom(o, p.box, p);
+  for (const k of Object.keys(p)) delete p[k];
+  addTo(o, kind, Object.assign(p, { id }, shape)); return p;
+}
 // 다른 당 인재풀: box 'fp:당'(풀이 있는 당은 o.pooled에 적음)
 const fpoolRows = (id, o = S) => o.pooled?.[id] ? listOf(o, 'fp:' + id) : undefined;
 const hasPool = id => fpoolRows(id) !== undefined;
@@ -1599,7 +1606,8 @@ function fpoolAdd(o, id, row) {
 }
 const fpoolRemove = (o, id, row) => removeFrom(o, 'fp:' + id, row);
 // 인재풀 사람의 사본(대선 경선 후보 자료): 당적·직책은 빼고 번호는 uid로 들고 감(명부에 올릴 때 그 번호를 씀)
-const rowCopy = ({ id, party, pos, box, ...x }, fame) => ({ ...x, uid: id, fame });
+// src는 저장하지 않는 비열거 칸: 인재풀에서 떼어 낸 같은 Person(명부에 올릴 때 genFig가 그대로 씀. 다시 불러온 뒤엔 없고 uid로 새로 만듦)
+const rowCopy = (p, fame) => { const { id, party, pos, box, ...x } = p; return Object.defineProperty({ ...x, uid: id, fame }, 'src', { value: p }); };
 // 번호(uid)로 인물 찾기. 빈칸·null·글자는 못 찾음(대표 0으로 잘못 읽히지 않게)
 const uidOf = x => x === '' || x == null || !Number.isFinite(+x) ? undefined : +x;
 const alive = p => !!p && p.box === 'pool' && S.people.get(p.id) === p; // 인물 참조가 아직 우리 인재풀에 있는지(떠난 사람의 참조는 낡은 것)
@@ -1627,9 +1635,9 @@ const unityOn = () => DF().uni > 0 && seatTotal('P') >= 20;
 const SW_POST = { sup: 50, sec: 70, flr: 70 }; // 당직 점수: 대표 100, 최고위원 50, 사무총장·원내대표 70, 그 밖 0
 const isRivP = p => p.party && p.party !== 'P';
 function postPts(p) {
-  const x = isRivP(p) ? party(p.party)?.rx : { lead: leader()?.id, posts: S.posts }; // 다른 당은 rxOf를 부르지 않음(rxOf가 sway를 씀)
+  const x = isRivP(p) ? party(p.party)?.rx : { lead: leader(), posts: S.posts }; // 다른 당은 rxOf를 부르지 않음(rxOf가 sway를 씀)
   if (!x) return 0;
-  if (x.lead === p.id) return 100;
+  if (x.lead === p) return 100;
   const k = Object.keys(x.posts || {}).find(k => x.posts[k] === p);
   return k && (isRivP(p) || postOf(k) === p) ? SW_POST[k] : 0;
 }
@@ -1749,22 +1757,22 @@ function rxOf(id) {
   let L_ = fig(x.lead);
   if ((!L_ || L_.party !== id || L_.pos === 'cand') && !x.out) { // 원외 대표는 의석이 생겨도 전당대회 전까지 유지
     L_ = ms.filter(f => !f.fac).sort((a, b) => sway(b) - sway(a))[0] || ms[0] || figList().filter(f => f.party === id && f.pos !== 'cand').sort((a, b) => sway(b) - sway(a))[0];
-    x.lead = L_?.id; if (L_) { ffac(L_); L_.fac = 0; L_.loy = Math.max(L_.loy, 85); x.out = null; }
+    x.lead = L_; if (L_) { ffac(L_); L_.fac = 0; L_.loy = Math.max(L_.loy, 85); x.out = null; }
     else x.out ??= { ...figSpec('cand', { fame: Math.round(rr(25, 55)), age: Math.round(rr(45, 68)) }), job: `${party(id).name} 대표`, fac: 0, loy: 90 };
   }
-  for (const k in x.posts) { const f = fig(x.posts[k]); if (!f || f.party !== id || f.id === x.lead) delete x.posts[k]; }
+  for (const k in x.posts) { const f = fig(x.posts[k]); if (!f || f.party !== id || f === x.lead) delete x.posts[k]; }
   return x;
 }
 const rLead = id => { const x = rxOf(id); return fig(x.lead) || x.out; };
-const rHead = (id, f) => { const ld = rxOf(id).lead; return rmps(id).filter(m => m.fac === f && m.id !== ld).sort((a, b) => sway(b) - sway(a))[0]; };
+const rHead = (id, f) => { const ld = rxOf(id).lead; return rmps(id).filter(m => m.fac === f && m !== ld).sort((a, b) => sway(b) - sway(a))[0]; };
 // 다른 당(20석 이상) 의원이 맡은 자리: 대표 | 당직 | 계파 수장(m은 교섭 명단 의원)
 function rTitles(m) {
-  const f = rOn(m.party) && fig(fidOf(m)); if (!f) return [];
+  const f = rOn(m.party) && fig(figOfTalk(m)); if (!f) return [];
   const x = rxOf(m.party);
-  return [x.lead === f.id && '대표', party(m.party).postNameOf(f), ...[1, 2].filter(i => rHead(m.party, i) === f).map(i => `${FACS[i]} 수장`)].filter(Boolean);
+  return [x.lead === f && '대표', party(m.party).postNameOf(f), ...[1, 2].filter(i => rHead(m.party, i) === f).map(i => `${FACS[i]} 수장`)].filter(Boolean);
 }
 // 다른 당 의원은 계파가 주류가 아니면 비주류 쪽: 영입(이적)은 쉽고, 법안 협조로 자기 당을 설득하는 힘은 약함(교섭 명단 m은 명부 인물 기준)
-const rivFac = m => rOn(m?.party) && (fig(fidOf(m)) ? ffac(fig(fidOf(m))).fac !== 0 : m.loyalty < 50);
+const rivFac = m => rOn(m?.party) && (fig(figOfTalk(m)) ? ffac(fig(figOfTalk(m))).fac !== 0 : m.loyalty < 50);
 // AI 판단: 다음 선거까지 남은 달 동안 결속이 막아 주는 지지율(%p). 결속 50 아래 공개 비판, 30 아래 분당 위험을 손실로 봄
 const rLoss = u => Math.max(0, 50 - u) / 50 * 0.3 + (u < 30 ? 0.6 : 0);
 function rUnityVal(id, du) {
@@ -1836,7 +1844,7 @@ function rivConv(id) {
   // 대표 교체: 이긴 계파가 주류, 옛 주류는 비주류. 새 대표 인지도가 당 인지도에 반영
   const hf = h.fac;
   rmps(id).forEach(f => { if (f.fac === 0) f.fac = 2; else if (f.fac === hf) f.fac = 0; });
-  L_.loy = 30; h.fac = 0; h.loy = 90; x.lead = h.id; x.out = null;
+  L_.loy = 30; h.fac = 0; h.loy = 90; x.lead = h; x.out = null;
   party(id).fame = clamp(party(id).fame + (h.fame - L_.fame) * 0.3, 5, 95); S.runi[id] = Math.max(S.runi[id], 60);
   rNews(id, `전당대회 이변… ${FACS[hf]} ${h.name} 의원 ${pct(1 - share)}로 새 대표 선출, ${L_.name} 대표 낙선.${tone}`);
 }
@@ -1912,7 +1920,7 @@ const leadFame = g => pFame(leader(), g);
 // 매달: 직책·출마 중인 사람은 g만큼 오르고, 활동 없이 180일이 지나면 매달 3%씩 잊힘(최저 1)
 const FAME_POS = { gov: 1.5, min: 1, d: 1, pr: 1, cand: 2 };
 const roleG = p => p.pos === 'pres' ? 4 : p.pos === 'gov' ? 1.5 : isMP(p) ? 1 : 0; // 전직 대통령은 0
-const candIds = () => new Set(Object.values(S.camps).flatMap(c => c.reg ? [...(c.reg.dist || []), ...Object.values(c.reg.gov || {}), ...(c.reg.pr || []), c.reg.cand] : []).concat(S.byes.filter(b => b.mine).map(b => ({ id: b.mine.pid }))).filter(Boolean).map(x => x.id));
+const candIds = () => new Set(Object.values(S.camps).flatMap(c => c.reg ? [...(c.reg.dist || []), ...Object.values(c.reg.gov || {}), ...(c.reg.pr || []), c.reg.cand] : []).concat(S.byes.filter(b => b.mine).map(b => ({ id: b.mine.person?.id }))).filter(Boolean).map(x => x.id));
 function fameDrift() {
   const cand = candIds();
   const step = (p, g) => { if (g) pFame(p, g); else if (S.day - (p.act ??= S.day) > 180) p.fame = Math.max(1, p.fame * 0.97); };
@@ -2251,8 +2259,8 @@ const prWeight = (c, id, ns) => id === 'P' ? ns.P * 1.15 * campMul(c, 'P', '') *
 function natMods(c, r, d, slot, ids) {
   const race = d.id, cand = myDist(c, d), mods = {};
   for (const id of ['A', 'B']) mods[id] = 1 + 0.12 * ((party(id).seatRec.d[r.k] || 0) / r.seats);
-  for (const id of ids) if (S.day - (fig(slot?.[id]?.fid)?.hit ?? -999) < 120) mods[id] = (mods[id] || 1) * 0.88; // 최근 의혹 보도된 후보
-  for (const id of ids) { const f = fig(slot?.[id]?.fid); mods[id] = (mods[id] || 1) * campMul(c, id, r.k, race) * candMul(f); }
+  for (const id of ids) if (S.day - (fig(slot?.[id]?.person)?.hit ?? -999) < 120) mods[id] = (mods[id] || 1) * 0.88; // 최근 의혹 보도된 후보
+  for (const id of ids) { const f = fig(slot?.[id]?.person); mods[id] = (mods[id] || 1) * campMul(c, id, r.k, race) * candMul(f); }
   if (cand) { const lp = live(cand); if (!ids.includes('P')) ids.push('P'); mods.P = candMul(lp) * campMul(c, 'P', r.k, race) * (1 + cand.spendB); }
   return mods;
 }
@@ -2260,8 +2268,8 @@ function natMods(c, r, d, slot, ids) {
 function govMods(c, r, slot, ids) {
   const cand = c?.reg?.gov[r.k], mods = {};
   if (cand) { const lp = live(cand); if (!ids.includes('P')) ids.push('P'); mods.P = candMul(lp) * campMul(c, 'P', r.k, r.k) * (1 + cand.spendB) * (region(r).govParty === 'P' ? 1 + ((region(r).ops ?? opsBase('P', r.k)) - opsBase('P', r.k)) / 100 : 1); }
-  for (const id of ids) if (S.day - (fig(slot?.[id]?.fid)?.hit ?? -999) < 120) mods[id] = (mods[id] || 1) * 0.88;
-  for (const id of ids) if (id !== 'P') { const f = fig(slot?.[id]?.fid); mods[id] = (mods[id] || 1) * campMul(c, id, r.k, r.k) * candMul(f); }
+  for (const id of ids) if (S.day - (fig(slot?.[id]?.person)?.hit ?? -999) < 120) mods[id] = (mods[id] || 1) * 0.88;
+  for (const id of ids) if (id !== 'P') { const f = fig(slot?.[id]?.person); mods[id] = (mods[id] || 1) * campMul(c, id, r.k, r.k) * candMul(f); }
   return mods;
 }
 function simGeneral(c) {
@@ -2279,7 +2287,7 @@ function simGeneral(c) {
       if (rbs.length) { const ns = natShares(); for (const id of rbs) { mods[id] = (mods[id] || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns[id] * pf(id, r.k) / Math.max(ns.O, 0.005)); } }
       const { v, win } = shareRace(r.k, ids, mods, d), b = ballots(e, to[r.k], v, LAW.invalid.nat);
       seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: d.full, e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
-      if (win !== 'P') wins.push({ k: r.k, fid: slot?.[win]?.fid });
+      if (win !== 'P') wins.push({ k: r.k, person: slot?.[win]?.person });
       if (cand) pDist.push({ k: r.k, n: d.full, name: cand.name, pid: cand.id, share: v.P, votes: b.v.P, win: win === 'P', winner: win, cost: cand.dep + cand.spend });
     }
   }
@@ -2307,7 +2315,7 @@ function applySeats(g) { for (const id in g.seatsD) party(id).seatRec = { d: g.s
 const raceProf = p => p && { g: p.gender, a: p.age, j: p.job || poolList().find(x => x.id === p.id)?.job, h: homeOf(p), fa: Math.round(p.fame), sk: Math.round(p.skill), ig: Math.round(p.integ), rec: p.rec?.length ? [...p.rec] : undefined };
 // b(개표 결과)가 있으면 득표율은 유효표 대비
 const raceRow = (ids, v, slot, cand, b) => { const valid = b && sum(Object.values(b.v));
-  return ids.map(id => { const p = id === 'P' ? live(cand) : fig(slot?.[id]?.fid); return [id, p?.name || '', Math.round((b ? b.v[id] / valid : v[id]) * 1000) / 1000, raceProf(p), b?.v[id]]; }).sort((x, y) => y[2] - x[2]); };
+  return ids.map(id => { const p = id === 'P' ? live(cand) : fig(slot?.[id]?.person); return [id, p?.name || '', Math.round((b ? b.v[id] / valid : v[id]) * 1000) / 1000, raceProf(p), b?.v[id]]; }).sort((x, y) => y[2] - x[2]); };
 function simGov(c) {
   const win = {}, mine = [], wins = [], races = [], to = turnouts('gov');
   for (const r of R) {
@@ -2315,7 +2323,7 @@ function simGov(c) {
     if (!slot) { if (rnd() < 0.3) ids.push('C'); if (rnd() < 0.3) ids.push('D'); if (rnd() < 0.3) ids.push('O'); }
     const cand = c && c.reg && c.reg.gov[r.k], lp = live(cand), mods = govMods(c, r, slot, ids);
     const res = shareRace(r.k, ids, mods), b = ballots(r.electors, to[r.k], res.v, LAW.invalid.gov);
-    win[r.k] = res.win; wins.push({ k: r.k, id: res.win, fid: slot?.[res.win]?.fid, sh: clamp(res.v[res.win] * 100, 5, 95) }); races.push({ k: r.k, n: r.n, e: b.e, t: to[r.k], bad: b.bad, c: raceRow(ids, res.v, slot, cand, b) });
+    win[r.k] = res.win; wins.push({ k: r.k, id: res.win, person: slot?.[res.win]?.person, sh: clamp(res.v[res.win] * 100, 5, 95) }); races.push({ k: r.k, n: r.n, e: b.e, t: to[r.k], bad: b.bad, c: raceRow(ids, res.v, slot, cand, b) });
     if (cand) mine.push({ k: r.k, name: cand.name, pid: cand.id, g: cand.gender, age: cand.age, sk: lp.skill, share: res.v.P, votes: b.v.P, win: res.win === 'P', winner: res.win, cost: cand.dep + cand.spend });
   }
   return { win, mine, wins, races, to: sum(R.map(r => r.electors * to[r.k])) / LAW.voters };
@@ -2340,7 +2348,7 @@ function simPres(c) {
   for (const id of TR_IDS.slice(2)) if (c.rivals[id] && u !== id) ids.push(id);
   const cand = c.reg && c.reg.cand;
   if (cand) ids.push('P');
-  const who = id => id === 'P' ? live(cand) : fig(c.rivals[id].fid) || c.rivals[id];
+  const who = id => id === 'P' ? live(cand) : fig(c.rivals[id].person) || c.rivals[id];
   const luck = Object.fromEntries(ids.map(id => [id, Math.exp(gauss() * 0.07)])), votes = Object.fromEntries(ids.map(id => [id, 0])), regs = {};
   for (const r of R) {
     const x = {}, bw = Object.fromEntries(['P', ...TR_IDS].filter(id => id !== u).map(id => [id, ns[id] * pf(id, r.k)])), add = L.absentShift(bw, ideoMap(), ids); // 단일화한 당은 아래 따로
@@ -2363,7 +2371,7 @@ function simPres(c) {
 // ---------- 선거 일정 ----------
 function newCamp(e) {
   const c = { key: e.key, type: e.type, day: e.day, name: e.name, reg: null, boost: { nat: 0, reg: {} }, unified: false };
-  if (e.type === 'nat') c.draft = { reg: Object.fromEntries(R.map(r => [r.k, { n: 0, ids: [], spend: 1 }])), prN: 0, prIds: [] };
+  if (e.type === 'nat') c.draft = { reg: Object.fromEntries(R.map(r => [r.k, { n: 0, slots: [], spend: 1 }])), prN: 0, prIds: [] };
   if (e.type === 'gov') c.draft = { reg: Object.fromEntries(R.map(r => [r.k, { run: false, cand: '', spend: 1 }])) };
   if (e.type === 'pres') {
     c.draft = { cand: '', spend: 1 };
@@ -2432,7 +2440,7 @@ function resolveElection(c) {
     const keep = mpList().filter(m => fig(m.id)?.pos === 'd' && (talked(m) || rnd() < 0.6));
     const cut = mpList().filter(m => !keep.includes(m) && fig(m.id)?.pos !== 'd'); // 지역구를 잃은 교섭 의원
     // 교섭한 적 없는 낙선·불출마 의원도 일부는 원외 인사로 남음
-    cut.filter(m => m.party !== 'O' && rnd() < 0.5).slice(0, 3).forEach(m => addTo(S, 'outs', exOut(S, m, 'exMP', fig(m.id) ? ++S.seq : m.id))); // 명부에 아직 있는 사람이면 원외 기록은 새 번호
+    cut.filter(m => m.party !== 'O' && rnd() < 0.5).slice(0, 3).forEach(m => fig(m.id) ? addTo(S, 'outs', exOut(S, m, 'exMP', ++S.seq)) : recast(S, m, 'outs', outShape(S, m, 'exMP'))); // 명부에 아직 있는 사람이면 원외 기록은 새 번호(같은 사람이 두 자리), 명단에서 빠진 보관분이면 그 인스턴스가 원외로
     cut.forEach(m => { if (fig(m.id)) dropTalk(m); });
     outFill(S);
     setRoster(S, genMPs(S, keep));
@@ -2455,7 +2463,7 @@ function resolveElection(c) {
     const prev = Object.fromEntries(R.map(r => [r.k, { p: region(r).govParty, chief: region(r).chief, ops: region(r).ops }]));
     regSet(S, 'govParty', g.win); regSet(S, 'chief', {});
     // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지, 우리 당은 우리 당 지사였을 때만 유지, 아니면 득표율에서 시작)
-    for (const w of g.wins) { const r = region(w), o = prev[w.k], f = w.id !== 'P' && fig(w.fid); r.ops = w.id === 'P' ? (o.p === 'P' ? o.ops : undefined) ?? w.sh : f && o.chief === f ? o.ops : w.sh; if (f) r.chief = f; }
+    for (const w of g.wins) { const r = region(w), o = prev[w.k], f = w.id !== 'P' && fig(w.person); r.ops = w.id === 'P' ? (o.p === 'P' ? o.ops : undefined) ?? w.sh : f && o.chief === f ? o.ops : w.sh; if (f) r.chief = f; }
     figElect(c, 'gov', g.wins);
     S.aap = Math.min(S.aap, aapMax());
     poolList().forEach(p => { if (isGovP(p)) setPos(p, 'pool'); });
@@ -2472,7 +2480,7 @@ function resolveElection(c) {
   } else {
     const g = simPres(c);
     const winName = g.win === 'P' ? c.reg.cand.name : c.rivals[g.win].name;
-    const who = id => id === 'P' ? live(c.reg.cand) : fig(c.rivals[id].fid) || c.rivals[id];
+    const who = id => id === 'P' ? live(c.reg.cand) : fig(c.rivals[id].person) || c.rivals[id];
     // 기록: 맨 앞 전국(k 'nat'), 이어서 시·도별 개표
     const row = b => { const valid = sum(Object.values(b.v)); return g.ids.map(id => [id, who(id).name, Math.round(b.v[id] / valid * 1000) / 1000, raceProf(who(id)), b.v[id]]).sort((x, y) => y[2] - x[2]); };
     races = [{ k: 'nat', n: '전국', e: LAW.voters, t: g.to, bad: g.bad, c: row({ v: g.votes }) }, ...R.map(r => ({ k: r.k, n: r.n, e: g.regs[r.k].e, t: g.regs[r.k].t, bad: g.regs[r.k].bad, c: row(g.regs[r.k]) }))];
@@ -2483,7 +2491,7 @@ function resolveElection(c) {
     presidency.renew({ party: g.win, name: winName, since: S.day, ...(g.win === 'P' && { person: person(c.reg.cand.id) }), appr: a0, a0, ...wx });
     poolList().forEach(p => { if (isPres(p)) { setPos(p, 'expres'); p.wasPres = 1; } });
     if (g.win === 'P') { const p = c.reg.cand.id != null && person(c.reg.cand.id); if (p) { presSeatLost(p); setPos(p, 'pres'); p.wasPres = 1; wonBy(p); } }
-    else { const wf = fig(c.rivals[g.win]?.fid); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
+    else { const wf = fig(c.rivals[g.win]?.person); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
     if (c.reg) refund += (c.reg.cand.dep + c.reg.cand.spend) * L.refundRate(g.v.P);
     html = presResultHTML(g, c);
     lines.push(`${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (c.reg ? ` | ${party('P').name} 후보 ${pct(g.v.P)}` : ''));
@@ -2601,11 +2609,11 @@ class Presidency {
   static from(rec) { return Object.assign(new Presidency(), rec); }
   renew(rec) { for (const k of Object.keys(this)) if (!Presidency.KEEP.includes(k)) delete this[k]; return Object.assign(this, rec); }
   record(o) { // 저장 기록(o: 인물 저장소를 가진 저장 대상). 낡은 참조는 칸째 뺌
-    const ok = p => p instanceof Person && o.people.get(p.id) === p, r = {};
+    const ok = (p, box) => p instanceof Person && refLive(o, p, box), r = {};
     for (const [k, v] of Object.entries(this)) {
       if (v === undefined) continue;
-      if (k === 'person') { if (ok(v)) r.person = v.id; } else if (k === 'xpm') { if (ok(v)) r.xpm = v.id; }
-      else if (k === 'cab' || k === 'rcab') r[k] = Object.fromEntries(Object.entries(v || {}).flatMap(([s, p]) => ok(p) ? [[s, p.id]] : []));
+      if (k === 'person') { if (ok(v)) r.person = v.id; } else if (k === 'xpm') { if (ok(v, FIGS)) r.xpm = v.id; }
+      else if (k === 'cab' || k === 'rcab') r[k] = Object.fromEntries(Object.entries(v || {}).flatMap(([s, p]) => ok(p, k === 'cab' ? /^pool$/ : FIGS) ? [[s, p.id]] : []));
       else if (k === 'vetoWait') r[k] = v.map(w => ({ b: w.b, y: w.y }));
       else r[k] = v;
     }
@@ -3162,10 +3170,10 @@ const DEB_OUT = '<p class="tip">우리 후보는 초청 대상(국회 5석·직�
 const debInvited = id => id !== 'O' && (seatTotal(id) >= 5 || (party(id).lastVote || 0) >= 0.03 || party(id).poll >= 5); // 초청 기준은 발표된 여론조사
 // 토론 자리: [자리 키(득표 계산의 race와 같음), [[당, 후보]…]]
 function debRaces(c) {
-  if (c.type === 'pres') return [['pres', [...Object.keys(c.rivals).filter(id => id !== uniId(c)).map(id => [id, fig(c.rivals[id].fid) || c.rivals[id]]), ...(c.reg?.cand ? [['P', live(c.reg.cand)]] : [])]]];
+  if (c.type === 'pres') return [['pres', [...Object.keys(c.rivals).filter(id => id !== uniId(c)).map(id => [id, fig(c.rivals[id].person) || c.rivals[id]]), ...(c.reg?.cand ? [['P', live(c.reg.cand)]] : [])]]];
   return R.flatMap(r => (c.type === 'gov' ? [r] : r.districts).map(d => { // 자리 키: 지방선거는 지역 키, 총선은 선거구 번호
     const key = c.type === 'gov' ? r.k : d.id, slot = c.rv?.[key] || {}, p = c.type === 'gov' ? c.reg?.gov[r.k] : myDist(c, d);
-    return [key, [...Object.keys(slot).filter(id => rvOut(slot[id])).map(id => [id, fig(slot[id].fid)]).filter(x => x[1]), ...(p ? [['P', live(p)]] : [])], r.k];
+    return [key, [...Object.keys(slot).filter(id => rvOut(slot[id])).map(id => [id, fig(slot[id].person)]).filter(x => x[1]), ...(p ? [['P', live(p)]] : [])], r.k];
   }));
 }
 // 후보마다 역량만큼 선전(+3.5%)·고전(−2%). 그 선거구 득표력(c.db)에 쌓이고, 나온 사람은 이름이 알려짐
@@ -3432,6 +3440,7 @@ class ProbeCase extends Case { // 우리가 고발당함: 수사 착수 → 처�
 const CASE_KINDS = { acc: AccCase, smear: SmearCase, suit: SuitCase, probe: ProbeCase };
 // 법원: 수사·재판 사건(S.cases)과 고발. 상태는 S에 그대로 두고 여기선 다루기만 함(화면·창은 pCourt·accuseModal)
 // 저장에 남는 예약 이벤트 이름(case·caseFinal·mugo)은 그대로. 헌법재판소 탄핵 결정(XEV.court)은 청와대(presidency.ruleImpeach)
+const dirPerson = t => t.ref instanceof Person ? t.ref : t.grp === 'pres' ? presidency.person : undefined; // 고발 창 한 줄(t)이 가리키는 인물(명부·우리 인재·대통령 본인). 정당·단체장(인재풀 밖)·원외 줄은 없음
 class Court {
   // guilty: 실제로 한 일인지. mine: 우리가 고소·고발한 사건
   open({ t, guilty, pen, mine, target, acc, bf }) { // bf: 다른 당 공세를 되받아친 사건이면 그 공세 종류(기소되면 공세 기억에 역풍으로 남음)
@@ -3461,10 +3470,10 @@ class Court {
       if (S.day <= c.day - LAW.regDeadline[c.type] || S.day >= c.day) continue; // 후보자 등록 마감 뒤 ~ 선거일 전
       for (const [key, s] of Object.entries(c.rv || {})) for (const id in s) {
         if (!rvOut(s[id])) continue;
-        candF.set(s[id].fid, `${c.name} ${region(raceReg(c, key)).n} 후보`);
+        candF.set(s[id].person?.id, `${c.name} ${region(raceReg(c, key)).n} 후보`);
       }
-      for (const id in c.rivals || {}) if (c.rivals[id].fid && id !== uniId(c)) candF.set(c.rivals[id].fid, `${c.name} 후보`);
-      for (const id in c.rvp || {}) c.rvp[id].forEach(s => { if (rvOut(s)) candF.set(s.fid, `${c.name} 비례 후보`); });
+      for (const id in c.rivals || {}) if (c.rivals[id].person && id !== uniId(c)) candF.set(c.rivals[id].person.id, `${c.name} 후보`);
+      for (const id in c.rvp || {}) c.rvp[id].forEach(s => { if (rvOut(s)) candF.set(s.person?.id, `${c.name} 비례 후보`); });
       if (c.reg) for (const x of [...(c.reg.dist || []), ...Object.values(c.reg.gov || {}), ...(c.reg.pr || []), c.reg.cand].filter(Boolean)) candP.set(x.id, `${c.name} 후보`);
     }
     for (const f of figList()) {
@@ -3485,7 +3494,7 @@ class Court {
   // 이미 터졌거나(현실이 됨) 처리돼 S.inc에서 사라진 사건 얘기도 뺌
   hints(t) {
     return talkers().flatMap(m => (m.talk || []).filter(x => x.ref && !x.acc && !x.hit && (x.iid == null || S.inc.some(i => i.id === x.iid)) && ((
-      t.fid != null ? x.ref.fid === t.fid : t.pid != null && x.ref.pid === t.pid
+      dirPerson(t) && x.ref.person === dirPerson(t)
     ) || (x.ref.ik === 'party' && t.grp === 'pty' && x.ref.party === t.party))).map(x => ({ ...x, who: m.name, wm: m, pty: x.ref.ik === 'party' }))); // pty: 그 사람 얘기가 아닌 당 소문
   }
   isOpen(t) { return S.cases.some(c => c.acc && c.subject === t.ref); } // 같은 대상(인물·정당·대통령)을 이미 수사 중인지
@@ -3493,7 +3502,7 @@ class Court {
     const ch = chMix(ks);
     spend(ACT.accuse.c(), '법률 비용'); S.ap--; S.cd.accuse = S.day + ACT.accuse.cd;
     // 진위: 아직 보도 안 된 그 사람 사건 | 이미 보도된 그 사람 의혹 | 그 당 차원 루머(현역 의원이면 40% 연루) | 그 밖엔 청렴도만큼
-    const f = t.fid != null && fig(t.fid), inc = S.inc.find(x => ch.inc.includes(x.k) && (f ? x.fid === f.id : t.pid != null && x.pid === t.pid));
+    const f = t.fid != null && fig(t.fid), inc = S.inc.find(x => ch.inc.includes(x.k) && dirPerson(t) && x.person === dirPerson(t));
     const pinc = ch.rum.length && t.grp === 'pty' && S.inc.find(x => x.k === 'party' && x.party === t.party && ch.rum.some(r => r.test(x.d)));
     const real = !!inc || !!pinc || !!f?.news?.some(n => ch.inc.includes(n.k)) || rnd() < (100 - (t.integ ?? 55)) / 100 * 0.2;
     S.inc = S.inc.filter(x => x !== inc && x !== pinc); // 고발로 드러났으니 따로 보도되지 않음
@@ -3537,11 +3546,14 @@ const talkers = () => [...mpList(), ...outList(), ...poolList(), ...figList().fi
 const talked = m => !!(m && (m.met || m.talk?.length));
 // 인물 능력치 묶음: 인재풀 사람·명부 인물(fig)·교섭 의원(mp)·원외 인사 어느 모양에서든 같은 필드를 뽑음. 나이가 없으면 ageRange 안에서 무작위
 const statBlock = (s, ageRange = [45, 65]) => ({ name: s.name, gender: s.gender || 'M', age: s.age || Math.round(rr(...ageRange)), job: s.job, fame: s.fame, skill: s.skill, integ: s.integ, rec: [...(s.rec || [])], ban: !!s.ban, ...(s.wins && { wins: s.wins }) });
-const toPool = (src, extra, ageRange) => ({ id: ++S.seq, ...statBlock(src, ageRange), party: 'P', pos: 'pool', ...extra }); // 다른 당·원외 인물을 우리 인재풀 사람으로
+// 다른 당·원외 인물을 우리 인재풀 사람으로: 같은 Person 인스턴스를 인재풀로 옮김(번호·사건·교섭 참조 그대로). src: 능력치를 읽을 곳(기본은 그 사람). 이전 소속의 필드(교섭 neg·loyalty 등)는 지워지고 extra만 이어 감
+const joinPool = (p, extra, ageRange, src = p) => recast(S, p, 'pool', { ...statBlock(src, ageRange), party: 'P', pos: 'pool', ...extra });
 const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
 // 직을 잃은 교섭 상대 → 원외 인사('전 ○○', 교섭 명단에). 친분·대화 내역은 그대로
-const exOut = (o, m, kind, id = m.id) => ({ id, fid: m.id, name: m.name, gender: m.gender, k: m.k, job: m.job, fame: m.fame, skill: m.skill, integ: m.integ, rec: m.rec, ban: m.ban, ...Object.fromEntries(TALK_KEYS.filter(k => m[k] !== undefined).map(k => [k, m[k]])),
+const outShape = (o, m, kind) => ({ name: m.name, gender: m.gender, k: m.k, job: m.job, fame: m.fame, skill: m.skill, integ: m.integ, rec: m.rec, ban: m.ban, ...Object.fromEntries(TALK_KEYS.filter(k => m[k] !== undefined).map(k => [k, m[k]])),
   pos: 'out', kind, title: OUT_KIND[kind].title, neg: 1, party: m.party === 'O' ? null : m.party, ideo: m.party && m.party !== 'O' ? party(m.party).ideo : 0, act: o.day });
+// 같은 사람이 명부 자리를 아직 쥔 채 원외 기록만 따로 남기는 경우(복사: 두 Person이 한 사람. was가 명부 쪽을 가리킴). 자리를 잃어 옮겨 갈 땐 outShape로 recast
+const exOut = (o, m, kind, id = m.id) => ({ id, was: m, ...outShape(o, m, kind) });
 // 고발 대상·죄목 고르기. 대상마다 교섭 자리에서 들은 얘기를 보여 주고, 들은 얘기가 가리키는 죄목을 먼저 골라 둠
 let accSt = null; // 발언자 정보를 보고 돌아와도 고르던 대상·죄목을 이어 감
 const accKey = m => outList().includes(m) ? 'o' + m.id : poolList().includes(m) ? 'p' + m.id : (m.neg ? 'm' : 'f') + m.id;
@@ -4129,7 +4141,7 @@ function setRoster(o, list) {
   for (const m of mpList(o)) if (!list.includes(m)) delete m.neg;
   keepIn(o, 'gone', m => m.neg);
 }
-const fidOf = m => m.pos === 'out' || m.party === 'P' ? m.fid : m.id; // 대화 상대의 명부 번호(교섭 의원은 자기 번호, 원외 인사는 예전 번호)
+const figOfTalk = m => m.pos === 'out' || m.party === 'P' ? m.was : m; // 대화 상대의 명부 인물(교섭 의원은 자기 자신, 원외 인사는 그 전 명부 인물 was. 떠났으면 낡은 참조라 fig()가 거름)
 function genMPs(o, keep = []) {
   const out = [...keep];
   for (const id of [...TR_IDS, 'O']) {
@@ -4201,11 +4213,16 @@ SF.register('people', (rows, o) => {
     m.set(p.id, p);
   }
   return m;
-}, null, m => [...m.values()].map(p => p.record()));
+}, o => { // 대화 내역의 출처 ref.person(uid)을 Person 참조로 이음. 저장소에 없는 번호는 칸을 버림(party·ik·d만 남음)
+  for (const p of o.people.values()) if ('was' in p) { const q = refOf(o, p.was); if (q) p.was = q; else delete p.was; } // 원외 인사가 되기 전 명부 인물(was): 저장소에 없으면 칸을 버림
+  for (const p of o.people.values()) for (const t of Array.isArray(p.talk) ? p.talk : []) if (t?.ref && typeof t.ref === 'object' && 'person' in t.ref) { const q = refOf(o, t.ref.person); if (q) t.ref.person = q; else delete t.ref.person; }
+}, m => [...m.values()].map(p => p.record(m)));
+// 진행 중 사건 S.inc[].person: 사건의 주인공(명부 또는 우리 인재풀 Person 참조, 저장 uid). 파티 루머엔 칸 없음. 저장소에 없거나 그 두 상자 밖이면 칸을 버림(보도일에 incReport가 조용히 치움)
+SF.register('inc', v => Array.isArray(v) ? v : [], o => { for (const x of o.inc) if (x && typeof x === 'object' && 'person' in x) { const p = refOf(o, x.person); if (/^(figs|pool)$/.test(p?.box)) x.person = p; else delete x.person; } }, (v, o) => v.map(x => refOut(o, x, 'person', /^(figs|pool)$/)));
 // 저장 ↔ 메모리: 지역 기록 { 지역: {…} } ↔ 지역 인스턴스 { 지역: Region }. 단체장 chief는 저장에선 uid, 메모리에선 Person(link가 잇고, 저장소에 없는 번호는 버려 figSync·pgovSync가 새로 채움). 지역마다 하나씩 항상 만듦(남이 만든 파일에 없어도)
 SF.register('regions', (rec, o) => rec?.[R[0].k] instanceof Region ? rec : Object.fromEntries(R.map(r => [r.k, Region.fresh(r.k, rec?.[r.k] && typeof rec[r.k] === 'object' ? rec[r.k] : {})])), o => { for (const r of Object.values(o.regions)) { const p = r.chief == null ? undefined : toPerson(o, r.chief); r.chief = /^(pool|figs|govs)$/.test(p?.box) ? p : undefined; } }, m => Object.fromEntries(Object.keys(m).map(k => [k, m[k].record()])));
 // 저장 ↔ 메모리: 정당 기록 { 당: {…} } ↔ 정당 인스턴스 { 당: Party }. 우리 당·기본 4당·무소속은 항상 만듦(남이 만든 파일에 없어도), 분당 신당은 기록에 있는 것만
-SF.register('parties', rec => rec?.P instanceof Party ? rec : Object.fromEntries([...['P', ...CORE_IDS, 'O'], ...Object.keys(rec || {}).filter(id => XIDS.includes(id))].map(id => [id, Party.fresh(id, rec?.[id] && typeof rec[id] === 'object' ? rec[id] : {})])), o => { for (const p of Object.values(o.parties)) if (p.rx?.posts && typeof p.rx.posts === 'object') for (const k in p.rx.posts) { const f = refOf(o, p.rx.posts[k]); if (f?.box === 'figs') p.rx.posts[k] = f; else delete p.rx.posts[k]; } }, (m, o) => Object.fromEntries(Object.keys(m).map(id => [id, m[id].record(o)])));
+SF.register('parties', rec => rec?.P instanceof Party ? rec : Object.fromEntries([...['P', ...CORE_IDS, 'O'], ...Object.keys(rec || {}).filter(id => XIDS.includes(id))].map(id => [id, Party.fresh(id, rec?.[id] && typeof rec[id] === 'object' ? rec[id] : {})])), o => { for (const p of Object.values(o.parties)) { if (p.rx?.posts && typeof p.rx.posts === 'object') for (const k in p.rx.posts) { const f = refOf(o, p.rx.posts[k]); if (f?.box === 'figs') p.rx.posts[k] = f; else delete p.rx.posts[k]; } if (p.rx && 'lead' in p.rx) { const f = refOf(o, p.rx.lead); if (f?.box === 'figs') p.rx.lead = f; else delete p.rx.lead; } } }, (m, o) => Object.fromEntries(Object.keys(m).map(id => [id, m[id].record(o)])));
 // 당직(S.posts 우리 당·party.rx.posts 다른 당): 자리 → Person 참조(우리 당은 인재풀, 다른 당은 명부), 저장 uid. 사람이 떠났거나 상자가 다르면 그 자리는 빔
 SF.register('posts', v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, o => { for (const k in o.posts) { const p = refOf(o, o.posts[k]); if (p?.box === 'pool') o.posts[k] = p; else delete o.posts[k]; } }, (v, o) => postsOut(o, v));
 // 인물을 가리키는 칸은 메모리에선 Person 참조, 저장에선 uid(불러올 때 link가 이음. 저장소에 없거나 우리 인재풀을 떠난 번호는 버림)
@@ -4216,15 +4233,31 @@ const billsIn = o => [...o.assembly.bills, ...o.presidency.vetoWait.map(w => w.b
 // 인물 칸(필드 이름 person) 도우미: 저장 uid ↔ Person 참조. 저장소에 없는 번호는 칸째 버림. refOut은 저장소 안 사람만 uid로 내고 낡은 참조는 칸째 뺌
 const refOf = (o, id) => { const p = id instanceof Person ? id : o.people.get(uidOf(id)); return p instanceof Person ? p : undefined; };
 const refIn = (o, x, key = 'person') => { if (x && typeof x === 'object' && key in x) { const p = refOf(o, x[key]); if (p) x[key] = p; else delete x[key]; } };
-const postsOut = (o, ps) => Object.fromEntries(Object.entries(ps || {}).flatMap(([k, p]) => p instanceof Person ? (o.people.get(p.id) === p ? [[k, p.id]] : []) : [[k, p]]));
-const refOut = (o, x, key = 'person') => x && typeof x === 'object' && x[key] instanceof Person ? { ...x, [key]: o.people.get(x[key].id) === x[key] ? x[key].id : undefined } : x;
+// 저장할 때 참조는 그 사람이 저장소에 있는 같은 객체이고 자리에 맞는 상자(box)에 있을 때만 남김(같은 인스턴스가 다른 상자로 옮겨 가면 그 자리의 참조는 낡은 것)
+const FIGS = /^figs$/;
+const refLive = (o, p, box) => o.people.get(p.id) === p && (!box || box.test(p.box));
+const postsOut = (o, ps, box) => Object.fromEntries(Object.entries(ps || {}).flatMap(([k, p]) => p instanceof Person ? (refLive(o, p, box) ? [[k, p.id]] : []) : [[k, p]]));
+const refOut = (o, x, key = 'person', box) => x && typeof x === 'object' && x[key] instanceof Person ? { ...x, [key]: refLive(o, x[key], box) ? x[key].id : undefined } : x;
 const toPerson = (o, id) => { const p = id instanceof Person ? id : o.people.get(+id); return p instanceof Person ? p : undefined; };
 SF.register('cases', rows => recs(rows).map(r => r instanceof Case ? r : Case.from(r)), o => { for (const c of o.cases) { refIn(o, c.pen); if (c.acc && typeof c.acc === 'object') { const a = c.acc;
   if ('person' in a) { const p = toPerson(o, a.person); if (p) a.person = p; else delete a.person; }
   if ('party' in a) { const p = o.parties[a.party]; if (p && a.party !== 'P') a.party = p; else delete a.party; }
   if ('pres' in a) a.pres = a.pres ? presidency : false; } } });
-// 저장 ↔ 메모리: 공천 기록. 등록한 지역구 후보(reg.dist[])의 district는 저장에선 선거구 번호(District.toJSON), 메모리에선 선거구 객체. 모르는 번호의 후보는 버림
-SF.register('camps', v => v, o => { for (const c of Object.values(o.camps || {})) if (c?.reg && typeof c.reg === 'object' && 'dist' in c.reg) c.reg.dist = (Array.isArray(c.reg.dist) ? c.reg.dist : []).flatMap(x => x && typeof x === 'object' && DIST[x.district] ? [{ ...x, district: DIST[x.district] }] : []); });
+// 저장 ↔ 메모리: 공천 기록. 등록한 지역구 후보(reg.dist[])와 작성 중인 초안 자리(draft.reg[지역].slots[])의 district는 저장에선 선거구 번호(District.toJSON), 메모리에선 선거구 객체. 모르는 번호의 후보는 버림
+// 다른 당 공천 자리(c.rv[자리][당]·c.rvp[당][]·c.rivals[당]와 보궐 b.c[당])의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
+const slotIn = (o, x) => { if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } };
+const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)])) : m;
+const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
+SF.register('camps', v => v, o => {
+  for (const c of Object.values(o.camps || {})) {
+    if (c?.reg && typeof c.reg === 'object' && 'dist' in c.reg) c.reg.dist = (Array.isArray(c.reg.dist) ? c.reg.dist : []).flatMap(x => x && typeof x === 'object' && DIST[x.district] ? [{ ...x, district: DIST[x.district] }] : []);
+    if (c?.type === 'nat' && c.draft?.reg) for (const x of Object.values(c.draft.reg)) if (x && typeof x === 'object') x.slots = (Array.isArray(x.slots) ? x.slots : []).flatMap(s => s && typeof s === 'object' && DIST[s.district] ? [{ ...s, district: DIST[s.district] }] : []); // 초안 자리 {district, id}: 선거구 번호 → 선거구 객체
+    for (const s of Object.values(c?.rv || {})) for (const x of Object.values(s || {})) slotIn(o, x);
+    for (const a of Object.values(c?.rvp || {})) if (Array.isArray(a)) a.forEach(x => slotIn(o, x));
+    for (const x of Object.values(c?.rivals || {})) slotIn(o, x);
+  }
+}, (v, o) => mapV(v, c => { if (!c || typeof c !== 'object') return c; const r = { ...c }; if (r.rv) r.rv = mapV(r.rv, s => mapV(s, x => refOut(o, x, 'person', FIGS))); if (r.rvp) r.rvp = mapV(r.rvp, a => listV(a, x => refOut(o, x, 'person', FIGS))); if (r.rivals) r.rivals = mapV(r.rivals, x => refOut(o, x, 'person', FIGS)); return r; }));
+SF.register('byes', v => Array.isArray(v) ? v : [], o => { for (const b of o.byes) if (b && typeof b === 'object') { for (const x of Object.values(b.c || {})) slotIn(o, x); if (b.mine && typeof b.mine === 'object' && 'person' in b.mine) { const p = refOf(o, b.mine.person); if (p?.box === 'pool') b.mine.person = p; else delete b.mine.person; } } }, (v, o) => v.map(b => !b || typeof b !== 'object' ? b : { ...b, ...(b.c && { c: mapV(b.c, x => refOut(o, x, 'person', FIGS)) }), ...(b.mine && { mine: refOut(o, b.mine, 'person', /^pool$/) }) }));
 SF.register('queue', q => Array.isArray(q) ? q : [], o => { for (const q of o.queue) refIn(o, q); }, (v, o) => v.map(q => refOut(o, q)));
 // 대통령(person·cab 내각)과 예약 이벤트(later[].q)의 인물 칸도 같음. 인물이 인재풀을 떠난 뒤의 낡은 참조는 읽는 쪽이 alive로 거름
 SF.register('presidency', r => r instanceof Presidency ? r : Presidency.from({ ...r, vetoWait: (Array.isArray(r?.vetoWait) ? r.vetoWait : []).filter(w => w?.b && typeof w.b === 'object').map(w => ({ b: w.b instanceof Bill ? w.b : Bill.from(w.b), y: Number.isFinite(w.y) ? w.y : 0 })) }), o => {
@@ -4254,8 +4287,11 @@ const bestCand = xs => xs.reduce((a, b) => L.candScore(b) > L.candScore(a) ? b :
 const figHome = id => wRegion(r => ideoFit(party(id).ideo, r.leanNow)).k;
 function genFig(o, party, k, pos, x = {}) {
   const uid = x.pos === 'fpool' ? x.id : x.uid; // 인재풀에 있던 사람은 번호 그대로(그 번호가 이미 명부에 있으면 새로)
-  const f = { id: uid != null && !figOf(o, uid) ? uid : ++o.seq, ...figSpec(pos, x), ...(x.home && { home: x.home }), party, k, pos };
-  addTo(o, 'figs', f);
+  const spec = { ...figSpec(pos, x), ...(x.home && { home: x.home }), party, k, pos };
+  // 인재풀에서 떼어 낸 같은 사람(Person)이면 새로 만들지 않고 그 인스턴스를 명부로 옮김
+  let f;
+  if (x instanceof Person && x.pos === 'fpool') f = recast(o, x, 'figs', spec);
+  else { f = { id: uid != null && !figOf(o, uid) ? uid : ++o.seq, ...spec }; addTo(o, 'figs', f); }
   // 청렴이 낮을수록 언젠가 터질 일을 안고 있음(후보는 낙선하면 명부에서 빠지니 덜 만듦)
   if (rnd() < (100 - f.integ) / 100 * (pos === 'cand' ? 0.1 : 0.25)) incNew(o, f, rr(20, 540));
   return f;
@@ -4266,10 +4302,10 @@ function figDrop(o, f) {
   // 이 사람과 교섭한 적이 있으면(교섭 명단·명단에서 뺀 보관분) 원외 인사로 옮겨 친분·대화 내역을 이어 감
   const was = { d: 'exMP', pr: 'exMP', gov: 'exGov' }[f.pos];
   const live = figList(o).includes(f), out = live && was && talked(f);
-  if (out) addTo(o, 'outs', exOut(o, f, was));
-  keepIn(o, 'figs', x => x !== f);
+  if (out) recast(o, f, 'outs', outShape(o, f, was)); // 같은 인스턴스가 원외 인사로(참조는 그대로, 명부 칸의 참조는 fig()가 거름)
+  else keepIn(o, 'figs', x => x !== f);
   if (live && !out && f.neg) addTo(o, 'gone', f); // 교섭 명단에 있던 사람은 다음 총선까지 명단에 남음
-  o.inc = o.inc.filter(x => x.fid !== f.id || x.pid != null);
+  o.inc = o.inc.filter(x => x.person !== f); // 그 사람의 사건은 보도 전에 사라짐(우리 당으로 옮겨 간 사건은 같은 인스턴스를 그대로 가리킴)
 }
 // 의석·지사 수에 맞춰 명부를 채우거나 줄임. 교섭 명단 의원은 끝까지 남김
 function figSync(o) {
@@ -4312,14 +4348,14 @@ const figParty = f => party(f.party).label;
 const figWho = f => f.pos === 'gov' ? `${region(f).title} ${f.name}(${figParty(f)})` : f.pos === 'min' ? `${cabN(f)} ${f.name}(${figParty(f)})` : `${figParty(f)} ${f.name} ${f.pos === 'cand' ? '후보' : '의원'}`;
 // 선거 뒤: 이긴 후보는 현직(pos)으로, 진 후보·물러난 현직은 명부에서 뺌. 비례는 새 임기마다 새 명부
 function figElect(c, pos, wins) {
-  const won = new Set(wins.map(w => w.fid).filter(Boolean)), mine = new Set(rvFids(c));
+  const won = new Set(wins.map(w => w.person?.id).filter(Boolean)), mine = new Set(rvFids(c));
   figList().filter(f => (f.pos === pos || (pos === 'd' && f.pos === 'pr') || (f.pos === 'cand' && mine.has(f.id))) && !won.has(f.id)).forEach(f => figDrop(S, f));
-  for (const w of wins) { const f = fig(w.fid); if (f) { f.pos = pos; f.k = w.k; wonBy(f); } }
+  for (const w of wins) { const f = fig(w.person); if (f) { f.pos = pos; f.k = w.k; wonBy(f); } }
   figSync(S);
 }
 
 // ---------- 사건: 보도 전에 미리 생겨 있음(at = 보도일). 그 사이 교섭 자리에서 새어 나옴 ----------
-// S.inc: { id, k 종류, d 내용, fid 인물(없으면 그 당 사건), party, at, pid(그 사람이 우리 당에 오면 인재 id) }
+// S.inc: { id, k 종류, d 내용, person 인물 참조(없으면 그 당 사건), party, at, pid(그 사람이 우리 당에 오면 인재 번호) }
 // cats: 이 일을 먼저 알 만한 직업군. 교섭 상대 출신 직업과 맞으면 더 자주, 더 정확히 들음
 const INC = [
   { k: 'money', d: '불법 정치자금', h: w => `${w}, ${pick(CORPS)}에서 불법 정치자금 받은 의혹`, cats: ['biz', 'law'], pen: 1 },
@@ -4348,15 +4384,15 @@ const chMix = ks => { const cs = CHARGES.filter(c => ks.includes(c.k)); return {
 const refCharge = r => r && CHARGES.find(c => r.ik === 'party' ? c.rum?.test(r.d) : c.inc.includes(r.ik));
 function incNew(o, f, days, party) {
   const t = f ? pick(INC) : { k: 'party', d: pick(RUMORS) };
-  o.inc.push({ id: ++o.seq, k: t.k, d: t.d, fid: f ? f.id : null, party: f ? f.party : party, at: o.day + Math.round(days) });
+  o.inc.push({ id: ++o.seq, k: t.k, d: t.d, ...(f && { person: f }), party: f ? f.party : party, at: o.day + Math.round(days) });
 }
 // 그 사람이 우리 당에 오면 사건도 따라옴: 보도되면 우리 당 악재
-const incMove = (fid, pid) => S.inc.forEach(x => { if (x.fid === fid) x.pid = pid; });
-const incWho = x => { const me = x.pid != null && person(x.pid), f = fig(x.fid); return me ? `${party('P').name} ${me.name}` : f ? figWho(f) : x.k === 'party' ? pn(x.party) : null; };
+// inc.person: 사건의 주인공(명부 Person, 영입하면 같은 인스턴스가 인재풀로 옮겨 오니 참조는 그대로. 파티 루머엔 없음)
+const incWho = x => { const me = alive(x.person) && x.person, f = fig(x.person); return me ? `${party('P').name} ${me.name}` : f ? figWho(f) : x.k === 'party' ? pn(x.party) : null; };
 function incReport() {
   S.inc = S.inc.filter(x => {
     if (S.day < x.at) return true;
-    const me = x.pid != null && person(x.pid), f = fig(x.fid), w = incWho(x);
+    const me = alive(x.person) && x.person, f = fig(x.person), w = incWho(x);
     if (!w) return false; // 그 사이 명부에서 빠짐(낙선·은퇴)
     const h = x.k === 'party' ? `[단독] ${w}, ${x.d}는 의혹 보도… 당은 "사실무근"` : incT(x).h(w);
     if (me) { S.trust -= 2; S.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
@@ -4369,11 +4405,11 @@ function incReport() {
 }
 
 // ---------- 다른 당 공천: 공천이 열리면 자리(지역·당)와 발표일(at)만 정하고, 사람은 발표일에 정함 ----------
-// c.rv: { 자리: { 당: { at, fid } } } 자리 = 총선은 선거구 번호(District.id), 지방선거는 지역 키(지역마다 한 자리). 등록 마감까지 모두 발표. 대선은 c.rivals[당].fid
+// c.rv: { 자리: { 당: { at, person } } } 자리 = 총선은 선거구 번호(District.id), 지방선거는 지역 키(지역마다 한 자리). 등록 마감까지 모두 발표. 대선은 c.rivals[당].person(명부 Person 참조, 저장 uid)
 const raceReg = (c, key) => c.type === 'nat' ? DIST[key].k : key; // rv·db 자리 키 → 지역 키
 function rvPlan(c) {
   if (c.rv) return;
-  if (c.type === 'pres') { for (const id in c.rivals) { const x = c.rivals[id]; x.at ??= Math.round(rr(S.day, c.day - LAW.regDeadline.pres)); x.fid ??=genFig(S, id, figHome(id), 'cand', { age: Math.round(rr(52, 70)), ...x }).id; } c.rv = {}; return; }
+  if (c.type === 'pres') { for (const id in c.rivals) { const x = c.rivals[id]; x.at ??= Math.round(rr(S.day, c.day - LAW.regDeadline.pres)); x.person ??= genFig(S, id, figHome(id), 'cand', x.src ? Object.assign(x.src, { fame: x.fame }) : { age: Math.round(rr(52, 70)), ...x }); delete x.uid; /* 인재풀 번호는 genFig가 받아 인물에 넘김 */ } c.rv = {}; return; }
   const end = c.day - LAW.regDeadline[c.type], at = () => Math.round(rr(S.day, end)), nat = c.type === 'nat', q = nat ? 0.35 : 0.3, runs = rvEntry(c, q);
   c.rv = Object.fromEntries(R.flatMap(r => (nat ? r.districts : [r]).map(x => {
     const key = nat ? x.id : r.k, s = { A: { at: at() }, B: { at: at() } };
@@ -4408,14 +4444,14 @@ function presRun(id) {
   const o1 = nat(ids), spoil = L.campWin(o1, io, g) - L.campWin(nat(ids.filter(x => x !== id)), io, g);
   return rnd() < (o1[id].p < 0.05 && spoil > 0.1 ? 0.2 : 0.85);
 }
-// 총선 비례대표 명부(c.rvp: { 당: [{ at, fid }] }): 지역구에 후보를 낸 당만. 지역구 공천과 같이 발표일에 사람을 정함
+// 총선 비례대표 명부(c.rvp: { 당: [{ at, person }] }): 지역구에 후보를 낸 당만. 지역구 공천과 같이 발표일에 사람을 정함
 function rvPr(c) {
   if (c.type !== 'nat' || c.rvp || !c.rv) return;
   const end = c.day - LAW.regDeadline.nat;
   c.rvp = {};
   for (const id of [...TR_IDS]) if (Object.values(c.rv).some(s => s[id])) c.rvp[id] = Array.from({ length: Math.round(id < 'C' ? rr(16, 24) : rr(6, 10)) }, () => ({ at: Math.round(rr(S.day, end)) }));
 }
-const rvFids = c => [...Object.values(c.rv || {}).flatMap(s => Object.values(s).map(x => x.fid)), ...Object.values(c.rvp || {}).flat().map(x => x.fid), ...Object.values(c.rivals || {}).map(x => x.fid)].filter(Boolean);
+const rvFids = c => [...Object.values(c.rv || {}).flatMap(s => Object.values(s).map(x => x.person?.id)), ...Object.values(c.rvp || {}).flat().map(x => x.person?.id), ...Object.values(c.rivals || {}).map(x => x.person?.id)].filter(Boolean); // 자리에 앉은 인물 번호들(이미 쓴 사람 거르기용)
 // 한 자리 사람 정하기(우리 자동 배치와 같은 방식): 그 당 인재풀에서 피선거권 있는 사람 중 후보 점수가 가장 높은 사람. 그 자리 현역이 있으면 현역 프리미엄을 얹어 겨룸. 무소속은 풀이 없어 무작위 희망자 RV_HOPE명
 // pr: 비례 명부 자리(현역 비례의원 또는 인재풀) | need: 필요한 성별(비례 홀수 순번은 여성, 공직선거법 제47조)
 const INCUMB = 0.3;
@@ -4424,7 +4460,7 @@ const presBest = id => {
   const b = poolBest(id, 'pres', null), m = figList().filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr' || (f.pos === 'gov' && !region(f).gact)) && !f.ban && f.age >= LAW.age.pres).reduce((a, f) => !a || slotScore(f, null) > slotScore(a, null) ? f : a, null);
   return !m ? b : !b || slotScore(m, null) > slotScore(b, null) ? m : b;
 };
-const presMP = (f, fame) => { if (f.pos === 'gov') figRun(f, f.k, '대선 출마 사직'); f.fame = Math.max(f.fame, fame); return { name: f.name, gender: f.gender, age: f.age, job: f.job, fame: f.fame, skill: f.skill, integ: f.integ, rec: f.rec, ban: f.ban, home: homeOf(f), fid: f.id }; };
+const presMP = (f, fame) => { if (f.pos === 'gov') figRun(f, f.k, '대선 출마 사직'); f.fame = Math.max(f.fame, fame); return { name: f.name, gender: f.gender, age: f.age, job: f.job, fame: f.fame, skill: f.skill, integ: f.integ, rec: f.rec, ban: f.ban, home: homeOf(f), person: f }; };
 // ---------- 의원직이 비는 경로: 대통령 당선 | 유죄 확정 | 사퇴 | 비례 탈당 ----------
 // 지역구 궐원은 보궐선거(아래 byeNew), 비례대표 궐원은 명부 차순위 승계(공직선거법 제200조 제2항)라 의석은 그 당 몫으로 남음
 // 제명은 퇴직 사유가 아니라 무소속으로 직을 유지함(제192조 제4항). 비례대표가 스스로 탈당하면 퇴직
@@ -4490,11 +4526,12 @@ function govOutP(p, why, kk) {
 // ---------- 재·보궐선거 ----------
 // 국회의원(지역구)·광역단체장 자리가 비면 그 자리만 따로 선거를 함. 일정은 L.byeDay(4월 첫 수요일, 사유가 일찍 확정되면 다른 선거와 같은 날: 의원 보궐은 지선·대선, 단체장 보궐은 총선·대선).
 // 사유가 확정되고 임기 만료까지 6개월 미만이면 하지 않음(공직선거법 제201조): 의원은 다음 총선까지 공석, 단체장은 다음 지선까지 권한대행. 총선·지선이 열리면 남은 보궐·공석은 정리됨
-// S.byes: { id, kind('mp'|'gov'), k 지역, from 궐원 정당, why 사유, d0 사유일, day 선거일, with 동시 선거 key, wt 그 유형, on 공천 시작, c: { 당: { at, fid } }, mine: { pid, name, dep, cost, idx, b } }
+// S.byes: { id, kind('mp'|'gov'), k 지역, from 궐원 정당, why 사유, d0 사유일, day 선거일, with 동시 선거 key, wt 그 유형, on 공천 시작, c: { 당: { at, person } }, mine: { person(우리 인재 Person 참조, 저장 uid), name, dep, cost, idx, b } }
 // S.vacant: 보궐을 안 하는 공석 { id, kind, k 지역(비례면 pr:1), from, why, d0 } | region.gact: 권한대행 중인 지역 { d0, why }
 // ponytail: 선거운동은 우리 후보의 지출 단계(최소·보통·최대)로만 반영. 토론·여론조사·지역 유세·후보 단일화는 없음. 보궐선거의 다른 당 후보는 인재풀에서만 나옴(현직 의원·단체장은 안 냄)
 const BYE_NOM = 45, BYE_REG = 20, BYE_TO = 0.65; // 단독 실시: 공천 시작(선거일 전)·후보 등록 마감(선거일 전)·투표율은 총선의 약 65%(최근 재보선 35~45%). 동시 실시는 그 선거의 일정·투표율을 따름
 const byeGov = b => b.kind === 'gov';
+const mineOf = b => alive(b.mine?.person) ? b.mine.person : undefined; // 우리 당 보궐 후보(아직 우리 인재풀에 있을 때만)
 const byeLabel = b => `${region(b).n}${byeGov(b) ? ' 시·도지사' : ''} 보궐선거`;
 const byeHosts = kind => kind === 'gov' ? ['nat', 'pres'] : ['gov', 'pres'];
 // 임기 만료일은 총선일 약 50일 뒤(5월 29일)·지선일 약 30일 뒤(6월 30일)라 그만큼을 더해 6개월 미만을 가림
@@ -4515,13 +4552,13 @@ function byeNew(k, from, why, who, kind = 'mp') {
 }
 // 총선이 열리면 의원 보궐·공석 정리(낙선 후보 명부 포함). prList: 이번 임기 우리 비례 명부(승계용). 단체장 보궐은 그대로
 function byeClear(c) {
-  for (const b of S.byes) if (!byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.fid); if (f?.pos === 'cand') figDrop(S, f); }
+  for (const b of S.byes) if (!byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.person); if (f?.pos === 'cand') figDrop(S, f); }
   S.byes = S.byes.filter(byeGov); S.vacant = S.vacant.filter(byeGov);
   S.prList = (c.reg?.pr || []).map(x => person(x.id)).filter(Boolean); // 비례 명부(승계 순서): 인물 참조
 }
 // 지선이 열리면 단체장 보궐·권한대행 정리
 function byeClearGov() {
-  for (const b of S.byes) if (byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.fid); if (f?.pos === 'cand') figDrop(S, f); }
+  for (const b of S.byes) if (byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.person); if (f?.pos === 'cand') figDrop(S, f); }
   S.byes = S.byes.filter(b => !byeGov(b)); S.vacant = S.vacant.filter(v => !byeGov(v)); regSet(S, 'gact', {});
 }
 function byeTick() {
@@ -4548,8 +4585,8 @@ function byeOpen(b) {
 }
 // 발표일이 된 자리에 사람을 정함(인재풀에서). 지금 현직 의원·단체장은 후보로 안 냄
 function byeFill(b, all) {
-  const busy = new Set([...figList().filter(f => f.pos !== 'cand').map(f => f.id), ...S.byes.flatMap(x => Object.values(x.c || {}).map(y => y.fid)).filter(Boolean)]);
-  for (const id in b.c) { const x = b.c[id]; if (!x.fid && (all || S.day >= x.at)) x.fid = rvPick({ type: byeGov(b) ? 'gov' : 'nat' }, b.k, id, busy).id; }
+  const busy = new Set([...figList().filter(f => f.pos !== 'cand').map(f => f.id), ...S.byes.flatMap(x => Object.values(x.c || {}).map(y => y.person?.id)).filter(Boolean)]);
+  for (const id in b.c) { const x = b.c[id]; if (!x.person && (all || S.day >= x.at)) x.person = rvPick({ type: byeGov(b) ? 'gov' : 'nat' }, b.k, id, busy); }
 }
 const byeOpenForMe = b => S.phase === 'reg' && b.on && !b.mine && S.day <= byeRegDay(b);
 // 보궐선거 후보가 되면 내려놓아야 하는 직: 의원 보궐은 단체장직(의원은 의석 둘을 못 가져 후보 목록에서 뺌), 단체장 보궐은 의원직
@@ -4578,7 +4615,7 @@ function byeReg(b, pid, idx, sure) {
   if (fc && sure !== true) return openModal({ title: `${FORCED_TXT[fc]}가 필요합니다`,
     html: `<p><b>${esc(p.name)}</b>이(가) ${byeLabel(b)} 후보로 등록하면 <b class="bad">즉시 ${fc === 'gov' ? `${region(isGovP(p) ? p : undefined)?.title || '단체장'}직을 사직</b>하고 권한대행 체제가 됩니다. 단체장 보궐선거는 임기가 1년 이상 남았을 때만 열립니다` : '의원직을 사직</b>합니다. 그 지역구는 보궐선거를 치릅니다'}. 낙선해도 직은 돌아오지 않습니다.</p><p class="small muted">되돌릴 수 없습니다. 실제 법은 보궐선거 후보가 선거일 30일 전까지 사직하는 것이며, 게임에서는 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
     buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => byeReg(b, pid, idx, true) }] });
-  spend(cost, '선거', 1); b.mine = { pid, name: p.name, dep: cost, cost, idx, b: sp.b };
+  spend(cost, '선거', 1); b.mine = { person: p, name: p.name, dep: cost, cost, idx, b: sp.b };
   addLog(`${byeLabel(b)}에 ${p.name}을(를) 후보로 등록했습니다 (${won(cost)}).`, 'ok'); Snd.sfx('ok');
   if (fc === 'gov') govOutP(p, `${byeLabel(b)} 출마 사직`); else if (fc === 'mp') mpOut(p, `${byeLabel(b)} 출마 사직`);
   renderAll();
@@ -4586,14 +4623,14 @@ function byeReg(b, pid, idx, sure) {
 // 개표. 결과 화면은 byeReport/byeSummary가 따로 띄움(같은 날 여러 건은 한 화면으로)
 function byeResolve(b) {
   byeFill(b, true);
-  const gov = byeGov(b), r = region(b), ids = Object.keys(b.c), mods = {}, lp = b.mine && person(b.mine.pid), label = byeLabel(b);
+  const gov = byeGov(b), r = region(b), ids = Object.keys(b.c), mods = {}, lp = mineOf(b), label = byeLabel(b);
   if (!gov) for (const id of ['A', 'B']) mods[id] = 1 + 0.12 * ((party(id).seatRec.d[b.k] || 0) / r.seats);
-  for (const id of ids) { const f = fig(b.c[id].fid); mods[id] = (mods[id] || 1) * candMul(f) * (S.day - (f?.hit ?? -999) < 120 ? 0.88 : 1); }
+  for (const id of ids) { const f = fig(b.c[id].person); mods[id] = (mods[id] || 1) * candMul(f) * (S.day - (f?.hit ?? -999) < 120 ? 0.88 : 1); }
   if (lp) { ids.push('P'); mods.P = candMul(lp) * (1 + (b.mine.b ?? NAT_SPEND[b.mine.idx].b)) * (gov && region(b).govParty === 'P' && !region(b).gact ? 1 + ((region(b).ops ?? opsBase('P', b.k)) - opsBase('P', b.k)) / 100 : 1); }
   const tp = gov ? 'gov' : 'nat', { v, win } = shareRace(b.k, ids, mods), e = gov ? r.electors : Math.round(r.electors / r.seats), t = b.wt ? turnouts(b.wt)[b.k] : turnouts(tp)[b.k] * BYE_TO, bl = ballots(e, t, v, LAW.invalid[tp]);
-  const row = raceRow(ids, v, b.c, b.mine && { id: b.mine.pid }, bl), wf = win !== 'P' && fig(b.c[win].fid);
+  const row = raceRow(ids, v, b.c, b.mine && { id: b.mine.person?.id }, bl), wf = win !== 'P' && fig(b.c[win].person);
   for (const id of ids) { // 당선자는 현직으로, 낙선한 다른 당 후보는 명부에서 뺌
-    const f = id !== 'P' && fig(b.c[id].fid); if (!f) continue;
+    const f = id !== 'P' && fig(b.c[id].person); if (!f) continue;
     if (id === win) { f.pos = gov ? 'gov' : 'd'; f.k = b.k; wonBy(f); } else figDrop(S, f);
   }
   if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
@@ -4633,8 +4670,8 @@ const byeKey = b => S.byes.filter(x => x.k === b.k && x.kind === b.kind).length 
 function byeCard(b, fold) {
   const rd = byeRegDay(b), dd = b.day - S.day, st = byeStage(b), w = byeWith(b), pid = x => party(x).label;
   const col = id => party(id).faceColor, card = (id, f) => `<button class="rvp" data-pinfo="f${f.id}">${face(f, col(id), 32)}<span><b>${esc(f.name)}${f.pos === 'cand' ? '' : ' <span class="pill">현역</span>'}</b><span class="small muted">${esc(pid(id))} | ${esc(f.job)}</span></span></button>`;
-  const q = b.mine && (poolList().find(x => x.id === b.mine.pid) || b.mine), me = q ? `<button class="rvp" ${poolList().some(x => x.id === q.id) ? `data-pinfo="p${q.id}"` : 'disabled'}>${face(q, col('P'), 32)}<span><b>${esc(q.name)}</b><span class="small muted">${esc(pid('P'))}${q.job ? ` | ${esc(q.job)}` : ''}</span></span></button>` : '';
-  const cands = b.on ? Object.keys(b.c).map(id => { const x = b.c[id], f = x.fid && S.day >= x.at && fig(x.fid); return f ? card(id, f) : `<div class="rvp st blank"><span class="rvface" aria-hidden="true"></span><span><b>후보 미정</b><span class="small muted">${esc(pid(id))} | 공천 전</span></span></div>`; }).join('') : '';
+  const q = b.mine && (mineOf(b) || b.mine), me = q ? `<button class="rvp" ${poolList().some(x => x.id === q.id) ? `data-pinfo="p${q.id}"` : 'disabled'}>${face(q, col('P'), 32)}<span><b>${esc(q.name)}</b><span class="small muted">${esc(pid('P'))}${q.job ? ` | ${esc(q.job)}` : ''}</span></span></button>` : '';
+  const cands = b.on ? Object.keys(b.c).map(id => { const x = b.c[id], f = x.person && S.day >= x.at && fig(x.person); return f ? card(id, f) : `<div class="rvp st blank"><span class="rvface" aria-hidden="true"></span><span><b>후보 미정</b><span class="small muted">${esc(pid(id))} | 공천 전</span></span></div>`; }).join('') : '';
   const steps = `<div class="legend" role="list" aria-label="보궐선거 진행 단계">${BYE_STEPS.map((n, i) => `<span role="listitem" class="pill${i === st ? ' ok' : ''}"${i === st ? ' aria-current="step"' : ''}>${i + 1}. ${n}${i < st ? ' ✓' : ''}</span>`).join('')}</div>`;
   const mine = b.mine ? `<p><b class="ok">후보 등록 완료</b> | ${esc(b.mine.name)} | 사용 ${won(b.mine.cost)}</p>`
     : S.phase !== 'reg' ? '<p class="small muted">후보를 내려면 먼저 정당 등록을 마쳐야 합니다.</p>'
@@ -4682,10 +4719,10 @@ function rvPick(c, k, id, used, pr, need) {
 function rvFill(c) {
   if (!c.rv) return;
   const used = new Set(rvFids(c));
-  for (const [key, s] of Object.entries(c.rv)) for (const id in s) if (!s[id].fid && S.day >= s[id].at) s[id].fid = rvPick(c, raceReg(c, key), id, used).id;
-  for (const id in c.rvp || {}) c.rvp[id].forEach((s, i) => { if (!s.fid && S.day >= s.at) s.fid = rvPick(c, '', id, used, 1, i % 2 ? null : 'F').id; });
+  for (const [key, s] of Object.entries(c.rv)) for (const id in s) if (!s[id].person && S.day >= s[id].at) s[id].person = rvPick(c, raceReg(c, key), id, used);
+  for (const id in c.rvp || {}) c.rvp[id].forEach((s, i) => { if (!s.person && S.day >= s.at) s.person = rvPick(c, '', id, used, 1, i % 2 ? null : 'F'); });
 }
-const rvOut = x => x.fid && S.day >= (x.at ?? 0); // 발표된 자리(교섭 자리에서 미리 정해진 사람도 발표일 전엔 안 보임)
+const rvOut = x => x.person && S.day >= (x.at ?? 0); // 발표된 자리(교섭 자리에서 미리 정해진 사람도 발표일 전엔 안 보임)
 const NEG_BASE = { meet: 0.7, pact: 0.4, mpMeet: 0.75, mpBill: 0.55, mpJoin: 0.12, outMeet: 0.8, outBack: 0.45, outJoin: 0.3 };
 // 성공 확률과 근거(근거는 부호만 보여 줌)
 // id: 상대 당(무당적 원외 인사면 null), mp: 상대 인물(의원·원외 인사)
@@ -4772,16 +4809,16 @@ const SRC = { law: '검찰 쪽 아는 사람 말로는', press: '기자들 말�
 const TAG = { law: '수사 정보', press: '취재 정보', bcast: '루머', biz: '업계 소문', admin: '관가 소식', civic: '현장 얘기', mil: '군 소식', pol: '의혹' };
 // 사건 귀띔: 아직 보도 안 된 사건 하나. 그 사건을 알 만한 직업이면 더 자주·정확히 들음. 틀리면 엉뚱한 사람 얘기(현실이 되지 않음)
 function incSay(m, cat, tp) {
-  const xs = S.inc.filter(x => x.fid !== fidOf(m) && incWho(x)), wt = x => incT(x).cats.includes(cat) ? 3 : cat === 'press' ? 1.5 : 0.4;
+  const xs = S.inc.filter(x => x.person !== (figOfTalk(m) ?? m) && incWho(x)), wt = x => incT(x).cats.includes(cat) ? 3 : cat === 'press' ? 1.5 : 0.4;
   if (!xs.length) return null;
   let r = rnd() * sum(xs.map(wt)), x = xs[0];
   for (const y of xs) if ((r -= wt(y)) < 0) { x = y; break; }
   const ok = rnd() < clamp(tp + (incT(x).cats.includes(cat) ? 0.15 : 0) + (cat === 'press' ? 0.1 : 0) - (cat === 'bcast' ? 0.2 : 0), 0.05, 0.95);
   const say = (w, d, party) => party ? `${SRC[cat]} ${w} 쪽에서 ${d}는 얘기가 있어요.` : `${SRC[cat]} ${w}의 ${d} 건이 곧 문제가 될 거래요.`;
   const when = cat === 'press' ? (x.at - S.day <= 21 ? ' 기사가 곧 나올 것 같아요.' : ' 기사로 나오려면 아직 좀 걸린대요.') : '';
-  if (ok) return [TAG[cat] || '소문', say(incWho(x), x.d, x.k === 'party') + when, null, 'inc', x.id, { fid: x.fid, pid: x.pid, party: x.party, ik: x.k, d: x.d }];
-  const f = pick(figList().filter(y => y.id !== fidOf(m))), fk = pick(INC); // 헛소문(고발해 봐야 틀린 걸 앎)
-  return f && [TAG[cat] || '소문', say(figWho(f), fk.d) + when, null, 'inc', null, { fid: f.id, party: f.party, ik: fk.k }];
+  if (ok) return [TAG[cat] || '소문', say(incWho(x), x.d, x.k === 'party') + when, null, 'inc', x.id, { person: x.person, party: x.party, ik: x.k, d: x.d }];
+  const f = pick(figList().filter(y => y !== figOfTalk(m))), fk = pick(INC); // 헛소문(고발해 봐야 틀린 걸 앎)
+  return f && [TAG[cat] || '소문', say(figWho(f), fk.d) + when, null, 'inc', null, { person: f, party: f.party, ik: fk.k }];
 }
 // 공천 내정: 상대 당이 아직 발표 안 한 자리 하나를 미리 정해 두고 귀띔(친분만큼 맞음)
 function nomSay(own, tp) {
@@ -4789,8 +4826,8 @@ function nomSay(own, tp) {
   const by = {}; for (const [key, s] of Object.entries(c.rv)) if (s[own] && !rvOut(s[own])) (by[raceReg(c, key)] ??= []).push(s); // 지역별로 아직 발표 안 한 자리
   const ks = R.filter(r => by[r.k]); if (!ks.length) return null;
   const k = pick(ks).k, x = pick(by[k])[own];
-  x.fid ??= rvPick(c, k, own, new Set(rvFids(c))).id;
-  const f = fig(x.fid), right = rnd() < tp, name = right ? f.name : genName(f.gender, f.age), job = right ? f.job : pick(FIG_JOBS);
+  x.person ??= rvPick(c, k, own, new Set(rvFids(c)));
+  const f = fig(x.person), right = rnd() < tp, name = right ? f.name : genName(f.gender, f.age), job = right ? f.job : pick(FIG_JOBS);
   return ['공천 정보', `${c.name} ${region(k).n} 공천은 ${job} 출신 ${name} 씨로 정해졌대요. 발표는 ${fdate(x.at)}쯤이고요.`, null, 'nom'];
 }
 // 인물평 한마디: 숨은 특기(가장 강한·약한 분야, 고르면 '두루') 또는 행정 성향(30%). who 없으면 본인 얘기. ok가 아니면 엇나간 말(약한 분야를 강하다고 함)
@@ -4807,7 +4844,7 @@ function aptLine(p, who, ok) {
 const presAb = () => `pres:${presidency.since}:${presidency.name}`;
 function aptSay(m, tp) {
   const P = presidency; if (P?.name && P.party !== 'P' && rnd() < 0.25) return aptOf(P) && ['인물평', aptLine(P, `${pn(P.party)} ${P.name} 대통령${P.acting ? ' 권한대행' : ''}`, rnd() < tp), null, 'apt', null, null, presAb()];
-  const r = rnd(), me = fidOf(m) != null ? fig(fidOf(m)) : m, gs = rgovKs().filter(k => govFig(k) && govFig(k) !== me), ms = mpList().filter(x => x !== m && fig(x.id));
+  const r = rnd(), me = figOfTalk(m) != null ? fig(figOfTalk(m)) : m, gs = rgovKs().filter(k => govFig(k) && govFig(k) !== me), ms = mpList().filter(x => x !== m && fig(x.id));
   const [p, who] = r < 0.5 && gs.length ? (k => [govFig(k), govWho(k)])(pick(gs)) : r < 0.8 || !ms.length ? [me, null] : (x => [fig(x.id), `${party(x.party).label} ${x.name} 의원`])(pick(ms));
   return aptOf(p) && ['인물평', aptLine(p, who, rnd() < tp), null, 'apt', null, null, figList().includes(p) ? p.id : null]; // 끝: 누구 얘기인지(명부 id, 입장 고르는 창에 모아 봄)
 }
@@ -4848,8 +4885,8 @@ function gossip(m) {
   let r = rnd() * sum(xs.map(wt)), pickd = xs[0];
   for (const x of xs) if ((r -= wt(x)) < 0) { pickd = x; break; }
   const [k, t, q, , iid, ref, ab] = pickd, id = ++S.seq;
-  const wk = ref?.pid != null ? 'p' + ref.pid : ref?.fid != null ? 'f' + ref.fid : typeof ab === 'string' ? 'pres' : ab != null ? 'f' + ab : null;
-  infoWho = wk && wk !== 'f' + fidOf(m) ? wk : null; // 대화 상대 본인 얘기면 안 띄움
+  const wk = ref?.person ? (ref.person.box === 'pool' ? 'p' : 'f') + ref.person.id : typeof ab === 'string' ? 'pres' : ab != null ? 'f' + ab : null;
+  infoWho = wk && wk !== 'f' + figOfTalk(m)?.id ? wk : null; // 대화 상대 본인 얘기면 안 띄움
   m.talkN = (m.talkN ?? m.talk?.length ?? 0) + 1; pushCap(m.talk ??= [], { id, d: S.day, k, t, ...(iid ? { iid } : {}), ...(ref ? { ref } : {}), ...(ab != null ? { ab } : {}) }, TALK_N);
   if (q && rnd() < tp) later(rr(14, 49), { ev: 'talkReal', tid: id, who: m.name, ...q });
   return ` 식사 자리에서 이런 얘기를 들었습니다.\n\n"${t}"`;
@@ -4888,7 +4925,7 @@ function personInfo(key) {
   if (key[0] === 'g') return govInfo(key.slice(1));
   const mp = key[0] === 'm', m = (mp ? mpList() : outList()).find(x => x.id === +key.slice(1)); if (!m) return;
   const c = mp ? pc(m.party) : m.party ? pc(m.party) : '#64748B', open = recOpen(m, mp);
-  openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [esc(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(fig(fidOf(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(fig(fidOf(m))) : {}) })}
+  openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [esc(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(fig(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(fig(figOfTalk(m))) : {}) })}
       ${open ? `<p class="tip">${mp ? '현직 국회의원이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)' : m.kind === 'exMin' ? '장관 인사청문 때 범죄경력이 제출돼 공개돼 있습니다(인사청문회법)' : '선거에 나갔던 인물이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)'}.</p>`
         : '<p class="tip" style="margin-top:10px">청렴도와 전과는 영입한 뒤에 알 수 있습니다.</p>'}</div></div>`,
     buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (fig(m.id)) delete m.neg; else removeFrom(S, 'gone', m); toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); renderAll(); } }]
@@ -4908,8 +4945,7 @@ function negMpModal(mid) {
       win: () => {
         party(m.party).seatRec.d[m.k]--; party('P').seatRec.d[m.k] = (party('P').seatRec.d[m.k] || 0) + 1;
         const fg = fig(m.id); delete m.neg; relAdd(m.party, -Math.round(15 * swMul(fg)), `${m.name} 의원 빼가기`);
-        const np = toPool({ ...m, age: fg?.age || m.age, wins: fg?.wins }, { job: `전 ${pn_} 의원`, mov: 1, pos: 'd', k: m.k, home: m.k, ...talkKeep(m), ...aptKeep(fg || m) });
-        addTo(S, 'pool', np); incMove(m.id, np.id); dropTalk(m); if (fg) figDrop(S, fg); else removeFrom(S, 'gone', m);
+        joinPool(m, { job: `전 ${pn_} 의원`, mov: 1, pos: 'd', k: m.k, home: m.k, ...talkKeep(m), ...aptKeep(fg || m) }, undefined, { ...m, age: fg?.age || m.age, wins: fg?.wins }); // 같은 인물이 인재풀로(사건·참조는 그대로)
         checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
       },
       lose: () => { m.rel -= 8; if (rnd() < 0.5) { relAdd(m.party, -Math.round(6 * swMul(fig(m.id))), `${m.name} 의원 영입 시도`); return `${who}이(가) 거절했고, 영입 시도가 언론에 새어 나갔습니다.`; } return `${who}이(가) 정중히 거절했습니다.`; } },
@@ -4939,8 +4975,8 @@ function negOutModal(oid) {
     { k: 'outJoin', t: '영입 제안', d: '성공하면 인재로 합류합니다. 다음 선거 후보로 쓸 수 있습니다.', c: 2e7,
       win: () => {
         keepIn(S, 'outs', x => x !== m); addTo(S, 'outs', genOut(S)); if (m.party) relAdd(m.party, -Math.round(8 * swMul({ ...m, id: -1 })), `${m.name} ${m.title} 영입`); // 원외 인사도 그 당 영향력만큼(당직은 없다고 봄) S.fame += 1; // 영입한 만큼 새 인사로 채움
-        const np = toPool(m, { job: m.title, ...(m.party && { mov: 1 }), home: m.k, ...talkKeep(m), ...aptKeep(m) }, [40, 68]);
-        addTo(S, 'pool', np); lateRec(np, m.title, m.kind);
+        const tt = m.title, kd = m.kind; joinPool(m, { job: tt, ...(m.party && { mov: 1 }), home: m.k, ...talkKeep(m), ...aptKeep(m) }, [40, 68]);
+        lateRec(m, tt, kd);
         return `${who}이(가) 우리 당에 합류했습니다! 인재 탭에서 볼 수 있습니다.`;
       },
       lose: () => { m.rel -= 6; return `${who}이(가) 영입 제안을 거절했습니다.`; } },
@@ -5246,16 +5282,16 @@ const nomForced = (p, c) => c.type === 'nat' ? (isGovP(p) ? 'gov' : null) : c.ty
 const nomImmediate = (p, c) => { const f = nomForced(p, c); return f && !(c.type === 'pres' && f === 'mp') ? f : null; }; // 등록하면 바로 사직하는 경우
 const nomTag = (p, c) => { const f = nomForced(p, c); return f ? (nomImmediate(p, c) ? `등록 시 ${FORCED_TXT[f]}` : '당선 시 의원직 상실') : ''; };
 // 후보로 낼 수 있는 인재 전원(수동 선택용) / 자동 배치·빈 자리 채움이 쓰는 인재(사직이 필요한 현직은 옵션을 켠 경우만)
-const nomAll = c => { const kind = nomKind(c); return poolList().filter(p => eligible(p, kind) && (kind === 'pres' || !p.leader && !presLike(p)) && !S.byes.some(b => b.mine?.pid === p.id)); };
+const nomAll = c => { const kind = nomKind(c); return poolList().filter(p => eligible(p, kind) && (kind === 'pres' || !p.leader && !presLike(p)) && !S.byes.some(b => b.mine?.person === p)); };
 const nomPool = c => nomAll(c).filter(p => { const f = nomForced(p, c); return !(f === 'mp' && !nomPref.incMP) && !(f === 'gov' && !nomPref.incGov); });
-// 후보 자리: [객체, 키, 지역] (총선 지역구 각 자리 | 지선 출마 지역 | 대선 1자리)
-const nomSlots = c => { const d = c.draft; return c.type === 'nat' ? R.flatMap(r => d.reg[r.k].ids.map((_, i) => [d.reg[r.k].ids, i, r.k])) : c.type === 'gov' ? R.filter(r => d.reg[r.k].run).map(r => [d.reg[r.k], 'cand', r.k]) : [[d, 'cand', '']]; };
+// 후보 자리: [객체, 키, 지역] (총선 지역구 각 자리(초안 slots의 {district, id}: 선거구에 후보가 묶임) | 지선 출마 지역 | 대선 1자리)
+const nomSlots = c => { const d = c.draft; return c.type === 'nat' ? R.flatMap(r => d.reg[r.k].slots.map(s => [s, 'id', r.k])) : c.type === 'gov' ? R.filter(r => d.reg[r.k].run).map(r => [d.reg[r.k], 'cand', r.k]) : [[d, 'cand', '']]; };
 // 빈 자리는 남는 인재로 무작위로 채움(인재가 모자랄 때만 빈 자리). 지역구로 정한 사람은 비례 명부에서 빠짐
 function nomFill(c) {
   const d = c.draft;
   if (c.type === 'nat') for (const r of R) {
     const x = d.reg[r.k], n = clamp(+x.n || 0, 0, r.seats);
-    x.ids = x.ids.slice(0, n); while (x.ids.length < n) x.ids.push('');
+    x.slots = r.distOrder.slice(0, n).map(dt => x.slots.find(s => s.district === dt) || { district: dt, id: '' }); // 낼 n곳 = 우리 당 성향이 맞는 선거구부터. 이미 있는 후보는 선거구에 붙은 채
   }
   if (c.type === 'gov') for (const r of R) if (!d.reg[r.k].run) d.reg[r.k].cand = '';
   const ss = nomSlots(c);
@@ -5280,8 +5316,8 @@ function prRec(c) {
 // 지역구 당선 가능성(대략): 우리 후보 vs 그 지역 A·B 중 강한 쪽(상대 후보 점수는 RV_TYP로 가정). 득표 잡음 σ 0.22 둘의 차 ≈ 0.31, 정규분포를 로지스틱으로 근사
 // ponytail: C·무소속·다른 당 유세는 뺌. 크게 어긋나면 shareRace를 몇 번 돌려 세는 식으로
 const RV_TYP = 0.3, NOM_HOPE = 0.1;
-// 판세는 발표된 여론조사(지역은 최근 4주 통합)에 선거구 성향(우리 자리 j번째 선거구 region(k).distOrder[j]의 dFac)을 곱해 가늠함. 진짜 민심과 어긋날 수 있음
-const distOdds = (c, k, p, j = 0) => { const i = region(k).districts[region(k).distOrder[j]], me = region(k).pub() * dFac('P', i) * candMul(p) * campMul(c, 'P', k) * (1 + (NAT_SPEND[c.draft.reg[k]?.spend]?.b || 0)), op = Math.max(region(k).pub('A') * dFac('A', i), region(k).pub('B') * dFac('B', i)) * Math.exp(RV_TYP); return me > 0 ? 1 / (1 + Math.exp(-1.7 * Math.log(me / op) / 0.31)) : 0; };
+// 판세는 발표된 여론조사(지역은 최근 4주 통합)에 선거구 성향(우리 자리 선거구 i의 dFac)을 곱해 가늠함. 진짜 민심과 어긋날 수 있음
+const distOdds = (c, k, p, i = region(k).distOrder[0]) => { const me = region(k).pub() * dFac('P', i) * candMul(p) * campMul(c, 'P', k) * (1 + (NAT_SPEND[c.draft.reg[k]?.spend]?.b || 0)), op = Math.max(region(k).pub('A') * dFac('A', i), region(k).pub('B') * dFac('B', i)) * Math.exp(RV_TYP); return me > 0 ? 1 / (1 + Math.exp(-1.7 * Math.log(me / op) / 0.31)) : 0; };
 let nomPref = { mode: 'win', spread: 'focus', first: 'pr', incMP: false, incGov: false }; // 자동 배치 기준(당선·능력 우선)·총선 배치 방식·자동 추천에 현직 의원/단체장 포함 여부(이번 실행 동안 기억)
 function nomAutoAsk(key) {
   const c = S.camps[key]; if (!c || c.reg) return;
@@ -5309,36 +5345,36 @@ function nomAuto(key) {
     const prPick = (xs, n) => { const F = xs.filter(isF); n = Math.min(n, 2 * F.length, xs.length); const f = F.slice(F.length - Math.ceil(n / 2)), o = xs.filter(p => !f.includes(p)); return [...f, ...o.slice(o.length - (n - f.length))]; };
     // 자리 순서: 승산 높은 선거구부터(몰기) 또는 지역마다 한 자리씩 돌아가며(고르게). 지역 안에선 늘 우리 당 성향이 맞는 선거구부터 채움(distOrder)
     const rs = [...R].sort((a, b) => distOdds(c, b.k) - distOdds(c, a.k));
-    const seats = focus ? R.flatMap(r => r.districts.map((_, j) => [r, distOdds(c, r.k, null, j)])).sort((a, b) => b[1] - a[1]).map(x => x[0]) : Array.from({ length: Math.max(...R.map(r => r.seats)) }, (_, j) => rs.filter(r => r.seats > j)).flat();
+    const seats = focus ? R.flatMap(r => r.districts.map((_, j) => [r, distOdds(c, r.k, null, r.distOrder[j])])).sort((a, b) => b[1] - a[1]).map(x => x[0]) : Array.from({ length: Math.max(...R.map(r => r.seats)) }, (_, j) => rs.filter(r => r.seats > j)).flat();
     // 능력 우선이면 비례도 당선 뒤 일할 사람이라 능력 높은 쪽에서 뗌(prPick은 목록 끝에서 뗌)
     const prFrom = xs => abil ? [...xs].reverse() : xs;
     let pr = nomPref.first === 'pr' ? prPick(prFrom(ps), rec) : [];
     // 자리마다 남은 인재 중 점수가 가장 높은 사람
     const dist = [], left = ps.filter(p => !pr.includes(p));
     const nk = {}; // 지역마다 이미 채운 자리 수(다음 자리 = 그만큼 덜 유리한 선거구)
-    for (const r of seats) { if (!left.length) break; const p = bestAt(left, r.k); if (cut && distOdds(c, r.k, p, nk[r.k] || 0) < NOM_HOPE) continue; nk[r.k] = (nk[r.k] || 0) + 1; dist.push([r, p]); left.splice(left.indexOf(p), 1); }
+    for (const r of seats) { if (!left.length) break; const p = bestAt(left, r.k); if (cut && distOdds(c, r.k, p, r.distOrder[nk[r.k] || 0]) < NOM_HOPE) continue; nk[r.k] = (nk[r.k] || 0) + 1; dist.push([r, p]); left.splice(left.indexOf(p), 1); }
     if (nomPref.first === 'dist') pr = prPick(prFrom(ps.filter(p => !dist.some(x => x[1] === p))), rec);
-    for (const r of R) d.reg[r.k].ids = [];
-    for (const [r, p] of dist) d.reg[r.k].ids.push(p.id);
-    for (const r of R) d.reg[r.k].n = d.reg[r.k].ids.length;
+    for (const r of R) d.reg[r.k].slots = [];
+    for (const [r, p] of dist) { const x = d.reg[r.k]; x.slots.push({ district: r.distOrder[x.slots.length], id: p.id }); } // 지역 안에선 앞 선거구부터 채움
+    for (const r of R) d.reg[r.k].n = d.reg[r.k].slots.length;
     d.prN = pr.length; d.prIds = pr.map(p => p.id);
     // 돈이 모자라면 나중에 배치한(승산 낮은) 지역구 후보부터 뺌
-    for (let i = dist.length - 1; i >= 0 && buildReg(c).out.cost > S.money; i--) { const x = d.reg[dist[i][0].k]; x.ids.splice(x.ids.indexOf(dist[i][1].id), 1); x.n--; }
+    for (let i = dist.length - 1; i >= 0 && buildReg(c).out.cost > S.money; i--) { const x = d.reg[dist[i][0].k]; x.slots.splice(x.slots.findIndex(s => s.id === dist[i][1].id), 1); x.n--; }
     // 비례 득표는 정당 지지율로만 정해지니, 비례에 그 지역구 후보보다 센 인재가 있으면 맞바꿈(비례 여성 수가 줄지 않을 때만). 바꿀 때마다 지역구 점수 합이 늘어 끝남
     for (let moved = true; moved;) {
       moved = false;
-      for (const r of R) d.reg[r.k].ids.forEach((id, i, ids) => {
-        const q = person(id), j = d.prIds.findIndex(pid => { const p = person(pid); return (!isF(p) || isF(q)) && vote(p) > vote(q); });
-        if (j >= 0) { [ids[i], d.prIds[j]] = [d.prIds[j], id]; moved = true; }
+      for (const r of R) d.reg[r.k].slots.forEach(s => {
+        const id = s.id, q = person(id), j = d.prIds.findIndex(pid => { const p = person(pid); return (!isF(p) || isF(q)) && vote(p) > vote(q); });
+        if (j >= 0) { [s.id, d.prIds[j]] = [d.prIds[j], id]; moved = true; }
       });
     }
     // 지역구 후보끼리 자리 맞바꾸기: 기대 당선 수(선거구 판세 distOdds의 합)가 늘면 바꿈. 센 후보는 이미 이기는 곳보다 접전 선거구로 감. 바꿀 때마다 합이 늘어 끝남
-    const at = R.flatMap(r => d.reg[r.k].ids.map((_, j) => [r.k, j])), od = new Map(), odds = (k, j, id) => { const key = `${k}:${j}:${id}`; if (!od.has(key)) od.set(key, distOdds(c, k, person(id), j)); return od.get(key); };
+    const at = R.flatMap(r => d.reg[r.k].slots.map(s => [r.k, s])), od = new Map(), odds = (k, s, id) => { const key = `${s.district.id}:${id}`; if (!od.has(key)) od.set(key, distOdds(c, k, person(id), s.district)); return od.get(key); };
     for (let moved = true; moved;) {
       moved = false;
       for (let a = 0; a < at.length; a++) for (let b = a + 1; b < at.length; b++) {
-        const [ka, ja] = at[a], [kb, jb] = at[b], p = d.reg[ka].ids[ja], q = d.reg[kb].ids[jb];
-        if (odds(ka, ja, q) + odds(kb, jb, p) > odds(ka, ja, p) + odds(kb, jb, q) + 1e-9) { d.reg[ka].ids[ja] = q; d.reg[kb].ids[jb] = p; moved = true; }
+        const [ka, sa] = at[a], [kb, sb] = at[b], p = sa.id, q = sb.id;
+        if (odds(ka, sa, q) + odds(kb, sb, p) > odds(ka, sa, p) + odds(kb, sb, q) + 1e-9) { sa.id = q; sb.id = p; moved = true; }
       }
     }
     nomFill(c); Snd.sfx('click'); renderPanel(); return nomAutoToast(c);
@@ -5372,13 +5408,13 @@ function buildReg(c) {
     return { id: p.id, name: p.name, gender: p.gender, age: p.age, fame: p.fame, skill: p.skill, integ: p.integ, rec: p.rec || [], dep, spend: spendC, spendB };
   };
   if (c.type === 'nat') {
-    out.dist = []; let women = 0, total = 0; // 지역구 후보: 후보 기록마다 district(선거구 객체). 지역 안에선 자리 순서(우리 당 성향이 맞는 선거구부터, Region.distOrder)대로 선거구가 정해짐
+    out.dist = []; let women = 0, total = 0; // 지역구 후보: 후보 기록마다 district(선거구 객체). 후보는 초안 자리(slots)의 선거구에 묶여 나감
     for (const r of R) {
       const x = d.reg[r.k], n = clamp(+x.n || 0, 0, r.seats), list = [];
-      for (const id of x.ids) { const p = person(id); if (!p) continue; if (!eligible(p, 'nat')) err.push(`${p.name}: 피선거권 요건 미충족`); else { use(p, `${r.n} 지역구`); list.push(p); } }
-      for (let i = list.length; i < n; i++) { const p = take(`${r.n} 지역구`); if (p) list.push(p); else short++; }
-      const ord = r.distOrder; list.forEach((p, j) => out.dist.push({ district: r.districts[ord[j]], ...mk(p, 'nat', NAT_SPEND[x.spend].c, NAT_SPEND[x.spend].b) }));
-      women += list.filter(p => p.gender === 'F').length; total += list.length;
+      for (const s of x.slots) { let p = person(s.id); if (p && !eligible(p, 'nat')) { err.push(`${p.name}: 피선거권 요건 미충족`); p = null; } else if (p) use(p, `${r.n} 지역구`); list.push([s.district, p]); }
+      for (const e of list) if (!e[1]) { const p = take(`${r.n} 지역구`); if (p) e[1] = p; else short++; } // 빈 자리는 남는 인재로(선거구는 그대로)
+      list.forEach(([dt, p]) => p && out.dist.push({ district: dt, ...mk(p, 'nat', NAT_SPEND[x.spend].c, NAT_SPEND[x.spend].b) }));
+      const ps = list.map(e => e[1]).filter(Boolean); women += ps.filter(p => p.gender === 'F').length; total += ps.length;
     }
     out.womenRatio = total ? women / total : 0;
     // 비례대표: 여성 50% 이상, 홀수 순번 여성 (공직선거법 제47조 제3항)
@@ -5924,7 +5960,7 @@ const XEV = {
         { t: '여론조사 비중을 높인다', s: '여론 70% | 인지도 대결', run: () => run(0.3) }] });
   },
   rivSplit: q => {
-    const id = q.id, ld = rxOf(id).lead, fs = shuffle(figList().filter(f => f.party === id && f.pos === 'd' && f.id !== ld)).sort((a, b) => (ffac(b).fac === 2) - (ffac(a).fac === 2)).slice(0, clamp(Math.round(seatTotal(id) * 0.12), 2, 8));
+    const id = q.id, ld = rxOf(id).lead, fs = shuffle(figList().filter(f => f.party === id && f.pos === 'd' && f !== ld)).sort((a, b) => (ffac(b).fac === 2) - (ffac(a).fac === 2)).slice(0, clamp(Math.round(seatTotal(id) * 0.12), 2, 8));
     if (!fs.length) return;
     // 탈당파가 새 당을 만듦(지지층을 탈당 비율의 1.5배쯤 떼어 감). 더 만들 수 없으면 무소속
     const nm = party(id).name, to = newParty(id, sum(fs.map(f => f.fame || 30)) / fs.length, clamp(fs.length / seatTotal(id) * 1.5, 0.1, 0.35)) || 'O', tn = to === 'O' ? '무소속' : party(to).name;
@@ -5936,8 +5972,8 @@ const XEV = {
         const got = fs.filter(() => rnd() < 0.5);
         for (const f of got) {
           party(to).seatRec.d[f.k]--; party('P').seatRec.d[f.k] = (party('P').seatRec.d[f.k] || 0) + 1; if (f.neg) dropTalk(f); // 교섭 명단 의원은 새 인재로 들어옴(명단에서 뺀 보관분만 있으면 원외 기록이 남음: 예전과 같음)
-          const np = toPool(f, { job: `전 ${nm} 의원`, mov: 1, pos: 'd', k: f.k, home: f.k, ...aptKeep(f) });
-          addTo(S, 'pool', np); incMove(f.id, np.id); figDrop(S, f);
+          const ghost = !f.neg && talked(f) ? exOut(S, f, 'exMP', ++S.seq) : null; // 교섭 명단 밖이어도 대화 내역이 있으면 원외 기록이 따로 남음(예전과 같음: 같은 사람이 두 자리)
+          joinPool(f, { job: `전 ${nm} 의원`, mov: 1, pos: 'd', k: f.k, home: f.k, ...aptKeep(f) }); if (ghost) addTo(S, 'outs', ghost);
         }
         checkAch(); return got.length ? `${got.map(f => f.name).join(', ')} 의원이 우리 당에 들어왔습니다. 의석이 ${got.length}석 늘었습니다(비주류로 시작).` : '아무도 오지 않았습니다. 돈만 썼습니다.'; } },
         { t: '지켜본다', run: () => `${nm}의 내분을 지켜보기로 했습니다.` }] });
@@ -6222,7 +6258,7 @@ function wireUp(o) {
   return o;
 }
 // legacy.js가 옛 저장을 바꿀 때 쓰는 게임 함수·상수 묶음(그 모듈은 게임 전역을 직접 읽지 않음). 부르는 때에 만들어 선언 순서와 상관없음
-const legacyCtx = () => ({ ADM_FOLLOW, AP, FIG_JOBS, GF, L, OUT_KIND, PARTY_DEF, PCOLORS, R, RW_IDS, TALK_KEYS, TR_IDS, govAnon, poolGov, defFame, defSup, defTrust, facInit, figSync, genFig, genMPs, genOuts, genRec, homePick, mpList, negParty, okImg, opsBase, outFill, outK, pgovSync, pick, pollTake, pollTier, rebuildSched, regFacs, rgovSync, rr, rvPr, schedBaseFor, seedReg, seedTier, setRoster, sum, talked, tplRx, syncIds,
+const legacyCtx = () => ({ ADM_FOLLOW, AP, CAB, FIG_JOBS, GF, INC, L, NAMES, OUT_KIND, PARTY_DEF, PCOLORS, R, RW_IDS, SUR, TALK_KEYS, TR_IDS, defFame, defSup, defTrust, facInit, genRec, homePick, negParty, okImg, opsBase, outK, pollTake, pollTier, rebuildSched, regFacs, rgovSync, rvPr, schedBaseFor, seedReg, seedTier, talked, tplRx, syncIds,
   withS: (o, f) => { const prev = S; S = o; try { return f(); } finally { S = prev; } }, // 옛 저장을 바꾸는 동안만 S를 그 저장으로(regFacs·opsBase 등이 S를 읽음)
   sched: () => SCHED }); // SCHED는 rebuildSched가 통째로 갈아 끼우므로 부를 때마다 읽음
 function save() { if (!S) return; try { localStorage.setItem(SAVE_KEY, SF.stringify(S)); } catch (e) { toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패'); } }
@@ -7106,7 +7142,7 @@ function poolCard(p, o = {}) {
 // 다른 당 의원·인물(명부 fig)의 당직·계파
 function figTags(f) {
   if (!f || !TR_IDS.includes(f.party)) return {};
-  const lead = party(f.party)?.rx?.lead === f.id, mp = f.pos === 'd' || f.pos === 'pr';
+  const lead = party(f.party)?.rx?.lead === f, mp = f.pos === 'd' || f.pos === 'pr';
   if (mp && DF().uni > 0) ffac(f);
   return { post: [lead && '대표', party(f.party).postNameOf(f)].filter(Boolean).join(' | '),
     fac: mp && DF().uni > 0 ? `${FACS[f.fac]}${rOn(f.party) && f.fac && rHead(f.party, f.fac) === f ? ' 수장' : ''}` : '' };
@@ -7217,10 +7253,10 @@ function rvCard(c) {
   const pres = c.type === 'pres', xs = pres ? Object.values(c.rivals) : [...Object.values(c.rv).flatMap(s => Object.values(s)), ...Object.values(c.rvp || {}).flat()], ruling = presidency.party, ord = ['P', ...TR_IDS, 'O'].sort((a, b) => (b === ruling) - (a === ruling) || seatTotal(b) - seatTotal(a)), ids = ord.filter(id => id !== 'P'), gov = c.type === 'gov'; // 정당 나열: 여당 먼저, 나머지는 의석수 순
   const col = id => party(id).faceColor, pname = id => esc(party(id).label);
   // 후보 한 명: 얼굴·이름·출신(누르면 인물 정보)
-  const who = (x, id, sub) => { const f = fig(x.fid); return f ? `<button class="rvp" data-pinfo="f${f.id}">${face(f, col(id), 32)}<span><b>${esc(f.name)}${f.pos === 'cand' ? '' : ' <span class="pill">현역</span>'}</b><span class="small muted" title="${sub ? `${pname(id)} | ` : ''}${esc(f.job)}">${sub ? `${pname(id)} | ` : ''}${esc(f.job)}</span></span></button>` : ''; };
+  const who = (x, id, sub) => { const f = fig(x.person); return f ? `<button class="rvp" data-pinfo="f${f.id}">${face(f, col(id), 32)}<span><b>${esc(f.name)}${f.pos === 'cand' ? '' : ' <span class="pill">현역</span>'}</b><span class="small muted" title="${sub ? `${pname(id)} | ` : ''}${esc(f.job)}">${sub ? `${pname(id)} | ` : ''}${esc(f.job)}</span></span></button>` : ''; };
   const blank = (id, sub) => `<div class="rvp st blank"><span class="rvface" aria-hidden="true"></span><span><b>후보 미정</b><span class="small muted">${sub ? `${pname(id)} | ` : ''}공천 전</span></span></div>`;
   // 한 자리: 발표됐으면 프로필, 아니면 빈 프로필
-  const slot = (x, id, sub) => rvOut(x) && fig(x.fid) ? who(x, id, sub) : blank(id, sub);
+  const slot = (x, id, sub) => rvOut(x) && fig(x.person) ? who(x, id, sub) : blank(id, sub);
   // 우리 당(지방선거): 등록한 후보, 출마 체크만 했으면 빈 프로필
   const mine = k => { const x = c.reg?.gov?.[k]; if (x) { const q = poolList().find(q => q.id === x.id), p = q || x, in_ = `${face(p, col('P'), 32)}<span><b>${esc(p.name)}</b><span class="small muted" title="${pname('P')}${p.job ? ` | ${esc(p.job)}` : ''}">${pname('P')}${p.job ? ` | ${esc(p.job)}` : ''}</span></span>`; return q ? `<button class="rvp" data-pinfo="p${q.id}">${in_}</button>` : `<div class="rvp st">${in_}</div>`; } return !c.reg && S.phase === 'reg' && c.draft?.reg?.[k]?.run ? blank('P', true) : ''; };
   const page = (key, n) => { const pages = Math.max(1, Math.ceil(n / RV_PER)), p = rvPg[key] = Math.min(rvPg[key] || 0, pages - 1); return [p, pages]; };
@@ -7231,7 +7267,7 @@ function rvCard(c) {
     own = c.reg?.cand ? 1 : 0; ownN = 1;
     const order = ord.filter(id => id === 'P' || c.rivals[id]);
     const cell = (id, i) => {
-      const x = id === 'P' ? c.reg?.cand : c.rivals[id], p = x && (id === 'P' ? poolList().find(q => q.id === x.id) || x : rvOut(x) && (fig(x.fid) || x)),
+      const x = id === 'P' ? c.reg?.cand : c.rivals[id], p = x && (id === 'P' ? poolList().find(q => q.id === x.id) || x : rvOut(x) && (fig(x.person) || x)),
         tag = `<span class="pill">${i + 1}번</span>${id !== 'P' && id === uniId(c) ? ' <span class="pill">단일화</span>' : ''}`;
       const inner = !p ? `<div class="small muted">${id === 'P' ? '후보 등록 전' : '후보 미정 | 공천 전'}</div>`
         : `<div class="who">${face(p, col(id), 36)}<span class="rcn"><b>${esc(p.name)}</b><span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${esc(p.job)}` : ''} | ${esc(homeTxt(p))}</span></span><span class="rcv"><b class="num">${candPts(p)}</b><span class="small muted">후보 점수</span></span></div>${statBars(p)}<p class="small ${p.rec?.length ? 'bad' : 'muted'}" style="margin-top:6px">전과: ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}</p>${p.news?.length ? `<ul class="log">${[...p.news].reverse().map(n => `<li><time>${fdate(n.d)}</time><span>${esc(n.t)}</span></li>`).join('')}</ul>` : ''}`;
@@ -7291,7 +7327,7 @@ function nomForm(c) {
   if (c.type === 'nat') {
     return `${top}${twoCol('<th>지역</th><th class="r">의석</th><th class="r">우리 지지</th><th>출마 지역구 수</th><th>지역구 후보</th><th>선거비용(1곳당)</th>', R_ADM.map(r => { const x = d.reg[r.k]; return `<tr><td>${r.n}</td><td class="r">${r.seats}</td><td class="r num">${r.pub().toFixed(1)}%</td>
       <td><input type="number" min="0" max="${r.seats}" value="${x.n}" ${a} data-k="${r.k}" data-f="n" aria-label="${r.n} 출마 수"></td>
-      <td>${x.ids.length ? `<button class="btn nomb" data-distc="${c.key}" data-distk="${r.k}">${x.ids.length}명 보기·변경</button>` : '<span class="muted small">-</span>'}</td>
+      <td>${x.slots.length ? `<button class="btn nomb" data-distc="${c.key}" data-distk="${r.k}">${x.slots.length}명 보기·변경</button>` : '<span class="muted small">-</span>'}</td>
       <td><select ${a} data-k="${r.k}" data-f="spend" aria-label="${r.n} 선거비용">${NAT_SPEND.map((s, i) => `<option value="${i}" ${x.spend == i ? 'selected' : ''}>${s.n} ${won(dCost(s.c))}</option>`).join('')}</select></td></tr>`; }), [9, 8, 10, 15, 26, 32])}
       <p class="tip">후보는 인재풀에서만 나옵니다. 출마 수를 늘리면 남는 인재(당 대표·대통령·다른 선거 현직 제외)가 무작위로 들어가니, '보기·변경'에서 직접 바꾸거나 '자동 배치'를 누르세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 인재가 모자라면 등록할 수 없습니다. 지역구 여성 후보가 30% 이상이면 여성추천보조금(정치자금법 제26조).</p>
       <div class="row" style="margin-top:12px">
@@ -7350,10 +7386,10 @@ function distEdit(c, k) {
   const kind = nomKind(c);
   const draw = m => {
     // 자리 목록(nomSlots)에서 이 지역 자리만: [값, 전체 자리 번호]
-    const ss = nomSlots(c), at = rk => ss.flatMap(([o, f, x], i) => x === rk ? [[o[f], i]] : []);
+    const ss = nomSlots(c), at = rk => ss.flatMap(([o, f, x], i) => x === rk ? [[o[f], i, o.district]] : []);
     const rs = distRs(c, rk => at(rk).length); if (!rs.some(r => r.k === k)) k = rs[0]?.k;
     const by = new Map(poolList().filter(p => eligible(p, kind)).map(p => [p.id, p]));
-    const slot = ([v, si], i) => { const p = by.get(v), dn = c.type === 'nat' && region(k).districts[region(k).distOrder[i]].name;
+    const slot = ([v, si, dt]) => { const p = by.get(v), dn = c.type === 'nat' && dt.name;
       return `<div class="dslot">${p ? face(p, pc('P'), 36) : ''}<div>${dn ? `<b class="small">${esc(dn)}</b>` : ''}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${p ? `${esc(p.name)} <span class="small muted num">(${candPts(p)})</span>` : '<span class="muted">인재 부족</span>'}</b><button class="btn nomb" data-pick="${si}" aria-label="${distReg(k)} ${dn ? esc(dn) + ' ' : ''}${distWho(c)} 고르기">${p ? '변경' : '고르기'}</button>${p && nomTag(p, c) ? `<span class="pill warn">${nomTag(p, c)}</span>` : ''}</div>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${esc(p.job)}` : ''} | ${esc(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? esc(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
     m.querySelector('[data-dm]').innerHTML = rs.length ? `<div class="filters chips" role="group" aria-label="지역 선택" ${c.type === 'pres' ? 'hidden' : ''}>${rs.map(r => `<button class="btn${r.k === k ? ' pri' : ''}" data-dk="${r.k}" aria-pressed="${r.k === k}">${r.n} ${at(r.k).length}</button>`).join('')}</div>
       <div class="dslots">${at(k).map(slot).join('')}</div>` : `<p class="empty">${c.type === 'gov' ? '출마할 지역을 고르면' : '출마 지역구 수를 정하면'} 후보가 배치됩니다.</p>`;
@@ -7369,8 +7405,8 @@ function nomPick(c, k, si) {
   const kind = nomKind(c), uni = unityOn(); poolList().forEach(facInit);
   if (!uni && (npSort === 'loy' || npSort === 'sway')) npSort = 'score';
   // 지금 자리: id → '서울 종로구' 같은 이름(총선은 선거구, 지선은 시·도, 대선은 대선 후보)
-  const ss = nomSlots(c), at = new Map(), n = {};
-  ss.forEach(([o, f, rk]) => { const j = n[rk] = (n[rk] ?? -1) + 1; if (o[f] !== '') at.set(o[f], c.type === 'pres' ? '대선 후보' : c.type === 'nat' ? `${region(rk).n} ${region(rk).districts[region(rk).distOrder[j]].name || ''}`.trim() : region(rk).n); });
+  const ss = nomSlots(c), at = new Map();
+  ss.forEach(([o, f, rk]) => { if (o[f] !== '') at.set(o[f], c.type === 'pres' ? '대선 후보' : c.type === 'nat' ? `${region(rk).n} ${o.district.name || ''}`.trim() : region(rk).n); });
   const cur = ss[si][0][ss[si][1]];
   const val = p => npSort === 'score' ? L.candScore(p) : npSort === 'sway' ? sway(p) : p[npSort] ?? 0;
   const chips = (lab, xs, on, attr) => `<div class="filters psort chips" role="group" aria-label="${lab}" style="margin-bottom:6px"><span class="small muted" style="align-self:center">${lab}</span>${[['', '전체'], ...xs].map(([v, t]) => { const a = v === '' ? !xs.some(([x]) => on[x]) : !!on[v]; return `<button class="btn${a ? ' pri' : ''}" data-${attr}="${v}" aria-pressed="${a}">${t}</button>`; }).join('')}</div>`;
@@ -7389,7 +7425,7 @@ function nomPick(c, k, si) {
     m.querySelectorAll('[data-npp]').forEach(b => b.onclick = () => { npPage = +b.dataset.npp; draw(m); });
     m.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { Snd.sfx('click'); draftChange({ dataset: { camp: c.key, f: 'slot', s: si }, value: b.dataset.np }); distEdit(c, k); });
   };
-  const where = c.type === 'pres' ? '대통령 후보' : c.type === 'nat' ? `${region(k).n} ${region(k).districts[region(k).distOrder[ss.slice(0, si).filter(x => x[2] === k).length]].name || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
+  const where = c.type === 'pres' ? '대통령 후보' : c.type === 'nat' ? `${region(k).n} ${ss[si][0].district.name || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
   openModal({ title: `${where} 고르기`, wide: true, html: `<p class="small muted">같은 기준을 다시 누르면 순서가 뒤집힙니다. 분류는 여러 개 고를 수 있습니다.</p><div data-npm></div>`, buttons: [{ t: '뒤로', fn: () => distEdit(c, k) }], onOpen: draw });
 }
 // 지난 선거 결과 상세: 선거구마다 후보·정당·득표율(높은 순, 1위 당선)

@@ -40,11 +40,14 @@
   // 순수 함수(게임 전역 없음): 게임의 Person과 legacy.js(옛 → v3)가 같이 씀. 키 순서는 항상 같아 저장 → 불러오기 → 저장이 바이트 단위로 같음
   const NEGOTIATION = { neg: 'order', rel: 'rel', talk: 'talk', talkN: 'talkN', met: 'met', loyalty: 'loyalty' };
   const POSTED = new Set(['id', 'box', 'pos', 'k', ...Object.keys(NEGOTIATION)]);
-  function personRecord(p) {
+  // 대화 내역의 출처(talk[].ref.person)는 메모리에선 Person 참조, 저장에선 uid(불러올 때 인물 저장소 link가 다시 이음)
+  // live(Person) → 그 사람이 지금 인물 저장소에 있는 같은 객체인지(낡은 참조는 저장에서 빠짐. 안 주면 거르지 않음)
+  const talkOut = (ts, live = () => true) => Array.isArray(ts) ? ts.map(t => { if (!(t && t.ref && typeof t.ref.person === 'object' && t.ref.person)) return t; const { person, ...ref } = t.ref; return { ...t, ref: live(person) ? { ...ref, person: person.id } : ref }; }) : ts;
+  function personRecord(p, live) {
     const r = { uid: p.id, box: p.box };
-    for (const k of Object.keys(p)) if (!POSTED.has(k)) r[k] = p[k];
+    for (const k of Object.keys(p)) if (!POSTED.has(k)) { r[k] = k === 'was' && p.was && typeof p.was === 'object' ? p.was.id : p[k]; if (k === 'was' && live && typeof p.was === 'object' && !live(p.was)) delete r.was; } // was: 원외 인사가 되기 전 명부 인물(메모리 Person 참조, 저장 uid)
     if ('pos' in p) { r.post = { kind: p.pos }; if (p.k !== undefined) r.post.k = p.k; } else if (p.k !== undefined) r.k = p.k;
-    const n = {}; for (const k in NEGOTIATION) if (p[k] !== undefined) n[NEGOTIATION[k]] = p[k];
+    const n = {}; for (const k in NEGOTIATION) if (p[k] !== undefined) n[NEGOTIATION[k]] = k === 'talk' ? talkOut(p[k], live) : p[k];
     if (Object.keys(n).length) r.negotiation = n;
     return r;
   }
