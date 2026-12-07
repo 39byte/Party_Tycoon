@@ -144,9 +144,10 @@
     uidMigrate(o); refsToPool(o);
     inflateGov(o);
     packPeople(o);
-    inflateCases(o); inflateBills(o); inflateCamps(o);
+    inflateCases(o); inflateBills(o); inflateCamps(o); inflateRefs(o);
     o.parties = SF.REG.parties.dump(o.parties, o);
     o.regions = SF.REG.regions.dump(o.regions, o); // 지역 인스턴스 → 저장 기록(hydrate가 다시 인스턴스로)
+    foldPowers(o);
     return o;
   }
   // 옛 저장은 지역 값이 {지역 키: 값} 맵 열두 개(members·chapters·lean·gov·ops·rgov·pgov·gact·autoK·rseen·ralert·fac)로 흩어져 있었음 → v3의 지역 기록 o.regions[k](doc/save-v3.md).
@@ -224,6 +225,15 @@
       return { kind, ...r, acc: { ...a, ...(person != null && { person }), ...(party && { party }) } };
     });
   }
+  // 옛 저장의 인물 번호 칸 이름을 person 하나로 통일(번호는 그대로 uid): 대통령 pid, 사건 벌금 pen.pid, 예약·대기 이벤트(queue·later[].q)의 fid·pid(둘 중 있는 쪽 = 그 사람. 번호는 이제 게임 전체에서 유일).
+  // 대통령 내각 cab은 이름 그대로(값이 uid). uidMigrate 뒤에 부름
+  function inflateRefs(o) {
+    const box = new Map((o.people || []).map(p => [p.uid, p.box])), one = (x, ...ks) => { if (!x || typeof x !== 'object') return; const id = ks.map(k => x[k]).find(v => v != null); for (const k of ks) delete x[k]; if (box.has(id)) x.person = id; }; // 인물 기록에 없는 번호는 버림(읽을 때도 버려짐)
+    one(o.president, 'pid');
+    if (o.president?.cab) for (const k of Object.keys(o.president.cab)) if (box.get(o.president.cab[k]) !== 'pool') delete o.president.cab[k]; // 내각은 우리 인재풀 사람만
+    for (const c of o.cases || []) one(c.pen, 'pid');
+    for (const q of [...(Array.isArray(o.queue) ? o.queue : []), ...(Array.isArray(o.later) ? o.later : []).map(x => x?.q)]) one(q, 'fid', 'pid');
+  }
   // 옛 저장의 공천 기록은 선거구를 자리 순서로 가리켰음 → 선거구 번호(District.id, doc/save-v3.md)로:
   // rv { 지역: [의석별 슬롯] } → { 선거구 번호: 슬롯 } (지방선거는 { 지역: 슬롯 }), db { '지역:의석': … } → { 선거구 번호: … },
   // reg.dist { 지역: [후보…] } → 후보 목록 [{ district, ...후보 }] (후보 순서는 그때 우리 당 성향이 맞는 선거구부터(Region.distOrder)였으니 지금 값으로 풀어 줌).
@@ -253,6 +263,21 @@
       const v = q.b.vid != null && (o.assembly?.votes || []).find(v => v && v.id === q.b.vid); if (v) v.bill = q.b.id;
     }
   }
+  // 옛 저장은 국회·청와대 상태가 최상위에 흩어져 있었음 → v3의 o.assembly(국회)·o.presidency(청와대):
+  // bills·rdone·blun·audW·audQ·audT·billOff·billSide·voteOff·billNew는 국회 안으로, president는 이름만 presidency로, 거부권 대기(queue의 { ev:'veto', b, y })는 presidency.vetoWait로(큐엔 { ev:'veto', id }만 남음),
+  // 거부권 자동 처리 vetoAuto는 presidency로, 진행 중인 탄핵 심판(later의 { ev:'court', yes })은 presidency.trial { yes, day }로. inflateBills·inflateRefs 뒤에 부름
+  function foldPowers(o) {
+    const old = o.assembly && typeof o.assembly === 'object' ? o.assembly : {}, at = k => o[k] !== undefined ? o[k] : old[k]; // 칸 순서·빈 칸 채움은 게임의 Assembly.record와 같음(저장 → 불러오기 → 저장이 바이트 단위로 같게)
+    o.assembly = { votes: old.votes ?? [], passed: old.passed ?? [], lawN: old.lawN ?? 0, bills: at('bills') ?? [], rdone: at('rdone') ?? [], blun: at('blun') ?? [], ...(at('audW') !== undefined && { audW: at('audW') }), audQ: at('audQ') ?? [], audT: at('audT') ?? [],
+      billOff: at('billOff') ?? [], billSide: at('billSide') ?? [], voteOff: at('voteOff') ?? [], billNew: at('billNew') ? 1 : 0 };
+    for (const k of ['bills', 'rdone', 'blun', 'audW', 'audQ', 'audT', 'billOff', 'billSide', 'voteOff', 'billNew']) delete o[k];
+    const vetoWait = [];
+    o.queue = (Array.isArray(o.queue) ? o.queue : []).map(q => { if (q?.ev !== 'veto' || !q.b || typeof q.b !== 'object') return q; vetoWait.push({ b: q.b, y: q.y }); return { ev: 'veto', id: q.b.id }; });
+    const P = o.presidency = { vetoWait, ...(o.president && typeof o.president === 'object' ? o.president : {}) }; delete o.president;
+    if (o.vetoAuto) P.vetoAuto = true; delete o.vetoAuto;
+    const c = (Array.isArray(o.later) ? o.later : []).find(x => x?.q?.ev === 'court');
+    if (c) { P.trial = { yes: c.q.yes, day: c.d }; delete c.q.yes; }
+  }
   // 변환 중 인물은 옛 상자별 배열(o.pool·o.figs·o.outs·o.gone·o.mps·o.fpool)로 다룸. 게임의 무작위 채움(genFig·figSync·outFill·genMPs·setRoster)만은 index.html의 인물 저장소(S.people Map) 위에서 돌아서,
   // 부를 때만 명부·원외·탈락·다른 당 인재풀 상자를 잠시 Map으로 만들어 주고(우리 인재 pool·옛 mps는 옛 번호가 겹칠 수 있어 뺌) 끝나면 같은 객체 그대로 상자별 배열로 되돌림. 결과엔 o.people이 남지 않음
   const GAME_BOXES = ['figs', 'gone', 'outs'];
@@ -262,6 +287,8 @@
     for (const [k, rows] of Object.entries(sets)) for (const p of rows) { p.box = k; if (p.id == null) { p.id = -m.size - 1; tmp.add(p); } if (m.has(p.id)) throw new Error('인물 번호 겹침 ' + p.id); m.set(p.id, p); }
     const rg = only ? [] : Object.values(o.regions || {}); // 지사 chief 번호를 이 동안만 Person 참조로(명부에 없으면 비움)
     for (const r of rg) if (typeof r.chief === 'number') r.chief = m.get(r.chief);
+    const pr = only ? null : o.president && typeof o.president === 'object' && o.president; // 청와대 칸(옛 이름 president)을 게임 함수가 o.presidency로 읽음 · 다른 당 내각 rcab·xpm 번호를 이 동안만 Person 참조로
+    if (pr) { o.presidency = pr; for (const k in pr.rcab || {}) pr.rcab[k] = m.get(pr.rcab[k]); if (pr.xpm != null) pr.xpm = m.get(pr.xpm); }
     o.people = m; if (!only && o.fpool) o.pooled = Object.fromEntries(Object.keys(o.fpool).map(id => [id, 1]));
     try { return fn(); } finally {
       const by = {}; for (const p of m.values()) (by[p.box] ??= []).push(p);
@@ -269,6 +296,7 @@
       if (!only && o.pooled) o.fpool = Object.fromEntries(Object.keys(o.pooled).map(id => [id, by['fp:' + id] || []]));
       for (const p of m.values()) { delete p.box; if (tmp.has(p) && p.id < 0) delete p.id; }
       for (const r of rg) r.chief = r.chief?.id;
+      if (pr) { for (const k in pr.rcab || {}) { if (pr.rcab[k]) pr.rcab[k] = pr.rcab[k].id; else delete pr.rcab[k]; } if (pr.xpm) pr.xpm = pr.xpm.id; else delete pr.xpm; delete o.presidency; }
       delete o.people; delete o.pooled;
     }
   }
@@ -301,6 +329,9 @@
   // v3: 공약(pledges)·비례 명부(prList)는 우리 인재풀 인물의 참조(저장에선 uid 배열). 풀에 없는 번호·빈 칸(떠난 사람·옛 번호)은 변환에서 버리고 번호는 숫자로 고침 — 읽을 때 어차피 건너뛰던 칸
   function refsToPool(o) {
     const ok = new Set((o.pool || []).map(p => p.id));
+    if (o.posts && typeof o.posts === 'object') for (const k of Object.keys(o.posts)) { const v = o.posts[k]; if (v === '' || v == null || !ok.has(+v)) delete o.posts[k]; else o.posts[k] = +v; } // 당직도 우리 인재풀 번호만(숫자)
+    const fk = new Set((o.figs || []).map(p => p.id)); // 다른 당 당직(최고위원 등)도 명부 안의 사람만: 옛 저장엔 떠난 의원이 자리에 남은 경우가 있어(옛 게임은 읽을 때 건너뜀) 변환에서 비움
+    for (const x of Object.values(o.parties || {})) if (x.rx?.posts && typeof x.rx.posts === 'object') for (const k of Object.keys(x.rx.posts)) if (!fk.has(+x.rx.posts[k])) delete x.rx.posts[k];
     for (const k of ['pledges', 'prList']) if (o[k]) o[k] = (Array.isArray(o[k]) ? o[k] : []).filter(v => v !== '' && v != null && ok.has(+v)).map(Number);
   }
   const BOXES = ['pool', 'figs', 'mps', 'outs', 'gone', 'govs']; // mps는 옛 저장을 풀 때만
@@ -322,7 +353,7 @@
     }
     o.people = all.map(SF.personRecord);
   }
-    return { migrate, viaGame, inflateCases, inflateBills, inflateCamps, inflateRegions, inflateGov, inflateParties, uidMigrate, refsToPool, posMigrate, packPeople, unpackPeople, foldRoster, mergeGJ };
+    return { migrate, viaGame, foldPowers, inflateCases, inflateBills, inflateCamps, inflateRefs, inflateRegions, inflateGov, inflateParties, uidMigrate, refsToPool, posMigrate, packPeople, unpackPeople, foldRoster, mergeGJ };
   }
   const toV3 = (o, g) => { const r = make(g).migrate(o); r.v = SF.VERSION; return r; };
   const Legacy = { up, passedFromLog, make, toV3 };

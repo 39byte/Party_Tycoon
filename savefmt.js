@@ -19,8 +19,8 @@
     o.results = list(o.results); o.results.forEach(r => r.id ??= ++o.seq);
     o.results = trimResults(o.results);
     if (o.v >= 2) { // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
-      const a = o.assembly && typeof o.assembly === 'object' ? o.assembly : {};
-      o.assembly = { votes: list(a.votes).slice(-VOTES_MAX), passed: list(a.passed).slice(-PASSED_MAX), lawN: Number.isFinite(a.lawN) ? a.lawN : 0 };
+      const a = o.assembly && typeof o.assembly === 'object' && !Array.isArray(o.assembly) ? o.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
+      a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; o.assembly = a;
     }
     return o;
   }
