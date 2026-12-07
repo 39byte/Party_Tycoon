@@ -235,6 +235,8 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .empty{color:var(--muted);font-size:14px;padding:16px 0;text-align:center}
+.ach2{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}.ach-cats{display:flex;flex-direction:column;gap:6px}.ach-cats .btn.pri .pill{background:rgba(0,0,0,.18);color:inherit}.ach-cats .btn{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+@media(max-width:640px){.ach2{grid-template-columns:1fr}.ach-cats{flex-direction:row;flex-wrap:wrap}}
 .check{list-style:none;padding:0;margin:0}
 .check li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border)}
 .check .st{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;font-size:12px;font-weight:800}
@@ -6525,6 +6527,7 @@ function renderPanel() {
   tipify(main); sentWrap(main); fitAppr();
   markLead();
   bindPanel(main);
+  main.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { achCat = +b.dataset.acat; renderAll(); });
 }
 // 탭 맨 위 장면 그림 + 제목
 const SCENE_SUB = {
@@ -6839,9 +6842,16 @@ function personEdit(id) {
     } });
 }
 // 업적 탭: 달성한 업적과 날짜
+// 카테고리별 업적 키(없으면 '기타'). 왼쪽 카테고리, 오른쪽 상세 목록
+const ACH_CAT = [['성장', ['found', 'm10k', 'm100k', 'face', 'logfull']], ['의회', ['seat1', 'caucus', 'first', 'law1', 'major', 'seat200', 'laws10']], ['집권', ['pres', 'gov1', 'govall', 'fast', 'nobody', 'nozero']], ['재정', ['debt', 'debt60', 'rich']], ['당내·여론', ['chaos', 'one', 'rec3', 'zero', 'hero']]];
+let achCat = 0;
 function pAch() {
-  const n = ACHS.filter(([k]) => S.ach[k] != null).length;
-  return `<div class="card"><h2>업적 <span class="pill">${n}/${ACHS.length}</span></h2><ul class="check">${ACHS.map(([k, t]) => `<li><span class="st ${S.ach[k] != null ? 'done' : ''}">${S.ach[k] != null ? '✓' : ''}</span><div>${t}${S.ach[k] != null ? `<div class="small muted">${fdate(S.ach[k])}</div>` : ''}</div></li>`).join('')}</ul></div>`;
+  const done = k => S.ach[k] != null, n = ACHS.filter(([k]) => done(k)).length;
+  const cats = ACH_CAT.map(([c, ks]) => [c, ACHS.filter(([k]) => ks.includes(k))]), rest = ACHS.filter(([k]) => !ACH_CAT.some(([, ks]) => ks.includes(k)));
+  if (rest.length) cats.push(['기타', rest]);
+  const cur = cats[Math.min(achCat, cats.length - 1)];
+  return `<div class="card"><h2>업적 <span class="pill">${n}/${ACHS.length}</span></h2><div class="ach2"><div class="ach-cats">${cats.map(([c, l], i) => `<button class="btn${l === cur[1] ? ' pri' : ''}" data-acat="${i}">${c}<span class="pill">${l.filter(([k]) => done(k)).length}/${l.length}</span></button>`).join('')}</div>
+    <ul class="check">${cur[1].map(([k, t]) => `<li><span class="st ${done(k) ? 'done' : ''}">${done(k) ? '✓' : ''}</span><div>${t}${done(k) ? `<div class="small muted">${fdate(S.ach[k])}</div>` : ''}</div></li>`).join('')}</ul></div></div>`;
 }
 function pHome() {
   let status;
