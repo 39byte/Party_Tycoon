@@ -49,16 +49,21 @@
   const NO_SEOUL = /응급실|신입생 미달/; // 서울에선 안 나오는 지역 소식
   // 총선 지역구(22대 국회 선거구) 하나. name: 선거구 이름 | full: 지역 이름을 붙인 이름(전남광주의 광주 선거구는 이름에 이미 '광주'가 있어 그대로)
   // weight: 22대 총선 선거인 | electors: 게임 선거인(지역 선거인을 weight 비율로 나눔) | lean: 지역 성향에서 벗어난 폭
+  // id: 선거구 고유 번호(전국에서 하나, DISTS 순서로 1부터. 같은 정의에서 늘 같은 번호) | k: 지역 키 | i: 그 지역 선거구 목록 안의 자리(정의 순서)
+  // 후보·득표 기록은 자리가 아니라 이 번호(저장) 또는 선거구 객체(메모리)로 선거구를 가리킴. JSON에선 번호로 나감
+  const DIST_BASE = {}; let distN = 0;
+  for (const k of Object.keys(DISTS)) { DIST_BASE[k] = distN; distN += DISTS[k].length; }
   class District {
-    constructor(r, [name, weight, lean], total) {
-      Object.assign(this, { name, weight, lean, full: /^광주 /.test(name) ? name : `${r.n} ${name}`, electors: Math.round(r.electors * weight / total) });
+    constructor(r, [name, weight, lean], total, i) {
+      Object.assign(this, { id: DIST_BASE[r.k] + i + 1, k: r.k, i, name, weight, lean, full: /^광주 /.test(name) ? name : `${r.n} ${name}`, electors: Math.round(r.electors * weight / total) });
     }
+    toJSON() { return this.id; }
   }
   class Region {
     constructor(d) {
       Object.assign(this, { border: false }, d, REGION_INFO[d.k]);
       const total = this.dists.reduce((a, x) => a + x[1], 0);
-      this.districts = this.dists.map(x => new District(this, x, total)); // dists(원본 [이름, 선거인, 성향 편차])를 객체로
+      this.districts = this.dists.map((x, i) => new District(this, x, total, i)); // dists(원본 [이름, 선거인, 성향 편차])를 객체로
     }
     get area() { return this.title.replace(/(장|지사)$/, ''); } // 행정구역 이름: 서울특별시, 경기도, 전남광주통합특별시
     get electors() { return Math.round(this.voters * 1e6); } // 선거인 수(명)
