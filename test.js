@@ -255,3 +255,47 @@ console.log('ok');
 // 선거 순환: 기본은 총선 → 지선 → 대선, 옛 저장 순서(rot)를 주면 그 순서
 { assert.deepStrictEqual(L.cadence(0, 'nat', 3).map(e => e.type), ['gov', 'pres', 'nat']);
   assert.deepStrictEqual(L.cadence(0, 'nat', 3, ['nat', 'pres', 'gov']).map(e => e.type), ['pres', 'gov', 'nat']); }
+
+// 저장 파일 형식(savefmt.js): 옛 형식 1 → 2. 국회 기록은 o.assembly로, 선거 결과엔 id, 두 번 변환해도 같음
+{ const SF = require('./savefmt.js'), fs = require('fs'), path = require('path');
+  const v1 = () => ({ v: 1, party: { name: 'x' }, seq: 10, passed2: 1,
+    laws: [{ t: 'a', d: 1 }, { t: 'b', d: 2 }, { t: 'c', d: 3 }],
+    votes: [{ id: 5, t: 'A법', d: 4, by: 'P', res: '가결' }, { t: 'B법', d: 6, by: 'A', res: '부결' }, { t: 'C법', d: 5, by: 'P', res: '가결' }],
+    passed: [{ t: 'A법', d: 4, by: 'P', res: '가결', vid: 5 }, { t: 'C법', d: 5, by: 'P', res: '가결' }],
+    results: [{ d: 1, name: '국회의원선거', t: 'r1' }, { d: 2, name: '대통령선거', t: 'r2' }] });
+  const o = SF.up(v1());
+  assert.strictEqual(SF.detect(v1()), 1); assert.strictEqual(SF.detect({ v: 3, party: {} }), 0); assert.strictEqual(SF.detect(null), 0);
+  assert.strictEqual(o.v, 2); assert.strictEqual(o.assembly.lawN, 3);
+  for (const k of ['laws', 'votes', 'passed', 'passed2']) assert(!(k in o), k);
+  assert(o.assembly.votes.every(v => v.id != null) && new Set(o.assembly.votes.map(v => v.id)).size === 3);
+  const p = o.assembly.passed; assert.strictEqual(p.length, 3);
+  assert.strictEqual(p.find(l => l.t === 'C법').vid, o.assembly.votes.find(v => v.t === 'C법').id); // 번호 없던 기록을 제목·날짜로 이음
+  const b = p.find(l => l.t === 'B법'); assert.deepStrictEqual(Object.keys(b).sort(), ['by', 'd', 'res', 't', 'vid']); // 옛 부결 표결: 요약 칸만
+  assert(p.every((l, i) => !i || p[i - 1].d <= l.d)); // 오래된 순
+  assert(o.results.every(r => r.id != null) && new Set(o.results.map(r => r.id)).size === 2);
+  const again = JSON.stringify(o); assert.strictEqual(JSON.stringify(SF.up(JSON.parse(again))), again); // 한 번 더 변환해도 같음
+  assert.strictEqual(SF.up({ v: 2, party: {} }).assembly.lawN, 0);
+  { const rs = SF.up({ ...v1(), results: [...Array.from({ length: 12 }, (_, i) => ({ d: i, name: '국회의원선거' })), { d: 20, name: '대통령선거' }, ...Array.from({ length: 12 }, (_, i) => ({ d: 30 + i, name: '재보궐', bye: 1 }))] }).results;
+    assert.strictEqual(rs.filter(r => r.bye).length, SF.RESULTS_MAX); assert.strictEqual(rs.filter(r => r.name === '국회의원선거').length, SF.RESULTS_MAX);
+    assert.strictEqual(rs.filter(r => r.name === '대통령선거').length, 1); // 보궐이 많아도 대선 결과는 안 밀려남
+    assert.strictEqual(rs.find(r => r.bye).d, 34); } // 종류마다 가장 오래된 것부터 버림
+  { const a = SF.up({ v: 1, party: {}, passed2: 1, votes: [{ id: 1, t: 'a', d: 5, res: '부결' }, { id: 2, t: 'a', d: 5, res: '가결' }], passed: [{ t: 'a', d: 5, res: '가결' }] }).assembly.passed;
+    assert.strictEqual(a.find(l => l.res === '가결').vid, 2); } // 가결·부결이 같은 제목·날짜여도 같은 쪽 표결에 이음
+  { for (const bad of [{ votes: null, passed: 5, lawN: 'x' }, null, 'x', { votes: {}, passed: [null, 3] }]) { // 남이 만든 형식 2 저장: 칸 모양을 바로잡음
+      const o = SF.up({ v: 2, party: {}, results: 'x', assembly: bad }); assert(Array.isArray(o.assembly.votes) && Array.isArray(o.assembly.passed) && o.assembly.lawN === 0 && Array.isArray(o.results)); }
+    assert(SF.up({ v: 2, party: {}, results: [{ name: 'x' }, { name: 'y' }] }).results.every(r => Number.isFinite(r.id)));
+    assert.strictEqual(SF.up({ v: 1, party: {}, votes: {}, results: 5, laws: 'q' }).assembly.lawN, 0);
+    const big = Array.from({ length: 30000 }, (_, i) => ({ t: 'a' + i, d: i, res: '가결' })), t0 = Date.now(); // 번호 없는 결과 기록이 많아도 오래 걸리지 않음
+    SF.up({ v: 1, party: {}, passed2: 1, votes: big.map((v, i) => ({ ...v, id: i })), passed: big.map(({ t, d, res }) => ({ t, d, res })) }); assert(Date.now() - t0 < 2000); }
+  assert.deepStrictEqual(SF.passedFromLog([{ d: 1, t: "한결당 '가' 국회 통과" }, { d: 2, t: "정부 '나' 국회 통과" }, { d: 3, t: "'다' 국회 통과" }], n => n === '한결당' ? 'A' : 'X').map(x => x.by), ['A', 'G', 'P']);
+  // save/ 폴더(git에 없는 실제 옛 저장 파일)가 있으면 전부 변환 점검
+  const dir = path.join(__dirname, 'save'); let n = 0;
+  if (fs.existsSync(dir)) for (const d of fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)).isDirectory())) for (const f of fs.readdirSync(path.join(dir, d)).filter(f => f.endsWith('.json'))) {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, d, f), 'utf8')); if (SF.detect(raw) !== 1) continue;
+    const nl = (raw.laws || []).length, nv = Math.min((raw.votes || []).length, 20), r = SF.up(raw);
+    assert.strictEqual(r.v, 2, f); assert.strictEqual(r.assembly.lawN, nl, f); assert.strictEqual(r.assembly.votes.length, nv, f);
+    assert(!('laws' in r) && !('votes' in r) && !('passed' in r), f);
+    assert(r.assembly.passed.length <= 20 && r.results.every(x => x.id != null), f);
+    assert(r.assembly.passed.every(l => l.vid == null || r.assembly.votes.some(v => v.id === l.vid)), f);
+    const s = JSON.stringify(r); assert.strictEqual(JSON.stringify(SF.up(JSON.parse(s))), s, f); n++; }
+  console.log(`savefmt ok (save/ ${n}개)`); }

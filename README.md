@@ -17,7 +17,8 @@
 | `index.html` | 화면, 게임 상태, 시뮬레이션, 이벤트 |
 | `logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
 | `art.js` | SVG 그래픽: 시·도 지도, 인물 초상, 탭별 장면 |
-| `test.js` | `logic.js` 점검 |
+| `savefmt.js` | 저장 파일 형식: 옛 형식(v1) 감지·현재 형식(v2)으로 변환. 순수 JSON 함수라 `test.js`로 점검 |
+| `test.js` | `logic.js`·`savefmt.js` 점검 |
 | `tools/jeff/` | 개발용(게임엔 안 쓰임): 다른 당 지사와 자동화한 우리 지사의 행정 분야 고르기를 Jeff 결정 모델로 라벨링해 `logic.js`의 `ADM_W`로 학습. 순서 `collect_adm.py` → `label_adm.py` → `fit_adm.py` |
 | `manifest.webmanifest`, `sw.js` | 웹앱 설치 정보, 오프라인 캐시 |
 | `asset/` | 아이콘(`icon/`), 인물 사진(`portrait/`), 탭 그림(`tab_art/`), 사건 팝업 그림(`popup/`), 배경음(`bgm/`) |
