@@ -196,7 +196,8 @@
     talent: () => sheet(62, 180, 140, 176, -6) + man(130, 220, .85, '#2d3a5a') + lens(206, 262),
     audit: () => sheet(70, 168, 128, 180, -7) + sheet(112, 186, 128, 180, 6) + lens(180, 258),
   };
-  const act = k => `<svg viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="#1d1512" stroke-width="3" stroke-linejoin="round">${(PROPS[k] || PROPS.media)()}</g></svg>`;
+  const ACT_IMG = Object.fromEntries('academy accuse audit bill chapter digital fund govern inst media online policy question rally recruit talent tvad volunteer youth'.split(' ').map(k => [k, `asset/act_art/act_${k}.webp`])); // 생성 그림(webp)이 있는 활동은 그림으로, 없으면 SVG
+  const act = k => ACT_IMG[k] ? `<img src="${ACT_IMG[k]}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : `<svg viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="#1d1512" stroke-width="3" stroke-linejoin="round">${(PROPS[k] || PROPS.media)()}</g></svg>`;
 
   G.ART = { map, face, faceSvg, scene, act, MAP };
 })(typeof window !== 'undefined' ? window : globalThis);
