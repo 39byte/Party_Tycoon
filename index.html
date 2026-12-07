@@ -6212,6 +6212,14 @@ const ACHS = [
   ['gov1', '첫 광역단체장', () => govCount('P') > 0], ['m100k', '당원 10만 명', () => totalMembers() >= 1e5],
   ['first', '원내 제1당', () => [...TR_IDS, 'O'].every(id => seatTotal('P') > seatTotal(id))],
   ['law1', '첫 법률 통과', () => S.laws.length > 0], ['major', '단독 과반(재적 과반)', () => seatTotal('P') >= assembly.passNeed()], ['pres', '대통령 배출', () => S.president.party === 'P'],
+  // 기상천외 업적: 새 저장 필드 없이 기존 상태만 봄
+  ['debt', '마이너스 통장 개설', () => S.money < 0], ['debt60', '빚으로 두 달 버티기', () => S.negDays >= 60], ['rich', '재벌 정당(자금 1,000억)', () => S.money >= 1e11],
+  ['chaos', '콩가루 집안(당내 결속 10 이하)', () => unityOn() && S.unity <= 10], ['one', '만장일치 단결(당내 결속 98 이상)', () => unityOn() && S.unity >= 98],
+  ['rec3', '전과자 클럽(전과 있는 인재 3명 이상)', () => people({ kind: 'pool' }).filter(p => p.rec?.length).length >= 3], ['zero', '신뢰 제로', () => S.trust <= 0], ['hero', '국민 신뢰 만점', () => S.trust >= 100],
+  ['face', '전국구 얼굴(인지도 95 이상)', () => S.fame >= 95], ['nobody', '무명의 반란(인지도 30 미만 대통령 배출)', () => S.president.party === 'P' && S.fame < 30], ['nozero', '의석 0석 대통령', () => S.president.party === 'P' && seatTotal('P') === 0],
+  ['fast', '초고속 집권(창당 5년 안에 대통령 배출)', () => S.president.party === 'P' && S.day < 365 * 5], ['seat200', '개헌선 돌파(200석)', () => seatTotal('P') >= 200],
+  ['laws10', '입법 폭주(법률 10건 통과)', () => S.laws.length >= 10], ['govall', '광역단체장 싹쓸이', () => govCount('P') > 0 && govCount('P') === Object.keys(S.gov).length],
+  ['logfull', '기록광(소식 400건 달성)', () => S.log.length >= 400],
 ];
 function checkAch() { for (const [k, n, f] of ACHS) if (!S.ach[k] && f()) { S.ach[k] = S.day; addLog(`업적 달성: ${n}`, 'ok'); toast(`업적 달성: ${n}`, 'ok'); } }
 
