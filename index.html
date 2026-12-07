@@ -815,6 +815,7 @@ html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
 .act.dos .illu.bd,.dp .photo.bd{background:var(--b) center bottom/cover no-repeat,radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--pc,var(--party)) 55%,#fff),var(--pc,var(--party)) 48%,color-mix(in srgb,var(--pc,var(--party)) 45%,#10141c))}
 .bd-hq{--b:var(--b-hq)}.bd-na{--b:var(--b-na)}.bd-blue{--b:var(--b-blue)}.bd-city{--b:var(--b-city)}
 .dp .photo.bd{background-size:auto 100%,auto} /* 넓은 그림 칸(프로필 창)에서도 건물 전체가 보이게 */
+.dp .photo.bdi{background:var(--img) center bottom/cover no-repeat,#10141c} /* 우리 당 색 생성 배경(노을·SVG 건물 없음) */
 .dp .photo .face[src*="cut-"]{top:12%;height:88%;object-fit:contain;object-position:50% 100%}
 .dp .photo:has(~.rec)::after{content:"";position:absolute;inset:0;background:linear-gradient(225deg,#10141cf2 14%,transparent 40%);pointer-events:none}
 /* 활동 카드 */
@@ -7059,11 +7060,13 @@ const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fa
 // 뒤 건물: 내각·대통령은 청와대 | 국회의원은 국회 | 단체장은 시청 | 나머지는 당사
 const bdOf = p => p.pos === 'min' || p.pos === 'pres' ? 'blue' : p.pos === 'd' || p.pos === 'pr' ? 'na' : p.pos === 'gov' ? 'city' : 'hq';
 // o: c 당 색 | bd 뒤 건물(없으면 bdOf) | info 기본 정보(HTML 조각들) | roles 당직 외 직책 | post 당직(없으면 계파가 그 자리까지 차지) | fac 계파 | key 사진을 누르면 여는 인물 정보 | rec 전과(null이면 비공개) | hide 청렴 '?' | loy 충성 | sw 영향력 | extra·edit·foot HTML
-const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-(?!m-senior-4)[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
+// 우리 당 색(PCOLORS 4가지)이면 생성 배경 asset/bd/색-건물.webp, 다른 정당 색은 기존 노을+건물 SVG
+const bdImg = (c, b) => { const e = PCOLORS.findIndex(x => x[1] === c); return e < 0 ? '' : `asset/bd/${['orange', 'purple', 'teal', 'pink'][e]}-${b}.webp`; };
+const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
 function dosCard(p, o) {
   const stats = [['인지도', p.fame, '#37536e'], ['역량', p.skill, '#c79a46'], ['청렴', o.hide ? null : p.integ, '#6c9489'], ...(o.loy && p.loy != null ? [['충성도', p.loy, '#2b344d']] : []), ...(o.sw != null ? [['영향력', o.sw, '#a5793f']] : [])];
   const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
-  return `<div class="dp"><div class="in">${BK}<div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${esc(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${o.bd || bdOf(p)}" style="--pc:${o.c}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${esc(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${esc(rec)}</span>` : ''}</div>
+  return `<div class="dp"><div class="in">${BK}<div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${esc(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${o.bd || bdOf(p)}${bdImg(o.c, o.bd || bdOf(p)) ? ' bdi' : ''}" style="--pc:${o.c}${bdImg(o.c, o.bd || bdOf(p)) ? `;--img:url(${bdImg(o.c, o.bd || bdOf(p))})` : ''}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${esc(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${esc(rec)}</span>` : ''}</div>
     <h3 class="nm">${esc(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${esc(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${esc(o.fac)}</span>` : ''}</div>` : ''}</div>
     <div class="r"><div class="dhd">${o.edit || ''}<div class="bio">${o.info.filter(Boolean).join(' | ')}</div></div>
       <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${esc(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
