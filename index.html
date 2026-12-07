@@ -947,6 +947,8 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
 .phead,.pact{flex-wrap:wrap}.pact{justify-content:flex-end;min-width:0} /* 좁은 화면에서 영입 버튼 줄이 카드 밖으로 나가지 않게 */
 @media (max-width:640px){.modal{border-radius:18px 18px 0 0}}
 .dplist.tal{max-height:62vh;overflow:auto} /* 아래 '모두 영입 | 닫기' 줄이 항상 보이게 */
+.dplist.tal{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dplist.tal .dp .in{aspect-ratio:8/4.4;padding:1cqi 1.6cqi;gap:1.4cqi}.dplist.tal .dp .r{padding:.6cqi 1.2cqi;gap:.5cqi}.dplist.tal .dp .l{gap:.5cqi;padding-right:1.2cqi}
+@media (max-width:900px){.dplist.tal{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}}
 .dplist{display:grid;gap:14px 12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start;padding:3px}
 .dpi{min-width:0;display:flex;flex-direction:column;gap:4px}.dpi>h3{margin:0}.dpi .dp{max-width:520px;margin:0}
 .dpi.cur .dp .in{outline:3px solid #c99d4a;outline-offset:1px}
@@ -5204,7 +5206,7 @@ function talentModal() {
   const fee = p => p.free ? 0 : Math.round(dCost(L.talentFee(L.candScore(p) - L.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
   openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
-    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60, DF().tal).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: '#64748B', info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${S.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : won(fee(p))})</button>` })}</div>`).join('')}</div>
+    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${L.talentCap(S.fame, S.trust, leader()?.skill ?? 60, DF().tal).skill}). 재사용 대기가 끝나기 전(${fdate(S.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: S.party.color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${S.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : won(fee(p))})</button>` })}</div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
     // 닫기는 '모두 영입'과 같은 줄에
     // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김
