@@ -949,14 +949,7 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
 :is(main .card,.modal) :is(ul.log,ul.news)>li{background:var(--surface);border:1.5px solid #0b0e14;border-radius:7px;box-shadow:inset 0 0 0 1px var(--leaf2);padding:6px 10px;margin-bottom:5px}
 :is(main .card,.modal) ul.log time{align-self:center;padding:0 8px;border-radius:99px;background:#d8c9a3;color:#241d16;font-size:12px;font-weight:800;white-space:nowrap}
 .phead,.pact{flex-wrap:wrap}.pact{justify-content:flex-end;min-width:0} /* 좁은 화면에서 영입 버튼 줄이 카드 밖으로 나가지 않게 */
-@media (max-width:640px){.modal{border-radius:18px 18px 0 0}.bks.b{display:none}}
-/* 팝업 모서리 장식: 인물 카드와 같은 .bk. 팝업은 스크롤되므로 높이 0짜리 sticky 줄(위·아래)에 달아 틀 모서리에 고정 */
-.bks{position:sticky;z-index:3;height:0;margin:0 -20px;pointer-events:none}.bks.t{top:0}.bks.b{bottom:-20px}
-.bks .bk{--steel2:#77839a;border-radius:0;width:22px}
-.bks.t .bk:nth-of-type(1){top:0;left:0}.bks.t .bk:nth-of-type(2){top:0;right:0}
-.bks.t .bk:nth-of-type(1){border-top-left-radius:6px}.bks.t .bk:nth-of-type(2){border-top-right-radius:6px}
-.bks.b .bk:nth-of-type(1){top:auto;right:auto;bottom:0;left:0;border-width:0 0 4px 4px;border-bottom-left-radius:6px}.bks.b .bk:nth-of-type(1)::after{top:auto;right:auto;bottom:1px;left:1px}
-.bks.b .bk:nth-of-type(2){top:auto;bottom:0;right:0;border-width:0 4px 4px 0;border-bottom-right-radius:6px}.bks.b .bk:nth-of-type(2)::after{top:auto;bottom:1px;right:1px}
+@media (max-width:640px){.modal{border-radius:18px 18px 0 0}}
 .dplist.tal{max-height:62vh;overflow:auto} /* 아래 '모두 영입 | 닫기' 줄이 항상 보이게 */
 .dplist{display:grid;gap:14px 12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start;padding:3px}
 .dpi{min-width:0;display:flex;flex-direction:column;gap:4px}.dpi>h3{margin:0}.dpi .dp{max-width:520px;margin:0}
@@ -6401,7 +6394,6 @@ function openModal({ title, tip, html, buttons = [], wide, dismiss = true, onOpe
   img ??= POP_IMG.find(([re]) => re.test(title))?.[1];
   root.innerHTML = `<div class="scrim"><div class="modal ${wide ? 'wide' : ''} ${wide === 'x' ? 'xwide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">${esc(title)}${tip ? infoTip(tip) : ''}</h2>${img ? `<img class="pimg" src="asset/popup/${img}.jpg" alt="">` : ''}<div>${html}</div>${buttons.length ? `<div class="btns" style="margin-top:16px;justify-content:flex-end">${buttons.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''}" data-b="${i}">${esc(b.t)}</button>`).join('')}</div>` : ''}</div></div>`;
   const m = root.querySelector('.modal');
-  m.insertAdjacentHTML('afterbegin', `<div class="bks t">${BK.slice(0, BK.length / 2)}</div>`); m.insertAdjacentHTML('beforeend', `<div class="bks b">${BK.slice(0, BK.length / 2)}</div>`); // 서류철 모서리: 스크롤해도 틀에 붙도록 sticky
   root.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const bt = buttons[+b.dataset.b]; Snd.sfx('click'); closeModal(); if (bt.fn) bt.fn(); });
   if (dismiss) root.querySelector('.scrim').onclick = ev => { if (ev.target === ev.currentTarget) closeModal(); };
   root.dataset.dismiss = dismiss ? '1' : '';
