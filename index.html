@@ -923,12 +923,12 @@ html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 }
 /* ---------- 사이드바(asset/remake/사이드바 시안): 윤곽선 없는 건메탈 타일, 현재 탭은 호박빛. 탭 구성·아이콘은 그대로 ---------- */
 nav{background:#232c39;border-right:3px solid #10141c;box-shadow:inset -1px 0 0 #46536a}
-nav button{color:#f0e5c9;background:#2f3949;border:0;border-radius:10px;box-shadow:none;font-weight:800}
+nav button{color:#f0e5c9;background:none;border:0;border-radius:10px;box-shadow:none;font-weight:800}
 nav button .ic{width:30px;height:30px;stroke-width:1.9}
 nav button:hover{color:#fff3d6;background:#3a465a}
-nav button[aria-current="page"],nav button[aria-current="page"]:hover{color:#ffdc8e;background:radial-gradient(circle at 50% 36%,#96652a,#573c22 52%,#332b27);box-shadow:0 0 10px rgba(223,178,89,.35);font-weight:900}
+nav button[aria-current="page"],nav button[aria-current="page"]:hover{color:#ffdc8e;background:#2f3949;box-shadow:inset 0 0 0 1.5px #dfb259;font-weight:900}
 nav button[aria-current="page"] .ic{color:#ffdc8e}
-html[data-camp="1"] nav button[aria-current="page"]{box-shadow:0 0 12px rgba(248,113,113,.6)}
+html[data-camp="1"] nav button[aria-current="page"]{box-shadow:inset 0 0 0 1.5px #f87171}
 nav .navsep{border-top:2px solid #10141c;box-shadow:0 1px 0 #46536a}
 @media (min-width:901px){nav{gap:5px}}
 @media (max-width:900px){nav button .ic{width:24px;height:24px}}
@@ -8189,7 +8189,7 @@ document.addEventListener('click', e => e.target.isConnected && document.querySe
   new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', $('#top').offsetHeight + 'px')).observe($('#top'));
   new ResizeObserver(markLead).observe($('#main'));
   S = loadSave();
-  if (S) { renderAll(); openModal({ title: '정당 키우기', html: `<p><b>${esc(S.party.name)}</b> | ${fdate(S.day)} 저장 기록이 있습니다.</p>`, dismiss: false, buttons: [{ t: '새 게임', fn: newGameModal }, { t: '이어하기', pri: true, fn: diffCheck }], onOpen: m => { const f = document.createElement('button'); f.className = 'btn'; f.type = 'button'; f.textContent = '불러오기'; f.onclick = () => $('#importFile').click(); m.querySelector('[data-b="0"]').after(f); m.querySelector('.btns').style.justifyContent = 'flex-start'; const go = m.querySelector('[data-b="1"]'); go.style.marginLeft = 'auto'; go.setAttribute('autofocus', ''); } /* 새로 고침하면 Enter로 바로 이어하기 */ }); if (S.over) gameOver(S.over.title, S.over.text); }
+  if (S) { renderAll(); openModal({ title: '정당 키우기', html: `<p><b>${esc(S.party.name)}</b> | ${fdate(S.day)} 저장 기록이 있습니다.</p><p class="small muted">난이도: <b>${esc(DF().n)}</b> (설정에서 바꿀 수 있습니다)</p>`, dismiss: false, buttons: [{ t: '새 게임', fn: newGameModal }, { t: '이어하기', pri: true }], onOpen: m => { const f = document.createElement('button'); f.className = 'btn'; f.type = 'button'; f.textContent = '불러오기'; f.onclick = () => $('#importFile').click(); m.querySelector('[data-b="0"]').after(f); m.querySelector('.btns').style.justifyContent = 'flex-start'; const go = m.querySelector('[data-b="1"]'); go.style.marginLeft = 'auto'; go.setAttribute('autofocus', ''); } /* 새로 고침하면 Enter로 바로 이어하기 */ }); if (S.over) gameOver(S.over.title, S.over.text); }
   else newGameModal();
   if (location.hash.includes('qr=')) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); qrRecv(h); } // QR로 연 링크면 세이브 받기
 })();
