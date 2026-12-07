@@ -1245,6 +1245,8 @@ const FAKE_CHARGES = ['당 대표 허위사실 공표', '당 회계 부정', '�
 const $ = s => document.querySelector(s);
 const rnd = Math.random, rr = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// 기록 목록 공통: 뒤에 붙이고 칸 수(n)를 넘으면 가장 오래된 것을 버림. 넣은 것을 돌려줌. 넣을 때 따로 거르는 목록(blun)과 slice·splice로 자르는 목록(fac·pubs·tpubs)은 쓰지 않음
+const pushCap = (arr, x, n) => { arr.push(x); if (arr.length > n) arr.shift(); return x; }, TALK_N = 20; // TALK_N: 인물별 대화 내역 칸 수
 const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // UI 템플릿 클래스: toString()이 HTML을 돌려주므로 `${new Bar(..)}`처럼 템플릿 문자열에 그대로 끼워 씀
@@ -1702,7 +1704,7 @@ function meetSay(p) {
   ].filter(Boolean);
   const seen = (p.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), [k, t, w] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
   infoWho = w ? 'p' + w.id : null;
-  (p.talk ??= []).push({ id: ++S.seq, d: S.day, k, t }); if (p.talk.length > 20) p.talk.shift();
+  pushCap(p.talk ??= [], { id: ++S.seq, d: S.day, k, t }, TALK_N);
   return `\n\n면담 중에 이런 얘기를 들었습니다.\n\n"${t}"`;
 }
 // ---------- 다른 당 당내 정치: 우리와 같은 규칙, 대응은 AI가 '다음 선거 득표'를 기준으로 고름 ----------
@@ -2160,7 +2162,7 @@ const govCount = id => Object.values(S.gov).filter(x => x === id).length;
 const fameFloor = id => 2 + seatTotal(id) / 4 + govCount(id) * 2 + (S.president.party === id ? 10 : 0);
 const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != null) p.fame = clamp(p.fame + d, 0, 100); }; // 우리 당 인지도는 별도 규칙이라 다른 당만
 
-function addLog(text, type = '') { S.log.push({ d: S.day, t: text, c: type }); if (S.log.length > 400) S.log.shift(); }
+function addLog(text, type = '') { pushCap(S.log, { d: S.day, t: text, c: type }, 400); }
 function earn(n, cat) { S.money += n; S.ledger.cur[cat] = (S.ledger.cur[cat] || 0) + n; }
 // 난이도(L.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
 const DF = () => L.DIFF[S?.diff] || L.DIFF.shadow;
@@ -2910,7 +2912,7 @@ function diagMonth() {
   const row = { d: S.day, pres: S.president.party, appr: r2(S.president.appr), U: r2(q.U),
     P: { sup: r2(q.P), w: r2(S.support), ...fix(myTarget()), fame: r2(S.fame), trust: r2(S.trust), seats: seatTotal('P'), ...tier('P') } };
   for (const id of RW_IDS) row[id] = { sup: r2(q[id]), w: r2(S.rw[id]), ...fix(rivTarget(id)), ev: r2(d.ev[id] || 0), fame: r2(party(id).fame ?? 0), trust: r2(id === 'O' ? 0 : trAvg(id)), seats: seatTotal(id), ...tier(id) };
-  d.hist.push(row); if (d.hist.length > 240) d.hist.shift();
+  pushCap(d.hist, row, 240);
   d.ev = {};
 }
 function daily() {
@@ -3286,7 +3288,7 @@ function runTurn() {
     left--;
     if (!left) {
       S.ap = apMax(); S.aap = aapMax(); turnStart.notes = assembly.step();
-      pollTake(); S.hist.push(snapPoll()); if (S.hist.length > 260) S.hist.shift(); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
+      pollTake(); pushCap(S.hist, snapPoll(), 260); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
       if (turnNo() % 3 === 0) outFill(S, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
       if (turnNo() % 2 === 0) S.issue = pick(ISSUES.filter(i => i.k !== S.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
       turnStart.pactEnd = Object.keys(S.pacts).filter(id => S.pacts[id] <= S.day); turnStart.pactEnd.forEach(id => delete S.pacts[id]); S.news = makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
@@ -3330,7 +3332,7 @@ let shownTab = null, fresh = []; // 이번에 들어온 탭에서 방금 확인�
 // 브리핑은 소식 탭에서 다시 볼 수 있게 남겨 둠(최근 2년)
 function brief(t) {
   const r = { d: S.day, news: S.news, notes: t.notes, dm: S.money - t.money, dmem: totalMembers() - t.mem, dsup: S.pub.P - t.sup };
-  S.briefs.push(r); if (S.briefs.length > 104) S.briefs.shift(); save();
+  pushCap(S.briefs, r, 104); save();
   const wk = S.wire.filter(x => x.d > S.day - TURN);
   // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건. 지방 정부·지역과 나머지는 소식 탭에서
   let more = 0;
@@ -3347,7 +3349,7 @@ function brief(t) {
 }
 // 정치 동향(소식 탭·주간 브리핑). c: hall 국회·정당 | pres 청와대 | gov 지방 정부(단체장·행정 사업) | reg 지역 소식(지역에서 터진 일·화제)
 const WIRE_C = { hall: '국회', pres: '청와대', gov: '지방 정부', reg: '지역' };
-const wire = (t, c = 'hall') => { S.wire.push({ d: S.day, t, c }); if (S.wire.length > 800) S.wire.shift(); };
+const wire = (t, c = 'hall') => { pushCap(S.wire, { d: S.day, t, c }, 800); };
 
 // ---------- 뉴스 ----------
 const shuffle = a => a.map(x => [rnd(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
@@ -3494,7 +3496,7 @@ class Court {
     const c = S.cases.find(x => x.id === id); if (!c) return;
     const o = caseOf(c); c.ev = clamp(c.ev, 0.02, 1);
     infoT = null; const r = o.step();
-    if (!S.cases.includes(c)) { (S.caseLog ??= []).push({ t: c.t, k: o.kind, d: c.d, end: S.day, res: infoT?.title || '종결', bad: !!infoT?.bad }); if (S.caseLog.length > 30) S.caseLog.shift(); }
+    if (!S.cases.includes(c)) { pushCap(S.caseLog ??= [], { t: c.t, k: o.kind, d: c.d, end: S.day, res: infoT?.title || '종결', bad: !!infoT?.bad }, 30); }
     return r;
   }
   // 대상: 현직 국회의원·광역단체장(모든 당) | 대통령 | 원외 인사 | 등록을 마친 이번 선거 후보(사퇴·단일화로 내려오면 '후보'로는 못 고름)
@@ -3692,7 +3694,7 @@ class Assembly {
     });
   }
   // 본회의 표결 기록: 최근 20건(최근 통과 법안 상세 보기·본회의 표결 기록). 이름은 표결 당시 그대로 저장
-  logVote(b, roll, res) { b.vid = ++S.seq; S.assembly.votes.push({ id: b.vid, ...billOf(b).record(res), need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }); if (S.assembly.votes.length > SF.VOTES_MAX) S.assembly.votes.shift(); }
+  logVote(b, roll, res) { b.vid = ++S.seq; pushCap(S.assembly.votes, { id: b.vid, ...billOf(b).record(res), need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }, SF.VOTES_MAX); }
   step() {
     const notes = [];
     S.bills = S.bills.filter(b => {
@@ -3762,7 +3764,7 @@ class Assembly {
     notes.push(`${gov ? '정부' : `${pn(by)} ${b.mp} 의원`}, '${r.t}' ${gov ? '국회 제출' : '대표발의'} (여론조사 찬성 ${poll}%)`);
   }
   // 국회 탭 '최근 법안'용: 어느 당이든 본회의·상임위 결과 최근 20건(res: 가결·재의결 가결·부결·거부권 폐기·상임위 폐기)
-  logResult(b, res = '가결') { const a = S.assembly; a.passed.push({ ...billOf(b).record(res), vid: b.vid }); if (a.passed.length > SF.PASSED_MAX) a.passed.shift(); }
+  logResult(b, res = '가결') { pushCap(S.assembly.passed, { ...billOf(b).record(res), vid: b.vid }, SF.PASSED_MAX); }
   // 다른 당 법안이 법률이 됨. 알림 문구를 돌려줌
   enact(b, y) {
     const who = billOf(b).who;
@@ -4154,7 +4156,7 @@ const REL_N = r => r >= 50 ? '동맹' : r >= 20 ? '우호' : r > -20 ? '보통' 
 function relAdd(id, v, t) {
   if (!(id in S.rel)) return;
   party(id).rel = clamp(party(id).rel + v, -100, 100);
-  S.relLog.push({ d: S.day, id, t, v }); if (S.relLog.length > 80) S.relLog.shift();
+  pushCap(S.relLog, { d: S.day, id, t, v }, 80);
 }
 // 경쟁 정당의 주요 지역구 의원(교섭·영입 대상)
 // 교섭할 수 있는 다른 당 원내 의원 명단. keep(남은 인물)을 두고 당별 정원까지 채움
@@ -4834,7 +4836,7 @@ function poolTalk(id) {
   const p = aptOf(person(id)); if (!p || p.leader || ptalkWhy(p)) return;
   S.ap--; p.tcd = S.day + 4 * TURN;
   const t = aptLine(p, null, rnd() < 0.3 + (p.integ ?? 60) * 0.006);
-  (p.talk ??= []).push({ id: ++S.seq, d: S.day, k: '인물평', t }); if (p.talk.length > 20) p.talk.shift();
+  pushCap(p.talk ??= [], { id: ++S.seq, d: S.day, k: '인물평', t }, TALK_N);
   closeModal(); info(`${p.name}와(과) 대화`, `"${t}"`);
 }
 // 친분 쌓기 자리에서 듣는 얘기. 게임 상태(숨은 사건·계류 법안·선거 일정·지역 민심)에서 뽑으니 귀띔은 대체로 맞음
@@ -4867,7 +4869,7 @@ function gossip(m) {
   const [k, t, q, , iid, ref, ab] = pickd, id = ++S.seq;
   const wk = ref?.pid != null ? 'p' + ref.pid : ref?.fid != null ? 'f' + ref.fid : typeof ab === 'string' ? 'pres' : ab != null ? 'f' + ab : null;
   infoWho = wk && wk !== 'f' + fidOf(m) ? wk : null; // 대화 상대 본인 얘기면 안 띄움
-  m.talkN = (m.talkN ?? m.talk?.length ?? 0) + 1; (m.talk ??= []).push({ id, d: S.day, k, t, ...(iid ? { iid } : {}), ...(ref ? { ref } : {}), ...(ab != null ? { ab } : {}) }); if (m.talk.length > 20) m.talk.shift();
+  m.talkN = (m.talkN ?? m.talk?.length ?? 0) + 1; pushCap(m.talk ??= [], { id, d: S.day, k, t, ...(iid ? { iid } : {}), ...(ref ? { ref } : {}), ...(ab != null ? { ab } : {}) }, TALK_N);
   if (q && rnd() < tp) later(rr(14, 49), { ev: 'talkReal', tid: id, who: m.name, ...q });
   return ` 식사 자리에서 이런 얘기를 들었습니다.\n\n"${t}"`;
 }
@@ -5975,7 +5977,7 @@ const XEV = {
   policy: () => {
     if (presidency.ruling()) return;
     const pool = GOV_POL.filter(p => !S.polUsed.includes(p.t)), p = pick(pool.length ? pool : GOV_POL), pr = S.president.party;
-    S.polUsed.push(p.t); if (S.polUsed.length > 8) S.polUsed.shift();
+    pushCap(S.polUsed, p.t, 8);
     S.issue = p.issue; // 이후 뉴스가 이 쟁점으로 쏠림
     const pop = clamp(p.pop + gauss() * 0.1, 0.1, 0.9), fx = p.fx ? p.fx.n : p.hit;
     if (p.on) p.on();
@@ -6059,7 +6061,7 @@ const XEV = {
 // 지역 소식(지방 정부 탭)
 // c: 현안 소식이면 1
 // id: 현안 지정용, r: 연결된 실제 문제(숨김), v: 화제가 되어 지지율을 흔든 소식
-const rnews = (k, t, r, v) => { const x = { id: ++S.seq, d: S.day, k, t }; if (r) x.r = r; if (v) x.v = 1; S.rnews.push(x); if (S.rnews.length > 800) S.rnews.shift(); };
+const rnews = (k, t, r, v) => { const x = { id: ++S.seq, d: S.day, k, t }; if (r) x.r = r; if (v) x.v = 1; pushCap(S.rnews, x, 800); };
 // 안 읽은 지역 소식: 최근 2턴 안에 나왔고, 그 지역 소식을 마지막으로 연 뒤에 나온 것
 // 새 소식 알림(지역 버튼 점·탭 배지): 직접 켜고 끈 값(S.ralert, 1/0)이 없으면 우리 당 단체장이 있는 지역만 켬
 const rAlert = k => !!(S.ralert?.[k] ?? region(k).govParty === 'P');
