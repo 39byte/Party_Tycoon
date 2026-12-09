@@ -150,5 +150,54 @@
     return sceneCache[key];
   }
 
-  G.ART = { map, face, faceSvg, scene, MAP };
+  // ---------- 서류철 카드(활동·인물) ----------
+  // 뒤 건물(배경 투명, 당 색 바탕에 겹침): hq 당사 | na 국회 | blue 청와대 | city 시청. CSS 변수 --b-이름으로 한 번만 심음
+  const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  const glass = (x, y, w, h, cols, rows, base) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${base}"/>${rep(cols, i => rep(rows, j => `<rect x="${(x + 4 + i * (w - 4) / cols).toFixed(1)}" y="${(y + 5 + j * (h - 5) / rows).toFixed(1)}" width="${((w - 4) / cols - 4).toFixed(1)}" height="${((h - 5) / rows - 5).toFixed(1)}" fill="${(i * 7 + j * 3) % 5 ? '#9fc3d4' : '#f6d58c'}"/>`))}`;
+  const roof = (x, y, w, h) => `<path d="M${x - 22} ${y + h}Q${x + 14} ${y + h - 8} ${x + w * .2} ${y}H${x + w * .8}Q${x + w - 14} ${y + h - 8} ${x + w + 22} ${y + h}z" fill="#2f6f9f"/>${rep(Math.floor(w / 22), i => `<path d="M${x + w * .2 + i * w * .6 / Math.floor(w / 22)} ${y + 4}L${x + 6 + i * (w - 12) / Math.floor(w / 22)} ${y + h - 4}" stroke="#1f4d73" fill="none"/>`)}<rect x="${x + w * .18}" y="${y - 8}" width="${w * .64}" height="9" rx="3" fill="#24577f"/>`;
+  const BUILDINGS = {
+    // 국회의사당: 낮고 넓은 청동 돔, 평지붕, 가는 열주와 짙은 유리벽
+    na: () => `<path d="M84 112C90 62 122 44 160 44s70 18 76 68z" fill="#86ab9c"/><path d="M160 44v68M124 52q-14 22-14 60M196 52q14 22 14 60" fill="none" stroke="#5b8274"/><rect x="154" y="30" width="12" height="16" fill="#86ab9c"/><rect x="72" y="110" width="176" height="24" fill="#cfcbc1"/><rect x="-4" y="134" width="328" height="26" fill="#e4e0d6"/><rect x="6" y="160" width="308" height="176" fill="#46566a"/>${rep(9, i => `<rect x="${8 + i * 36}" y="160" width="14" height="176" fill="#dcd8ce"/>`)}<rect x="-4" y="336" width="328" height="16" fill="#cfcbc1"/><rect x="-4" y="352" width="328" height="30" fill="#aaa79e"/>`,
+    // 청와대: 북악산 앞 청기와 본관과 별채
+    blue: () => `<path d="M-4 190L70 66l52 62 44-86 62 92 34-44 56 100v190H-4z" fill="#233a33" fill-opacity=".75" stroke="none"/>${roof(70, 96, 180, 62)}<rect x="76" y="158" width="168" height="34" fill="#efe7d6"/>${roof(40, 188, 240, 46)}<rect x="46" y="234" width="228" height="104" fill="#efe7d6"/>${rep(8, i => `<rect x="${54 + i * 30}" y="234" width="9" height="104" fill="#8e4a38"/>`)}${rep(7, i => `<rect x="${68 + i * 30}" y="252" width="12" height="62" fill="#5d7488"/>`)}${roof(-40, 270, 66, 28)}${roof(294, 270, 66, 28)}<rect x="-4" y="298" width="54" height="40" fill="#efe7d6"/><rect x="270" y="298" width="54" height="40" fill="#efe7d6"/><rect x="-4" y="338" width="328" height="44" fill="#b9b3a6"/>`,
+    // 시청: 물결치는 처마를 얹은 현대식 유리 청사
+    city: () => `${glass(-4, 168, 66, 214, 3, 9, '#3c5468')}${glass(262, 146, 62, 236, 3, 10, '#3c5468')}${glass(46, 108, 228, 274, 8, 11, '#35647a')}<path d="M30 112Q40 52 112 62t96-16q66-18 84 34 6 30-22 36-40-26-92-8t-98 2q-30-8-50 2z" fill="#c4dfe3"/><path d="M44 92q40-22 80-14t92-14q40-8 62 14" fill="none" stroke="#6f9aa8"/><rect x="118" y="318" width="84" height="64" fill="#1f3442"/>`,
+    // 당사: 낮은 유리 업무 동(위로 당 색 하늘이 보이게)
+    hq: () => `${glass(-4, 236, 78, 146, 3, 6, '#39465a')}${glass(246, 210, 78, 172, 3, 7, '#39465a')}${glass(60, 168, 200, 214, 7, 8, '#4a5a72')}<rect x="52" y="154" width="216" height="16" fill="#d7d9de"/><rect x="156" y="120" width="8" height="34" fill="#d7d9de"/><rect x="112" y="312" width="96" height="12" fill="#d7d9de"/><rect x="124" y="324" width="72" height="58" fill="#222b3a"/>`,
+  };
+  const building = k => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice"><g stroke="#1b1f2a" stroke-width="2.5" stroke-linejoin="round">${BUILDINGS[k]()}</g></svg>`;
+  if (G.document) for (const k in BUILDINGS) G.document.documentElement.style.setProperty('--b-' + k, `url("data:image/svg+xml,${encodeURIComponent(building(k))}")`);
+  // 활동별 앞 소품(배경 위에 겹침). 좌표는 배경과 같은 320×380
+  const mic = (x, y, bx, a) => `<path d="M${bx} 262Q${bx} ${y + 40} ${x} ${y + 12}" fill="none" stroke="#22252e" stroke-width="6"/><g transform="translate(${x} ${y}) rotate(${a})"><rect x="-11" y="-24" width="22" height="42" rx="11" fill="#3b404c"/><path d="M-11-8h22M-11 2h22" fill="none"/></g>`;
+  const podium = `<path d="M78 262h164l-8 24H86z" fill="#6a4636"/><path d="M98 286h124l-8 100H106z" fill="#4a302a"/><rect x="122" y="304" width="76" height="76" fill="#5c3c30"/>`;
+  const sheet = (x, y, w, h, a = 0) => `<g transform="rotate(${a} ${x + w / 2} ${y + h / 2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#f1e6c9"/>${rep(Math.floor((h - 36) / 22), i => `<path d="M${x + 16} ${y + 30 + i * 22}h${w - 32 - (i % 3) * 18}" fill="none" stroke="#8a7b63" stroke-width="5"/>`)}</g>`;
+  const man = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-42 90V56q0-34 42-34t42 34v34z" fill="${c}"/><circle r="22" fill="#e4b793"/></g>`;
+  const coin = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="11" fill="#e8b53f"/>`;
+  const lens = (x, y) => `<path d="M${x + 38} ${y + 38}l44 48" stroke="#4a302a" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="52" fill="#bfe0e6" fill-opacity=".55" stroke="#c99a45" stroke-width="12"/>`;
+  const banner = (x, y, w, c) => `<path d="M${x} ${y}h${w}v96l-${w / 2}-20-${w / 2} 20z" fill="${c}"/><circle cx="${x + w / 2}" cy="${y + 36}" r="18" fill="#f1e6c9"/>`;
+  const PROPS = {
+    media: () => podium + mic(110, 204, 128, -34) + mic(147, 190, 150, -12) + mic(184, 190, 172, 14) + mic(218, 206, 194, 36),
+    question: () => podium + mic(160, 204, 160, 0) + `<circle cx="244" cy="150" r="38" fill="#f1e6c9"/><path d="M231 139q1-15 14-15t13 13q0 8-8 12t-6 13M244 174v1" fill="none" stroke="#7a2e3b" stroke-width="8" stroke-linecap="round"/>`,
+    policy: () => podium + sheet(100, 142, 120, 150, -4) + `<circle cx="196" cy="262" r="17" fill="#b5453b"/>`,
+    bill: () => sheet(86, 176, 148, 190) + `<rect x="70" y="160" width="180" height="26" rx="13" fill="#d9c597"/><circle cx="198" cy="326" r="22" fill="#b5453b"/><path d="M188 344l-6 28 16-10 16 10-6-28" fill="#b5453b"/>`,
+    online: () => `<rect x="94" y="156" width="132" height="224" rx="18" fill="#2b3142"/><rect x="106" y="178" width="108" height="180" fill="#bfd8e2"/><path d="M120 200h66v34h-44l-12 12v-12h-10z" fill="#f1e6c9"/><path d="M200 256h-66v34h44l12 12v-12h10z" fill="#d7a047"/><path d="M244 168q22 24 0 48M262 152q38 40 0 80M76 168q-22 24 0 48" fill="none" stroke="#f4d28a" stroke-width="7" stroke-linecap="round"/>`,
+    tvad: () => `<path d="M126 172l-26-40M194 172l30-44" fill="none" stroke="#22252e" stroke-width="6"/><rect x="62" y="170" width="196" height="148" rx="16" fill="#3b404c"/><rect x="78" y="186" width="138" height="116" rx="8" fill="#7fb0b8"/><path d="M128 216l48 28-48 28z" fill="#f1e6c9"/><circle cx="237" cy="212" r="9" fill="#d7a047"/><circle cx="237" cy="244" r="9" fill="#d7a047"/><path d="M104 318l-14 62M216 318l14 62" fill="none" stroke="#22252e" stroke-width="12"/>`,
+    fund: () => rep(5, i => coin(104, 352 - i * 20)) + rep(8, i => coin(206, 354 - i * 20)) + `<circle cx="132" cy="190" r="40" fill="#f0c257"/><circle cx="132" cy="190" r="26" fill="none"/><path d="M118 180l7 22 7-18 7 18 7-22M116 189h32" fill="none" stroke-width="4"/>`,
+    rally: () => `<path d="M86 380V150" fill="none" stroke-width="8"/><path d="M90 154q34-12 62 2t58-2v52q-30 14-58 0t-62 2z" fill="#b5453b"/><path d="M132 274l108-46v128l-108-44z" fill="#e9dcc0"/><rect x="100" y="270" width="34" height="46" rx="8" fill="#b5453b"/><path d="M150 314l14 52h26l-14-44" fill="#3b404c"/><path d="M258 256l30-14M262 292h34M258 328l30 14" fill="none" stroke="#f4d28a" stroke-width="7" stroke-linecap="round"/>`,
+    recruit: () => man(86, 268, 1, '#5b7f76') + man(234, 268, 1, '#7a4e5b') + man(160, 258, 1.35, '#2d3a5a') + `<circle cx="248" cy="188" r="32" fill="#d7a047"/><path d="M248 172v32M232 188h32" fill="none" stroke="#f1e6c9" stroke-width="9"/>`,
+    volunteer: () => `<path d="M160 296C60 232 82 156 128 158q22 2 32 24 10-22 32-24c46-2 68 74-32 138z" fill="#b5453b"/><path d="M40 380l34-70q10-16 30-6l56 30 56-30q20-10 30 6l34 70z" fill="#e4b793"/>`,
+    // 당 시설·조직: 연구소(책+돋보기) | 온라인 플랫폼(모니터) | 청년·여성위원회(두 사람) | 교육원(칠판+학사모)
+    inst: () => `<rect x="66" y="330" width="188" height="26" fill="#93403a"/><rect x="80" y="304" width="160" height="26" fill="#2d3a5a"/><rect x="72" y="356" width="176" height="24" fill="#c99a45"/>` + sheet(92, 200, 108, 104, -6) + lens(196, 226),
+    digital: () => `<rect x="50" y="196" width="220" height="146" rx="12" fill="#2b3240"/><rect x="64" y="210" width="192" height="118" fill="#7fb0b8"/><path d="M104 296L160 244l54 44M160 244v-14" fill="none" stroke="#f1e6c9" stroke-width="6"/>${[[104, 296], [160, 244], [214, 288]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="16" fill="#f1e6c9"/>`).join('')}<path d="M138 342h44l10 30h-64z" fill="#4a5266"/><rect x="104" y="368" width="112" height="14" fill="#2b3240"/>`,
+    youth: () => man(106, 268, 1.25, '#2d3a5a') + man(214, 268, 1.25, '#93403a') + `<rect x="34" y="354" width="252" height="28" fill="#6a4636"/>`,
+    academy: () => `<rect x="52" y="206" width="216" height="130" fill="#2f4a40" stroke="#c99a45" stroke-width="10"/><path d="M78 244h104M78 270h76M78 296h124" fill="none" stroke="#e8e2cc" stroke-width="6"/><path d="M92 354l68-28 68 28-68 28z" fill="#22252e"/><path d="M228 354v26" fill="none" stroke="#c99a45" stroke-width="6"/>`,
+    chapter: () => `<path d="M64 380V146M256 380V146" fill="none" stroke-width="9"/>` + banner(72, 164, 176, '#2d3a5a') + `<rect x="46" y="318" width="228" height="62" fill="#6a4636"/>`,
+    accuse: () => sheet(70, 180, 130, 180, -8) + `<g transform="rotate(-32 218 252)"><rect x="176" y="214" width="92" height="46" rx="8" fill="#8a5a36"/><path d="M192 214v46M252 214v46" fill="none"/><rect x="212" y="260" width="20" height="104" rx="8" fill="#6a4636"/></g>`,
+    talent: () => sheet(62, 180, 140, 176, -6) + man(130, 220, .85, '#2d3a5a') + lens(206, 262),
+    audit: () => sheet(70, 168, 128, 180, -7) + sheet(112, 186, 128, 180, 6) + lens(180, 258),
+  };
+  const ACT_IMG = Object.fromEntries('academy accuse audit bill chapter digital fund govern inst media online policy question rally recruit talent tvad volunteer youth'.split(' ').map(k => [k, `asset/act_art/act_${k}.webp`])); // 생성 그림(webp)이 있는 활동은 그림으로, 없으면 SVG
+  const act = k => ACT_IMG[k] ? `<img src="${ACT_IMG[k]}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : `<svg viewBox="0 0 320 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="#1d1512" stroke-width="3" stroke-linejoin="round">${(PROPS[k] || PROPS.media)()}</g></svg>`;
+
+  G.ART = { map, face, faceSvg, scene, act, MAP };
 })(typeof window !== 'undefined' ? window : globalThis);
