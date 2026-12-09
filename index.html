@@ -264,8 +264,26 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .empty{color:var(--muted);font-size:14px;padding:16px 0;text-align:center}
-.ach2{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}.ach-cats{display:flex;flex-direction:column;gap:6px}.ach-cats .btn.pri .pill{background:rgba(0,0,0,.18);color:inherit}.ach-cats .btn{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
-@media(max-width:640px){.ach2{grid-template-columns:1fr}.ach-cats{flex-direction:row;flex-wrap:wrap}}
+/* 업적 탭: 위 달성률·최근 달성 | 아래 왼쪽 분류, 오른쪽 그림 카드 2열 */
+.ach .pill.gold{color:var(--on-gold);background:var(--gold);border-color:var(--gold);font-weight:800}
+.ach-f{margin-left:auto;display:flex;gap:6px}.ach-f .btn{min-height:34px;font-size:13.5px}.ach-f .btn.pri,.ach-cat.on{border-color:var(--gold)}.ach-f .btn.pri{background:var(--gold);color:var(--on-gold)}
+.ach-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.ach-box{padding:16px 18px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);min-width:0}
+.ach-rate{display:flex;align-items:baseline;gap:8px;margin-bottom:12px;font-weight:700}.ach-rate b{margin-left:auto;font-size:30px;font-weight:900;color:var(--gold)}.ach-rate span{color:var(--muted)}
+.ach .bar>i{background:var(--accent)}.ach-rbar.bar>i,.ach-cat.on .bar>i{background:var(--gold)}
+.ach-rec{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}.ach-rec>div{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);min-width:0}
+.ach-rec img{width:40px;height:40px;border-radius:7px;flex:none;object-fit:cover;border:1px solid var(--gold2)}.ach-rec small{display:block;color:var(--muted)}
+.ach-main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}
+.ach-cats{display:flex;flex-direction:column;gap:8px}
+.ach-cat{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:inherit;font:inherit;text-align:left;cursor:pointer}.ach-cat:hover{border-color:var(--gold2)}
+.ach-cat>span{display:flex;justify-content:space-between;font-weight:800}.ach-cat>span i{font-style:normal;color:var(--muted)}.ach-cat.on>span i{color:var(--gold)}.ach-cat .bar{height:5px}
+.ach-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
+.achc{display:flex;gap:14px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);min-width:0}.achc.on{border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
+.achc img{width:84px;height:84px;flex:none;border-radius:10px;object-fit:cover;border:1px solid var(--border);filter:grayscale(1) brightness(.45)}.achc.on img{filter:none;border:2px solid var(--gold);box-shadow:0 3px 10px rgba(242,179,61,.25)}
+.achc>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.achc h3{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:17px;font-weight:900}.achc h3 .pill{margin-left:auto}.achc.on h3 .pill{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.achc p{margin:0;font-size:13.5px;color:var(--muted)}.achc-d{align-self:flex-start;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--gold) 80%,#fff);color:var(--on-gold);font-size:12.5px;font-weight:800}
+.achc-p{display:flex;align-items:center;gap:10px;margin-top:auto}.achc-p .bar{flex:1;height:6px}.achc-p b{font-size:13px;white-space:nowrap}
+@media(max-width:760px){.ach-top,.ach-main{grid-template-columns:1fr}.ach-cats{flex-direction:row;overflow-x:auto}.ach-cat{flex:0 0 130px}.ach h2{flex-wrap:wrap}}
 .check{list-style:none;padding:0;margin:0}
 .check li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border)}
 .check .st{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;font-size:12px;font-weight:800}
@@ -6663,6 +6681,7 @@ function renderPanel() {
   markLead();
   bindPanel(main);
   main.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { achCat = +b.dataset.acat; renderAll(); });
+  main.querySelectorAll('[data-afilt]').forEach(b => b.onclick = () => { achFilt = b.dataset.afilt; renderAll(); });
 }
 // 탭 맨 위 장면 그림 + 제목
 const SCENE_SUB = {
@@ -6979,14 +6998,29 @@ function personEdit(id) {
 // 업적 탭: 달성한 업적과 날짜
 // 카테고리별 업적 키(없으면 '기타'). 왼쪽 카테고리, 오른쪽 상세 목록
 const ACH_CAT = [['성장', ['found', 'm10k', 'm100k', 'face', 'logfull']], ['의회', ['seat1', 'caucus', 'first', 'law1', 'major', 'seat200', 'laws10']], ['집권', ['pres', 'gov1', 'govall', 'fast', 'nobody', 'nozero']], ['재정', ['debt', 'debt60', 'rich']], ['당내·여론', ['chaos', 'one', 'rec3', 'zero', 'hero']]];
-let achCat = 0;
+let achCat = 0, achFilt = 'all';
+// 미달성 업적 진행도 [현재, 목표, 단위]. 수치로 셀 수 없는 업적은 없음
+const ACH_PROG = {
+  m10k: () => [totalMembers(), 1e4, '명'], m100k: () => [totalMembers(), 1e5, '명'], face: () => [Math.round(S.fame), 95, ''], logfull: () => [S.log.length, 400, '건'],
+  caucus: () => [seatTotal('P'), 20, '석'], major: () => [seatTotal('P'), assembly.passNeed(), '석'], seat200: () => [seatTotal('P'), 200, '석'], laws10: () => [assembly.lawN, 10, '건'],
+  govall: () => { const t = R.filter(r => region(r).govParty).length; return t ? [govCount('P'), t, '곳'] : null; },
+  debt60: () => [S.negDays || 0, 60, '일'], rich: () => [Math.max(0, S.money), 1e11, '원'],
+  one: () => unityOn() ? [Math.round(party('P').unity), 98, ''] : null, rec3: () => [people({ kind: 'pool' }).filter(p => p.rec?.length).length, 3, '명'], hero: () => [Math.round(S.trust), 100, ''],
+};
+const achImg = k => `asset/ach_art/ach_${k}.webp`;
 function pAch() {
-  const done = k => S.ach[k] != null, n = ACHS.filter(([k]) => done(k)).length;
-  const cats = ACH_CAT.map(([c, ks]) => [c, ACHS.filter(([k]) => ks.includes(k))]), rest = ACHS.filter(([k]) => !ACH_CAT.some(([, ks]) => ks.includes(k)));
+  const done = k => S.ach[k] != null, cnt = l => l.filter(([k]) => done(k)).length, n = cnt(ACHS), pct = l => l.length ? cnt(l) / l.length * 100 : 0;
+  const cats = [['전체', ACHS], ...ACH_CAT.map(([c, ks]) => [c, ACHS.filter(([k]) => ks.includes(k))])], rest = ACHS.filter(([k]) => !ACH_CAT.some(([, ks]) => ks.includes(k)));
   if (rest.length) cats.push(['기타', rest]);
-  const cur = cats[Math.min(achCat, cats.length - 1)];
-  return `<div class="card"><h2>업적 <span class="pill">${n}/${ACHS.length}</span></h2><div class="ach2"><div class="ach-cats">${cats.map(([c, l], i) => `<button class="btn${l === cur[1] ? ' pri' : ''}" data-acat="${i}">${c}<span class="pill">${l.filter(([k]) => done(k)).length}/${l.length}</span></button>`).join('')}</div>
-    <ul class="check">${cur[1].map(([k, t, , d]) => `<li><span class="st ${done(k) ? 'done' : ''}">${done(k) ? '✓' : ''}</span><div>${t}<div class="small muted">${d}</div>${done(k) ? `<div class="small muted">${fdate(S.ach[k])}</div>` : ''}</div></li>`).join('')}</ul></div></div>`;
+  const ci = Math.min(achCat, cats.length - 1), list = cats[ci][1].filter(([k]) => achFilt === 'all' || (achFilt === 'done') === done(k));
+  const recent = ACHS.filter(([k]) => done(k)).sort(([a], [b]) => S.ach[b] - S.ach[a]).slice(0, 2), day = d => fdate(d).slice(0, 10);
+  const prog = k => { const p = !done(k) && ACH_PROG[k]?.(); if (!p) return ''; const [c, g, u] = p, f = u === '원' ? won : v => v.toLocaleString();
+    return `<div class="achc-p"><div class="bar"><i style="width:${Math.min(100, Math.max(0, c / g * 100))}%"></i></div><b>${f(c)} / ${f(g)}${u === '원' ? '' : u}</b></div>`; };
+  return `<div class="card ach"><h2>업적 · 명예의 전당 <span class="pill gold">${n} / ${ACHS.length} 달성</span><span class="ach-f">${[['all', '전체'], ['done', '달성'], ['todo', '미달성']].map(([v, t]) => `<button class="btn${achFilt === v ? ' pri' : ''}" data-afilt="${v}" aria-pressed="${achFilt === v}">${t}</button>`).join('')}</span></h2>
+    <div class="ach-top"><div class="ach-box"><div class="ach-rate">전체 업적 달성률<b>${pct(ACHS).toFixed(1)}%</b><span>(${n} / ${ACHS.length})</span></div><div class="bar ach-rbar"><i style="width:${pct(ACHS)}%"></i></div></div>
+      <div class="ach-box"><b class="small muted">최근 달성한 업적</b>${recent.length ? `<div class="ach-rec">${recent.map(([k, t]) => `<div><img src="${achImg(k)}" alt=""><div><b>${t}</b><small>${day(S.ach[k])} 달성</small></div></div>`).join('')}</div>` : '<p class="small muted">아직 달성한 업적이 없습니다.</p>'}</div></div>
+    <div class="ach-main"><div class="ach-cats">${cats.map(([c, l], i) => `<button class="ach-cat${i === ci ? ' on' : ''}" data-acat="${i}" aria-pressed="${i === ci}"><span>${c}<i>${cnt(l)} / ${l.length}</i></span><div class="bar"><i style="width:${pct(l)}%"></i></div></button>`).join('')}</div>
+    <div class="ach-list">${list.map(([k, t, , d]) => `<div class="achc${done(k) ? ' on' : ''}"><img src="${achImg(k)}" alt="" loading="lazy"><div><h3>${t}<span class="pill">${done(k) ? '달성 ✓' : '미달성'}</span></h3><p>${d}</p>${done(k) ? `<span class="achc-d">${day(S.ach[k])} 달성</span>` : prog(k)}</div></div>`).join('') || '<p class="muted">해당하는 업적이 없습니다.</p>'}</div></div></div>`;
 }
 function pHome() {
   const P = party('P');
