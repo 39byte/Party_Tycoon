@@ -612,7 +612,9 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .csteps li.done{color:var(--fg)}.csteps li.now{color:var(--cc);border-color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--surface))}
 .csteps li.now>i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--cc)}
 @media (max-width:700px){.csteps{grid-template-columns:1fr 1fr}}
-.ctbl th,.ctbl td{padding:10px 12px;vertical-align:middle}.ctbl td:first-child{width:1%;white-space:nowrap}
+.ctbl{table-layout:fixed;width:100%;min-width:760px}.ctbl th,.ctbl td{padding:10px 12px;vertical-align:middle}
+.ctbl th:nth-child(1){width:130px}.ctbl th:nth-child(3){width:90px}.ctbl th:nth-child(4){width:210px}.ctbl th:nth-child(5){width:200px}
+.ctbl td:nth-child(2){overflow-wrap:anywhere}.ctbl td:last-child .pill{white-space:normal}
 .cdate{display:inline-block;padding:2px 10px;color:#e3b95a;font-weight:800;border:1px solid currentColor;border-radius:5px;background:color-mix(in srgb,currentColor 12%,#11161f);font-size:13px}
 /* 고발장 제출 창: 구분 탭 | 왼쪽 대상 목록(1) · 오른쪽 대상·죄목·들은 얘기(2) | 아래 비용·제출 */
 .accm{display:grid;gap:14px}.accm .pill.ok,.accm .pill.gold,.accm .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)}
@@ -5200,7 +5202,7 @@ const ACT = {
   online: { n: '온라인·SNS 홍보', c: () => 1.5e7, cd: 5, s: '인지도를 올립니다. 인터넷 선거운동은 상시 허용됩니다.', d: '인지도 상승. 인터넷·SNS 선거운동은 상시 허용(공직선거법 제59조).' },
   policy: { n: '정책 발표', c: () => 5e6, cd: 14, get s() { return '분야를 골라 공약을 발표합니다. 민심이 쏠린 쟁점을 짚으면 효과가 큽니다.' + (offOn() ? ' 노선 밖 분야를 거듭 내면 역풍.' : ''); }, get d() { return '분야를 골라 정책을 발표합니다. 뉴스로 민심이 쏠린 쟁점을 짚어내면 효과가 큽니다.' + (!offOn() ? '' : DF().stray ? ' 이번 주 헤드라인에 없는 분야를 발표하거나, 노선과 맞지 않는 분야를 45일 안에 거듭 발표하면 역풍을 맞아 신뢰가 떨어집니다.' : ' 노선과 맞지 않는 분야를 45일 안에 거듭 발표하면 역풍을 맞아 신뢰가 떨어집니다.'); } },
   media: { n: '언론 인터뷰', c: () => 0, cd: 10, d: '대표 역량에 따라 인지도·신뢰가 오르거나 말실수로 떨어집니다.' },
-  accuse: { n: '고발장 제출', c: () => 5e6, cd: 7, d: '현직 의원·단체장·대통령·원외 인사·등록 후보를 검찰에 고발합니다(형사소송법 제234조). 교섭에서 들은 얘기가 근거가 됩니다.' },
+  accuse: { n: '고발장 제출', c: () => 5e6, cd: 7, d: '교섭에서 들은 의혹을 근거로 검찰에 고발합니다.' },
   talent: { n: '인재 영입 탐색', c: () => 1e7, cd: 2 * TURN, d: '후보 최대 25명 중 원하는 만큼 영입합니다. 청렴도·전과도 미리 볼 수 있습니다.' },
   fund: { n: '후원의 밤', c: () => 0, get cd() { return DF().fundCd; }, s: '지지자 소액 후원을 모으는 핵심 수입원. 비용 없이 큰돈이 들어옵니다.', d: '지지자들의 소액 후원을 모으는 합법적인 핵심 수입원입니다. 비용 없이 큰돈이 들어오니 다시 열릴 때마다 챙기세요. 중앙당(창준위)후원회 모금이라 법인·단체 기부는 불가(정치자금법 제31조), 연간 한도 있음(제12조).' },
   tvad: { n: '방송 광고', c: () => Object.values(S.camps).some(c => c.type === 'pres' && inCampaign(c)) ? 5e8 : 1e8, cd: 5, camp: true, s: '전국 득표력을 올립니다. 선거기간마다 횟수 제한이 있습니다.', d: '선거운동기간 전국 득표력 상승(선거기간마다 횟수 제한). 다른 당도 방송 광고를 합니다.' },
