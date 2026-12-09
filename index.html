@@ -551,6 +551,25 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .fok{display:flex;align-items:center;gap:14px}.fok .fico{width:44px;height:44px;border-radius:10px;background:color-mix(in srgb,var(--fc) 18%,transparent)}.fok .fico svg{width:22px;height:22px}
 .fhid{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-left:4px solid var(--rc);border-radius:10px;background:var(--surface2)}.fhid .bar{height:5px}
 @media (max-width:1000px){.fsum,.fpair{grid-template-columns:1fr}}
+/* 법원 탭: 위 고발(좁게) | 진행 중 사건(넓게), 아래 종결 내역 표 */
+.court{display:grid;gap:14px}.court .grid.ctop{grid-template-columns:minmax(330px,3fr) minmax(0,5fr);align-items:stretch}
+@media (max-width:1100px){.court .grid.ctop{grid-template-columns:minmax(0,1fr)}}
+.court .card{display:flex;flex-direction:column;gap:12px;margin-top:0}.court .card>h2 .cpills{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+.court .pill.ok,.court .pill.warn,.court .pill.bad,.court .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)}.court .pill.blue{color:var(--accent)}
+.court .card>h2 .pill.warn{background:var(--warn);color:#241d16}
+.ctip{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--muted);line-height:1.6}.ctip b{color:var(--fg)}
+.ccases{list-style:none;margin:0;padding:0;display:grid;gap:12px}.cscroll{max-height:300px;overflow-y:auto;padding-right:4px}
+.ccase{--cc:var(--warn);display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
+.ccase.probe{--cc:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:color-mix(in srgb,var(--danger) 7%,var(--surface2))}
+.ccase>.pty-row{align-items:center;gap:10px}.ccase>.pty-row>b{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:16px;min-width:0}
+.csteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
+.csteps li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted);font-size:13.5px;font-weight:600;min-width:0}
+.csteps li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.csteps svg{width:14px;height:14px;flex:none;color:var(--ok)}
+.csteps li.done{color:var(--fg)}.csteps li.now{color:var(--cc);border-color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--surface))}
+.csteps li.now>i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--cc)}
+@media (max-width:700px){.csteps{grid-template-columns:1fr 1fr}}
+.ctbl th,.ctbl td{padding:10px 12px;vertical-align:middle}.ctbl td:first-child{width:1%;white-space:nowrap}
+.cdate{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--gold);color:#241d16;font-weight:800;font-size:13px}
 /* 국회 의석 분포 띠 */
 .seatstrip{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2)}
 .sslg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
@@ -3282,8 +3301,9 @@ const build = (cls, r) => Object.assign(new cls(), Object.fromEntries(Object.ent
 // 고발 대상: acc.person(Person 참조, 저장은 uid) | acc.party(정당 참조, 저장은 정당 번호) | acc.pres(대통령이면 presidency, 저장은 true). 이름·직책 스냅숏 name·role은 병행 보존. 같은 대상인지는 subject로 봄
 class Case {
   static from(rec) { const { kind, ...r } = rec; return build(Object.hasOwn(CASE_KINDS, kind) ? CASE_KINDS[kind] : r.acc ? AccCase : r.smear ? SmearCase : r.mine ? SuitCase : ProbeCase, r); }
-  get label() { return '우리가 고소'; } // 법원 탭 표시
-  get stageName() { return this.stage ? '재판 중' : '검찰 수사 중'; } // 법원 탭 표시
+  get label() { return '고소'; } // 법원 탭 구분(종결 내역에도 남음)
+  get steps() { return ['고소 접수', '검찰 수사 중', '기소 여부 결정']; } // 법원 탭 진행 단계. cur: 지금 단계 번호
+  get cur() { return 1; }
   close() { S.cases = S.cases.filter(x => x !== this); }
   wait(a, b) { later(rr(a, b), { ev: 'case', id: this.id }); } // a~b일 뒤 다음 단계
   get subject() { const a = this.acc; return a && (a.person ?? a.party ?? (a.pres ? presidency : undefined)); } // 고발 대상(인물 | 정당 | 대통령 자리)
@@ -3307,10 +3327,13 @@ class SuitCase extends Case { // 우리가 낸 고소·고발
 }
 class SmearCase extends SuitCase { // 허위사실 고소: 법원 탭에 '재판 중'으로 보이다 판결
   get kind() { return 'smear'; }
+  get steps() { return ['고소 접수', '재판 중', '판결']; }
   step() { this.close(); return XEV.smearCourt(this.smear); }
 }
 class AccCase extends Case { // 고발장으로 연 사건
-  get kind() { return 'acc'; } get label() { return '우리가 고발'; }
+  get kind() { return 'acc'; } get label() { return '고발'; }
+  get steps() { return ['고발 접수', this.stage ? '검찰 기소' : '검찰 수사 중', '재판 중', '최종 선고']; }
+  get cur() { return this.stage ? 2 : 1; }
   // 결과에 따른 여론: 상대 당이면 신뢰 격차만큼 세기가 달라짐(atkMul·gapHit). 우리 당 사람이면 자정 노력과 의혹 확인이 엇갈림
   step() {
     const c = this;
@@ -3354,8 +3377,9 @@ class AccCase extends Case { // 고발장으로 연 사건
   }
 }
 class ProbeCase extends Case { // 우리가 고발당함: 수사 착수 → 처분 → 판결
-  get kind() { return 'probe'; } get label() { return '피고발'; }
-  get stageName() { return ['수사 착수 대기', '검찰 수사 중', '재판 중'][this.stage]; }
+  get kind() { return 'probe'; } get label() { return '당 수사'; }
+  get steps() { return [this.stage ? '수사 착수' : '수사 착수 대기', this.stage === 1 ? '검찰 수사 중' : '검찰 수사', this.stage === 2 ? '재판 중' : '기소·재판', '최종 선고']; }
+  get cur() { return this.stage; }
   step() {
     const c = this;
     if (c.stage === 0) {
@@ -6651,6 +6675,7 @@ function bindPanel(m) {
   m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { tab = b.dataset.go; renderAll(); });
   m.querySelectorAll('[data-lobby]').forEach(b => b.onclick = () => confirmCost(b.dataset.n, 1e7, '행동력', () => assembly.lobby(+b.dataset.lobby)));
   m.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feedF = b.dataset.feed; feedN = 12; renderAll(); });
+  m.querySelectorAll('[data-courtf]').forEach(b => b.onclick = () => { courtF = b.dataset.courtf; Snd.sfx('click'); renderPanel(); });
   m.querySelectorAll('[data-feedmore]').forEach(b => b.onclick = () => { feedN += 12; renderAll(); });
   m.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => { const x = S.stand[+b.dataset.stand]; if (x && !S.over) showEvent(standEv(x)); });
   m.querySelectorAll('[data-roll]').forEach(b => b.onclick = () => rollModal(+b.dataset.roll));
@@ -7547,12 +7572,31 @@ function pFin() {
   return `<div class="fin"><div class="grid">${cash}${sub}${fund}</div><div class="grid fbot">${book}${plan}</div></div>`;
 }
 // 법원: 수사·재판
+let courtF = 'all'; // 종결 내역 필터: all | ok(우리 당 유리) | bad(불리)
+const CASE_K = { '우리가 고발': '고발', '우리가 고소': '고소', '피고발': '당 수사' }; // 예전 저장의 구분 이름
+const ymd = d => fdate(d).slice(0, 10);
 function pCourt() {
-  const cases = S.cases;
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;align-items:start"><div class="card" style="margin-top:0"><h2>고발</h2><div class="acts">${actBtn('accuse')}</div>
-    <p class="tip">교섭 자리에서 들은 의혹을 근거로 상대 당·우리 당 현직 의원과 단체장, 대통령, 원외 인사, 등록을 마친 선거 후보를 고발할 수 있습니다. 후보에서 내려온 사람은 후보로는 고를 수 없습니다. 기소·유죄가 나오면 그 당의 신뢰와 지지율이 떨어지고, 불기소·무죄면 우리 당이 역풍을 맞습니다.</p></div>
-    <div class="card" style="margin-top:0"><h2>수사·재판</h2>${cases.length ? `<ul class="log">${cases.map(c => `<li class="${c.mine ? '' : 'bad'}"><span><b>${esc(c.t)}</b> <span class="pill">${c.label}</span><div class="small">${c.stageName}</div></span></li>`).join('')}</ul>` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>
-    </div><div class="card" style="margin-top:14px"><h2>수사 내역${S.caseLog?.length ? ` <span class="pill">${S.caseLog.length}건</span>` : ''}</h2>${S.caseLog?.length ? `<ul class="log">${[...S.caseLog].reverse().map(x => `<li><time>${fdate(x.end)}</time><span><b>${esc(x.t)}</b> <span class="pill">${x.k}</span> <span class="pill ${x.bad ? 'bad' : 'ok'}">${esc(x.res)}</span>${x.d != null ? `<div class="small muted">${fdate(x.d)} 접수 | ${Math.max(1, Math.round((x.end - x.d) / 7))}주 걸림</div>` : ''}</span></li>`).join('')}</ul><p class="tip">최근 끝난 사건 30건입니다. 결과 색은 우리 당에 좋은 일(초록)인지 나쁜 일(빨강)인지를 나타냅니다.</p>` : '<p class="small muted">아직 끝난 사건이 없습니다. 불기소 처분이나 판결이 나오면 여기에 남습니다.</p>'}</div>`;
+  const cases = S.cases, own = cases.filter(c => c.mine).length;
+  const acc = `<div class="card"><h2>고발<span class="cpills"><span class="pill">사법 대응</span></span></h2><div class="acts">${actBtn('accuse')}</div>
+    <p class="ctip"><b>기소·유죄</b>가 나오면 해당 정당의 신뢰와 지지율이 크게 하락합니다. 반대로 <b>불기소·무죄</b>가 나오면 무리한 고발로 우리 당이 역풍을 맞습니다. 후보에서 내려온 사람은 후보로는 고를 수 없습니다.</p></div>`;
+  const note = c => { const st = c.steps[c.cur], q = S.later.find(x => x.q.ev === 'case' && x.q.id === c.id), near = q && q.d - S.day <= 7;
+    return !q ? '수사 착수 임박' : /재판|판결/.test(st) ? (near ? '선고 임박' : '재판 진행 중') : near ? '처분 임박' : '기소 여부 검토 중'; };
+  const side = c => c.acc ? (c.acc.pres ? '대통령 대상' : c.target === 'P' ? '우리 당 대상' : '상대 당 대상') : c.mine ? '우리가 고소' : '우리 당 피수사';
+  const card = c => `<li class="ccase${c.mine ? '' : ' probe'}"><div class="pty-row"><b><span class="pill ${c.mine ? 'blue' : 'bad'}">${c.mine ? c.label : '검찰 수사'}</span>${esc(c.t)}</b><span class="pill ${c.mine ? 'ok' : 'bad'}">${side(c)}</span></div>
+    <ol class="csteps" style="--n:${c.steps.length}">${c.steps.map((s, i) => `<li class="${i < c.cur ? 'done' : i === c.cur ? 'now' : ''}"${i === c.cur ? ' aria-current="step"' : ''}><span>${i + 1}. ${s}</span>${i < c.cur ? CHECK_SVG : i === c.cur ? '<i></i>' : ''}</li>`).join('')}</ol>
+    <span class="small muted">${ymd(c.d)} 접수 | 경과 ${Math.round((S.day - c.d) / 7)}주 | ${note(c)}</span></li>`;
+  const live = `<div class="card"><h2>진행 중인 수사·재판<span class="pill warn">${cases.length}건</span><span class="cpills"><span class="pill ok">공세 ${own}</span><span class="pill bad">피수사 ${cases.length - own}</span></span></h2>
+    ${cases.length ? `${own < cases.length ? `<ul class="ccases">${cases.filter(c => !c.mine).map(card).join('')}</ul>` : ''}${own ? `<ul class="ccases cscroll">${cases.filter(c => c.mine).map(card).join('')}</ul>` : ''}` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>`; // 우리가 수사받는 사건은 스크롤 밖 맨 위에 고정
+  const log = [...(S.caseLog || [])].reverse(), nOk = log.filter(x => !x.bad).length, shown = log.filter(x => courtF === 'all' || (courtF === 'bad') === x.bad);
+  const fb = (k, t) => `<button class="btn sm${courtF === k ? ' pri' : ''}" data-courtf="${k}" aria-pressed="${courtF === k}">${t}</button>`;
+  const res = x => { const k = CASE_K[x.k] ?? x.k, core = x.res.replace(/^(판결|검찰 처분): /, '').replace(/^(고발|고소·고발) 사건 /, '');
+    return `${esc(core)} | ${x.bad ? (k === '당 수사' ? '우리 당 타격' : '역풍') : k === '당 수사' ? '방어 성공' : '상대 타격'}`; };
+  const row = x => { const k = CASE_K[x.k] ?? x.k; return `<tr><td><span class="cdate num">${ymd(x.end)}</span></td><td><b>${esc(x.t)}</b></td><td><span class="pill ${k === '당 수사' ? 'warn' : 'blue'}">${k}</span></td>
+    <td class="small muted num">${x.d != null ? `${ymd(x.d)} 접수 | ${Math.max(1, Math.round((x.end - x.d) / 7))}주 소요` : '-'}</td><td class="r"><span class="pill ${x.bad ? 'bad' : 'ok'}">${res(x)}</span></td></tr>`; };
+  const done = `<div class="card"><h2>수사·재판 종결 내역<span class="pill">최근 ${log.length}건</span>${log.length ? `<span class="cpills" role="group" aria-label="결과 필터">${fb('all', `전체 ${log.length}`)}${fb('ok', `우리 당 유리 ${nOk}`)}${fb('bad', `우리 당 불리 ${log.length - nOk}`)}</span>` : ''}</h2>
+    ${log.length ? `<div class="tblwrap"><table class="ctbl"><thead><tr><th>종결일</th><th>사건명 | 대상</th><th>구분</th><th>접수 | 소요 기간</th><th class="r">판결 | 처분 결과</th></tr></thead><tbody>${shown.map(row).join('') || '<tr><td colspan="5" class="small muted">해당하는 사건이 없습니다.</td></tr>'}</tbody></table></div>
+    <p class="tip">최근 끝난 사건 30건입니다. 결과 색은 우리 당에 좋은 일(초록)인지 나쁜 일(빨강)인지를 나타냅니다.</p>` : '<p class="small muted">아직 끝난 사건이 없습니다. 불기소 처분이나 판결이 나오면 여기에 남습니다.</p>'}</div>`;
+  return `<div class="court"><div class="grid ctop">${acc}${live}</div>${done}</div>`;
 }
 // 의회: 교섭 | 법안·대정부 질문 | 다른 당/정부 동향
 let seatOpen = false, ptySel = 'P', ptyHl = true; // 의석 분포 펼침 | 정당 탭에서 고른 정당·그 당 지지율 곡선 강조(다시 그려도 유지)
