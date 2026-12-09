@@ -7207,14 +7207,17 @@ function cvView(key, lo, hi) { // 맨 오른쪽(최신)을 보던 중이면 새 
   return cvClamp(v[0], v[1], lo, hi);
 }
 const cvAttr = (key, a, b, lo, hi, pl, pw, H) => [`data-a="${a}" data-b="${b}" data-lo="${lo}" data-hi="${hi}" data-pl="${pl}" data-pw="${pw}"`, `<defs><clipPath id="cv-${key}"><rect x="${pl}" y="0" width="${pw}" height="${H}"/></clipPath></defs>`];
-const cvXl = (a, b, X, H) => [a, b].map((d, i) => { const t = L.dayToDate(Math.round(d)); return `<text x="${X(d)}" y="${H - 6}" text-anchor="${i ? 'end' : 'start'}" font-size="11" fill="var(--muted)">${b - a > 120 ? `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}` : `${t.getUTCMonth() + 1}.${t.getUTCDate()}`}</text>`; }).join('');
+const cvXl = (a, b, X, H, n = 2, fs = 11) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1)).map((d, i) => { const t = L.dayToDate(Math.round(d)); return `<text x="${X(d)}" y="${H - 6}" text-anchor="${!i ? 'start' : i === n - 1 ? 'end' : 'middle'}" font-size="${fs}" fill="var(--muted)">${b - a > 120 ? `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}` : `${t.getUTCMonth() + 1}.${t.getUTCDate()}`}</text>`; }).join('');
 // 선거일 세로 점선 + '제23대 총선' 같은 짧은 이름. 이름끼리 겹칠 만큼 가까우면(축소했을 때) 이름은 빼고 선만
 const ELEC_SHORT = { nat: '총선', gov: '지선', pres: '대선' };
-function cvElec(a, b, X, y0, y1, xr) {
+function cvElec(a, b, X, y0, y1, xr, box) { // box: 시안식 금색 점선 + 금색 테두리 이름표
   let last = -1e9;
   return SCHED.filter(e => e.day >= a && e.day <= b).map(e => {
     const x = X(e.day), end = x + 64 > xr, show = x - last >= 64; if (show) last = x;
-    return `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--muted)" stroke-dasharray="3 3" opacity=".7"/>${show ? `<text x="${end ? x - 3 : x + 3}" y="${y0 + 10}" text-anchor="${end ? 'end' : 'start'}" font-size="10" font-weight="700" fill="var(--muted)" paint-order="stroke" stroke="var(--surface)" stroke-width="3">${(/제\d+[대회]/.exec(e.name) || [''])[0]} ${ELEC_SHORT[e.type]}</text>` : ''}`;
+    const nm = `${(/제\d+[대회]/.exec(e.name) || [''])[0]} ${ELEC_SHORT[e.type]}`;
+    const cx = Math.min(Math.max(x, 36), xr - 34);
+    if (box) return `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--warn)" stroke-dasharray="4 3" opacity=".8"/>${show ? `<rect x="${cx - 34}" y="${y0 - 16}" width="68" height="18" rx="4" fill="#1a1708" stroke="var(--warn)"/><text x="${cx}" y="${y0 - 3}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)">${nm}</text>` : ''}`;
+    return `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--muted)" stroke-dasharray="3 3" opacity=".7"/>${show ?`<text x="${end ? x - 3 : x + 3}" y="${y0 + 10}" text-anchor="${end ? 'end' : 'start'}" font-size="10" font-weight="700" fill="var(--muted)" paint-order="stroke" stroke="var(--surface)" stroke-width="3">${(/제\d+[대회]/.exec(e.name) || [''])[0]} ${ELEC_SHORT[e.type]}</text>` : ''}`;
   }).join('');
 }
 (() => {
@@ -7241,23 +7244,25 @@ function cvElec(a, b, X, y0, y1, xr) {
 function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영역 채움, 나머지는 흐리게)
   const h = S.hist; // 주별 기록(옛 기록은 월별이라 가로축은 날짜 기준)
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
-  const W = 600, H = 200, pl = 34, pr = 100, pt = 10, pb = 24, pw = W - pl - pr;
   const ids = ban ? ['P'] : ['B', 'A', ...TR_IDS.slice(2), 'P'];
+  if (!ids.includes(hl)) hl = '';
+  // 시안: 강조 모드는 글자를 키우고(좁은 viewBox) 오른쪽 이름표 대신 강조 당 끝값만 말풍선으로
+  const W = hl ? 480 : 600, H = hl ? 230 : 200, pl = 36, pr = hl ? 58 : 100, pt = hl ? 26 : 10, pb = 24, pw = W - pl - pr, fs = hl ? 12 : 11;
   const lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('poll', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b), end = vis.at(-1) || h.at(-1);
-  const max = Math.max(10, ...vis.flatMap(x => ids.map(id => x[id] || 0))) * 1.1;
+  const raw = Math.max(10, ...vis.flatMap(x => ids.map(id => x[id] || 0))) * 1.1, step = raw > 40 ? 20 : raw > 20 ? 10 : 5, max = Math.ceil(raw / step) * step;
   const X = d => pl + pw * (d - a) / Math.max(1, b - a), Y = v => pt + (H - pt - pb) * (1 - v / max);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(max * f));
-  const grid = ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`).join('');
+  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
+  const grid = ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"${hl ? ' opacity=".5"' : ''}/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${t}%</text>`).join('');
   // 오른쪽 이름표는 보는 구간 끝 값 순으로 13px 이상 띄움(작은 당끼리 겹치지 않게). 옛 기록에 없는 당(반석당)은 그 구간을 건너뜀
   const ly = {}; ids.filter(id => end[id] != null).sort((a, b) => end[b] - end[a]).forEach((id, i, a) => ly[id] = Math.max(Y(end[id]) + 4, i ? ly[a[i - 1]] + 13 : 0));
-  if (!ids.includes(hl)) hl = '';
-  const lines = [...ids].sort((x, y) => (x === hl) - (y === hl)).map(id => { const hs = h.filter(x => x[id] != null), pts = hs.map(x => `${X(x.d).toFixed(1)},${Y(x[id]).toFixed(1)}`).join(' ');
+  const lines =[...ids].sort((x, y) => (x === hl) - (y === hl)).map(id => { const hs = h.filter(x => x[id] != null), pts = hs.map(x => `${X(x.d).toFixed(1)},${Y(x[id]).toFixed(1)}`).join(' ');
     return (id === hl ? `<polygon fill="${pc(id)}" opacity=".18" points="${X(hs[0].d).toFixed(1)},${Y(0)} ${pts} ${X(hs.at(-1).d).toFixed(1)},${Y(0)}"/>` : '')
       + `<polyline fill="none" stroke="${pc(id)}" stroke-width="${hl ? (id === hl ? 3 : 1.5) : id === 'P' ? 3 : 2}"${hl && id !== hl ? ' opacity=".4"' : ''} points="${pts}"/>`; }).join('')
     + (hl && end[hl] != null ? `<circle cx="${X(end.d)}" cy="${Y(end[hl])}" r="4.5" fill="${pc(hl)}" stroke="var(--surface)" stroke-width="2"/>` : '');
-  const tags = ids.filter(id => end[id] != null).map(id => `<text x="${W - pr + 6}" y="${ly[id]}" font-size="12" font-weight="700" fill="${pc(id)}"${hl && id !== hl ? ' opacity=".5"' : ''}>${esc(pn(id).slice(0, 5))} ${end[id]}%</text>`).join('');
+  const ty = hl && end[hl] != null ? Math.max(2, Y(end[hl]) - 22) : 0;
+  const tags = hl ? (end[hl] != null ? `<rect x="${W - pr + 6}" y="${ty}" width="${pr - 8}" height="18" rx="4" fill="#1a1219" stroke="${pc(hl)}"/><text x="${W - pr + 6 + (pr - 8) / 2}" y="${ty + 13}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${end[hl]}%</text>` : '') : ids.filter(id => end[id] != null).map(id => `<text x="${W - pr + 6}" y="${ly[id]}" font-size="12" font-weight="700" fill="${pc(id)}"${hl && id !== hl ? ' opacity=".5"' : ''}>${esc(pn(id).slice(0, 5))} ${end[id]}%</text>`).join('');
   const [at, clip] = cvAttr('poll', a, b, lo, hi, pl, pw, H);
-  return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="정당 지지율 주별 추이" style="width:100%;height:auto">${clip}${grid}${cvXl(a, b, X, H)}${cvElec(a, b, X, pt, H - pb, W - pr)}<g clip-path="url(#cv-poll)">${lines}</g>${tags}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="정당 지지율 주별 추이" style="width:100%;height:auto">${clip}${grid}${cvXl(a, b, X, H, hl ? 4 : 2, fs)}${cvElec(a, b, X, pt, H - pb, W - pr, !!hl)}<g clip-path="url(#cv-poll)">${lines}</g>${tags}</svg>`;
 }
 function pOrg() {
   const r = region(selReg), cs = activeCamps().length > 0, c = party('P').color;
