@@ -1336,14 +1336,13 @@ const endKey = () => keyName(Snd.set.keys.end);
 // ---------- sound (WebAudio 합성 + 녹음 곡 파일 BGM, 꺼도 게임 진행에 영향 없음) ----------
 const Snd = {
   set: (() => { const d = { bgm: false, song: 0, sfx: false, bgmVol: 0.5, sfxVol: 0.5, confAp: true, confAap: true, skipCost: false, theme: 'dark', ratio: 'full' }; d.keys = { ...KEYS0 }; try { const o = JSON.parse(localStorage.getItem(SET_KEY) || '{}'); Object.assign(d, o, { keys: { ...KEYS0, ...o.keys } }); } catch (e) { } return d; })(),
-  ctx: null, sfxG: null, bus: null, timer: null, step: 0, t: 0, ci: 0, ct: 0,
+  ctx: null, bus: null, timer: null, step: 0, t: 0, ci: 0, ct: 0,
   saveSet() { try { localStorage.setItem(SET_KEY, JSON.stringify(this.set)); } catch (e) { } },
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     try { this.ctx = new AC(); } catch (e) { return false; }
-    this.sfxG = this.ctx.createGain(); this.sfxG.connect(this.ctx.destination);
     const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600;
     const comp = this.ctx.createDynamicsCompressor(); lp.connect(comp); comp.connect(this.ctx.destination); // 음량을 키워도 찢어지지 않게
     this.bus = this.ctx.createGain(); this.bus.connect(lp);
@@ -1356,18 +1355,10 @@ const Snd = {
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + atk); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(a); a.connect(dest); o.start(t); o.stop(t + dur + 0.05);
   },
+  // 효과음: asset/sfx/<name>.mp3 (Lokif GUI Sound Effects, CC0에서 잘라 씀)
   sfx(name) {
-    if (!this.set.sfx || !this.ensure()) return;
-    const t = this.ctx.currentTime + 0.01, o = this.sfxG;
-    const seq = {
-      click: [[880, 0, 0.06, 'sine', 0.08]],
-      ok: [[660, 0, 0.12, 'triangle', 0.12], [990, 0.08, 0.18, 'triangle', 0.12]],
-      cash: [[1318, 0, 0.08, 'sine', 0.09], [1760, 0.06, 0.15, 'sine', 0.09]],
-      bad: [[220, 0, 0.25, 'square', 0.05], [165, 0.12, 0.3, 'square', 0.05]],
-      event: [[523, 0, 0.3, 'triangle', 0.1], [659, 0.1, 0.3, 'triangle', 0.1], [784, 0.2, 0.4, 'triangle', 0.1]],
-      win: [[523, 0, 0.25, 'triangle', 0.12], [659, 0.15, 0.25, 'triangle', 0.12], [784, 0.3, 0.25, 'triangle', 0.12], [1046, 0.45, 0.7, 'triangle', 0.14]],
-    }[name] || [];
-    seq.forEach(([f, d, dur, ty, g]) => this.note(o, f, t + d, dur, ty, g));
+    if (!this.set.sfx) return;
+    const a = new Audio(`asset/sfx/${name}.mp3`); a.volume = this.set.sfxVol; a.play().catch(() => { });
   },
   // 애국가(안익태, 행정안전부 악보 사장조) 잔잔한 MR: [MIDI(0=쉼), 박]
   MEL: (() => {
@@ -1438,7 +1429,7 @@ const Snd = {
     }, 200);
   },
   // 음량 슬라이더 1 = 예전 최대의 효과음 3배, 배경음악 15배
-  applyVol() { if (this.el) this.el.volume = this.set.bgmVol; if (!this.ctx) return; this.sfxG.gain.value = 3 * this.set.sfxVol; this.bus.gain.value = 0.55 * 15 * this.set.bgmVol; },
+  applyVol() { if (this.el) this.el.volume = this.set.bgmVol; if (!this.ctx) return; this.bus.gain.value = 0.55 * 15 * this.set.bgmVol; },
   vol(k, v) { this.set[k] = v; this.applyVol(); this.saveSet(); },
 };
 applyView();
