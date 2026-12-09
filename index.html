@@ -934,7 +934,8 @@ html[data-camp="1"] nav button[aria-current="page"]{box-shadow:inset 0 -2px 0 va
 /* 업적 탭: 그림 영역이 제목 띠에서 아래 카드 뒤까지 이어지고 아래로 번짐(윤곽선 없음) */
 .scene.pic:has(+.card.ach){border:0;box-shadow:none;border-radius:0;background:none;overflow:visible}
 .scene.pic:has(+.card.ach)::before{display:block;content:"";position:absolute;--mp:clamp(10px,2vw,22px);left:calc(-1*var(--mp));right:calc(-1*var(--mp));top:calc(-1*var(--mp));bottom:-185px;height:auto;background:var(--art) center var(--y,50%)/cover;-webkit-mask-image:linear-gradient(180deg,#000 50%,transparent);mask-image:linear-gradient(180deg,#000 50%,transparent)}
-@media (max-width:600px){.scene.pic:has(+.card.ach)::before{bottom:0;-webkit-mask-image:none;mask-image:none}}
+.scene.pic:has(+.card.ach){height:clamp(150px,19vw,260px)}.scene.pic:has(+.card.ach) .scene-t{justify-content:flex-start;padding-top:12px}
+.scene.pic:has(+.card.ach)::before{bottom:-70px}
 .modal{border:1px solid var(--leaf);border-radius:var(--rd);box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .modal>h2{border-bottom:1px solid var(--leaf);box-shadow:none}
 .toast{border:1px solid var(--leaf);border-radius:var(--rd);box-shadow:0 4px 12px rgba(2,6,23,.35)}
@@ -6731,7 +6732,7 @@ const SCENE_SUB = {
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${S.cases.length}건`, party: () => `지지율 ${S.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
   pres: () => presidency.title(), fin: () => `보유 자금 ${won(S.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출', ach: () => `${ACHS.filter(([k]) => S.ach[k] != null).length}/${ACHS.length} 달성`,
 };
-const TAB_ART = { home: 45, guide: 30, pres: 45, elec: 60, act: 40, ach: 50, neg: 60, org: 55, fin: 60, log: 60, office: 60, court: 60, admin: 60, people: 20, party: 40, law: 50 }; // 탭키: 그림띠 세로 위치(%). 그림 파일은 asset/tab_art/{탭키}.jpg, 법령은 그림 없음(SVG 장면)
+const TAB_ART = { home: 45, guide: 30, pres: 45, elec: 60, act: 40, ach: 55, neg: 60, org: 55, fin: 60, log: 60, office: 60, court: 60, admin: 60, people: 20, party: 40, law: 50 }; // 탭키: 그림띠 세로 위치(%). 그림 파일은 asset/tab_art/{탭키}.jpg, 법령은 그림 없음(SVG 장면)
 function sceneHead() {
   const n = TABS.find(t => t[0] === tab)[1];
   const art = TAB_ART[tab]; // 값이 있는 탭은 SVG 장면 대신 그 그림
