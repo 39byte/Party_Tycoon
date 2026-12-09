@@ -464,7 +464,7 @@ console.log('ok');
   const dir = path.join(__dirname, 'save'); let n = 0, extra = 0; const cov = { cases: {}, bills: {}, accP: 0, sp: 0, veto: 0, vb: 0, rv: 0, dist: 0, accO: 0, accY: 0, accG: 0 };
     for (const [dir, d, f] of saveFiles()) {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, d, f), 'utf8')); if (!SF.detect(raw)) continue;
-    const o = toV3(raw), P = o.people, ids = new Map();
+    const o = SF.detect(raw) === 3 ? SF.shape(raw) : toV3(raw), P = o.people, ids = new Map(); // 게임이 새로 쓴 v3 저장은 변환 없이 같은 불변식만 봄
     for (const c of Object.values(o.camps || {})) if (c.type === 'nat' && c.rv) assert(c.rvp, '옛 저장의 비례 명부(rvp)를 legacy.js가 채움');
     // 인물: v3 기록 한 배열(people)에만 있고 옛 상자 배열은 남지 않음, 번호(uid)는 유한수·유일, 상자 이름은 정해진 것
     assert(Array.isArray(P) && !o.pool && !o.figs && !o.outs && !o.gone && !o.mps && !o.fpool && !o.nid && o.uidv === 1 && o.v === 3, f);
@@ -566,7 +566,9 @@ console.log('ok');
     // (v3 기록을 평평한 옛 모양으로 되돌려 풀었다 묶어도 상자별 순서·내용이 같음)
     const o3 = clone(o), by = (x, k) => x.people.filter(p => p.box === k).map(p => p.uid); o3.people = o3.people.map(SF.personFlat); unpackPeople(o3); packPeople(o3);
     for (const k of new Set(P.map(p => p.box))) eq(by(o3, k), by(o, k), `${f} ${k} 순서`);
-    eq(o3.people, o.people, `${f} 풀었다 묶음`); n++; }
+    // 게임이 쓴 v3 저장은 상자끼리 섞여 있을 수 있어(새로 들어온 인물이 끝에 붙음) 전체 순서 대신 상자별 기록을 비교
+    for (const k of new Set(P.map(p => p.box))) eq(o3.people.filter(p => p.box === k), o.people.filter(p => p.box === k), `${f} ${k} 풀었다 묶음`);
+    eq(o3.people.length, o.people.length, `${f} 풀었다 묶음 수`); n++; }
   // ---- 직렬화·복원 층: 등록한 클래스가 있어도 저장 JSON은 그대로(왕복), hydrate는 등록된 키만 바꿈 ----
   { const raw = { v: 2, party: {}, pledges: [1, 2], probe: { sup: 1 }, x: 1 }, s0 = JSON.stringify(raw);
     assert.strictEqual(SF.hydrate(clone(raw)).pledges.length, 2); assert.strictEqual(SF.stringify(SF.hydrate(clone(raw))), s0); // 등록 없음: 아무 일도 안 함
@@ -581,7 +583,8 @@ console.log('ok');
     try {
       for (const [dir, d, f] of saveFiles()) {
         const raw = JSON.parse(fs.readFileSync(path.join(dir, d, f), 'utf8')), v = SF.detect(raw); if (!v) continue;
-        assert(v < 3, f); const h0 = restore(clone(raw)), s1 = VSF.stringify(h0); assert.strictEqual(JSON.parse(s1).v, 3, f); // 옛 형식은 변환기를 거쳐 v3로
+        if (v === 3) { ctx.Legacy.toV3 = noLegacy; const a = VSF.stringify(restore(clone(raw))), b = VSF.stringify(restore(JSON.parse(a))); ctx.Legacy.toV3 = T; assert.strictEqual(b, a, `${f} v3 저장 재로딩`); continue; } // 현재 형식 저장: legacy.js 없이 읽고 왕복이 같음
+        const h0 = restore(clone(raw)), s1 = VSF.stringify(h0); assert.strictEqual(JSON.parse(s1).v, 3, f); // 옛 형식은 변환기를 거쳐 v3로
         // JSON 직렬화 없이 곧바로 읽은 지역구 후보 수 == 저장 JSON의 수 (변환 결과의 선거구 참조가 hydrate에서 버려지지 않음)
         for (const [ck, c] of Object.entries(h0.camps || {})) if (c.reg && 'dist' in c.reg) assert.strictEqual(c.reg.dist.length, JSON.parse(s1).camps[ck].reg.dist.length, `${f} ${ck} 불러온 지역구 후보 수`);
         ctx.Legacy.toV3 = noLegacy; const s2 = VSF.stringify(restore(JSON.parse(s1))), s3 = VSF.stringify(restore(JSON.parse(s2))); ctx.Legacy.toV3 = T; // v3는 곧바로
