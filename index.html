@@ -476,43 +476,44 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
   .ppl .rel .bar{width:min(140px,100%)}
 }
 .rel .meter{white-space:nowrap}
-/* 정당 탭: 좌 정당 목록 | 우 고른 정당 정보(지방 정부 탭과 같은 짜임). 좁으면 목록이 위로 가서 좌우로 넘김 */
-.ptygrid{display:grid;gap:14px;grid-template-columns:260px minmax(0,1fr);align-items:start}
-.ptylist{list-style:none;margin:0;padding:0 14px 0 0;display:grid;gap:8px;align-content:start;border-right:1px solid var(--border)}
-.ptytile{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:inherit;font:inherit;cursor:pointer}
-.ptytile:hover{border-color:var(--primary2)}.ptytile.on{border-color:var(--primary2);background:var(--surface)}
-.ptytile>span{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}.ptytile small{flex-basis:100%;font-size:12.5px}
-.ptytile .shield{flex:none;width:18px;height:20px;fill:var(--pc);margin-top:2px}.ptytile .gold{color:var(--warn)}
-@media (max-width:720px){.ptygrid{grid-template-columns:minmax(0,1fr)}.ptylist{display:flex;overflow-x:auto;padding:0 0 6px;border-right:0;scroll-snap-type:x mandatory}.ptylist li{flex:0 0 min(200px,70%);scroll-snap-align:start}}
-.pty{display:flex;flex-direction:column;gap:12px}
-.pty-h{display:flex;align-items:center;gap:8px;font-size:16px}
-.pty-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
-.pollsplit{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr)} .pollsplit>div{min-width:0;padding:0 16px} .pollsplit>div:first-child{padding-left:0} .pollsplit>div+div{border-left:1px solid var(--border);padding-right:0} .pollsplit h3{font-size:14px;margin:0 0 8px}
-@media (max-width:900px){.pollsplit{grid-template-columns:1fr;gap:14px}.pollsplit>div{padding:0}.pollsplit>div+div{border-left:0;border-top:1px solid var(--border);padding-top:14px}}
+/* 정당 탭: 위 의석 분포 띠 | 좌 정당 목록 | 우 고른 정당 상세(지표 4칸 + 여론 분포 + 지지율 추이). 좁으면 목록이 위로 가서 좌우로 넘김 */
+.ptygrid{display:grid;gap:16px;grid-template-columns:280px minmax(0,1fr);align-items:start}
+.ptylist{list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}
+.ptytile{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:12px 16px 12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:inherit;font:inherit;cursor:pointer}
+.ptytile:hover{border-color:var(--primary2)}.ptytile.on{background:color-mix(in srgb,var(--pc) 16%,var(--surface2));border-color:var(--pc)}
+.ptytile .arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);font-style:normal;font-size:10px;color:var(--pc)}
+.pt1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;font-size:16px}.pt1 .pq{margin-left:auto;font-size:17px}.ptytile.on .pq,.ptytile.me .pq{color:var(--pc)}
+.pt2{display:flex;justify-content:space-between;gap:8px;font-size:13px}.ptytile .bar{height:5px}
+.ptytile .shield{flex:none;width:18px;height:20px;fill:var(--pc)}
 /* 목록 타일 윤곽선을 그 당 색으로: 여당은 굵게, 법안 공조 중은 얇게(둘 다면 여당 표시) */
-.ptytile.ruling{border:3px solid var(--pc);padding:8px} .ptytile.allied{border:2px solid var(--pc);padding:9px}
-.pty .negcell{margin-left:auto;flex:none}
-/* 정당 카드 교섭 버튼: 작게, 안쪽 여백을 줄여 글자가 버튼을 더 채움. 별은 윤곽선 없이 */
-.pty .negcell{gap:2px} .pty .negcell .btn{min-height:30px;padding:2px 9px;font-size:14.5px;border-radius:8px}
-.pty .negcell .ib.fav{min-width:30px;height:30px;padding:0;border:0;background:none;box-shadow:none}
-@media (pointer:coarse){.pty .negcell .btn{min-height:36px} .pty .negcell .ib.fav{min-width:36px;height:36px}}
-/* 정당 카드 내부: 방패 아이콘, 노선 태그, 수치 상자, 여론 분포 띠, 인지도·신뢰도, 관계 */
-.pty .shield{flex:none;width:20px;height:22px;fill:var(--pc)}
-.pty .gold{color:var(--warn)} .pty .pos{color:var(--friend)} .pty .neg{color:var(--danger)} .pty .pos-ok{color:var(--ok)}
-.pty .pill.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 50%,transparent);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.ptytile.ruling{border:3px solid var(--pc);padding:10px 14px 10px 12px} .ptytile.allied{border:2px solid var(--pc);padding:11px 15px 11px 13px}
+@media (max-width:720px){.ptygrid{grid-template-columns:minmax(0,1fr)}.ptylist{display:flex;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.ptylist li{flex:0 0 min(230px,75%);scroll-snap-align:start}}
+.ptygrid .gold{color:var(--warn)} .ptygrid .pos{color:var(--friend)} .ptygrid .neg{color:var(--danger)} .ptygrid .pos-ok{color:var(--ok)}
+.ptygrid .pill.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 50%,transparent);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.ptygrid .ideo{color:var(--ic);border-color:color-mix(in srgb,var(--ic) 50%,transparent);background:color-mix(in srgb,var(--ic) 14%,transparent)}
 .pty-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px}
-.pty-sub{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding-left:28px}
-.pty .ideo{color:var(--ic);border-color:color-mix(in srgb,var(--ic) 50%,transparent);background:color-mix(in srgb,var(--ic) 14%,transparent)}
-.pty-stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
-.pty-stats>div{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:13px}.pty-stats>div+div{border-left:1px solid var(--border);padding-left:10px}
-.pty-stats b{font-size:22px;line-height:1.2}.pty-stats small{font-size:12px;font-weight:600;margin-left:2px;color:var(--muted)}.pty-stats .gold small{color:inherit}
-.tdist{display:flex;flex-direction:column;gap:6px}
-.tbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--surface2)} .tbar i{display:block;height:100%}
-.tlab{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:12.5px}.tlab span{display:flex;flex-direction:column;align-items:center;gap:2px}
-.tlab i,.tlg i,.sslg i{display:inline-block;width:8px;height:8px;border-radius:2px}
-.pty-ft{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:10px;border-top:1px solid var(--border)} .pty-ft .bar{height:6px;margin-top:4px}
-.pty-rel{margin-top:auto;padding-top:10px;border-top:1px solid var(--border)} .pty-rel .bar{margin-top:6px}
-.myshare{padding:8px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--surface2)}
+/* 상세: 머리(큰 방패·이름·교섭) | 지표 4칸 | 여론 분포 · 지지율 추이 두 판 */
+.pty{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+.pdh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--border)}.pdh .shield{flex:none;width:40px;height:44px;fill:var(--pc)}
+.pdh>div{display:flex;flex-direction:column;gap:4px;min-width:0}.pdh .pname{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pdh .pname>b{font-size:24px}
+.pty .negcell{display:flex;flex-direction:row;align-items:center;margin-left:auto;flex:none;gap:6px} .pty .negcell .btn{min-height:40px;padding:4px 18px;font-weight:800;color:#241d16;background:var(--warn);border-color:var(--warn)} .pty .negcell .btn:disabled{color:var(--muted);background:var(--surface2);border-color:var(--border)}
+.pty .negcell .ib.fav{min-width:40px;height:40px}
+.ptiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ptile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
+.ptile .big{font-size:26px;line-height:1.2}.ptile .big small{font-size:13px;font-weight:600;margin-left:3px;color:var(--muted)}.ptile .bar{height:6px;margin-top:4px}
+.ptile.bad{border-color:color-mix(in srgb,var(--danger) 60%,transparent)} .ptile.good{border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.pdpan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
+.ppan{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.ppan>.pty-row:first-child{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.tdist{display:flex;align-items:center;gap:18px}
+.donut{position:relative;flex:none;width:130px;height:130px;border-radius:50%}.donut>span{position:absolute;inset:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:var(--surface2);font-size:12px;line-height:1.25}.donut b{font-size:24px}
+.tlist{flex:1;min-width:0;list-style:none;margin:0;padding:0;display:grid;gap:9px}.tlist li{display:grid;grid-template-columns:50px minmax(0,1fr) 40px;align-items:center;gap:8px;font-size:13.5px}.tlist li>span{display:inline-flex;align-items:center;gap:5px}.tlist b{text-align:right}.tlist .bar{height:8px}
+.pty-ft{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:auto;padding-top:12px;border-top:1px solid var(--border)} .pty-ft .bar{height:6px;margin-top:4px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:8px}.seg button{min-height:28px;padding:2px 10px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}.seg button[aria-pressed="true"]{background:var(--warn);color:#241d16;font-weight:700}
+.plg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.plg>span{display:inline-flex;align-items:center;gap:4px}.plg .muted:last-child{margin-left:auto}
+@media (max-width:1280px){.pdpan{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.ptiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.tdist{flex-direction:column;align-items:stretch}.donut{align-self:center}}
+.tlist li>span>i,.plg i,.tlg i,.sslg i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .tlg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-left:auto;padding:4px 10px;border:1px solid var(--border);border-radius:99px;font-weight:500}.tlg span,.sslg span{display:inline-flex;align-items:center;gap:4px}
 /* 국회 의석 분포 띠 */
 .seatstrip{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2)}
@@ -6620,7 +6621,7 @@ function bindPanel(m) {
   m.querySelectorAll('[data-neg]').forEach(b => b.onclick = () => negModal(b.dataset.neg));
   m.querySelectorAll('[data-negmp]').forEach(b => b.onclick = () => negMpModal(+b.dataset.negmp));
   m.querySelector('[data-seatd]')?.addEventListener('toggle', e => seatOpen = e.target.open);
-  m.querySelector('[data-polld]')?.addEventListener('toggle', e => pollOpen = e.target.open);
+  m.querySelectorAll('[data-ptyhl]').forEach(b => b.onclick = () => { ptyHl = !!b.dataset.ptyhl; Snd.sfx('click'); renderPanel(); });
   m.querySelectorAll('[data-ptysel]').forEach(b => b.onclick = () => { ptySel = b.dataset.ptysel; Snd.sfx('click'); renderPanel(); });
   m.querySelector('[data-gmapd]')?.addEventListener('toggle', e => { if (gmapOpen !== e.target.open) { gmapOpen = e.target.open; renderPanel(); } });
   m.querySelectorAll('[data-rescat]').forEach(b => b.onclick = () => { resCat = b.dataset.rescat; renderAll(); });
@@ -6850,17 +6851,18 @@ function pHome() {
       ${unityOn() ? facCard() + watchCard() : ''}
   </div>`;
 }
-// 정당 탭: 지지율 추이·여론, 정당별 현황(의석 분포 띠 + 정당 카드: 여론 분포 띠·수치, 다른 당은 교섭 버튼). 인물 명부는 교섭 탭 아래
-const TIER_PIE = TIER_C.map((c, i) => i === 2 ? 'var(--border)' : c); // 중립은 여론 분포 띠에서 빈칸 대신 회색
-// 여론 분포: 긍정(충성+우호)·부정(적대+혐오) 요약 + 5계층 띠 + 계층별 %
-const tierDist = id => { const t = S.pub.tier.nat[id]; if (!t) return '';
-  const p = x => Math.round(x * 100), txt = L.TIERS.map((n, i) => `${n} ${p(t[i])}%`).join(' | ');
-  return `<div class="tdist"><div class="pty-row"><span class="muted">여론 분포</span><span class="small">긍정 <b class="num pos">${p(t[0] + t[1])}%</b> | 부정 <b class="num neg">${p(t[3] + t[4])}%</b></span></div>
-    <div class="tbar" role="img" aria-label="지지층 ${txt}">${t.map((x, i) => `<i style="width:${x * 100}%;background:${TIER_PIE[i]}"></i>`).join('')}</div>
-    <div class="tlab" aria-hidden="true">${t.map((x, i) => `<span title="${L.TIERS[i]}"><i style="background:${TIER_PIE[i]}"></i><b class="num">${p(x)}%</b></span>`).join('')}</div></div>`; };
+// 정당 탭: 정당별 현황·지지율 추이 한 카드. 위 의석 분포 띠 | 좌 정당 목록 | 우 고른 정당 상세(지표 4칸, 여론 분포, 고른 당을 강조한 지지율 추이). 인물 명부는 교섭 탭 아래
+const TIER_PIE = TIER_C.map((c, i) => i === 2 ? 'var(--border)' : c); // 중립은 빈칸 대신 회색
+// 여론 분포: 5계층 도넛(가운데 긍정·부정 중 우세한 쪽) + 계층별 막대
+const tierDist = id => { const t = S.pub.tier.nat[id]; if (!t) return '<p class="empty">여론 조사 결과가 아직 없습니다.</p>';
+  const p = x => Math.round(x * 100), pos = p(t[0] + t[1]), neg = p(t[3] + t[4]), ng = neg > pos, mx = Math.max(...t);
+  let a = 0; const stops = t.map((x, i) => `${TIER_PIE[i]} ${(a * 100).toFixed(1)}% ${((a += x) * 100).toFixed(1)}%`).join(',');
+  return `<div class="tdist"><div class="donut" role="img" aria-label="지지층 ${L.TIERS.map((n, i) => `${n} ${p(t[i])}%`).join(', ')}" style="background:conic-gradient(${stops})"><span><span class="muted">${ng ? '부정' : '긍정'} 우세</span><b class="num ${ng ? 'neg' : 'pos'}">${ng ? neg : pos}%</b><span class="${ng ? 'pos' : 'neg'}">${ng ? '긍정' : '부정'} ${ng ? pos : neg}%</span></span></div>
+    <ul class="tlist" aria-hidden="true">${t.map((x, i) => `<li><span><i style="background:${TIER_PIE[i]}"></i>${L.TIERS[i]}</span>${new Bar(x / mx * 90, TIER_PIE[i])}<b class="num">${p(x)}%</b></li>`).join('')}</ul></div>`; };
 const SHIELD = '<svg class="shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M2 2h16v10c0 5-4 8-8 9-4-1-8-4-8-9z"/></svg>';
 const IDEO_C = { '진보': 'var(--accent)', '보수': 'var(--danger)', '중도': 'var(--muted)' };
-// 국회 의석 분포 띠: 카드 순서대로, 과반선 표시
+const ideoN = id => IDEO[id === 'P' ? party('P').ideo : Math.round(party(id).ideo)];
+// 국회 의석 분포 띠: 목록 순서대로, 과반선 표시
 const seatStrip = ids => { const n = assembly.size(); if (!n) return '';
   const all = [...ids, 'O'].filter(id => S.parties[id] && seatTotal(id) > 0), need = assembly.passNeed();
   return `<div class="seatstrip"><div class="pty-row"><span class="small">국회 의석 분포 <b class="num">총 ${n}석</b> | 과반 ${need}석</span><span class="sslg small">${all.map(id => `<span><i style="background:${pc(id)}"></i>${esc(pn(id))} <b class="num">${seatTotal(id)}</b></span>`).join('')}</span></div>
@@ -6868,27 +6870,40 @@ const seatStrip = ids => { const n = assembly.size(); if (!n) return '';
 function pParty() {
   const q = S.pub, ban = pollBanned(), reg = S.phase === 'reg', star = k => S.watch[k] ? 0 : 1;
   const ids = ['P', ...[...TR_IDS].sort((x, y) => star('neg:' + x) - star('neg:' + y))], sel = ids.includes(ptySel) ? ptySel : 'P'; // 우리 당 먼저, 별 켠 당이 앞으로
-  const card = id => { const me = id === 'P';
-    const gov = presidency.party === id, pact = !me && S.pacts[id] > S.day; // 여당·공조 윤곽선은 왼쪽 목록 타일에
-    const ideo = IDEO[me ? party('P').ideo : Math.round(party(id).ideo)], fame = me ? S.fame : party(id).fame, tr = trAvg(id), r = me ? 0 : party(id).rel, un = !me && rOn(id) ? Math.round(party(id).unity ?? 70) : null;
-    const stat = (k, v, u, c = '') => `<div><span class="muted">${k}</span><b class="num${c}">${v}<small>${u}</small></b></div>`;
-    return `<div class="pty" style="--pc:${pc(id)}"><div class="pty-h">${SHIELD}<span class="pty-n"><b>${esc(pn(id))}</b>${me ? ' <span class="pill">우리 당</span>' : ''}${gov ? ' <span class="pill" title="여당"><span aria-hidden="true">여</span><span class="sr">여당</span></span>' : ''}${pact ? ' <span class="pill" title="법안 공조 중"><span aria-hidden="true">공</span><span class="sr">법안 공조 중</span></span>' : ''}${!me && Object.values(S.camps).some(c => c.ally === id) ? ' <span class="pill">선거 연대</span>' : ''}</span>${!me && reg ? negBtn(`data-neg="${id}"`, 'neg:' + id, pn(id), true) : ''}</div>
-      <div class="pty-sub small"><span class="pill ideo" style="--ic:${IDEO_C[ideo]}">${ideo}</span>${me ? (gov ? ' <b class="gold">집권 여당</b>' : '') : ` <span class="muted">대표</span> <b>${esc(rLead(id)?.name || '-')}</b>${rLead(id)?.pos ? '' : ' <span class="muted">원외</span>'}`}</div>
-      <div class="pty-stats">${stat('국회 의석', seatTotal(id), '석')}${stat('광역단체장', govCount(id), '곳')}${me ? stat('지지율', q[id].toFixed(1), '%', ' gold') : ''}</div>
-      <div>${tierDist(id)}</div>
-      <div class="pty-ft"><div><div class="pty-row"><span class="muted">인지도</span><b class="num">${fame.toFixed(1)}</b></div>${new Bar(fame, 'var(--accent)')}</div><div><div class="pty-row"><span class="muted">신뢰도</span><b class="num">${tr.toFixed(1)}</b></div>${new Bar(tr, 'var(--warn)')}</div></div>
-      <div class="pty-rel">${me ? `<div class="pty-row myshare"><b>우리 당 의석 비중</b><b class="num gold">${assembly.size() ? (seatTotal('P') / assembly.size() * 100).toFixed(1) : '0.0'}%</b></div>`
-        : `<div class="pty-row"><span class="muted">우리와 관계</span><span>${un != null ? `<span class="pill${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span> ` : ''}<b class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</b></span></div>${Bar.rel(r)}`}</div></div>`; };
+  const seen = id => !ban || id === 'P', mq = Math.max(...ids.filter(seen).map(x => q[x])) * 1.25; // 공표 금지 기간엔 다른 당 지지율 숨김
+  const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && S.pacts[id] > S.day, r = me ? 0 : party(id).rel;
+    return `<li><button class="ptytile${on ? ' on' : ''}${me ? ' me' : ''}${gov ? ' ruling' : pact ? ' allied' : ''}" data-ptysel="${id}" aria-pressed="${on}" style="--pc:${pc(id)}">
+      <span class="pt1">${SHIELD}<b>${esc(pn(id))}</b>${me ? ' <span class="pill">우리 당</span>' : ''}${gov ? ' <span class="pill" title="여당">여</span>' : ''}${pact ? ' <span class="pill" title="법안 공조 중">공</span>' : ''}${S.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<b class="num pq">${seen(id) ? q[id].toFixed(1) + '%' : '-'}</b></span>
+      <span class="pt2"><span class="muted">${ideoN(id)} | 의석 ${seatTotal(id)}</span>${me ? (gov ? '<b class="gold">집권 여당</b>' : '') : `<b class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</b>`}</span>
+      ${new Bar(seen(id) ? q[id] / mq * 100 : null, pc(id))}${on ? '<i class="arrow" aria-hidden="true">▶</i>' : ''}</button></li>`; };
+  const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && S.pacts[id] > S.day, ideo = ideoN(id);
+    const fame = me ? S.fame : party(id).fame, tr = trAvg(id), r = me ? 0 : party(id).rel, un = !me && rOn(id) ? Math.round(party(id).unity ?? 70) : null;
+    const n = assembly.size(), st = seatTotal(id), gc = govCount(id), sRank = 1 + ['P', ...TR_IDS].filter(x => seatTotal(x) > st).length;
+    const prev = S.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+q[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => q[x] > q[id]).length;
+    const box = (k, right, big, sub, cls = '') => `<div class="ptile${cls}"><div class="pty-row"><span class="muted">${k}</span>${right}</div><b class="big num">${big}</b>${sub}</div>`;
+    const lead = rLead(id), hl = ptyHl && seen(id) ? id : '';
+    return `<div class="pty" style="--pc:${pc(id)}">
+      <div class="pdh">${SHIELD}<div><span class="pname"><b>${esc(pn(id))}</b><span class="pill ideo" style="--ic:${IDEO_C[ideo]}">${ideo}</span>${me ? '<span class="pill">우리 당</span>' : ''}${gov ? '<span class="pill">여당</span>' : ''}${pact ? '<span class="pill">법안 공조 중</span>' : ''}${!me && Object.values(S.camps).some(c => c.ally === id) ? '<span class="pill">선거 연대</span>' : ''}</span>
+        <span class="muted">${me ? (gov ? '<b class="gold">집권 여당</b> | ' : '') : `대표 <b style="color:var(--fg)">${esc(lead?.name || '-')}</b>${lead?.pos ? '' : ' (원외)'} | `}${st ? `원내 제${sRank}당 (의석 비중 <b class="num" style="color:var(--fg)">${(st / n * 100).toFixed(1)}%</b>)` : '원내 의석 없음'}</span></div>${!me && reg ? negBtn(`data-neg="${id}"`, 'neg:' + id, pn(id), true) : ''}</div>
+      <div class="ptiles">
+        ${box('현재 지지율', dq ? `<b class="num ${dq > 0 ? 'pos-ok' : 'neg'}">${dq > 0 ? '+' : ''}${dq}%p</b>` : '', seen(id) ? `${q[id].toFixed(1)}<small>%</small>` : '-', `<span class="small muted">${!seen(id) ? '여론조사 공표 금지 기간' : ban ? '우리 당 내부조사' : `지지율 ${qRank}위 (무당층 ${q.U.toFixed(1)}%)`}</span>`)}
+        ${box('국회 의석', `<span class="small muted">${n}석 중</span>`, `${st}<small>석</small>`, `<span class="small muted">${st >= 20 ? '교섭단체' : '비교섭단체'}</span>`)}
+        ${box('광역단체장', `<span class="small muted">${R.length}곳 중</span>`, `${gc}<small>곳</small>`, `<span class="small muted">지방 권력 점유 ${(gc / R.length * 100).toFixed(1)}%</span>`)}
+        ${me ? box('당원', '', `${nf(totalMembers())}<small>명</small>`, `<span class="small muted">국고보조금은 재정 탭</span>`)
+          : box('우리와 관계', un != null ? `<span class="pill small${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span>` : '', `<span class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</span>`, Bar.rel(r), r >= 20 ? ' good' : r <= -20 ? ' bad' : '')}
+      </div>
+      <div class="pdpan">
+        <section class="ppan"><div class="pty-row"><b>${esc(pn(id))} 여론 분포</b>${S.pub.tier.nat[id] ? `<span class="small">긍정 <b class="num pos">${Math.round((S.pub.tier.nat[id][0] + S.pub.tier.nat[id][1]) * 100)}%</b> | 부정 <b class="num neg">${Math.round((S.pub.tier.nat[id][3] + S.pub.tier.nat[id][4]) * 100)}%</b></span>` : ''}</div>${tierDist(id)}
+          <div class="pty-ft"><div><div class="pty-row"><span class="muted">인지도</span><b class="num">${fame.toFixed(1)}</b></div>${new Bar(fame, 'var(--accent)')}</div><div><div class="pty-row"><span class="muted">신뢰도</span><b class="num">${tr.toFixed(1)}</b></div>${new Bar(tr, 'var(--warn)')}</div></div></section>
+        <section class="ppan ptychart"><div class="pty-row"><b>정당 지지율 추이 (주별)</b>${seen(id) ? `<span class="seg" role="group" aria-label="곡선 강조"><button data-ptyhl="1" aria-pressed="${ptyHl}">${esc(pn(id))} 강조</button><button data-ptyhl="" aria-pressed="${!ptyHl}">전체 동일</button></span>` : ''}</div>
+          ${ban ? '<p class="small warn" style="margin:0">선거일 전 6일부터 여론조사 공표 금지 기간입니다(공직선거법 제108조). 우리 당 내부조사만 표시합니다.</p>' : ''}
+          <div data-zc="poll" data-ban="${ban ? 1 : ''}" data-hl="${hl}" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${pollChart(ban, hl)}</div>
+          <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}><i style="background:${pc(x)}"></i>${esc(pn(x))} <b class="num">${q[x].toFixed(1)}%</b></span>`).join('')}${ban ? '' : `<span class="muted">무당 ${q.U.toFixed(1)}%</span>`}<span class="muted">매주 ${nf(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
+      </div></div>`; };
   return `<div class="stack">
-      <details class="card seatd" data-polld ${pollOpen ? 'open' : ''}><summary><h2>정당별 지지율</h2></summary><div class="pollsplit">
-        <div><h3>지지율 추이 (주별)</h3><div data-zc="poll" data-ban="${ban ? 1 : ''}" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${pollChart(ban)}</div></div>
-        <div><h3>현재 여론</h3>${ban ? '<p class="small warn">선거일 전 6일부터 여론조사 공표 금지 기간입니다(공직선거법 제108조). 우리 당 내부조사만 표시합니다.</p>' : ''}
-          ${['P', 'B', 'A', ...TR_IDS.slice(2), 'O'].filter(id => !ban || id === 'P').sort((a, b) => q[b] - q[a]).map(id => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(pn(id))}</span><b class="num">${q[id].toFixed(1)}%</b></div>${new Bar(q[id], pc(id))}</div>`).join('')}
-          ${ban ? '' : `<div class="small muted">무당층 ${q.U.toFixed(1)}%</div>`}<div class="small muted">매주 ${nf(POLL_N)}명 무작위 조사 | 95% 신뢰수준 ±${pubErr(50, POLL_N).toFixed(1)}%p</div></div>
-      </div></details>
-    <div class="card"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 <span class="tlg small" aria-hidden="true">${L.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
-      <div class="ptygrid"><ul class="ptylist" aria-label="정당 목록">${ids.map(id => `<li><button class="ptytile${id === sel ? ' on' : ''}${presidency.party === id ? ' ruling' : id !== 'P' && S.pacts[id] > S.day ? ' allied' : ''}" data-ptysel="${id}" aria-pressed="${id === sel}" style="--pc:${pc(id)}">${SHIELD}<span><b>${esc(pn(id))}</b>${id === 'P' ? ' <span class="pill">우리 당</span>' : ''}${presidency.party === id ? ' <span class="pill" title="여당">여</span>' : ''}${id !== 'P' && S.pacts[id] > S.day ? ' <span class="pill" title="법안 공조 중">공</span>' : ''}${S.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<small class="muted">${IDEO[id === 'P' ? party('P').ideo : Math.round(party(id).ideo)]} | 의석 ${seatTotal(id)}${id === 'P' ? '' : ` | ${REL_N(party(id).rel)}`}</small></span></button></li>`).join('')}</ul>
-      <div class="ptydet">${card(sel)}</div></div>
+    <div class="card"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 · 지지율 추이 <span class="small muted" style="font-weight:500">정당을 고르면 상세 지표와 지지율 곡선이 함께 강조됩니다</span><span class="tlg small" aria-hidden="true">${L.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
+      <div class="ptygrid"><ul class="ptylist" aria-label="정당 목록">${ids.map(tile).join('')}</ul>
+      ${detail(sel)}</div>
       <p class="tip">왼쪽 목록에서 정당을 고르면 오른쪽에 자세한 정보가 나옵니다. ${reg ? `교섭 버튼으로 회동·법안 공조를 제안합니다(협상가: ${esc(player().name)} 대표, 역량 ${player().skill}). 결과는 대표 역량, 노선 차이, 그동안의 관계에 따라 달라집니다. 별을 켠 정당은 앞으로 오고, 다시 교섭할 수 있게 되면 메뉴의 '정당' 옆에 숫자로 알려 줍니다.` : '정식 정당으로 등록하면 다른 정당과 교섭할 수 있습니다.'}</p></div>
   </div>`;
 }
@@ -6936,7 +6951,7 @@ function dirCard() {
     <p class="tip">이름을 누르면 출신·능력치·전과·보도된 의혹을 볼 수 있습니다. 지역구 의원과 원외 인사는 그 창에서 교섭 명단에 넣을 수 있고, 명단에 없는 원외 인사는 3턴마다 새 인물로 바뀝니다. 검색어를 넣으면 분류와 상관없이 찾습니다. 우리 당 사람은 '인재' 탭에 있습니다.</p>`;
 }
 // 지지율 추이 그래프(정당·국정): 휠·두 손가락으로 확대·축소, 끌어서 이동, 두 번 눌러 처음(최근 12개월)으로. 보는 구간 [a, b](날짜)는 그래프별로 기억
-const CV = {}, ZC = { poll: el => el.innerHTML = pollChart(!!el.dataset.ban), appr: () => fitAppr() };
+const CV = {}, ZC = { poll: el => el.innerHTML = pollChart(!!el.dataset.ban, el.dataset.hl), appr: () => fitAppr() };
 const cvClamp = (a, b, lo, hi) => { const s = Math.min(hi - lo, Math.max(28, b - a)); a = Math.max(lo, Math.min(a, hi - s)); return [a, a + s]; }; // 최소 4주
 function cvView(key, lo, hi) { // 맨 오른쪽(최신)을 보던 중이면 새 주가 와도 따라감
   let v = CV[key]; if (!v) return [Math.max(lo, hi - 365), hi];
@@ -6975,7 +6990,7 @@ function cvElec(a, b, X, y0, y1, xr) {
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
   addEventListener('dblclick', e => { const el = e.target.closest?.('[data-zc]'); if (el) { delete CV[el.dataset.zc]; ZC[el.dataset.zc](el); } });
 })();
-function pollChart(ban) {
+function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영역 채움, 나머지는 흐리게)
   const h = S.hist; // 주별 기록(옛 기록은 월별이라 가로축은 날짜 기준)
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
   const W = 600, H = 200, pl = 34, pr = 100, pt = 10, pb = 24, pw = W - pl - pr;
@@ -6987,8 +7002,12 @@ function pollChart(ban) {
   const grid = ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`).join('');
   // 오른쪽 이름표는 보는 구간 끝 값 순으로 13px 이상 띄움(작은 당끼리 겹치지 않게). 옛 기록에 없는 당(반석당)은 그 구간을 건너뜀
   const ly = {}; ids.filter(id => end[id] != null).sort((a, b) => end[b] - end[a]).forEach((id, i, a) => ly[id] = Math.max(Y(end[id]) + 4, i ? ly[a[i - 1]] + 13 : 0));
-  const lines = ids.map(id => `<polyline fill="none" stroke="${pc(id)}" stroke-width="${id === 'P' ? 3 : 2}" points="${h.map(x => x[id] == null ? '' : `${X(x.d).toFixed(1)},${Y(x[id]).toFixed(1)}`).filter(Boolean).join(' ')}"/>`).join('');
-  const tags = ids.filter(id => end[id] != null).map(id => `<text x="${W - pr + 6}" y="${ly[id]}" font-size="12" font-weight="700" fill="${pc(id)}">${esc(pn(id).slice(0, 5))} ${end[id]}%</text>`).join('');
+  if (!ids.includes(hl)) hl = '';
+  const lines = [...ids].sort((x, y) => (x === hl) - (y === hl)).map(id => { const hs = h.filter(x => x[id] != null), pts = hs.map(x => `${X(x.d).toFixed(1)},${Y(x[id]).toFixed(1)}`).join(' ');
+    return (id === hl ? `<polygon fill="${pc(id)}" opacity=".18" points="${X(hs[0].d).toFixed(1)},${Y(0)} ${pts} ${X(hs.at(-1).d).toFixed(1)},${Y(0)}"/>` : '')
+      + `<polyline fill="none" stroke="${pc(id)}" stroke-width="${hl ? (id === hl ? 3 : 1.5) : id === 'P' ? 3 : 2}"${hl && id !== hl ? ' opacity=".4"' : ''} points="${pts}"/>`; }).join('')
+    + (hl && end[hl] != null ? `<circle cx="${X(end.d)}" cy="${Y(end[hl])}" r="4.5" fill="${pc(hl)}" stroke="var(--surface)" stroke-width="2"/>` : '');
+  const tags = ids.filter(id => end[id] != null).map(id => `<text x="${W - pr + 6}" y="${ly[id]}" font-size="12" font-weight="700" fill="${pc(id)}"${hl && id !== hl ? ' opacity=".5"' : ''}>${esc(pn(id).slice(0, 5))} ${end[id]}%</text>`).join('');
   const [at, clip] = cvAttr('poll', a, b, lo, hi, pl, pw, H);
   return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="정당 지지율 주별 추이" style="width:100%;height:auto">${clip}${grid}${cvXl(a, b, X, H)}${cvElec(a, b, X, pt, H - pb, W - pr)}<g clip-path="url(#cv-poll)">${lines}</g>${tags}</svg>`;
 }
@@ -7431,7 +7450,7 @@ function pCourt() {
     </div><div class="card" style="margin-top:14px"><h2>수사 내역${S.caseLog?.length ? ` <span class="pill">${S.caseLog.length}건</span>` : ''}</h2>${S.caseLog?.length ? `<ul class="log">${[...S.caseLog].reverse().map(x => `<li><time>${fdate(x.end)}</time><span><b>${esc(x.t)}</b> <span class="pill">${x.k}</span> <span class="pill ${x.bad ? 'bad' : 'ok'}">${esc(x.res)}</span>${x.d != null ? `<div class="small muted">${fdate(x.d)} 접수 | ${Math.max(1, Math.round((x.end - x.d) / 7))}주 걸림</div>` : ''}</span></li>`).join('')}</ul><p class="tip">최근 끝난 사건 30건입니다. 결과 색은 우리 당에 좋은 일(초록)인지 나쁜 일(빨강)인지를 나타냅니다.</p>` : '<p class="small muted">아직 끝난 사건이 없습니다. 불기소 처분이나 판결이 나오면 여기에 남습니다.</p>'}</div>`;
 }
 // 의회: 교섭 | 법안·대정부 질문 | 다른 당/정부 동향
-let seatOpen = false, pollOpen = false, ptySel = 'P'; // 접이식 카드 펼침 상태 | 정당 탭에서 고른 정당(다시 그려도 유지)
+let seatOpen = false, ptySel = 'P', ptyHl = true; // 의석 분포 펼침 | 정당 탭에서 고른 정당·그 당 지지율 곡선 강조(다시 그려도 유지)
 function pOffice() {
   const seats = seatTotal('P');
   // 법안 한 건: 제목·정보 / 예상 찬성 막대 / 당론·협상 버튼을 위아래로(반쪽 폭에도 들어가게)
@@ -8025,7 +8044,7 @@ const TUT = {
     { at: nb('people'), tap: 1, t: '인재 탭', d: '선거에 내보낼 인재를 모으고 관리합니다.', do: '인재 탭을 눌러 보세요.' },
     { tab: 'people', at: '#main [data-act="talent"]', tap: 1, t: '인재 영입', get d() { return `탐색비 ${won(dCost(ACT.talent.c()))} 원과 행동력 1로 후보 25명을 불러 원하는 만큼 영입합니다. <b>공천은 인재풀에 있는 사람만</b> 할 수 있어요. 마지막 행동력을 여기에 써 봅시다.`; }, do: '인재 영입을 눌러 보세요. 영입 창에서도 안내가 이어집니다.' },
     { at: '#stats [data-s=ap]', t: '행동력을 다 썼습니다', d: '당원 모집·SNS 홍보·인재 영입으로 이번 턴 행동력 3을 모두 썼어요. 행동력은 다음 턴으로 넘어가지 않으니, 앞으로도 매 턴 이렇게 다 쓰고 넘기는 게 기본입니다. 남은 탭을 마저 둘러볼게요.' },
-    { tab: 'party', at: '#main [data-polld]', t: '정당 탭: 정당별 지지율', d: '매주 여론조사로 나오는 정당별 지지율 추이와 현재 여론입니다. 제목을 누르면 접고 펼 수 있어요. 선거일 6일 전부터는 여론조사 공표가 금지돼 우리 당 내부조사만 보입니다.' },
+    { tab: 'party', at: '#main .ptychart', t: '정당 탭: 지지율 추이', d: '매주 여론조사로 나오는 정당별 지지율 추이입니다. 목록에서 고른 정당의 곡선이 강조되고, <b>전체 동일</b>을 누르면 모든 당을 같게 봅니다. 선거일 6일 전부터는 여론조사 공표가 금지돼 우리 당 내부조사만 보입니다.' },
     { tab: 'party', at: up('#main .ptygrid', '.card'), t: '정당별 현황', d: '위에는 국회 의석 분포가, 왼쪽 목록에는 우리 당과 경쟁 정당들의 노선·의석·관계가 나옵니다. 목록에서 정당을 고르면 오른쪽에 여론 분포(긍정·부정)·의석·광역단체장·인지도·신뢰도, 그리고 우리와의 관계(막대: 초록은 우호, 빨강은 적대)가 펼쳐져요. 정식 정당이 되면 다른 당 정보에 교섭 버튼이 생깁니다.' },
     { at: nb('fin'), t: '재정 탭', d: '자금의 들고 나는 내역, 국고보조금(정식 정당이 되면 분기마다 지급), 후원회 모금 한도, 불법 제안을 받아들여 남은 \'숨긴 일\'을 볼 수 있습니다. 돈이 빠듯할 때 들러 보세요.' },
     { at: nb('log'), t: '소식 탭', d: '지난 주간 브리핑·뉴스·기록을 모아 봅니다. 쟁점을 추리할 때 유용해요.' },
