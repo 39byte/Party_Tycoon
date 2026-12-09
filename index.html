@@ -1580,8 +1580,8 @@ const rowCopy = (p, fame) => { const { id, party, pos, box, ...x } = p; return O
 const uidOf = x => x === '' || x == null || !Number.isFinite(+x) ? undefined : +x;
 const alive = p => !!p && p.box === 'pool' && S.people.get(p.id) === p; // 인물 참조가 아직 우리 인재풀에 있는지(떠난 사람의 참조는 낡은 것)
 const person = id => { const p = S.people.get(+id); return p?.box === 'pool' ? p : undefined; };
-// 플레이어 캐릭터(id 0): 대표 자리를 잃어도 같은 사람이 능력·이름·얼굴을 씀(대표 자리 leader()와 다름). 캐릭터가 풀에 없으면 대표 자리로 대신함
-const player = () => person(0) ?? leader();
+// 대표의 능력·이름·얼굴을 쓰는 자리(교섭·인터뷰 성공률, '○○ 대표' 표시). 전당대회에서 대표가 바뀌면 새 대표를 따라감(예전 leader()와 같은 동작). 캐릭터 id 0을 따로 세우려면 여기만 바꿈
+const player = () => leader() ?? person(0);
 const leader = () => poolList().find(p => p.leader);
 // 우리 인재의 직책(pos): 'pool' 자리 없음 | 'd' 지역구 의원(k 지역) | 'pr' 비례 의원 | 'gov' 광역단체장(k 지역) | 'pres' 현직 대통령. 'expres' 전직 대통령. wasPres는 대통령을 지낸 적이 있다는 기록(전직 뒤 다른 자리를 맡았다 내려와도 남음, 대선 재출마만 막음)
 const setPos = (p, pos, k) => { p.pos = pos; if (k == null) delete p.k; else p.k = k; };
@@ -1847,6 +1847,7 @@ const FAC_C = ['var(--primary2)', 'var(--ok)', 'var(--warn)']; // 주류 | 소�
 const loyBar = p => `<div class="fac-loy"><span>충성</span>${new Bar(p.loy, 'var(--loyal)')}<b class="num">${p.loy}</b></div>`;
 const facProf = (p, sub) => `${new Who(faceBtn('p' + p.id, p, party('P').color), esc(p.name), [sub], 'b')}${loyBar(p)}`;
 function facCard() {
+  poolList().forEach(facInit); // 방금 들어온 의원(분당 흡수 등)은 달 정산 전까지 계파가 없어 'undefined'로 보이므로 먼저 정함
   const mps = poolList().filter(isMP), cnt = f => mps.filter(p => p.fac === f).length, tot = Math.max(1, mps.length);
   const st = party('P').unity >= 50 ? ['안정', 'ok'] : party('P').unity >= 30 ? ['이탈표 위험', 'warn'] : [DF().split ? '분당 위험' : '크게 흔들림', 'bad'];
   const opt = k => poolList().filter(p => postOk(k, p)).sort((a, b) => b.skill - a.skill).map(p => `<option value="${p.id}">${esc(p.name)} | ${FACS[p.fac]} | 역량 ${p.skill}</option>`).join('');

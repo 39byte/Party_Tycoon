@@ -69,7 +69,7 @@
   }
   const partyRecord = p => { // 변환용 정당 객체 → 저장 기록(키 순서는 항상 같고 값이 없는 칸은 뺌). 당직(rx.posts·rx.lead)은 이 단계에선 번호 그대로
     const r = { name: p.name, color: p.color, ideo: p.ideo, slogan: p.slogan, home: p.home, img: p.img, base: p.base, vol: p.vol, refFame: p.refFame, from: p.from,
-      fame: p.id === 'P' ? p.fameRaw : p.fame, seats: p.seatRec, rel: p.rel, lastVote: p.lastVote, trust: p.regTrust, sup: p.sup, tier: p.tier, rx: p.rx };
+      fame: p.id === 'P' ? p.fameRaw : p.fame, seats: p.seatRec, rel: p.rel, lastVote: p.lastVote, trust: p.regTrust, sup: p.sup, tier: p.tier, unity: p.unity, splitT: p.splitT, rx: p.rx }; // unity·splitT(결속·분당 타이머)를 빼면 옛 저장의 결속이 변환 중 사라져 70으로 돌아감
     for (const k in r) if (r[k] === undefined) delete r[k];
     return r;
   };

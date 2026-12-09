@@ -773,4 +773,15 @@ console.log('ok');
       withS(h, () => { if (!R('TR_IDS.some(rOn)')) return; big++; for (let i = 0; i < 3; i++) R('rivUnity()'); }); }
     assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('S = null', ctx);
     console.log(`상대 당 결속 ok (새 게임 + 저장 ${big}개)`); }
+  // 옛 저장(형식 1·2)의 최상위 결속(unity)은 변환 뒤에도 우리 당의 결속으로 남음(변환 중 70으로 돌아가지 않음)
+  { let n = 0; for (const [dir, d, f] of saveFiles()) { const raw = JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8')); if (!Number.isFinite(raw.unity)) continue;
+      const o = restore(clone(raw)); assert.strictEqual(o.parties.P.unity, raw.unity, `${d}/${f} 결속 ${raw.unity} → ${o.parties.P.unity}`); n++; }
+    assert(n >= 1, '결속 값이 있는 옛 저장이 있음'); console.log(`옛 저장 결속 보존 ok (${n}개)`); }
+  // 전당대회로 대표가 바뀌면 능력·이름·얼굴을 쓰는 player()도 새 대표를 따라감(예전 leader() 동작). 옛 대표는 상임고문(dpost adv)으로 남음
+  { const R = c => vm.runInContext(c, ctx);
+    ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
+    R('newState(__f)'); R(`(() => { const h = genPerson(); addTo(S, 'pool', h); setPos(h, 'd', 'seoul'); h.fac = 2; h.loy = 90; globalThis.__h = h.id; leaderSwap(h); })()`);
+    assert.strictEqual(R('player().id'), G('__h'), '대표가 바뀐 뒤 player()는 새 대표'); assert.strictEqual(R('leader().id'), G('__h'));
+    assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('S = null', ctx);
+    console.log('대표 교체 player() ok'); }
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
