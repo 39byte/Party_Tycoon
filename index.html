@@ -1161,6 +1161,10 @@ main .card,.modal{--fg:#e8ebf0;--muted:#aeb8c6;--surface:#222b38;--surface2:#2c3
 main .card,main .card.lead,.modal{background:#1b232f;border:6px solid #333d52;border-radius:12px;outline:2px solid #0b0e14;box-shadow:inset 0 0 0 2px #0b0e14,inset 0 0 0 3px #4a556b,0 6px 16px rgba(0,0,0,.35)}
 main .card>h2:first-child,.modal>h2{background:#333d52;color:#f6ecd4;border-bottom:2px solid #0b0e14;border-radius:0;box-shadow:0 3px 0 -2px #4a556b} /* 밝은 선은 양옆 2px씩 줄여 속지 테두리(안쪽 밝은 선)와 맞물리게 */
 main .card>h2:first-child::before,.modal>h2::before{width:9px;height:9px;background:#d9ab4e;border:1.5px solid #0b0e14;box-shadow:none}
+/* 정당 탭: 시안 영역별 바탕색(목록·정보판 #202a36, 의석 띠·지표 칸·패널 #161f28, 그래프 판 #111822, 막대 바탕 #10141d) */
+main .ptycard .ptytile,main .ptycard .pty{background:#202a36} main .ptycard .ptytile.on{background:color-mix(in srgb,var(--pc) 16%,#202a36)}
+main .ptycard :is(.seatstrip,.ptile,.ppan,.donut>span){background:#161f28} main .ptycard .ptychart [data-zc]{background:#111822;border:1px solid var(--border);border-radius:8px}
+main .ptycard .bar{background:#10141d} main .ptycard :is(.tlg,.seg){background:#0c131d}
 main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px solid #0b0e14;border-radius:8px;box-shadow:inset 0 0 0 1px #5d5a4c}
 :is(main .card,.modal) :is(ul.log,ul.news)>li{background:var(--surface);border:1.5px solid #0b0e14;border-radius:7px;box-shadow:inset 0 0 0 1px var(--leaf2);padding:6px 10px;margin-bottom:5px}
 :is(main .card,.modal) ul.log time{align-self:center;padding:0 8px;border-radius:99px;background:#d8c9a3;color:#241d16;font-size:12px;font-weight:800;white-space:nowrap}
@@ -7144,7 +7148,7 @@ function pParty() {
           <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}><i style="background:${pc(x)}"></i>${esc(pn(x))} <b class="num">${q[x].toFixed(1)}%</b></span>`).join('')}${ban ? '' : `<span class="muted">무당 ${q.U.toFixed(1)}%</span>`}<span class="muted">매주 ${nf(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
       </div></div>`; };
   return `<div class="stack">
-    <div class="card"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 · 지지율 추이 <span class="small muted" style="font-weight:500">정당을 고르면 상세 지표와 지지율 곡선이 함께 강조됩니다</span><span class="tlg small" aria-hidden="true">${L.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
+    <div class="card ptycard"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 · 지지율 추이 <span class="small muted" style="font-weight:500">정당을 고르면 상세 지표와 지지율 곡선이 함께 강조됩니다</span><span class="tlg small" aria-hidden="true">${L.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${reg && (left || S.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
       <div class="ptygrid"><ul class="ptylist" aria-label="정당 목록">${ids.map(tile).join('')}</ul>
       ${detail(sel)}</div>
       <p class="tip">왼쪽 목록에서 정당을 고르면 오른쪽에 자세한 정보가 나옵니다. ${reg ? `교섭 버튼으로 회동·법안 공조를 제안합니다(협상가: ${esc(player().name)} 대표, 역량 ${player().skill}). 결과는 대표 역량, 노선 차이, 그동안의 관계에 따라 달라집니다. 별을 켠 정당은 앞으로 오고, 다시 교섭할 수 있게 되면 메뉴의 '정당' 옆에 숫자로 알려 줍니다.` : '정식 정당으로 등록하면 다른 정당과 교섭할 수 있습니다.'}</p></div>
