@@ -233,7 +233,7 @@ main{padding:18px;min-width:0}
 .rgtl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 6px;font-size:12.5px}.rgtl>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:700}.rgtl b{color:var(--fg)} /* 계층 이름을 계층 색으로(띠 색과 짝), 퍼센트는 흰 글씨 */
 .rgdist{margin-top:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.rgdist>summary{cursor:pointer;font-weight:700}
 /* 펼친 선거구 목록은 아래 내용 위에 겹쳐 띄움(카드·지도 칸 높이가 늘지 않게), 길면 안에서 스크롤 */
-.rgdist{position:relative}.rgdd{position:absolute;z-index:5;left:-1px;right:-1px;top:calc(100% - 6px);max-height:min(360px,60dvh);overflow:auto;padding:10px 14px;border:1px solid var(--border);border-top:0;border-radius:0 0 10px 10px;background:var(--surface2);box-shadow:0 12px 24px rgba(2,6,23,.45)}.rgdist[open]{border-radius:10px 10px 0 0}
+.rgdist{position:relative}.rgdd{position:absolute;z-index:5;left:-1px;right:-1px;bottom:calc(100% - 6px);max-height:min(360px,60dvh);overflow:auto;padding:10px 14px;border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--surface2);box-shadow:0 -12px 24px rgba(2,6,23,.45)}.rgdist[open]{border-radius:0 0 10px 10px}
 .maplg{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:6px 14px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:color-mix(in srgb,var(--surface) 88%,transparent)}.maplg i{grid-column:1/-1;height:6px;border-radius:99px}
 
 /* tables */
@@ -7299,6 +7299,8 @@ function pOrg() {
     <div class="card"><h2 class="rgh">${r.n} <span class="pill ideo" style="--ic:${ln > 0.08 ? 'var(--accent)' : ln < -0.08 ? 'var(--danger)' : 'var(--muted)'}">${leanTxt}</span>${region(r).chapter ? '<span class="pill ideo" style="--ic:var(--ok)">시·도당 등록됨</span>' : '<span class="pill">시·도당 미창당</span>'}${r.k === party('P').home ? '<span class="pill gold">창당 본거지</span>' : ''}
         <span class="pill rgov"><i style="background:${gov ? pc(gov) : 'var(--muted)'}"></i>시·도지사 ${gov ? esc(pn(gov)) : '-'}${region(r).gact ? ' (권한대행)' : ''}</span></h2>
       <div class="ptiles">
+      ${!region(r).chapter ? `<div style="margin:0 0 10px"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(r).members.toLocaleString()} / 1,000</span></div>${new Bar(region(r).members / 10)}</div>` : ''}
+      <div class="acts n2" style="margin:4px 0 14px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${region(r).chapter ? '' : actBtn('chapter', r.k)}</div>
         ${tile('우리 당 지지율', `<span style="color:${c}">${r.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(r.pub(), S.pub.reg[r.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
         ${tile('지역 신뢰도', party('P').regTrust[r.k].toFixed(1), `전국 평균 ${S.trust.toFixed(1)}`)}
         ${tile('당원 수', `${region(r).members.toLocaleString()}<small>명</small>`, region(r).chapter && region(r).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(r).members >= region(r).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${nf(Math.round(r.voters * 100))}만 명`)}
@@ -7316,8 +7318,6 @@ function pOrg() {
       </div>
       <details class="rgdist"><summary class="small">선거구별 지지율 추정 (${r.seats}곳)</summary><div class="rgdd"><p class="small muted" style="margin-top:0">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>
         <div class="small" style="columns:2;column-gap:24px">${r.districts.map(d => [d.name, r.pub() * dFac('P', d)]).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);break-inside:avoid"><span>${esc(n)}</span><b class="num">${v.toFixed(v < 5 ? 2 : 1)}%</b></div>`).join('')}</div></div></details>
-      ${!region(r).chapter ? `<div style="margin:10px 0"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(r).members.toLocaleString()} / 1,000</span></div>${new Bar(region(r).members / 10)}</div>` : ''}
-      <div class="acts n2" style="margin-top:24px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${region(r).chapter ? '' : actBtn('chapter', r.k)}</div>
     </div></div>`;
 }
 // 당 시설·조직 카드(시안): 위 그림 띠에 상태 배지·이름 | 효과 한 줄·설명 | 아래 유지비(미설립은 설립비도)·버튼
