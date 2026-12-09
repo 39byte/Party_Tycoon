@@ -500,6 +500,8 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .ptiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .ptile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
 .ptile .big{font-size:26px;line-height:1.2}.ptile .big small{font-size:13px;font-weight:600;margin-left:3px;color:var(--muted)}.ptile .bar{height:6px;margin-top:4px}
+button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}button.ptile:hover{border-color:var(--primary2)}
+.pdh .lnk{padding:0;border:0;background:none;color:var(--fg);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ptile.bad{border-color:color-mix(in srgb,var(--danger) 60%,transparent)} .ptile.good{border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
 .pdpan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
 .ppan{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.ppan>.pty-row:first-child{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}
@@ -6905,15 +6907,18 @@ function pParty() {
     const fame = me ? S.fame : party(id).fame, tr = trAvg(id), r = me ? 0 : party(id).rel, un = !me && rOn(id) ? Math.round(party(id).unity ?? 70) : null;
     const n = assembly.size(), st = seatTotal(id), gc = govCount(id), sRank = 1 + ['P', ...TR_IDS].filter(x => seatTotal(x) > st).length;
     const prev = S.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+q[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => q[x] > q[id]).length;
-    const box = (k, right, big, sub, cls = '') => `<div class="ptile${cls}"><div class="pty-row"><span class="muted">${k}</span>${right}</div><b class="big num">${big}</b>${sub}</div>`;
-    const lead = rLead(id), hl = ptyHl && seen(id) ? id : '';
+    // go: 누르면 그 탭으로(의석 → 국회, 광역단체장 → 지방 정부)
+    const box = (k, right, big, sub, cls = '', go = '') => `<${go ? `button data-go="${go}" title="${TABS.find(t => t[0] === go)[1]} 탭으로"` : 'div'} class="ptile${cls}"><div class="pty-row"><span class="muted">${k}</span>${right}</div><b class="big num">${big}</b>${sub}</${go ? 'button' : 'div'}>`;
+    const lead = me ? player() : rLead(id), hl = ptyHl && seen(id) ? id : '';
+    // 대표 인물 정보 키: 우리 당 인재 p | 다른 당 인물 f | 원외 o (명부에 없으면 이름만)
+    const lk = !lead ? '' : lead.box === 'pool' ? 'p' + lead.id : fig(lead) ? 'f' + lead.id : outList().some(x => x.id === lead.id) ? 'o' + lead.id : '';
     return `<div class="pty" style="--pc:${pc(id)}">
       <div class="pdh">${SHIELD}<div><span class="pname"><b>${esc(pn(id))}</b><span class="pill ideo" style="--ic:${IDEO_C[ideo]}">${ideo}</span>${me ? '<span class="pill">우리 당</span>' : ''}${gov ? '<span class="pill">여당</span>' : ''}${pact ? '<span class="pill">법안 공조 중</span>' : ''}${!me && Object.values(S.camps).some(c => c.ally === id) ? '<span class="pill">선거 연대</span>' : ''}${!me && reg ? favBtn('neg:' + id, pn(id)) : ''}</span>
-        <span class="muted">${me && gov ? '<b class="gold">집권 여당</b> | ' : ''}대표 <b style="color:var(--fg)">${esc((me ? player() : lead)?.name || '-')}</b>${me || lead?.pos ? '' : ' (원외)'} | ${st ? `원내 제${sRank}당 (의석 비중 <b class="num" style="color:var(--fg)">${(st / n * 100).toFixed(1)}%</b>)` : '원내 의석 없음'}</span></div>${!me && reg ? negBtn(`data-neg="${id}"`, 'neg:' + id, pn(id), true, true) : ''}</div>
+        <span class="muted">${me && gov ? '<b class="gold">집권 여당</b> | ' : ''}대표 ${lk ? `<button class="lnk" data-pinfo="${lk}" title="인물 정보">${esc(lead.name)}</button>` : `<b style="color:var(--fg)">${esc(lead?.name || '-')}</b>`}${me || lead?.pos ? '' : ' (원외)'} | ${st ? `원내 제${sRank}당 (의석 비중 <b class="num" style="color:var(--fg)">${(st / n * 100).toFixed(1)}%</b>)` : '원내 의석 없음'}</span></div>${!me && reg ? negBtn(`data-neg="${id}"`, 'neg:' + id, pn(id), true, true) : ''}</div>
       <div class="ptiles">
         ${box('현재 지지율', dq ? `<b class="num ${dq > 0 ? 'pos-ok' : 'neg'}">${dq > 0 ? '+' : ''}${dq}%p</b>` : '', seen(id) ? `${q[id].toFixed(1)}<small>%</small>` : '-', `<span class="small muted">${!seen(id) ? '여론조사 공표 금지 기간' : ban ? '우리 당 내부조사' : `지지율 ${qRank}위 (무당층 ${q.U.toFixed(1)}%)`}</span>`)}
-        ${box('국회 의석', `<span class="small muted">${n}석 중</span>`, `${st}<small>석</small>`, `<span class="small muted">${st >= 20 ? '교섭단체' : '비교섭단체'}</span>`)}
-        ${box('광역단체장', `<span class="small muted">${R.length}곳 중</span>`, `${gc}<small>곳</small>`, `<span class="small muted">지방 권력 점유 ${(gc / R.length * 100).toFixed(1)}%</span>`)}
+        ${box('국회 의석', `<span class="small muted">${n}석 중</span>`, `${st}<small>석</small>`, `<span class="small muted">${st >= 20 ? '교섭단체' : '비교섭단체'}</span>`, '', 'office')}
+        ${box('광역단체장', `<span class="small muted">${R.length}곳 중</span>`, `${gc}<small>곳</small>`, `<span class="small muted">지방 권력 점유 ${(gc / R.length * 100).toFixed(1)}%</span>`, '', 'admin')}
         ${me ? box('당원', '', `${nf(totalMembers())}<small>명</small>`, `<span class="small muted">국고보조금은 재정 탭</span>`)
           : box('우리와 관계', un != null ? `<span class="pill small${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span>` : '', `<span class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</span>`, Bar.rel(r), r >= 20 ? ' good' : r <= -20 ? ' bad' : '')}
       </div>
