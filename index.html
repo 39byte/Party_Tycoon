@@ -514,6 +514,31 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 @media (max-width:520px){.tdist{flex-direction:column;align-items:stretch}.donut{align-self:center}}
 .tlist li>span>i,.plg i,.tlg i,.sslg i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .tlg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-left:auto;padding:4px 10px;border:1px solid var(--border);border-radius:99px;font-weight:500}.tlg span,.sslg span{display:inline-flex;align-items:center;gap:4px}
+/* 재정 탭: 위 지표 3카드 | 아래 월별 장부(2/3) · 예정 일정·숨긴 일(1/3) */
+.fin{display:grid;gap:14px}.fin .grid{align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}.fin .grid.fbot{grid-template-columns:minmax(0,2fr) minmax(330px,1fr)}
+@media (max-width:1300px){.fin .grid.fbot{grid-template-columns:minmax(0,1fr)}}
+.fhead>b{white-space:nowrap}.ftbl tfoot th:first-child{font-weight:800}.fin .card{display:flex;flex-direction:column;gap:12px}
+.fin .card>h2 .pill{margin-left:auto}
+.fin .pos{color:var(--ok)} .fin .neg{color:var(--danger)} .fin .gold{color:var(--warn)}
+.fin .pill.ok,.fin .pill.warn,.fin .pill.bad,.fin .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)} .fin .pill.blue{color:var(--accent)}
+.fhead{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.fhead>b{font-size:40px;line-height:1.05}.fhead>b small{font-size:16px;font-weight:600;margin-left:4px;color:var(--muted)}
+.fbox{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.fbox>b{font-size:19px}.fbox .bar{height:7px}
+.fpair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fsum{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fsum .fbox.now{border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+.fsum .fbox>.pty-row b{font-size:21px}.fbar{display:grid;grid-template-columns:36px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:13.5px}.fbar b{text-align:right}
+.ftbl th,.ftbl td{padding:9px 12px}.ftbl tbody th{font-size:13px;color:var(--muted);font-weight:600;text-align:left;background:var(--surface2)}
+.ftbl td:first-child{display:flex;align-items:center;gap:8px;font-weight:700}.ftbl td:first-child>i{width:7px;height:7px;border-radius:2px;flex:none}
+.ftbl tfoot th{font-size:16px;border-top:2px solid var(--border)}.ftbl .z{color:var(--muted);font-weight:400}
+.fsch{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fsch li{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.fsch li.dash{border-style:dashed;background:none}
+.fsch li>div{flex:1;min-width:0;display:flex;flex-direction:column}.fsch li>b{font-size:18px;flex:none}
+.fchip{flex:none;padding:3px 9px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-weight:800;background:var(--surface)}.fchip.gold{background:var(--warn);border-color:var(--warn);color:#241d16}
+.frisk{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--fc) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--fc) 8%,var(--surface2))}
+.frisk>.pty-row{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}.frisk>.pty-row>b{display:flex;align-items:center;gap:8px;font-size:16px}
+.fico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border:1px solid color-mix(in srgb,var(--fc) 60%,transparent);border-radius:6px;color:var(--fc);font-weight:800}
+.fok{display:flex;align-items:center;gap:14px}.fok .fico{width:44px;height:44px;border-radius:10px;background:color-mix(in srgb,var(--fc) 18%,transparent)}.fok .fico svg{width:22px;height:22px}
+.fhid{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-left:4px solid var(--rc);border-radius:10px;background:var(--surface2)}.fhid .bar{height:5px}
+@media (max-width:1000px){.fsum,.fpair{grid-template-columns:1fr}}
 /* 국회 의석 분포 띠 */
 .seatstrip{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2)}
 .sslg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
@@ -2834,8 +2859,7 @@ function monthly(dt) {
     const cap = region(r).memCap; if (m > cap) m -= (m - cap) * 0.5; // 지지율이 빠져 상한을 넘은 몫은 달마다 절반씩 탈당
     region(r).members = Math.round(m);
   }
-  const tm = totalMembers();
-  earn(tm * (S.up.digital ? 0.35 : 0.25) * 1000, '당비');
+  earn(duesM(), '당비');
   raiseFunds(S.fame * S.fame * 1.5e4);
   spend(officeCost(), '운영비');
   const upm = sum(UPS.filter(u => S.up[u.k]).map(u => u.m));
@@ -7426,21 +7450,77 @@ function draftChange(el, light) {
   if (!light) return renderPanel();
   const s = $(`#sum-${c.key}`); if (s) s.innerHTML = nomSummary(c);
 }
+const duesM = () => totalMembers() * (S.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
+// 장부 항목: 수입 여부 | 성격 태그. '기타'처럼 양쪽에 다 쓰는 항목은 두 달 합의 부호로 가름
+const FIN_CAT = { '당비': [1, '고정'], '보조금': [1, '정기'], '후원금': [1, '변동'], '보전·반환': [1, '일시'], '운영비': [0, '고정'], '시설': [0, '고정'], '교섭': [0, '변동'], '활동': [0, '변동'], '법률 비용': [0, '변동'], '보조금 용도지정': [0, '일시'], '벌금·추징': [0, '일시'] };
+const sgnWon = n => (n > 0 ? '+' : '') + won(n);
+const bigWon = (n, unit = '') => won(n).replace(/^(-?[\d,.]+)(.*)$/, `$1<small>$2${unit}</small>`);
+function nextSubsidy() { // 다음 2·5·8·11월 15일(오늘 지급분은 이미 들어온 것으로 봄)
+  const t = L.dayToDate(S.day);
+  for (let i = 0; i < 4; i++) { const d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + i, 15)); if (d.getUTCMonth() % 3 === 1 && L.dateToDay(d) > S.day) return L.dateToDay(d); }
+}
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function pFin() {
-  const last = S.ledger.last, cur = S.ledger.cur;
-  const cats = [...new Set([...Object.keys(last), ...Object.keys(cur)])];
-  const sh = subsidyFrac(), q = LAW.voters * LAW.subsidyUnit / 4 * sh;
-  const y = L.dayToDate(S.day).getUTCFullYear(), raised = S.fund.year === y ? S.fund.raised : 0, cap = fundCap();
-  const monthlyOut = dCost(officeCost()) + sum(UPS.filter(u => S.up[u.k]).map(u => u.m)) * DF().upkeep;
-  return `<div class="grid">
-    <div class="card"><h2>자금</h2><p style="font-size:26px;font-weight:800;margin:0" class="num ${S.money < 0 ? 'bad' : ''}">${won(S.money)}</p><p class="small muted">고정 지출 월 ${won(monthlyOut)}</p><p class="tip">고정 지출은 중앙당 사무처·시설 비용입니다. 사무처 비용은 당원·의석 수에 비례해 늘어납니다.</p>${S.money < 0 ? `<p class="bad small">적자 ${S.negDays}일째 — ${DF().broke}일을 넘기면 해산</p>` : ''}</div>
-    <div class="card"><h2>국고보조금</h2><p>배분율 <b class="num">${pct(sh, 2)}</b> | 분기 예상 <b class="num">${won(q)}</b></p><p class="tip">2·5·8·11월 15일 지급. 교섭단체(20석) 정당이 50%를 균등 분배하고, 5석 이상 정당 5%, 득표율 2% 이상 정당 2%, 나머지는 의석·득표 비율(정치자금법 제27조).${S.phase !== 'reg' ? ' 등록 전 정당은 받을 수 없습니다.' : !S.everNat ? ' 아직 국회의원선거에 참여하지 않아 0입니다.' : ''}</p></div>
-    <div class="card"><h2>후원회 모금 (${y}년)</h2>${new Bar(raised / cap * 100)}<p class="small num">${won(raised)} / 한도 ${won(cap)}</p><p class="tip">지지자들의 합법적인 소액 후원으로, 활동 탭 '후원의 밤'을 열 때마다 들어옵니다. ${S.phase === 'prep' ? '창당준비위원회 후원회는 중앙당 한도의 절반' : '중앙당후원회 연 50억, 후보를 추천한 선거가 있는 해 2배(제13조)'}(정치자금법 제12조). 개인 1인 연 2천만원 한도(제11조).</p></div>
-    <div class="card span-2"><h2>월별 수입·지출</h2>${cats.length ? `<div class="tblwrap"><table><thead><tr><th>항목</th><th class="r">지난달</th><th class="r">이번 달(진행 중)</th></tr></thead><tbody>${cats.map(k => `<tr><td>${k}</td><td class="r num ${(last[k] || 0) < 0 ? 'bad' : ''}">${won(last[k] || 0)}</td><td class="r num ${(cur[k] || 0) < 0 ? 'bad' : ''}">${won(cur[k] || 0)}</td></tr>`).join('')}
-      <tr><th>합계</th><th class="r num">${won(sum(Object.values(last)))}</th><th class="r num">${won(sum(Object.values(cur)))}</th></tr></tbody></table></div>` : '<p class="empty">아직 기록이 없습니다.</p>'}</div>
-    <div class="card"><h2>입금 예정</h2>${S.pending.length ? `<ul class="log">${S.pending.map(p => `<li><time>${fdate(p.d)}</time><span>${esc(p.t)} <b class="num">${won(p.amt)}</b></span></li>`).join('')}</ul>` : '<p class="empty">없음</p>'}
-      <h2 style="margin-top:12px">숨긴 일</h2>${S.risks.length ? `<ul class="log">${S.risks.map(k => `<li class="warn"><span>${esc(k.label)} <span class="small">(공소시효 ${fdate(k.until)})</span></span></li>`).join('')}</ul><p class="tip">드러날지 묻힐지는 아무도 모릅니다. 시간이 지날수록 흐려지지만, 당이 커질수록 보는 눈이 많아집니다.</p>` : '<p class="small muted">없음. 깨끗합니다.</p>'}</div>
-  </div>`;
+  const last = S.ledger.last, cur = S.ledger.cur, md = d => { const t = L.dayToDate(d); return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; };
+  const sh = subsidyFrac(), q = LAW.voters * LAW.subsidyUnit / 4 * sh, nd = nextSubsidy();
+  const y = L.dayToDate(S.day).getUTCFullYear(), raised = S.fund.year === y ? S.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => L.dayToDate(e.day).getUTCFullYear() === y);
+  const office = dCost(officeCost()), fac = sum(UPS.filter(u => S.up[u.k]).map(u => u.m)) * DF().upkeep, monthlyOut = office + fac, dues = duesM(), inM = dues + q / 3;
+  const seats = seatTotal('P');
+  // 보유 자금
+  const months = monthlyOut > 0 && S.money > 0 ? Math.floor(S.money / monthlyOut) : null;
+  const cash = `<div class="card"><h2>보유 자금 · 재정 건전성${S.money < 0 ? `<span class="pill bad">적자 ${S.negDays}일째</span>` : months != null ? `<span class="pill ok">약 ${months}개월 유지</span>` : ''}</h2>
+    <div class="fhead"><b class="num ${S.money < 0 ? 'neg' : 'gold'}">${bigWon(S.money)}</b><span class="pill ${inM >= monthlyOut ? 'warn' : 'bad'}">${inM >= monthlyOut ? '흑자' : '적자'} 기조</span></div>
+    ${S.money < 0 ? `<p class="small neg" style="margin:0">적자가 ${DF().broke}일을 넘기면 해산합니다.</p>` : ''}
+    <div class="fpair"><div class="fbox"><span class="small muted">월 고정 지출</span><b class="num neg">${sgnWon(-monthlyOut)}</b><span class="small muted">사무처 ${won(office)} | 시설 ${won(fac)}</span></div>
+      <div class="fbox"><span class="small muted">월 고정 수입 (추정)</span><b class="num pos">${sgnWon(inM)}</b><span class="small muted">당비 ${won(dues)} | 국고 월환산 ${won(q / 3)}</span></div></div>
+    <p class="tip">고정 지출은 중앙당 사무처·시설 비용으로 매월 1일 나갑니다. 사무처 비용은 당원·의석 수에 비례해 늘어납니다. 유지 개월 수는 다른 수입 없이 고정 지출만 나갈 때 버티는 기간입니다.</p></div>`;
+  // 국고보조금
+  const subPill = S.phase !== 'reg' ? '<span class="pill">등록 전</span>' : !S.everNat ? '<span class="pill">총선 미참여</span>' : seats >= 20 ? '<span class="pill blue">교섭단체 적용</span>' : seats >= 5 ? '<span class="pill blue">5석 이상 적용</span>' : '';
+  const sub = `<div class="card"><h2>국고보조금${subPill}</h2>
+    <div class="fhead"><b class="num">${bigWon(q, '/분기')}</b>${q > 0 && nd ? `<span class="pill warn">다음 지급 D-${nd - S.day}</span>` : ''}</div>
+    <div class="fbox"><div class="pty-row"><span>전체 보조금 배분율</span><b class="num">${pct(sh, 2)}</b></div>${new Bar(sh * 100, 'var(--accent)')}
+      <div class="pty-row small muted"><span>지급일: 2·5·8·11월 15일</span><span>월 환산 약 ${won(q / 3)}</span></div></div>
+    <p class="tip">교섭단체(20석) 정당이 50%를 균등 분배하고, 5석 이상 정당 5%, 득표율 2% 이상 정당 2%, 나머지는 의석·득표 비율(정치자금법 제27조). 받은 금액 일부는 정책연구소·여성·청년정치발전 용도로 묶입니다(제28조).${S.phase !== 'reg' ? ' 등록 전 정당은 받을 수 없습니다.' : !S.everNat ? ' 아직 국회의원선거에 참여하지 않아 0입니다.' : ''}</p></div>`;
+  // 후원회 모금
+  const fund = `<div class="card"><h2>후원회 모금 (${y}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : S.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
+    <div class="fhead"><b class="num">${bigWon(raised, ` / ${won(cap)}`)}</b><span class="pill ok">${pct(raised / cap)}</span></div>
+    <div class="fbox"><div class="pty-row"><span>올해 남은 모금 여력</span><b class="num pos">+${won(cap - raised)} 가능</b></div>${new Bar(raised / cap * 100, 'var(--ok)')}
+      <div class="pty-row small muted"><span>활동 탭 '후원의 밤'으로 모금</span><span>연 ${won(cap)} 상한</span></div></div>
+    <p class="tip">지지자들의 합법적인 소액 후원으로, 활동 탭 '후원의 밤'을 열 때마다 들어옵니다. ${S.phase === 'prep' ? '창당준비위원회 후원회는 중앙당 한도의 절반' : '중앙당후원회 연 50억, 후보를 추천한 선거가 있는 해 2배(제13조)'}(정치자금법 제12조). 개인 1인 연 2천만원 한도(제11조).</p></div>`;
+  // 월별 장부
+  const cats = [...new Set([...Object.keys(FIN_CAT), ...Object.keys(last), ...Object.keys(cur)])].filter(k => k in last || k in cur);
+  const isIn = k => FIN_CAT[k] ? FIN_CAT[k][0] : (last[k] || 0) + (cur[k] || 0) >= 0;
+  const tot = (o, f) => sum(Object.values(o).filter(f)), inc = o => tot(o, v => v > 0), exp = o => -tot(o, v => v < 0);
+  const mx = Math.max(1, inc(last), exp(last), inc(cur), exp(cur));
+  const sumBox = (t, o, now) => `<div class="fbox${now ? ' now' : ''}"><div class="pty-row"><b style="font-size:15px">${t}</b><b class="num ${sum(Object.values(o)) < 0 ? 'neg' : 'pos'}">${sgnWon(sum(Object.values(o)))}</b></div>
+    <div class="fbar"><span class="muted">수입</span>${new Bar(inc(o) / mx * 100, 'var(--ok)')}<b class="num pos">+${won(inc(o))}</b></div><div class="fbar"><span class="muted">지출</span>${new Bar(exp(o) / mx * 100, 'var(--danger)')}<b class="num neg">${won(-exp(o))}</b></div></div>`;
+  const cell = v => `<td class="r num ${v ? (v > 0 ? 'pos' : 'neg') : 'z'}">${v ? won(v) : '0원'}</td>`;
+  const diff = (a, b, tag = 'td') => { const d = b - a; return `<${tag} class="r num ${Math.abs(d) < 1 ? 'z' : d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 1 ? '동일' : sgnWon(d)}</${tag}>`; };
+  const row = k => `<tr><td><i style="background:var(${isIn(k) ? '--ok' : '--danger'})"></i>${esc(k)}${FIN_CAT[k] ? ` <span class="pill">${FIN_CAT[k][1]}</span>` : ''}</td>${cell(last[k] || 0)}${cell(cur[k] || 0)}${diff(last[k] || 0, cur[k] || 0)}</tr>`;
+  const grp = (t, ks) => ks.length ? `<tr><th colspan="4">${t}</th></tr>${ks.map(row).join('')}` : '';
+  const L0 = sum(Object.values(last)), C0 = sum(Object.values(cur));
+  const book = `<div class="card"><h2>월별 현금 흐름 · 상세 장부<span class="pill">지난달 vs 이번 달</span></h2>
+    ${cats.length ? `<div class="fsum">${sumBox('지난달 결산', last)}${sumBox('이번 달 (진행 중)', cur, 1)}</div>
+    <div class="tblwrap"><table class="ftbl"><thead><tr><th>항목</th><th class="r">지난달</th><th class="r">이번 달(진행 중)</th><th class="r">전월 대비</th></tr></thead>
+      <tbody>${grp('수입 항목', cats.filter(isIn))}${grp('지출 항목', cats.filter(k => !isIn(k)))}</tbody>
+      <tfoot><tr><th>월간 순수지 합계</th><th class="r num ${L0 < 0 ? 'neg' : 'pos'}">${sgnWon(L0)}</th><th class="r num ${C0 < 0 ? 'neg' : 'pos'}">${sgnWon(C0)}</th>${diff(L0, C0, 'th')}</tr></tfoot></table></div>` : '<p class="empty">아직 기록이 없습니다.</p>'}</div>`;
+  // 예정 일정 · 숨긴 일
+  const item = (chip, t, s, amt, cls = '') => `<li class="${cls}"><span class="fchip${chip.gold ? ' gold' : ''}">${chip.t}</span><div><b>${t}</b><span class="small muted">${s}</span></div><b class="num ${amt == null ? 'muted' : amt < 0 ? 'neg' : 'pos'}">${amt == null ? '—' : sgnWon(amt)}</b></li>`;
+  const sched = [q > 0 && nd ? item({ t: md(nd), gold: 1 }, `${(L.dayToDate(nd).getUTCMonth() + 2) / 3}분기 국고보조금 지급`, `정기 배분 (${pct(sh, 2)})`, q) : '',
+    item({ t: '매월 1일' }, '고정 운영비 정산', `사무처 ${won(office)} + 시설 ${won(fac)}`, -monthlyOut),
+    ...(S.pending.length ? S.pending.map(p => item({ t: md(p.d), gold: 1 }, esc(p.t), '입금 예정', p.amt)) : [item({ t: '입금 예정' }, '선거 보전·반환금 없음', '추가 입금 대기 항목 0건', null, 'dash')])].join('');
+  const left = d => { const m = Math.max(0, Math.round((d - S.day) / 30.44)); return `${m >= 12 ? `${Math.floor(m / 12)}년 ` : ''}${m % 12}개월 남음`; };
+  const hid = k => { const sharp = 0.95 ** ((S.day - k.born) / 30) > 0.5, c = sharp ? 'var(--danger)' : 'var(--warn)';
+    return `<div class="fhid" style="--rc:${c}"><div class="pty-row"><b>${esc(k.label)}</b><span class="pill ${sharp ? 'bad' : 'warn'}">${sharp ? '증거 뚜렷' : '흐려지는 중'}</span></div>
+      <div class="pty-row small"><span class="muted">공소시효 ${fdate(k.until)}</span><b class="${sharp ? 'neg' : 'gold'}">${left(k.until)}</b></div>${new Bar((k.until - S.day) / Math.max(1, k.until - k.born) * 100, c)}</div>`; };
+  const n = S.risks.length;
+  const risk = n ? `<div class="frisk" style="--fc:var(--danger)"><div class="pty-row"><b><span class="fico">!</span>숨긴 일 · 적발 위험</b><span class="pill bad">${n}건 잔존</span></div>
+      ${S.risks.map(hid).join('')}<p class="small muted" style="margin:0">시간이 지날수록 증거가 흐려지지만, 당이 커질수록 보는 눈이 많아지며 국정감사·고발·탈당자 제보로 드러날 수 있습니다.</p></div>`
+    : `<div class="frisk" style="--fc:var(--ok)"><div class="pty-row"><b>숨긴 일 · 회계 투명성</b><span class="pill ok">청렴 (0건)</span></div>
+      <div class="fok"><span class="fico">${CHECK_SVG}</span><div><b>적발 위험 없음 · 깨끗합니다</b><p class="small muted" style="margin:4px 0 0">불법 자금이나 비밀 거래 기록이 없습니다. 국정감사·내부 제보로 드러날 일이 없습니다.</p></div></div></div>`;
+  const plan = `<div class="card"><h2>예정 일정 · 리스크 감찰${n ? `<span class="pill bad">주의 ${n}건</span>` : ''}</h2>
+    <div class="pty-row"><b>다가오는 자금 흐름</b><span class="small muted">정기 · 예정</span></div><ul class="fsch">${sched}</ul>${risk}</div>`;
+  return `<div class="fin"><div class="grid">${cash}${sub}${fund}</div><div class="grid fbot">${book}${plan}</div></div>`;
 }
 // 법원: 수사·재판
 function pCourt() {
