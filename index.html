@@ -594,24 +594,38 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .sslg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
 .ssbar{position:relative;display:flex;height:10px;border-radius:99px;overflow:hidden}.ssbar i{display:block;min-width:2px}
 .ssbar b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg)}
-/* 청와대: 대통령 초상 + 정보 */
-.presbox{display:flex;gap:20px;align-items:stretch;flex-wrap:wrap}
-.presbox>.face{align-self:flex-start}
-/* 대통령(정보 + 아래 지지율 추이) | 내각(2열). 좁으면 위아래로 */
+/* 청와대(시안): 대통령(초상·지표 3칸·지지율 추이·거부권/영수회담) | 내각(총리 한 줄 + 장관 2열). 좁으면 위아래로 */
 .presgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:stretch}
-/* 대통령 칸은 내각 칸 높이까지 늘리고, 남는 높이는 지지율 추이 그래프가 채움 */
-.presgrid>.card:first-child{display:flex;flex-direction:column}.presgrid>.card:first-child>.apprw{flex:1}
-.presgrid .pcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.presgrid>.card{display:flex;flex-direction:column;gap:14px}.presgrid>.card>h2{margin:0}
 @media (max-width:1100px){.presgrid{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:600px){.presgrid .pcards{grid-template-columns:minmax(0,1fr)}}
-.apprw{min-width:0;min-height:200px;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:12px;margin-top:14px}
-.apprc{flex:1;position:relative;min-height:150px}
+.presgrid .pill.ok,.presgrid .pill.warn,.presgrid .pill.gold,.presgrid .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)}
+.presgrid .pill.gold{color:var(--gold)}.presgrid .pill.blue{color:var(--accent)}.presgrid .pill>i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.presbox.ppan{flex-direction:row;flex-wrap:wrap;align-items:center;gap:20px}
+.presbox .face{border-radius:16px;box-shadow:0 0 0 2px var(--gold)}
+.presinfo{flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px}
+.prest{color:var(--gold);font-weight:700}
+.presname{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1.2}.presname .pill{font-size:13px;letter-spacing:0}
+.presgrid .ptiles{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.apprw{flex:1;min-height:240px}
+.apprc{flex:1;position:relative;min-height:170px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
 [data-zc]{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}[data-zc]:active{cursor:grabbing}
 .apprc>svg{position:absolute;inset:0;width:100%;height:100%}
-.presbox .face{border-radius:22px}
-.presinfo{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px}
-.presname{font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1.2}
-.presinfo .kv{max-width:520px}
+.presft.ppan{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}.presft>span{display:inline-flex;align-items:center;gap:8px}
+/* 역량·청렴: 이름 수치 / 막대 */
+.cstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.presbox .cstats{padding:4px 0 0;border:0;background:none}
+.cstat{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;font-size:13px;font-weight:700}.cstat>span{color:var(--muted)}.cstat .bar{grid-column:1/-1;height:6px}
+/* 내각 칸 */
+.cabg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1}
+.cabs{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
+.cabs.pm{grid-column:1/-1}.cabs.hot{border-color:color-mix(in srgb,var(--gold) 65%,transparent)}
+.cabs>.pty-row{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}.cabs>.pty-row>b{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:16px}
+.cabw{flex:1;display:flex;flex-direction:column;gap:12px}
+.cabw .who{gap:12px}.cabn{display:block;font-size:20px;font-weight:800}
+.cabb{justify-content:flex-end;margin:auto 0 0}
+.cabs.pm .cabw{flex-direction:row;flex-wrap:wrap;align-items:center}.cabs.pm .who{flex:1;min-width:200px}.cabs.pm .cstats{flex:0 1 320px}.cabs.pm .cabb{margin:0 0 0 auto}
+.cabnone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:140px;padding:16px;border:1px dashed var(--border);border-radius:10px;text-align:center}
+@media (max-width:600px){.cabg{grid-template-columns:minmax(0,1fr)}}
 /* 법령집: 종이 지면·명조체·조문 번호 칸 */
 :root{--paper:#FBF7EE;--ink:#2B2620;--ink2:#6B6155;--rule:#DCD2BF;--spine:#B9A98A}
 :root{--paper:#1E1C18;--ink:#E9E3D6;--ink2:#ADA392;--rule:#3B362D;--spine:#5A5040}
@@ -1054,7 +1068,6 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
 .dpi.cur .dp .in{outline:3px solid #c99d4a;outline-offset:1px}
 .dp .acts2>:only-child{grid-column:1/-1}
 .dp button.photo{display:block;width:100%;height:100%;padding:0;cursor:pointer}
-.presgrid .dplist{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
 .split2 .dp{max-width:420px}
 </style>
 </head>
@@ -3934,13 +3947,21 @@ function cabPick(k) {
     buttons: [{ t: '취소' }], onOpen: m => { m.querySelectorAll('[data-cabnom]').forEach(b => b.onclick = () => presidency.nominate(k, +b.dataset.cabnom)); m.querySelectorAll('[data-xpm]').forEach(b => b.onclick = () => presidency.nominate(k, null, b.dataset.xpm)); } });
 }
 // 내각 카드: 우리 당 집권이면 지명·해임·자동 임명, 다른 당 집권이면 그 당 내각을 보여 줌
+// 역량·청렴 막대 두 칸(대통령·국무위원 공통)
+const cstats = (sk, ig) => `<div class="cstats">${[['역량', sk, 'var(--ok)'], ['청렴', ig, 'var(--warn)']].map(([n, v, c]) => `<div class="cstat"><span>${n}</span><b class="num">${Math.round(v)}</b>${new Bar(v, c)}</div>`).join('')}</div>`;
+// 내각 카드(시안): 총리는 한 줄 전체, 장관은 2열. 민심이 쏠린 쟁점 담당 칸은 '핵심 쟁점'. 우리 당 집권이면 교체·해임·지명·자동 임명
 function cabCard() {
-  const mine = presidency.ruling(), n = CAB.filter(c => presidency.minister(c.k)).length;
-  return `<div class="card"><h2>내각 <span class="pill">${n}/${CAB.length}</span></h2>${mine && !S.over && n < CAB.length ? `<div class="btns" style="margin-bottom:10px"><button class="btn pri" data-cabauto>빈자리 자동 임명</button><span class="small muted">역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다.</span></div>` : ''}<div class="dplist">${CAB.map(c => { const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? pc(p.party) : party('P').color;
-    const foot = mine ? `<button type="button" class="talk" data-cabpick="${c.k}">${p ? '교체' : '지명'}</button>${p ? `<button type="button" class="fire" data-cabfire="${c.k}">해임</button>` : ''}` : '';
-    return `<div class="dpi"><h3>${c.n} <span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' | ') : '내각 총괄 | 국회 임명동의'}</span></h3>
-      ${p ? dosCard(p, { c: col, bd: 'blue', info: [f && esc(pn(p.party)), ...basicInfo(p)], roles: [c.n], rec: p.rec, foot, key: (f ? 'f' : 'p') + p.id }) : `<div class="pcard"><p class="empty">공석</p>${mine ? `<div class="btns"><button class="btn" data-cabpick="${c.k}">지명</button></div>` : ''}</div>`}</div>`; }).join('')}</div>
-    <p class="tip">${mine ? '내각 평균 역량이 국정 지지율에 반영되고, 공석은 낮게 칩니다. 민심이 쏠린 쟁점의 담당 장관 역량이 매달 지지율을 움직입니다. 입각한 인재는 인지도와 역량이 오릅니다. 선거에 출마하면 물러납니다.' : `${esc(pn(presidency.party))} 정부의 내각입니다. 장관 역량이 국정 지지율에 반영되고, 대정부 질문에서 이들을 상대합니다.`}</p></div>`;
+  const mine = presidency.ruling(), n = CAB.filter(c => presidency.minister(c.k)).length, avg = Math.round(sum(CAB.map(c => presidency.skillOf(c.k))) / CAB.length); // 공석은 45로 치는 국정 지지율 식 그대로
+  const slot = c => {
+    const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? pc(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(S.issue);
+    const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${esc(pn(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
+    if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
+    const bio = [f && !(pm && mine) && esc(pn(p.party)), ...basicInfo(p).slice(0, 3), p.rec?.length ? `<span class="bad">전과 ${esc(p.rec.join(', '))}</span>` : '전과 없음'].filter(Boolean).join(' | ');
+    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${esc(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${esc(p.name)}</b><div class="small muted">${bio}</div></div></div>
+      ${cstats(p.skill, p.integ)}${mine ? `<div class="btns cabb"><button class="btn sm" data-cabpick="${c.k}">교체</button><button class="btn sm danger" data-cabfire="${c.k}">해임</button></div>` : ''}</div></div>`;
+  };
+  return `<div class="card"><h2 class="rgh">내각 <span class="pill gold">${n} / ${CAB.length} 임명</span><span class="pill" style="margin-left:auto">평균 역량 <b class="num">${avg}</b></span>${mine && !S.over && n < CAB.length ? '<button class="btn pri sm" data-cabauto title="역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다">빈자리 자동 임명</button>' : ''}</h2>
+    <div class="cabg">${CAB.map(slot).join('')}</div></div>`;
 }
 function cabFire(k) {
   const c = CAB.find(x => x.k === k), p = presidency.minister(k); if (!p) return;
@@ -7659,21 +7680,23 @@ function pOffice() {
 }
 // 청와대: 대통령 정보·국정 지지율 | 집권 시 거부권 처리 방식
 function pPres() {
-  const P = presidency, me = alive(P.person) && P.person, ne = SCHED.find(e => e.type === 'pres' && e.day >= S.day && !S.done[e.key]), days = S.day - P.since;
-  return `<div class="presgrid"><div class="card"><h2>대통령</h2><div class="presbox">${face(me || { name: P.name, age: 62 }, pc(P.party), 112)}
-    <div class="presinfo"><div class="small muted">${P.acting ? '대통령 권한대행' : '대한민국 대통령'}</div><div class="presname">${esc(P.name)}</div>
-      <div class="btns" style="gap:6px"><span class="pill" style="border-color:${pc(P.party)};color:${pc(P.party)}">${esc(pn(P.party))}</span>${P.acting ? '<span class="pill warn">조기 대선 국면</span>' : ''}</div>
-      <div class="tblwrap"><table class="kv"><tbody>
-        ${P.acting ? '' : `<tr><th>취임일</th><td>${fdate(P.since)}</td></tr><tr><th>재임</th><td class="num">${days.toLocaleString()}일</td></tr>`}
-        <tr><th>다음 대선</th><td>${ne ? `${esc(ne.name)} | ${fdate(ne.day)} <b class="num">D-${ne.day - S.day}</b>` : '-'}</td></tr>
-        ${P.acting ? '' : `<tr><th>국정 지지율</th><td>${new Meter(new Bar(P.appr, P.appr < 15 ? 'var(--danger)' : ''), `<b class="num">${Math.round(P.appr)}%</b>`, P.last != null ? `<span class="small muted num">지난달 대비 ${P.appr >= P.last ? '+' : ''}${(P.appr - P.last).toFixed(1)}</span>` : '')}</td></tr>`}
-        ${P.sus?.length ? `<tr><th>확인된 혐의</th><td>${esc(P.sus.join(', '))} <span class="small muted">(재직 중 소추 불가, 퇴임 뒤 수사 대상)</span></td></tr>` : ''}
-        <tr><th>여당 의석</th><td class="num">${seatTotal(P.party)}석 / 300</td></tr>
-        ${me ? `<tr><th>역량 | 청렴</th><td class="num">${me.skill} | ${me.integ}</td></tr>` : ''}
-      </tbody></table></div>
-      ${!presidency.ruling() && !P.acting ? `<div class="btns" style="align-items:center"><button class="btn" data-yeongsu ${presidency.talkWhy() ? 'disabled' : ''}>영수회담 제안</button>${presidency.talkWhy() ? `<span class="small muted">${presidency.talkWhy()}</span>` : ''}</div>` : ''}
-      ${presidency.ruling() ? `<label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-vetoauto ${presidency.vetoAuto ? 'checked' : ''}> 거부권 자동 처리(반대 당론 법안이 3분의 2 미만으로 통과되면 바로 행사)</label>` : ''}</div></div>
-    ${P.acting ? '' : `<div class="apprw"><h3 class="small muted" style="margin:0 0 4px">국정 지지율 추이 (주별)</h3><div class="apprc" data-zc="appr" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${apprChart()}</div></div>`}</div>${!P.acting ? cabCard() : ''}</div>`;
+  const P = presidency, me = alive(P.person) && P.person, ne = SCHED.find(e => e.type === 'pres' && e.day >= S.day && !S.done[e.key]), days = S.day - P.since, col = pc(P.party), ruling = P.ruling();
+  const sk = me ? me.skill : P.skill, ig = me ? me.integ : P.integ, seats = seatTotal(P.party), dl = P.last != null ? P.appr - P.last : null;
+  // 국정 지지율 형편: 15% 미만 위기(촛불·탄핵 위험) | 취임 때(a0)보다 낮으면 하락세(여당 지지율도 깎임) | 아니면 안정권
+  const [st, sc] = P.appr < 15 ? ['위기권', 'var(--danger)'] : P.appr < (P.a0 ?? 0) ? ['하락세', 'var(--warn)'] : ['안정권', 'var(--ok)'];
+  const tile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
+  const hero = `<div class="presbox ppan">${face(me || { name: P.name, age: 62 }, col, 112)}<div class="presinfo"><div class="small prest">${P.acting ? '대통령 권한대행' : '대한민국 대통령'}</div>
+    <div class="presname">${esc(P.name)}<span class="pill"><i style="background:${col}"></i>${esc(pn(P.party))}</span></div>
+    <div class="small muted">${[!P.acting && `취임일 ${fdate(P.since)}`, P.sus?.length ? `<b class="warn">확인된 혐의: ${esc(P.sus.join(', '))}</b> (재직 중 소추 불가, 퇴임 뒤 수사 대상)` : '확인된 혐의 없음'].filter(Boolean).join(' | ')}</div>
+    ${sk != null ? cstats(sk, ig) : ''}</div></div>`;
+  const tiles = `<div class="ptiles">${P.acting ? '' : tile('국정 지지율', `<span style="color:${sc}">${Math.round(P.appr)}</span><small>%</small>`, dl == null ? '지난달 조사 없음' : `<span class="${dl >= 0 ? 'ok' : 'bad'}">전월 대비 ${dl >= 0 ? '+' : ''}${dl.toFixed(1)}%p</span>`)}
+    ${tile(ruling ? '여당 의석' : `여당(${esc(pn(P.party))}) 의석`, `${seats}<small>/ ${LAW.totalSeats}</small>`, `원내 비중 ${(seats / LAW.totalSeats * 100).toFixed(1)}%`)}
+    ${tile('다음 대선', ne ? `D-${(ne.day - S.day).toLocaleString()}` : '-', ne ? `${esc(ne.name)} | ${fdate(ne.day)}` : '')}</div>`;
+  const chart = P.acting ? '' : `<section class="ppan apprw"><div class="pty-row"><b>국정 지지율 추이 (주별)</b><span class="small">${P.a0 != null ? `<span class="warn">┄ 취임 때 ${P.a0.toFixed(1)}%</span> | ` : ''}<b style="color:${sc}">${st} ${P.appr.toFixed(1)}%</b></span></div><div class="apprc" data-zc="appr" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${apprChart()}</div></section>`;
+  const foot = ruling ? `<label class="ppan presft"><span><input type="checkbox" data-vetoauto ${P.vetoAuto ? 'checked' : ''}><b>거부권 자동 처리</b></span><span class="small muted">반대 당론 법안이 3분의 2 미만으로 통과되면 즉시 행사</span></label>`
+    : P.acting ? '' : `<div class="ppan presft"><span><b>영수회담</b><span class="small muted">${P.talkWhy() || '행동력 1 | 90일에 한 번'}</span></span><button class="btn sm" data-yeongsu ${P.talkWhy() ? 'disabled' : ''}>영수회담 제안</button></div>`;
+  const tag = P.acting ? '<span class="pill warn">조기 대선 국면</span>' : ruling ? '<span class="pill ok">우리 당 집권</span>' : `<span class="pill"><i style="background:${col}"></i>${esc(pn(P.party))} 집권</span>`;
+  return `<div class="presgrid"><div class="card"><h2 class="rgh">대통령 ${tag}${P.acting ? '' : `<span class="pill" style="margin-left:auto">재임 <b class="num">${days.toLocaleString()}</b>일</span>`}</h2>${hero}${tiles}${chart}${foot}</div>${!P.acting ? cabCard() : ''}</div>`;
 }
 function fitAppr() {
   const c = document.querySelector('.apprc'); if (!c || !c.clientWidth || !c.clientHeight) return;
@@ -7684,11 +7707,17 @@ addEventListener('resize', () => fitAppr());
 function apprChart(W = 400, H = 180) {
   const h = S.hist.filter(x => x.pa != null && x.ps === presidency.since); // 대통령이 바뀌면(since 다름) 그래프를 끊음
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
-  const pl = 34, pr = 10, pt = 10, pb = 24, pw = W - pl - pr, lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('appr', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b);
-  const max = Math.max(10, ...vis.map(x => x.pa)) * 1.1, X = d => pl + pw * (d - a) / Math.max(1, b - a), Y = v => pt + (H - pt - pb) * (1 - v / max);
-  const grid = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(max * f)).map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`).join('');
-  const [at, clip] = cvAttr('appr', a, b, lo, hi, pl, pw, H);
-  return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="국정 지지율 주별 추이">${clip}${grid}${cvXl(a, b, X, H)}${cvElec(a, b, X, pt, H - pb, W - pr)}<g clip-path="url(#cv-appr)"><polyline fill="none" stroke="${pc(presidency.party)}" stroke-width="3" points="${h.map(x => `${X(x.d).toFixed(1)},${Y(x.pa).toFixed(1)}`).join(' ')}"/></g></svg>`;
+  const P = presidency, c = pc(P.party), pl = 40, pr = 14, pt = 30, pb = 24, pw = W - pl - pr, lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('appr', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b);
+  // 세로축은 20%p(낮으면 10%p) 눈금에 맞춰 올림. 취임 때 지지율(a0) 점선도 들어가게
+  const top = Math.max(10, P.a0 ?? 0, ...vis.map(x => x.pa)) * 1.1, step = top <= 40 ? 10 : 20, max = Math.min(100, Math.ceil(top / step) * step);
+  const X = d => pl + pw * (d - a) / Math.max(1, b - a), Y = v => pt + (H - pt - pb) * (1 - v / max);
+  const grid = Array.from({ length: max / step + 1 }, (_, i) => i * step).map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`).join('');
+  const [at, clip] = cvAttr('appr', a, b, lo, hi, pl, pw, H), e = h.at(-1), pts = h.map(x => `${X(x.d).toFixed(1)},${Y(x.pa).toFixed(1)}`).join(' ');
+  const ref = P.a0 != null ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(P.a0)}" y2="${Y(P.a0)}" stroke="var(--warn)" stroke-dasharray="5 4" opacity=".7"/>` : '';
+  const ex = X(e.d), ey = Y(e.pa), lx = clamp(ex - 26, pl, W - pr - 52); // 끝점 값 꼬리표(52px)는 그림 안에 머묾
+  const end = e.d >= a && e.d <= b ? `<circle cx="${ex}" cy="${ey}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/><rect x="${lx}" y="${ey - 30}" width="52" height="20" rx="5" fill="var(--surface2)" stroke="${c}"/><text x="${lx + 26}" y="${ey - 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${e.pa.toFixed(1)}%</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="국정 지지율 주별 추이">${clip}<defs><linearGradient id="apg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>${grid}${cvXl(a, b, X, H)}${cvElec(a, b, X, pt, H - pb, W - pr)}${ref}
+    <g clip-path="url(#cv-appr)"><polygon fill="url(#apg)" points="${X(h[0].d).toFixed(1)},${Y(0)} ${pts} ${X(e.d).toFixed(1)},${Y(0)}"/><polyline fill="none" stroke="${c}" stroke-width="3" points="${pts}"/></g>${end}</svg>`;
 }
 // 행정: 우리 당 단체장 | 다른 당 단체장 | 지역별 소식
 let admSel = null, admSide = 'P'; // 고른 지사 지역(집무실·지역 소식) | 왼쪽 목록 분류(P 우리 당, O 다른 당)
