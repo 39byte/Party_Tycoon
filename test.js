@@ -609,7 +609,7 @@ console.log('ok');
     eq(o.bills.map(b => b.kind), ['rival', 'our', 'rival']); assert.strictEqual(o.bills[0].sponsor, 5); assert(!('sponsor' in o.bills[2]) && !('sponsor' in o.bills[1])); // 정부 법안·우리 법안엔 발의 의원 없음
     assert.strictEqual(o.queue[0].b.kind, 'rival'); assert.strictEqual(o.queue[0].b.sponsor, 5); assert.strictEqual(o.assembly.votes[0].bill, 3); assert(!('bill' in o.assembly.votes[1])); }
   // v3에서 거부권 대기 법안: 큐 안 법안도 인스턴스, 그 표결 기록은 같은 법안 객체를 가리키고, 저장 → 재로딩이 같음. 끝난 법안(큐에서 빠진 뒤)의 표결 기록은 저장에서 법안 참조를 뗌
-  { const T0 = ctx.Legacy.toV3, f0 = fs.readdirSync(dir).map(d => path.join(dir, d)).filter(d => fs.statSync(d).isDirectory()).flatMap(d => fs.readdirSync(d).filter(f => f.endsWith('.json')).map(f => path.join(d, f))).find(f => JSON.parse(fs.readFileSync(f, 'utf8')).bills?.some(b => b.by && !b.gov && b.mp));
+  { const T0 = ctx.Legacy.toV3, f0 = saveFiles().map(([dir, d, f]) => path.join(dir, d, f)).find(f => JSON.parse(fs.readFileSync(f, 'utf8')).bills?.some(b => b.by && !b.gov && b.mp));
     const j0 = JSON.parse(VSF.stringify(restore(JSON.parse(fs.readFileSync(f0, 'utf8'))))), b = j0.assembly.bills.find(b => b.by && !b.gov && b.mp); j0.assembly.bills = j0.assembly.bills.filter(x => x !== b);
     b.id = ++j0.seq; b.vid = ++j0.seq; j0.assembly.votes.push({ id: b.vid, t: b.t, d: j0.day, by: b.by, gp: 'A', res: '가결', bill: b.id, need: 151, lines: {}, roll: [] }); j0.presidency.vetoWait.push({ b, y: 170 }); j0.queue.push({ ev: 'veto', id: b.id });
     ctx.Legacy.toV3 = () => { throw new Error('v3 저장이 legacy.js를 거침'); };
