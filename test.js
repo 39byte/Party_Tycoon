@@ -307,7 +307,7 @@ console.log('ok');
 // 객체화 리팩터 안전망: index.html 스크립트를 DOM 가짜(아무 속성·호출이나 받는 Proxy) 위의 vm에 올려 legacy.js(옛 저장 변환)·uidMigrate·packPeople·인물 저장소(Person·S.people Map·poolList·who 등)를 직접 점검.
 // 시작(boot) 이후 코드는 자르고 상태(S)는 비워 둠. save/ 옛 저장 전부를 v3로 변환해 불변식을 보고, v3 저장→재로딩(변환 없이) 왕복이 같은 JSON인지 본다. 새 게임도 곧바로 v3인지.
 { const vm = require('vm'), fs = require('fs'), path = require('path'), SF = require('./savefmt.js');
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같은 구간을 찾도록
   const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
