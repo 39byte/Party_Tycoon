@@ -197,7 +197,7 @@ main{padding:18px;min-width:0}
 /* 지도·지역 정보 카드가 각각 한 화면(상단 바 아래)에 들어가게: 지도는 화면 높이에 맞춰 줄이고, 지역 카드는 칸을 촘촘히 */
 .mapwrap .kmap{max-height:max(320px,calc(100dvh - 300px))}
 /* 2단일 때 지도 카드 높이 = 지역 정보 카드 높이: 지도 카드는 자기 내용으로 줄 높이를 키우지 않고(contain:size) 남는 높이를 지도가 채움 */
-@media (min-width:901px){.mapwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .mapwrap>.card:last-child{min-height:min(600px,calc(100dvh - 115px))} .mapwrap>.card:first-child{contain:size;display:flex;flex-direction:column;align-self:start;height:min(600px,calc(100dvh - 115px))} .mapwrap .mapbox{flex:1;min-height:240px} .mapwrap .kmap{height:100%;max-height:none}}
+@media (min-width:901px){.mapwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .mapwrap>.card:last-child{min-height:min(600px,calc(100dvh - 115px))} .mapwrap>.card:first-child{contain:size;display:flex;flex-direction:column} .mapwrap .mapbox{flex:1;min-height:240px} .mapwrap .kmap{height:100%;max-height:none}}
 .mapwrap .kv th,.mapwrap .kv td{padding:4px 8px}
 /* 지역 활동 카드: 카드 수와 카드 폭에 맞춰 칸 수를 정함(빈 칸 없게). 2칸일 때 홀수 개면 마지막 카드는 한 줄 전체 */
 .mapwrap>.card:last-child{container-type:inline-size}
@@ -206,6 +206,18 @@ main{padding:18px;min-width:0}
 @container (min-width:560px){.mapwrap .acts.n3{grid-template-columns:repeat(3,minmax(0,1fr))} .mapwrap .acts.n3>.act:last-child{grid-column:auto}}
 @container (min-width:760px){.mapwrap .acts.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .mapwrap .act{padding:10px 12px}
+/* 지역 정보(시안): 머리 알약 | 지표 4칸 | 정당별 지지율 · 의원 분포·지지층 두 판 */
+.mapwrap .ideo{color:var(--ic);border-color:color-mix(in srgb,var(--ic) 50%,transparent);background:color-mix(in srgb,var(--ic) 14%,transparent)}
+.mapwrap .pill.gold{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.rgh{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.rgh .rgov{margin-left:auto;display:inline-flex;align-items:center;gap:6px}.rgh .rgov i{width:9px;height:9px;border-radius:2px}
+.mapwrap .ptiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mapwrap .ptile .big{font-size:24px}
+.rgpan{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+@container (min-width:560px){.mapwrap .ptiles{grid-template-columns:repeat(4,minmax(0,1fr))} .rgpan{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+.rgq{list-style:none;margin:0;padding:0;display:grid;gap:10px}.rgq li{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr) 48px;align-items:center;gap:10px;font-size:13.5px;font-weight:700}.rgq li>span{display:inline-flex;align-items:center;gap:6px}.rgq i{width:8px;height:8px;border-radius:2px}.rgq b{text-align:right}.rgq .bar{height:8px}
+.rgsub{margin-top:4px;padding-top:12px;border-top:1px solid var(--border)}
+.rgtl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 6px;font-size:12.5px}.rgtl>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:700}.rgtl b{color:var(--fg)} /* 계층 이름을 계층 색으로(띠 색과 짝), 퍼센트는 흰 글씨 */
+.rgdist{margin-top:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.rgdist>summary{cursor:pointer;font-weight:700}
+.maplg{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:6px 14px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:color-mix(in srgb,var(--surface) 88%,transparent)}.maplg i{grid-column:1/-1;height:6px;border-radius:99px}
 
 /* tables */
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -379,10 +391,6 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .gov .nowrap{min-height:36px;padding:6px 9px;font-size:14px}
 .nowrap{white-space:nowrap;flex:none}
 .kv{table-layout:fixed} .kv th{width:96px} /* 지역 정보: 지역을 바꿔도 칸 폭 고정 */
-.regkv .kv th{width:82px} .regkv .kv{width:100%}
-.regkv{border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px} /* 세로선이 아래 가로선에 닿지 않게 */ .regkv tr:last-child>*{border-bottom:0} /* 아래 구분선은 두 칸을 가로질러 한 줄 */
-/* 후보자 등록 현황: 지역구 | 비례대표 2단, 좁은 화면에선 위아래로 */
-.regsplit{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);border-radius:8px;margin-top:10px}
 .regsplit>div{padding:10px 12px;min-width:0} .regsplit>div+div{border-left:1px solid var(--border)}
 .regsplit h3{font-size:14px;margin:0 0 6px} .regsplit ul{margin:0;padding-left:18px;max-height:240px;overflow-y:auto;font-variant-numeric:tabular-nums}
 @media (max-width:640px){.regsplit{grid-template-columns:1fr}.regsplit>div+div{border-left:0;border-top:1px solid var(--border)}}
@@ -7054,25 +7062,34 @@ function pOrg() {
     mark: k => (region(k).chapter ? `<path class="mk" d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/>` : '') + (byeInfo(k) ? '<path class="mk" d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/>' : '') + (k === party('P').home ? `<path class="mk" d="M-30 -74l3.5 7 7.6 1.1-5.5 5.4 1.3 7.6-6.9-3.6-6.9 3.6 1.3-7.6-5.5-5.4 7.6-1.1z" style="fill:var(--gold)"/>` : ''),
   });
   const ln = r.leanNow, leanTxt = ln > 0.4 ? '진보 강세' : ln > 0.08 ? '진보 우세' : ln < -0.4 ? '보수 강세' : ln < -0.08 ? '보수 우세' : '경합';
-  const seatRows = partyOrder().filter(id => party(id).seatRec.d[r.k]).map(id => `<span><i style="background:${pc(id)}"></i>${esc(pn(id))} ${party(id).seatRec.d[r.k]}</span>`).join('');
+  const sIds = partyOrder().filter(id => party(id).seatRec.d[r.k]), sN = sIds.reduce((a, id) => a + party(id).seatRec.d[r.k], 0);
+  const seatRows = sIds.map(id => `<span><i style="background:${pc(id)}"></i>${esc(pn(id))} <b class="num">${party(id).seatRec.d[r.k]}</b></span>`).join('');
+  // 지역 정보(시안): 지표 4칸 | 정당별 지지율 막대 · 지역구 의원 분포 띠 + 우리 당 지지층 띠(계층별 %)
+  const qs = ['P', ...TR_IDS].map(id => [id, r.pub(id)]).sort((a, b) => b[1] - a[1]), qMax = qs[0][1] || 1, rank = 1 + qs.findIndex(x => x[0] === 'P');
+  const tt = S.pub.tier.reg[r.k]?.P, tp = x => Math.round(x * 100), tTop = tt && tt.indexOf(Math.max(...tt)), gov = region(r).govParty, myS = party('P').seatRec.d[r.k] || 0;
+  const tile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
   return `<div class="mapwrap">
-    <div class="card"><h2>전국 지도</h2><div class="mapbox">${kmap}<div class="mapctl" role="group" aria-label="지도 보기"><button class="ib" data-zoom="in" aria-label="확대" title="확대">+</button><button class="ib" data-zoom="out" aria-label="축소" title="축소">−</button><button class="ib" data-zoom="reset" title="전체 보기">전체</button></div></div><p class="tip mapnote"><span>우리 당 지지 낮음<i class="grad" style="background:linear-gradient(90deg,var(--land),${c})"></i>높음</span></p><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
-    <div class="card"><h2>${r.n} <span class="pill">${leanTxt}</span> ${r.k === party('P').home ? '<span class="pill">창당 본거지</span>' : ''}</h2>
-      <div class="split2 regkv"><div><table class="kv"><tbody>
-        <tr><th>선거인 수</th><td class="num">약 ${nf(Math.round(r.voters * 100))}만 명</td></tr>
-        <tr><th>지역구 의석</th><td>${r.seats}석</td></tr>
-        <tr><th>지지율</th><td class="num">${r.pub().toFixed(1)}% <span class="muted small">±${pubErr(r.pub(), S.pub.reg[r.k].n).toFixed(1)}%p</span></td></tr>
-        <tr><th>신뢰도</th><td class="num">${party('P').regTrust[r.k].toFixed(1)}<div class="muted small">전국 평균 ${S.trust.toFixed(1)}</div></td></tr>
-        <tr><th>지지층 (%)</th><td>${tierBar('P', S.pub.tier.reg[r.k].P)}</td></tr>
-        <tr><th>다른 당<br>지지율</th><td><div class="legend">${TR_IDS.map(id => `<span><i style="background:${pc(id)}"></i>${esc(pn(id))} ${r.pub(id).toFixed(1)}%</span>`).join('')}</div></td></tr>
-      </tbody></table></div><div><table class="kv"><tbody>
-        <tr><th>당원</th><td class="num">${region(r).members.toLocaleString()}명 ${region(r).chapter ? (region(r).members < 1000 ? '<b class="bad">(법정 당원 미달)</b>' : '') : ''}${region(r).members >= region(r).memCap * 0.9 ? '<div class="muted small">지지층 대부분이 이미 입당함</div>' : ''}</td></tr>
-        <tr><th>시·도당</th><td>${region(r).chapter ? '<b class="ok">등록됨</b>' : '미창당'}</td></tr>
-        <tr><th>시·도지사</th><td>${region(r).govParty ? esc(pn(region(r).govParty)) : '-'}${region(r).gact ? ' <span class="pill warn">권한대행</span>' : ''}</td></tr>
-        <tr><th>지역구 의원</th><td><div class="legend">${seatRows || '-'}</div></td></tr>
-        ${byeInfo(r.k) ? `<tr><th>공석·보궐</th><td><b class="warn">${byeInfo(r.k, '<br>')}</b></td></tr>` : ''}
-      </tbody></table></div></div>
-      <details style="margin-top:10px"><summary class="small">선거구별 지지율 추정 (${r.seats}곳)</summary><p class="small muted">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>
+    <div class="card"><h2 style="display:flex;align-items:center;gap:8px">전국 지도 <span class="pill gold" style="margin-left:auto">선택: ${r.n} <b class="num">${r.pub().toFixed(1)}%</b></span></h2><div class="mapbox">${kmap}<div class="mapctl" role="group" aria-label="지도 보기"><button class="ib" data-zoom="in" aria-label="확대" title="확대">+</button><button class="ib" data-zoom="out" aria-label="축소" title="축소">−</button><button class="ib" data-zoom="reset" title="전체 보기">전체</button></div>
+      <div class="maplg small"><span>우리 당 지지율</span><b class="num">${lo.toFixed(0)}% → ${hi.toFixed(0)}%</b><i style="background:linear-gradient(90deg,color-mix(in srgb,${c} 15%,var(--land)),color-mix(in srgb,${c} 90%,var(--land)))"></i></div></div><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
+    <div class="card"><h2 class="rgh">${r.n} <span class="pill ideo" style="--ic:${ln > 0.08 ? 'var(--accent)' : ln < -0.08 ? 'var(--danger)' : 'var(--muted)'}">${leanTxt}</span>${region(r).chapter ? '<span class="pill ideo" style="--ic:var(--ok)">시·도당 등록됨</span>' : '<span class="pill">시·도당 미창당</span>'}${r.k === party('P').home ? '<span class="pill gold">창당 본거지</span>' : ''}
+        <span class="pill rgov"><i style="background:${gov ? pc(gov) : 'var(--muted)'}"></i>시·도지사 ${gov ? esc(pn(gov)) : '-'}${region(r).gact ? ' (권한대행)' : ''}</span></h2>
+      <div class="ptiles">
+        ${tile('우리 당 지지율', `<span style="color:${c}">${r.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(r.pub(), S.pub.reg[r.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
+        ${tile('지역 신뢰도', party('P').regTrust[r.k].toFixed(1), `전국 평균 ${S.trust.toFixed(1)}`)}
+        ${tile('당원 수', `${region(r).members.toLocaleString()}<small>명</small>`, region(r).chapter && region(r).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(r).members >= region(r).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${nf(Math.round(r.voters * 100))}만 명`)}
+        ${tile('지역구 의석', `${r.seats}<small>석</small>`, `우리 당 ${myS}석 확보`)}
+      </div>
+      ${byeInfo(r.k) ? `<p class="small warn" style="margin:10px 0 0"><b>공석·보궐:</b> ${byeInfo(r.k)}</p>` : ''}
+      <div class="rgpan">
+        <section class="ppan"><div class="pty-row"><b>${r.n} 정당별 지지율</b><span class="small muted">우리 당 포함 비교</span></div>
+          <ul class="rgq">${qs.map(([id, v]) => `<li><span style="color:${id === 'P' ? c : 'var(--fg)'}"><i style="background:${pc(id)}"></i>${esc(pn(id))}</span>${new Bar(v / qMax * 100, pc(id))}<b class="num" style="color:${id === 'P' ? c : 'var(--fg)'}">${v.toFixed(1)}%</b></li>`).join('')}</ul></section>
+        <section class="ppan"><div class="pty-row"><b>지역구 의원 분포</b><span class="small muted">총 ${r.seats}석</span></div>
+          ${sN ? `<div class="ssbar" role="img" aria-label="지역구 의원 ${sIds.map(id => `${pn(id)} ${party(id).seatRec.d[r.k]}석`).join(', ')}">${sIds.map(id => `<i style="flex:${party(id).seatRec.d[r.k]};background:${pc(id)}"></i>`).join('')}</div><div class="sslg small" style="justify-content:flex-start">${seatRows}</div>` : '<p class="small muted" style="margin:0">지역구 의원이 아직 없습니다.</p>'}
+          <div class="pty-row rgsub"><b>우리 당 지지층 (%)</b>${tt ? `<b class="small" style="color:${TIER_PIE[tTop]}">${L.TIERS[tTop]} 우세</b>` : ''}</div>
+          ${tt ? `<div class="ssbar" role="img" aria-label="지지층 ${L.TIERS.map((n, i) => `${n} ${tp(tt[i])}%`).join(', ')}">${tt.map((x, i) => `<i style="flex:${x};background:${TIER_PIE[i]}"></i>`).join('')}</div>
+          <div class="rgtl small" aria-hidden="true">${tt.map((x, i) => `<span><span style="color:${i === 2 ? 'var(--muted)' : i === 3 ? 'color-mix(in srgb,var(--danger) 55%,#fff)' : TIER_PIE[i]}">${L.TIERS[i]}</span><b class="num">${tp(x)}%</b></span>`).join('')}</div>` : '<p class="empty">여론 조사 결과가 아직 없습니다.</p>'}</section>
+      </div>
+      <details class="rgdist"><summary class="small">선거구별 지지율 추정 (${r.seats}곳)</summary><p class="small muted">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>
         <div class="small" style="columns:2;column-gap:24px">${r.districts.map(d => [d.name, r.pub() * dFac('P', d)]).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);break-inside:avoid"><span>${esc(n)}</span><b class="num">${v.toFixed(v < 5 ? 2 : 1)}%</b></div>`).join('')}</div></details>
       ${!region(r).chapter ? `<div style="margin:10px 0"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(r).members.toLocaleString()} / 1,000</span></div>${new Bar(region(r).members / 10)}</div>` : ''}
       <div class="acts n2" style="margin-top:24px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${region(r).chapter ? '' : actBtn('chapter', r.k)}</div>
