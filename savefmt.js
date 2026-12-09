@@ -18,6 +18,27 @@
     if (!Number.isFinite(o.seq)) o.seq = 0;
     o.results = list(o.results); o.results.forEach(r => r.id ??= ++o.seq);
     o.results = trimResults(o.results);
+    if (o.parties && typeof o.parties === 'object') { // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
+      const mv = (id, key, v) => { if (o.parties[id] && typeof o.parties[id] === 'object' && v !== undefined) o.parties[id][key] ??= v; };
+      if ('unity' in o) { mv('P', 'unity', o.unity); delete o.unity; }
+      if (o.runi && typeof o.runi === 'object') for (const id in o.runi) mv(id, 'unity', o.runi[id]);
+      delete o.runi;
+      if ('splitT' in o) { mv('P', 'splitT', o.splitT); delete o.splitT; }
+      for (const id in o.parties) { const x = o.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { mv(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
+    }
+    if (Array.isArray(o.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
+      const byUid = new Map(o.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));
+      const seatOld = (uid, id, k, box) => { const r = byUid.get(+uid); if (r && r.box === box && !r.dpost) r.dpost = { p: id, k }; };
+      for (const r of byUid.values()) if ('leader' in r) { if (r.leader && r.box === 'pool' && !r.dpost) r.dpost = { p: 'P', k: 'lead' }; delete r.leader; }
+      if (o.posts && typeof o.posts === 'object') for (const k of Object.keys(o.posts)) seatOld(o.posts[k], 'P', k, 'pool');
+      for (const r of byUid.values()) if (r.dpost && !(r.dpost.p === 'P' ? r.box === 'pool' : r.box === 'figs')) delete r.dpost; // 제 상자를 떠난 사람의 낡은 자리는 버림(저장과 같은 규칙)
+      delete o.posts;
+      if (o.parties && typeof o.parties === 'object') for (const id in o.parties) { const x = o.parties[id]?.rx; if (!x || typeof x !== 'object') continue;
+        if (x.posts && typeof x.posts === 'object') for (const k of Object.keys(x.posts)) seatOld(x.posts[k], id, k, 'figs');
+        if ('lead' in x) seatOld(x.lead, id, 'lead', 'figs');
+        delete x.posts; delete x.lead; }
+      for (const r of byUid.values()) canonDpost(r); // 키 순서를 저장 순서로(옛 칸에서 온 자리도 같은 순서)
+    }
     if (o.v >= 2) { // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
       const a = o.assembly && typeof o.assembly === 'object' && !Array.isArray(o.assembly) ? o.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
       a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; o.assembly = a;
@@ -40,12 +61,19 @@
   // 순수 함수(게임 전역 없음): 게임의 Person과 legacy.js(옛 → v3)가 같이 씀. 키 순서는 항상 같아 저장 → 불러오기 → 저장이 바이트 단위로 같음
   const NEGOTIATION = { neg: 'order', rel: 'rel', talk: 'talk', talkN: 'talkN', met: 'met', loyalty: 'loyalty' };
   const POSTED = new Set(['id', 'box', 'pos', 'k', ...Object.keys(NEGOTIATION)]);
-  // 대화 내역의 출처(talk[].ref.person)는 메모리에선 Person 참조, 저장에선 uid(불러올 때 인물 저장소 link가 다시 이음)
+  // 대화 내역의 출처(talk[].ref.person)·인물평 대상(talk[].ab)은 메모리에선 Person 참조, 저장에선 uid(불러올 때 인물 저장소 link가 다시 이음)
   // live(Person) → 그 사람이 지금 인물 저장소에 있는 같은 객체인지(낡은 참조는 저장에서 빠짐. 안 주면 거르지 않음)
-  const talkOut = (ts, live = () => true) => Array.isArray(ts) ? ts.map(t => { if (!(t && t.ref && typeof t.ref.person === 'object' && t.ref.person)) return t; const { person, ...ref } = t.ref; return { ...t, ref: live(person) ? { ...ref, person: person.id } : ref }; }) : ts;
+  const talkOut = (ts, live = () => true) => Array.isArray(ts) ? ts.map(t => {
+    if (t && t.ref && typeof t.ref.person === 'object' && t.ref.person) { const { person, ...ref } = t.ref; t = { ...t, ref: live(person) ? { ...ref, person: person.id } : ref }; }
+    if (t && typeof t.ab === 'object' && t.ab) { const { ab, ...rest } = t; t = live(ab) ? { ...t, ab: ab.id } : rest; } // ab: 인물평의 대상(메모리 Person 참조, 저장 uid. 대통령 직 키는 문자열 그대로)
+    return t; }) : ts;
+  const dpostLive = p => !!p.dpost && (p.dpost.p === 'P' ? p.box === 'pool' : p.box === 'figs'); // 당직은 제 상자에 있을 때만 남음
+  // 불러온 기록의 키 순서를 저장 순서(uid·box·dpost·나머지)로 맞춤
+  function canonDpost(r) { if (!r.dpost) return r; const o = { uid: r.uid, box: r.box, dpost: r.dpost }; for (const k of Object.keys(r)) if (!(k in o)) o[k] = r[k]; for (const k of Object.keys(r)) delete r[k]; return Object.assign(r, o); }
   function personRecord(p, live) {
     const r = { uid: p.id, box: p.box };
-    for (const k of Object.keys(p)) if (!POSTED.has(k)) { r[k] = k === 'was' && p.was && typeof p.was === 'object' ? p.was.id : p[k]; if (k === 'was' && live && typeof p.was === 'object' && !live(p.was)) delete r.was; } // was: 원외 인사가 되기 전 명부 인물(메모리 Person 참조, 저장 uid)
+    if (dpostLive(p)) r.dpost = { p: p.dpost.p, k: p.dpost.k }; // 당직(dpost)은 uid 바로 뒤에 둠(키 순서 고정). 떠난 사람의 낡은 자리는 안 씀
+    for (const k of Object.keys(p)) if (!POSTED.has(k) && k !== 'dpost') { r[k] = k === 'was' && p.was && typeof p.was === 'object' ? p.was.id : p[k]; if (k === 'was' && live && typeof p.was === 'object' && !live(p.was)) delete r.was; } // was: 원외 인사가 되기 전 명부 인물(메모리 Person 참조, 저장 uid)
     if ('pos' in p) { r.post = { kind: p.pos }; if (p.k !== undefined) r.post.k = p.k; } else if (p.k !== undefined) r.k = p.k;
     const n = {}; for (const k in NEGOTIATION) if (p[k] !== undefined) n[NEGOTIATION[k]] = k === 'talk' ? talkOut(p[k], live) : p[k];
     if (Object.keys(n).length) r.negotiation = n;
