@@ -601,7 +601,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .court .card{display:flex;flex-direction:column;gap:12px;margin-top:0}.court .card>h2 .cpills{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
 .court .pill.ok,.court .pill.warn,.court .pill.bad,.court .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)}.court .pill.blue{color:var(--accent)}
 .court .card>h2 .pill.warn{background:var(--warn);color:#241d16}
-.ctip{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--muted);line-height:1.6}.ctip b{color:var(--fg)}
+.ctip{word-break:keep-all;margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--muted);line-height:1.6}.ctip b{color:var(--fg)}
 .ccases{list-style:none;margin:0;padding:0;display:grid;gap:12px}.cscroll{max-height:300px;overflow-y:auto;padding-right:4px}
 .ccase{--cc:var(--warn);display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
 .ccase.probe{--cc:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:color-mix(in srgb,var(--danger) 7%,var(--surface2))}
@@ -7802,7 +7802,7 @@ const ymd = d => fdate(d).slice(0, 10);
 function pCourt() {
   const cases = S.cases, own = cases.filter(c => c.mine).length;
   const acc = `<div class="card"><h2>고발<span class="cpills"><span class="pill">사법 대응</span></span></h2><div class="acts">${actBtn('accuse')}</div>
-    <p class="ctip"><b>기소·유죄</b>가 나오면 해당 정당의 신뢰와 지지율이 크게 하락합니다. 반대로 <b>불기소·무죄</b>가 나오면 무리한 고발로 우리 당이 역풍을 맞습니다. 후보에서 내려온 사람은 후보로는 고를 수 없습니다.</p></div>`;
+    <p class="ctip"><b>기소·유죄</b>가 나오면 해당 정당의 신뢰와 지지율이 크게 하락합니다. 반대로 <b>불기소·무죄</b>가 나오면 무리한 고발로 우리 당이 역풍을 맞습니다.</p></div>`;
   const note = c => { const st = c.steps[c.cur], q = S.later.find(x => x.q.ev === 'case' && x.q.id === c.id), near = q && q.d - S.day <= 7;
     return !q ? '수사 착수 임박' : /재판|판결/.test(st) ? (near ? '선고 임박' : '재판 진행 중') : near ? '처분 임박' : '기소 여부 검토 중'; };
   const side = c => c.acc ? (c.acc.pres ? '대통령 대상' : c.target === 'P' ? '우리 당 대상' : '상대 당 대상') : c.mine ? '우리가 고소' : '우리 당 피수사';
