@@ -622,7 +622,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .cabs>.pty-row{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}.cabs>.pty-row>b{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:16px}
 .cabw{flex:1;display:flex;flex-direction:column;gap:12px}
 .cabw .who{gap:12px}.cabn{display:block;font-size:20px;font-weight:800}
-.cabb{justify-content:flex-end;margin:auto 0 0}
+.cabb{flex:none;justify-content:flex-end;margin:0 0 0 auto}.who .cabb{flex-direction:column;align-items:stretch;gap:6px}
 .cabs.pm .cabw{flex-direction:row;flex-wrap:wrap;align-items:center}.cabs.pm .who{flex:1;min-width:200px}.cabs.pm .cstats{flex:0 1 320px}.cabs.pm .cabb{margin:0 0 0 auto}
 .cabnone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:140px;padding:16px;border:1px dashed var(--border);border-radius:10px;text-align:center}
 @media (max-width:600px){.cabg{grid-template-columns:minmax(0,1fr)}}
@@ -3956,9 +3956,10 @@ function cabCard() {
     const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? pc(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(S.issue);
     const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${esc(pn(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
     if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
+    const btns = mine ? `<div class="btns cabb"><button class="btn sm" data-cabpick="${c.k}">교체</button><button class="btn sm danger" data-cabfire="${c.k}">해임</button></div>` : ''; // 장관은 이름 오른쪽, 총리는 줄 끝
     const bio = [f && !(pm && mine) && esc(pn(p.party)), ...basicInfo(p).slice(0, 3), p.rec?.length ? `<span class="bad">전과 ${esc(p.rec.join(', '))}</span>` : '전과 없음'].filter(Boolean).join(' | ');
-    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${esc(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${esc(p.name)}</b><div class="small muted">${bio}</div></div></div>
-      ${cstats(p.skill, p.integ)}${mine ? `<div class="btns cabb"><button class="btn sm" data-cabpick="${c.k}">교체</button><button class="btn sm danger" data-cabfire="${c.k}">해임</button></div>` : ''}</div></div>`;
+    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${esc(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${esc(p.name)}</b><div class="small muted">${bio}</div></div>${pm ? '' : btns}</div>
+      ${cstats(p.skill, p.integ)}${pm ? btns : ''}</div></div>`;
   };
   return `<div class="card"><h2 class="rgh">내각 <span class="pill gold">${n} / ${CAB.length} 임명</span><span class="pill" style="margin-left:auto">평균 역량 <b class="num">${avg}</b></span>${mine && !S.over && n < CAB.length ? '<button class="btn pri sm" data-cabauto title="역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다">빈자리 자동 임명</button>' : ''}</h2>
     <div class="cabg">${CAB.map(slot).join('')}</div></div>`;
