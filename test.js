@@ -764,4 +764,13 @@ console.log('ok');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
     assert(!/undefined|NaN/.test(html2), '결과 화면에 undefined·NaN');
     vm.runInContext('S = null', ctx); }
+  // 상대 당 결속(rivUnity): 의석 20 이상인 상대가 있는 판에서 ReferenceError 없이 돈다(새 게임 + save/·test_saves/ 중 의석 20 이상 상대가 있는 저장)
+  { const R = c => vm.runInContext(c, ctx);
+    ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
+    R('newState(__f)'); R(`(() => { for (const id of TR_IDS) party(id).seatRec.pr = Math.max(party(id).seatRec.pr, 25); globalThis.__n = TR_IDS.filter(rOn).length; for (let i = 0; i < 40; i++) { S.day += 1; rivUnity(); } })()`);
+    assert(G('__n') >= 1, '의석 20 이상 상대 당이 있음(검사 전제)'); assert(R('TR_IDS.every(id => party(id).unity >= 0 && party(id).unity <= 100)'), 'rivUnity 결속 범위');
+    let big = 0; for (const [dir, d, f] of saveFiles()) { const h = restore(clone(JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8'))));
+      withS(h, () => { if (!R('TR_IDS.some(rOn)')) return; big++; for (let i = 0; i < 3; i++) R('rivUnity()'); }); }
+    assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('S = null', ctx);
+    console.log(`상대 당 결속 ok (새 게임 + 저장 ${big}개)`); }
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
