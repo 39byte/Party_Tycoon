@@ -7276,12 +7276,11 @@ function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영
 }
 function pOrg() {
   const r = region(selReg), cs = activeCamps().length > 0, c = party('P').color;
-  const sps = R.map(x => x.pub()), lo = Math.min(...sps), hi = Math.max(...sps, lo + 1);
+  const lo = 0, hi = 45; // 범례 고정: 0%(옅음) ~ 45%+(진함)
   // 지도: 우리 당 지지가 높을수록 당 색이 진함. 깃발 = 시·도당, 별 = 창당 본거지
   const kmap = ART.map({
     sel: selReg, click: true, vb: mapVB, cls: 'zoom' + (mapVB ? ' zoomed' : ''),
-    // 지역끼리 비교가 보이게 가장 낮은 곳~높은 곳을 15~90%로 펼침
-    fill: k => `color-mix(in srgb,${c} ${Math.round(15 + (region(k).pub() - lo) / (hi - lo) * 75)}%,var(--land))`,
+    fill: k => `color-mix(in srgb,${c} ${Math.round(3 + clamp((region(k).pub() - lo) / (hi - lo), 0, 1) * 97)}%,var(--land))`,
     label: k => region(k).pub().toFixed(0) + '%',
     aria: k => `${region(k).n} 지지 ${region(k).pub().toFixed(1)}% | 당원 ${region(k).members.toLocaleString()}명${region(k).chapter ? ' | 시·도당' : ''}${byeInfo(k) ? ' | ' + byeInfo(k) : ''}`,
     mark: k => (region(k).chapter ? `<path class="mk" d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/>` : '') + (byeInfo(k) ? '<path class="mk" d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/>' : '') + (k === party('P').home ? `<path class="mk" d="M-30 -74l3.5 7 7.6 1.1-5.5 5.4 1.3 7.6-6.9-3.6-6.9 3.6 1.3-7.6-5.5-5.4 7.6-1.1z" style="fill:var(--gold)"/>` : ''),
@@ -7295,7 +7294,7 @@ function pOrg() {
   const tile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
   return `<div class="mapwrap">
     <div class="card"><h2 style="display:flex;align-items:center;gap:8px">전국 지도 <span class="pill gold" style="margin-left:auto">선택: ${r.n} <b class="num">${r.pub().toFixed(1)}%</b></span></h2><div class="mapbox">${kmap}<div class="mapctl" role="group" aria-label="지도 보기"><button class="ib" data-zoom="in" aria-label="확대" title="확대">+</button><button class="ib" data-zoom="out" aria-label="축소" title="축소">−</button><button class="ib" data-zoom="reset" title="전체 보기">전체</button></div>
-      <div class="maplg small"><span>우리 당 지지율</span><b class="num">${lo.toFixed(0)}% → ${hi.toFixed(0)}%</b><i style="background:linear-gradient(90deg,color-mix(in srgb,${c} 15%,var(--land)),color-mix(in srgb,${c} 90%,var(--land)))"></i></div></div><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
+      <div class="maplg small"><span>우리 당 지지율</span><b class="num">${lo}% → ${hi}%+</b><i style="background:linear-gradient(90deg,color-mix(in srgb,${c} 3%,var(--land)),${c})"></i></div></div><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
     <div class="card"><h2 class="rgh">${r.n} <span class="pill ideo" style="--ic:${ln > 0.08 ? 'var(--accent)' : ln < -0.08 ? 'var(--danger)' : 'var(--muted)'}">${leanTxt}</span>${region(r).chapter ? '<span class="pill ideo" style="--ic:var(--ok)">시·도당 등록됨</span>' : '<span class="pill">시·도당 미창당</span>'}${r.k === party('P').home ? '<span class="pill gold">창당 본거지</span>' : ''}
         <span class="pill rgov"><i style="background:${gov ? pc(gov) : 'var(--muted)'}"></i>시·도지사 ${gov ? esc(pn(gov)) : '-'}${region(r).gact ? ' (권한대행)' : ''}</span></h2>
       <div class="ptiles">
