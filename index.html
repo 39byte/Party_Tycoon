@@ -1202,6 +1202,7 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
   <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></symbol>
   <symbol id="i-law" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0zM8 21h8"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></symbol>
   <symbol id="i-gov" viewBox="0 0 24 24"><path d="M3 10h18L12 4zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></symbol>
@@ -3398,12 +3399,12 @@ const readyWatched = d0 => {
 const negParty = k => TR_IDS.includes(/^neg:(\w+)$/.exec(k)?.[1]); // 정당 교섭 알림 키(neg:당 id). 분당으로 생긴 당도 포함
 const addAlerts = ks => { for (const k of ks) { const a = S.alerts[negParty(k) ? 'party' : isNeg(k) ? 'neg' : k === 'talent' ? 'people' : k === 'bill' || k === 'question' || k === 'audit' ? 'office' : 'act']; if (!a.includes(k)) a.push(k); } };
 let shownTab = null, fresh = []; // 이번에 들어온 탭에서 방금 확인한 알림(카드에 '다시 가능' 표시)
-// 브리핑은 소식 탭에서 다시 볼 수 있게 남겨 둠(최근 2년)
+// 브리핑은 언론 탭에서 다시 볼 수 있게 남겨 둠(최근 2년)
 function brief(t) {
   const r = { d: S.day, news: S.news, notes: t.notes, dm: S.money - t.money, dmem: totalMembers() - t.mem, dsup: S.pub.P - t.sup };
   pushCap(S.briefs, r, 104); save();
   const wk = S.wire.filter(x => x.d > S.day - TURN);
-  // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건. 지방 정부·지역과 나머지는 소식 탭에서
+  // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건. 지방 정부·지역과 나머지는 언론 탭에서
   let more = 0;
   const pol = ['hall', 'pres'].map(c => { const ls = [...(c === 'hall' ? t.notes : []), ...wk.filter(x => x.c === c).map(x => x.t).reverse()];
     more += Math.max(0, ls.length - 4);
@@ -3412,11 +3413,11 @@ function brief(t) {
   openModal({
     title: `${turnNo()}턴 | 주간 브리핑`, wide: true,
     html: `<p class="small muted" style="margin-top:-6px">${fdate(S.day)}</p>${briefPills(r)}
-      <div class="bsplit"><section><h3>헤드라인 뉴스</h3>${newsList()}</section><section><h3>정치 뉴스</h3>${pol ? `<div class="bpol">${pol}</div>` : '<p class="empty">이번 주 주요 정치 소식이 없습니다.</p>'}${more ? `<p class="small muted">지방 정부·지역 등 소식 ${more}건 더 — 소식 탭에서 볼 수 있습니다.</p>` : ''}</section></div>`,
-    buttons: [{ t: '확인', pri: true }, { t: '지난 소식 보기', fn: () => { tab = 'log'; renderAll(); } }],
+      <div class="bsplit"><section><h3>헤드라인 뉴스</h3>${newsList()}</section><section><h3>정치 뉴스</h3>${pol ? `<div class="bpol">${pol}</div>` : '<p class="empty">이번 주 주요 정치 소식이 없습니다.</p>'}${more ? `<p class="small muted">지방 정부·지역 등 소식 ${more}건 더 — 언론 탭에서 볼 수 있습니다.</p>` : ''}</section></div>`,
+    buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { tab = 'log'; renderAll(); } }],
   });
 }
-// 정치 동향(소식 탭·주간 브리핑). c: hall 국회·정당 | pres 청와대 | gov 지방 정부(단체장·행정 사업) | reg 지역 소식(지역에서 터진 일·화제)
+// 정치 동향(언론 탭·주간 브리핑). c: hall 국회·정당 | pres 청와대 | gov 지방 정부(단체장·행정 사업) | reg 지역 소식(지역에서 터진 일·화제)
 const WIRE_C = { hall: '국회', pres: '청와대', gov: '지방 정부', reg: '지역' };
 const wire = (t, c = 'hall') => { pushCap(S.wire, { d: S.day, t, c }, 800); };
 
@@ -5984,7 +5985,7 @@ const EVENTS = [
       { t: '붙잡지 않는다', run: () => { defectOne(); S.trust -= 1; return '의원이 탈당했습니다.'; } }] },
 ];
 const accuseOpen = () => ET.real ? court.exposeRisk(ET.real) : court.open({ t: ET.t, guilty: false, pen: { money: -3e7, trust: -6, note: '벌금형' } });
-// 입장 대기(S.stand): 대통령 정책 발표 | 다른 당 지사 역점사업. 팝업에서 미루면 소식 탭에서 고름. 나온 턴 포함 2턴 안에 안 고르면 3턴째 시작에 '입장 없음'
+// 입장 대기(S.stand): 대통령 정책 발표 | 다른 당 지사 역점사업. 팝업에서 미루면 언론 탭에서 고름. 나온 턴 포함 2턴 안에 안 고르면 3턴째 시작에 '입장 없음'
 // 결과 날짜(at)는 발표 때 정해 둠 → 늦게 골라도 판정 시기는 그대로
 const STAND_TURNS = 2;
 function standAdd(x) { x.turn = turnNo(); S.stand.push(x); showEvent(standEv(x)); }
@@ -6002,7 +6003,7 @@ function standExpire() {
 const govSide = (k, id, gn, who, o, h = '발표자') => { const gf = fig(who); return `<h3>${h}</h3>` + evProf(gf || { name: gn }, party(id).faceColor, [`${region(k).title} | ${party(id).label}`, gf?.job && `출신 직업: ${gf.job}`, `행정 지지도 ${Math.round(o)}`], [region(k).title]) + evTalk(who); };
 function standEv(x) {
   const res = s => standRes(x, s), last = x.turn + STAND_TURNS - 1;
-  const wait = { t: '나중에 정한다', s: `소식 탭에서 ${last}턴 끝까지 고를 수 있음 | 지나면 입장 없음`, run: () => `'${x.t}' 입장을 미뤘습니다. ${last}턴이 끝나기 전에 소식 탭에서 정하세요.` };
+  const wait = { t: '나중에 정한다', s: `언론 탭에서 ${last}턴 끝까지 고를 수 있음 | 지나면 입장 없음`, run: () => `'${x.t}' 입장을 미뤘습니다. ${last}턴이 끝나기 전에 언론 탭에서 정하세요.` };
   if (x.kind === 'pol') {
     const { pr, t } = x, pf = figList().find(f => f.name === x.nm && f.party === pr); // 대선에 나왔던 명부 인물이면 능력치도
     return { title: '대통령 정책 발표', side: () => '<h3>발표자</h3>' + evProf(pf || { name: x.nm, ...x.pst }, pc(pr), [`${pn(pr)} | 대통령${x.act ? ' 권한대행' : ''}`, (pf?.job || x.job) && `출신 직업: ${pf?.job || x.job}`, `국정 지지율 ${Math.round(x.ap)}%`], [`대통령${x.act ? ' 권한대행' : ''}`]) + evTalk(x.ab ?? pf), body: () => `${esc(x.nm)} 대통령${x.act ? ' 권한대행' : ''}이 <b>${esc(t)}</b> 방침을 발표했습니다.${x.fx ? ` 우리 당에도 영향이 있습니다: <b>${esc(x.fx)}</b>.` : ''} 여론의 평가는 몇 주 뒤 여론조사로 드러납니다. 어떤 입장을 낼까요?`,
@@ -6378,7 +6379,7 @@ function processQueue() {
 function gameOver(title, text) {
   S.over = { title, text }; left = 0; turnStart = null; save(); Snd.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
-  openModal({ title, img: 'game_over', dismiss: false, html: `<p>${esc(text)}</p><p class="muted small">${fdate(S.day)} | 지난 소식과 기록은 '소식' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '소식 보기', fn: () => { tab = 'log'; renderAll(); } }] });
+  openModal({ title, img: 'game_over', dismiss: false, html: `<p>${esc(text)}</p><p class="muted small">${fdate(S.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { tab = 'log'; renderAll(); } }] });
 }
 function ending() {
   S.ended = true; save();
@@ -6639,7 +6640,7 @@ function toast(msg, type = '', head) {
 
 // ---------- 렌더링 ----------
 // 메뉴 순서: 당 운영·정당·교섭·선거 | 의회·법원·청와대·지방정부 | 읽을거리. NAV_SEP 뒤에 구분선(wide는 위 간격 넓게)
-const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '소식', 'i-list'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book'], ['ach', '업적', 'i-star']];
+const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '언론', 'i-news'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book'], ['ach', '업적', 'i-star']];
 const NAV_SEP = { fin: '', admin: ' wide' };
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
@@ -7100,7 +7101,7 @@ function pHome() {
   const ups = [...SCHED.filter(e => e.day >= S.day && !S.done[e.key]), ...S.byes.map(b => ({ day: b.day, name: byeLabel(b) + byeKey(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
   const elec = `<div class="card"><h2>다가오는 선거<span class="pill" style="margin-left:auto" title="게임에서는 실제보다 빠르게 총선·지방선거·대선이 각각 2년마다(대선은 단임) 열리고, 세 선거가 약 8개월 간격으로 돌아가며 열립니다. 선거일은 수요일입니다(공직선거법 제34조).">일정</span></h2>
     <ul class="hq-els">${ups.map((e, i) => `<li${i ? '' : ' class="next"'}><div><b>${esc(e.name)}</b><span class="small muted">${fdate(e.day)}${!e.bye && S.camps[e.key] ? ' | 공천 진행 중' : ''}</span></div><b class="hq-dd num">D-${e.day - S.day}</b></li>`).join('')}</ul></div>`;
-  const news = `<div class="card"><h2>이번 주 뉴스<button class="btn sm" data-go="log" style="margin-left:auto" title="민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.">지난 소식 보기</button></h2>
+  const news = `<div class="card"><h2>이번 주 뉴스<button class="btn sm" data-go="log" style="margin-left:auto" title="민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.">언론 보기</button></h2>
     ${S.news.length ? `<ul class="hq-news">${S.news.map(n => `<li><span class="pill blue">${esc(n.s)}</span><b>${esc(n.h)}</b></li>`).join('')}</ul>` : '<p class="empty">아직 뉴스가 없습니다.</p>'}</div>`;
   // 위: 본부 한 줄 | 아래 왼쪽: 당내 정치(계파가 없으면 뉴스), 오른쪽: 선거·뉴스. 좁은 화면에선 한 줄
   const fac = unityOn();
@@ -7297,9 +7298,9 @@ function pOrg() {
       <div class="maplg small"><span>우리 당 지지율</span><b class="num">${lo}% → ${hi}%+</b><i style="background:linear-gradient(90deg,color-mix(in srgb,${c} 3%,var(--land)),${c})"></i></div></div><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${c}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
     <div class="card"><h2 class="rgh">${r.n} <span class="pill ideo" style="--ic:${ln > 0.08 ? 'var(--accent)' : ln < -0.08 ? 'var(--danger)' : 'var(--muted)'}">${leanTxt}</span>${region(r).chapter ? '<span class="pill ideo" style="--ic:var(--ok)">시·도당 등록됨</span>' : '<span class="pill">시·도당 미창당</span>'}${r.k === party('P').home ? '<span class="pill gold">창당 본거지</span>' : ''}
         <span class="pill rgov"><i style="background:${gov ? pc(gov) : 'var(--muted)'}"></i>시·도지사 ${gov ? esc(pn(gov)) : '-'}${region(r).gact ? ' (권한대행)' : ''}</span></h2>
-      <div class="ptiles">
       ${!region(r).chapter ? `<div style="margin:0 0 10px"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(r).members.toLocaleString()} / 1,000</span></div>${new Bar(region(r).members / 10)}</div>` : ''}
       <div class="acts n2" style="margin:4px 0 14px">${actBtn('recruit', r.k)}${actBtn('volunteer', r.k)}${cs ? actBtn('rally', r.k) : ''}${region(r).chapter ? '' : actBtn('chapter', r.k)}</div>
+      <div class="ptiles">
         ${tile('우리 당 지지율', `<span style="color:${c}">${r.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(r.pub(), S.pub.reg[r.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
         ${tile('지역 신뢰도', party('P').regTrust[r.k].toFixed(1), `전국 평균 ${S.trust.toFixed(1)}`)}
         ${tile('당원 수', `${region(r).members.toLocaleString()}<small>명</small>`, region(r).chapter && region(r).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(r).members >= region(r).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${nf(Math.round(r.voters * 100))}만 명`)}
@@ -8224,7 +8225,7 @@ function pGuide() {
       <li>헌법재판소가 파면을 결정하면 권한대행 체제가 되고 약 두 달 뒤 조기 대선이 열립니다. 공천 기간이 짧아 미리 대선 후보감(만 ${LAW.age.pres}세 이상)을 준비해 둬야 합니다.</li>
       <li>조기 대선 뒤 1년 안의 정기 대선은 열리지 않고, 그 뒤로는 원래 순환대로 이어집니다.</li></ul>`)}
     ${sec('의회·행정 활동', `<ul><li>국회 의석이 생기면 국회 탭에서 법안을 발의하고 대정부 질문을 할 수 있습니다. 법안은 상임위와 본회의(재적 과반 찬성)를 거치고, 대통령 쪽 당이 반대하면 거부권에 막힐 수 있습니다.</li>
-      <li>선거와 선거 사이(앞 선거에서 5분의 3쯤 지난 때) 4주간 열리는 국정감사에선 시·도 행정 실책을 두고 여야가 맞붙고, 다른 당끼리도 서로 추궁합니다(소식 탭에서 결과 확인). 추궁받은 쪽은 사과(신뢰도 소폭↓)하거나 반박합니다. 반박은 질의자 역량과 단체장의 역량·청렴(65:35)으로 겨뤄, 실패하면 신뢰도가 크게 떨어지고 방어 쪽이 훨씬 뛰어나면 드물게 질의한 쪽이 역공을 당합니다. 우리 당이 국정감사·대정부 질문에서 공세를 펼 때 성공률은 이 난이도에서 최대 ${Math.round(atkCap() * 100)}%입니다. 12월 예산안 심사에선 어떤 태도를 취할지 고릅니다. 정부 견제와 탄핵소추, 인사청문회 같은 일도 생깁니다.</li>
+      <li>선거와 선거 사이(앞 선거에서 5분의 3쯤 지난 때) 4주간 열리는 국정감사에선 시·도 행정 실책을 두고 여야가 맞붙고, 다른 당끼리도 서로 추궁합니다(언론 탭에서 결과 확인). 추궁받은 쪽은 사과(신뢰도 소폭↓)하거나 반박합니다. 반박은 질의자 역량과 단체장의 역량·청렴(65:35)으로 겨뤄, 실패하면 신뢰도가 크게 떨어지고 방어 쪽이 훨씬 뛰어나면 드물게 질의한 쪽이 역공을 당합니다. 우리 당이 국정감사·대정부 질문에서 공세를 펼 때 성공률은 이 난이도에서 최대 ${Math.round(atkCap() * 100)}%입니다. 12월 예산안 심사에선 어떤 태도를 취할지 고릅니다. 정부 견제와 탄핵소추, 인사청문회 같은 일도 생깁니다.</li>
       <li>지방 정부 탭 맨 위의 '광역단체장 지도'를 켜면 시·도별 단체장 소속 당을 당 색으로 칠해 보여 줍니다.</li>
       <li>광역단체장을 배출하면 지방 정부 탭에서 그 지역 역점사업을 펼칩니다. 왼쪽 지사 목록('우리 당 | 다른 당'으로 분류)에서 지사를 고르면 가운데에 그 지역의 우리 당 정보·사업별 수요·공급·지역 현안이, 오른쪽에 그 지역 소식이 나옵니다.</li>
       <li><b>행정 지지도</b>는 당선 때 득표율에서 출발하고 가만두면 그 지역 우리 당 지지율 수준으로 돌아갑니다. 그보다 높을수록 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다. 역점사업은 성공할 수도, 역풍을 맞을 수도 있습니다. 다른 당 지사도 역점사업을 펼치며, 행정 지지도가 높을수록 그 지역 선거에서 그 당이 유리합니다.</li>
@@ -8232,7 +8233,7 @@ function pGuide() {
       <li>역점사업은 일반 행동력과 별도인 <b>행정 행동력</b>을 씁니다. 우리 당 단체장이 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 행동력을 한 지역에 몰아 써도 됩니다. 다만 같은 지역의 같은 사업은 한 턴에 한 번입니다. 그 지역 단체장 역량이 높을수록 사업 성공률이 오릅니다.</li>
       <li>지사 카드 오른쪽 스위치로 지사마다 <b>자동화</b>를 켤 수 있습니다(분류 버튼 옆 '전체 자동화'는 한꺼번에). 켠 지사는 턴을 끝낼 때 남은 행정 행동력으로 ① 우리 당 지사 지역의 최근 소식 중 현안으로 보이는 것을 지정하고(지역당 ${desMax}건) ② 지정한 현안에 맞는 사업을 펼친 뒤 ③ 남으면 행정 지지도가 낮은 지역부터, 지사가 자기 특기와 성향, 수요·공급을 따져 고른 분야의 사업을 펼칩니다. 다른 당 지사도 같은 방식으로 사업을 고릅니다. 악재 소식이 보이는 사업은 피합니다. 현안이 진짜 지역 문제인지는 그 지역 단체장 역량만큼 가려냅니다.</li>
       <li>${DF().autoFlop ? '자동화는 직접 챙기지 않으니 사업 성공률이 낮고, 역량이 높은 단체장도 네 번에 한 번꼴로 행정 실책을 저지릅니다. 사업 하나로 오르는 폭은 작고 실책은 크게 깎이니, 자동화만 켜 두면 행정 지지도가 대체로 조금씩 떨어집니다.' : '자동화는 직접 챙기지 않으니 사업 성공률이 낮고 오르는 폭도 작습니다. 이 난이도에선 자동화한 지사가 행정 실책을 저지르지 않습니다.'} 올리려면 현안을 직접 짚어 사업을 펼치세요. 그 지역에 우리 당 충성층이 두꺼우면 덜 깎이고, 혐오층이 두꺼우면 덜 오릅니다. 켜 둔 동안 그 지역 행정 사업 버튼은 잠깁니다.</li>
-      <li>지방 정부 탭에서는 시·도별 지역 소식(지역 현안, 동네 사건, 재난, 선거 결과)을 왼쪽에서 고른 지사의 지역별로 볼 수 있습니다. 행정 사업 결과·후속 보도·단체장 직무 평가는 소식 탭의 '지방 정부'에 모입니다. 시·군·구 단위의 동네 사건부터 지역 전체의 큰 흐름까지 매주 보도됩니다.</li>
+      <li>지방 정부 탭에서는 시·도별 지역 소식(지역 현안, 동네 사건, 재난, 선거 결과)을 왼쪽에서 고른 지사의 지역별로 볼 수 있습니다. 행정 사업 결과·후속 보도·단체장 직무 평가는 언론 탭의 '지방 정부'에 모입니다. 시·군·구 단위의 동네 사건부터 지역 전체의 큰 흐름까지 매주 보도됩니다.</li>
       <li>어떤 소식을 <b>지역 현안</b>으로 볼지는 직접 정합니다. 우리 당 단체장이 있는 지역의 소식 날짜 줄에서 '현안 지정'을 누르면 지방 정부 탭 '지역 현안'에 담깁니다(지역당 ${desMax}건, 5주 유지). 다만 그 소식이 진짜 지역 문제인지는 알 수 없습니다.</li>
       <li>행정 사업은 돌봄·복지, 안전, 경제·일자리, 개발 네 분야 아래 세부 사업(공공 의료 확충, 재난 대비 강화, 상권·소상공인 지원, 교통망 확충 등)으로 나뉩니다. 성공률과 효과는 분야마다 다르고, 같은 지역의 같은 세부 사업은 한 턴에 한 번입니다.</li>
       <li>단체장마다 출신(직업)에 따라 잘하는 분야와 서툰 분야가 다릅니다. 네 분야 실력의 평균이 그 사람의 역량이라, 역량이 같아도 고르게 하는 사람이 있고 한 분야만 뛰어난 사람이 있습니다. 이 실력은 프로필에 나오지 않으니 교섭 자리에서 듣는 인물평이나 본인과의 대화로 짐작해야 합니다. 다른 당 지사의 역점사업이 성공할지도 그 지사의 분야 실력에 달렸습니다. 분야 실력은 성공 확률을 바꾸고 성공했을 때 오르는 폭은 바꾸지 않지만, 잘한다던 분야에서 실패하면 기대가 컸던 만큼 더 크게 비판받습니다(최대 2배). 사람마다 행정 성향도 달라서, 밀어붙이는 추진형은 성과도 실패도 크고 돌다리도 두들기는 신중형은 오르내림이 작습니다.</li>
@@ -8244,7 +8245,7 @@ function pGuide() {
     ${sec('다른 당과 정부의 움직임', `<ul><li>다른 당 의원과 정부도 법안을 냅니다. 발의 소식과 여론조사는 주간 브리핑의 국회 소식에 나옵니다.</li>
       <li>의석이 있으면 법안마다 당론(찬성·반대·자유투표)을 정하고, 표 단속(법안마다 한 번)으로 우리 의원의 이탈표를 줄일 수 있습니다. 다른 당 의원 표는 교섭 탭의 법안 협조 요청으로 움직입니다. 다른 당도 법안이 본회의에 오를 때 당론을 정하고, 당론이 있어도 일부 의원은 이탈표를 던집니다. 여론과 맞는 당론은 신뢰를 올리고 적대·혐오층을 끌어오며, 노선과 맞는 당론은 충성·우호층을 굳히는 대신 적대·혐오층도 굳힙니다. 노선이 다른 법안에 90일 안에 세 번째 찬성부터 지지층 비판이 나옵니다. 자유투표는 이런 효과가 없습니다. 발의한 당과의 관계는 찬반에 따라 바뀝니다. 우리 표로 결과가 갈리면 캐스팅보트로 주목받습니다.</li>
       <li>후원 한도, 보조금 배분, 수사기관 권한처럼 우리 당에 직접 영향을 주는 법안도 있습니다. 통과되면 '바뀐 제도'에 표시됩니다.</li>
-      <li>대통령도 수시로 정책을 발표합니다. 환영·비판·장외 집회 중 입장을 고르면(바로 안 고르고 미루면 소식 탭 입장 대기에서 나온 턴 포함 2턴 안에 고를 수 있고, 지나면 입장 없음) 몇 주 뒤 여론조사로 판정이 나고, 여론과 맞았는지에 따라 신뢰가 오르내립니다. 정책 발표는 그달의 쟁점도 바꿉니다.</li>
+      <li>대통령도 수시로 정책을 발표합니다. 환영·비판·장외 집회 중 입장을 고르면(바로 안 고르고 미루면 언론 탭 입장 대기에서 나온 턴 포함 2턴 안에 고를 수 있고, 지나면 입장 없음) 몇 주 뒤 여론조사로 판정이 나고, 여론과 맞았는지에 따라 신뢰가 오르내립니다. 정책 발표는 그달의 쟁점도 바꿉니다.</li>
       <li>우리 당이 집권하면 반대 당론이거나 노선과 어긋나는 법안이 통과될 때 공포와 거부권 중에서 직접 고릅니다. 청와대 탭에서 자동 처리를 켜면 반대 당론 법안이 3분의 2 미만으로 통과될 때 바로 행사합니다. 거부권은 여론이 원하는 법안일수록 국정 지지율을 깎고, 국회가 3분의 2로 재의결하면 타격이 더 큽니다.</li>
       <li><b>국정 지지율</b>은 청와대 탭에 나옵니다. 취임 때 대선 득표율에서 출발해 임기 말로 갈수록 떨어지며(레임덕), 취임 때보다 낮아지면 여당 지지율도 함께 깎입니다. 대통령 역량·청렴과 여당 신뢰, 각종 사건으로 오르내립니다. 다른 당 대통령은 15% 아래로 떨어지면 촛불 집회가, 10% 아래로 떨어지면 탄핵소추안이 나올 수 있습니다.</li>
       <li><b>국정 지지율</b>: 여당 지지율에 같은 성향(보수·중도·진보) 다른 정당 지지율의 80%를 더한 값 언저리에서 움직이고, 레임덕·신뢰도·대통령과 내각 역량·사건에 따라 오르내립니다. 다른 당이 집권해도 내각이 있어 청와대 탭에서 볼 수 있고, 대정부 질문에서 장관을 골라 상대합니다.</li>
@@ -8477,7 +8478,7 @@ const TUT = {
     { tab: 'party', at: '#main .ptychart', t: '정당 탭: 지지율 추이', d: '매주 여론조사로 나오는 정당별 지지율 추이입니다. 목록에서 고른 정당의 곡선이 강조되고, <b>전체 동일</b>을 누르면 모든 당을 같게 봅니다. 선거일 6일 전부터는 여론조사 공표가 금지돼 우리 당 내부조사만 보입니다.' },
     { tab: 'party', at: up('#main .ptygrid', '.card'), t: '정당별 현황', d: '위에는 국회 의석 분포가, 왼쪽 목록에는 우리 당과 경쟁 정당들의 노선·의석·관계가 나옵니다. 목록에서 정당을 고르면 오른쪽에 여론 분포(긍정·부정)·의석·광역단체장·인지도·신뢰도, 그리고 우리와의 관계(막대: 초록은 우호, 빨강은 적대)가 펼쳐져요. 정식 정당이 되면 다른 당 정보에 교섭 버튼이 생깁니다.' },
     { at: nb('fin'), t: '재정 탭', d: '자금의 들고 나는 내역, 국고보조금(정식 정당이 되면 분기마다 지급), 후원회 모금 한도, 불법 제안을 받아들여 남은 \'숨긴 일\'을 볼 수 있습니다. 돈이 빠듯할 때 들러 보세요.' },
-    { at: nb('log'), t: '소식 탭', d: '지난 주간 브리핑·뉴스·기록을 모아 봅니다. 쟁점을 추리할 때 유용해요.' },
+    { at: nb('log'), t: '언론 탭', d: '지난 주간 브리핑·뉴스·기록을 모아 봅니다. 쟁점을 추리할 때 유용해요.' },
     { at: nb('law'), t: '법령 탭', d: '게임 규칙의 바탕이 된 정당법·공직선거법·정치자금법 요약입니다.' },
     { at: nb('guide'), tap: 1, t: '가이드 탭', d: '막힐 땐 여기로 오세요.', do: '가이드 탭을 눌러 보세요.' },
     { tab: 'guide', at: '#main .card', t: '지금 할 일', d: '현재 상황에 맞춰 할 일이 바뀌어 나옵니다. 오른쪽 버튼을 누르면 그 탭으로 바로 갑니다. 아래 \'게임 방법\'엔 자세한 규칙이 있어요.' },
