@@ -5079,7 +5079,8 @@ function poolTalk(id) {
 function gossip(m) {
   const own = [...TR_IDS].includes(m.party) ? m.party : null, near = m.rel >= 20, ne = nextElection(), tp = talkTrue(m), cat = jobCat(m);
   const others = [...TR_IDS].filter(id => id !== own), mine = assembly.ourBills(), theirs = own ? assembly.rivalBills().filter(b => b.by === own) : [];
-  const news = press.all().filter(x => x.c !== 'gov' && x.ref == null && S.day - x.d < 21), // 법안 진행 소식(ref)은 옛 S.wire에 없었으므로 대화 후보에서 뺌(옛 동작 유지) STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
+  // 인물 대화의 사건 의견 후보: 법안 진행 소식(ref)은 옛 S.wire에 없었으므로 뺌(옛 동작 유지)
+  const news = press.all().filter(x => x.c !== 'gov' && x.ref == null && S.day - x.d < 21), STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
   // 그 당(20석 이상) 대표·당직자·계파 수장은 당내 분위기도 말함
   const inner = rTitles(m).length > 0, rx = inner && rxOf(own);
   const uni = party(own).unity ?? 70, ui = uni >= 70 ? 0 : uni >= 50 ? 1 : uni >= 30 ? 2 : 3;
