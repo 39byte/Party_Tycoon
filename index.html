@@ -1491,7 +1491,7 @@ function fdate(d) { const t = L.dayToDate(d); return `${t.getUTCFullYear()}.${St
 // 정당 객체: 게임마다 S.parties[id]가 상태를 직접 들고 있음(저장 형식은 doc/save-v3.md). party(id)가 그 인스턴스를 돌려줌(게임 밖에선 기본 정의)
 // 우리 당·다른 당·무소속은 같은 인터페이스를 다르게 구현(다형성). 필드(괄호는 저장 기록의 칸 이름):
 // name·color·ideo | 우리 당만 slogan·home·img | 다른 당만 base 기본 지지 무게·vol 출렁임 배율·refFame 인지도 기준값·from 분당 전 당·rel 우리 당과의 관계도·unity 당내 결속·splitT 분당 타이머·rx 원외 대표 등 나머지(대표·당직은 인물 dpost)
-// fame 인지도(우리 당은 fameRaw, S.fame이 난이도 배율을 곱해 씀) | seatRec(seats) 의석 { d 지역구별, pr 비례 } | lastVote 직전 총선 비례 득표율 | regTrust(trust) 지역별 신뢰도 | sup 지역별 지지율(우리 당)·지지 무게(다른 당) | tier 지역별 지지층 계층 [충성·우호·중립·적대·혐오]
+// fame 인지도(우리 당은 fameRaw, S.fame이 난이도 배율을 곱해 씀) | seatRec(seats) 의석 { d 지역구별, pr 비례 } | lastVote 직전 총선 비례 득표율 | regTrust(trust) 지역별 신뢰도 | sup 지역별 지지율(우리 당)·지지 무게(다른 당) | tier 지역별 지지층 계층 [충성·우호·중립·적대·혐오] | 다른 당만 amem(공세 성적 [공세 수, 역풍 수])·plan(이번 주 방침 {k, d})
 class Party {
   constructor(id) { this.id = id; }
   static fresh(id, rec = {}) { // 저장 기록(없거나 엉뚱해도 됨)에서 이번 게임의 정당 인스턴스를 만듦. 칸이 없으면 기본 정의·빈 값
@@ -1507,11 +1507,16 @@ class Party {
     p.regTrust = id === 'O' ? undefined : map(rec.trust, Number.isFinite) ?? Object.fromEntries(R.map(r => [r.k, 50]));
     p.tier = id === 'O' ? undefined : map(rec.tier, t => Array.isArray(t) && t.length === 5 && t.every(Number.isFinite));
     if (id !== 'O') { p.unity = num(rec.unity); p.splitT = num(rec.splitT); } // 당내 결속·분당 타이머는 당 객체가 소유(값 없으면 undefined: 결속 시작 전)
+    if (id !== 'P' && id !== 'O') { // 다른 당: 공세 성적 [공세 수, 역풍 수](없으면 undefined → 쓸 때 [0,0])과 이번 주 방침 {k, d}(없으면 undefined)
+      const pair = x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite), pl = obj(rec.plan);
+      p.amem = pair(rec.amem) ? [...rec.amem] : undefined;
+      p.plan = pl && L.POSTURES.includes(pl.k) && Number.isFinite(pl.d) ? { k: pl.k, d: pl.d } : undefined;
+    }
     return p;
   }
   record(o) { // 저장 기록. 키 순서는 항상 같고 값이 없는 칸은 빠짐. o: 인물 저장소를 가진 저장 대상(당직 Person 참조를 uid로)
     const r = { name: this.name, color: this.color, ideo: this.ideo, slogan: this.slogan, home: this.home, img: this.img, base: this.base, vol: this.vol, refFame: this.refFame, from: this.from,
-      fame: this.id === 'P' ? this.fameRaw : this.fame, seats: this.seatRec, rel: this.rel, lastVote: this.lastVote, trust: this.regTrust, sup: this.sup, tier: this.tier, unity: this.unity, splitT: this.splitT, rx: this.rx };
+      fame: this.id === 'P' ? this.fameRaw : this.fame, seats: this.seatRec, rel: this.rel, lastVote: this.lastVote, trust: this.regTrust, sup: this.sup, tier: this.tier, unity: this.unity, splitT: this.splitT, rx: this.rx, amem: this.amem, plan: this.plan };
     for (const k in r) if (r[k] === undefined) delete r[k];
     return r;
   }
@@ -3198,14 +3203,15 @@ const myRun = (c, k) => c.reg && (c.type === 'pres' || (c.type === 'nat' ? distC
 const RIV_MIX = +(/[?&]dev\b/.test(location.search) && location.search.match(/[?&]mix=([\d.]+)/)?.[1] || 0.6); // ?dev&mix=0: 밸런스 비교용
 const POST_FX = { campaign: [1.15, 1.25, 1, 1, 1], policy: [0.6, 0.8, 0.6, 1.4, 1], attack: [1, 1, 1.7, 0.8, 1.3], coalition: [0.9, 1, 0.4, 1.1, 1], lowkey: [0.8, 0.7, 0.4, 0.9, 0.5] };
 const POST_WIRE = { campaign: '선거 총력 체제 돌입', policy: '민생 정책 행보에 집중', attack: '공세 수위 끌어올려', coalition: '연대·협력 행보 강화', lowkey: '몸 낮추기… 당분간 말 아껴' };
-const postFx = (id, i) => 1 + RIV_MIX * ((POST_FX[S.rplan?.[id]?.k]?.[i] ?? 1) - 1);
-// 다른 당 공세 기억(L.bfRate): S.amem[사건 종류] = 우리가 그 사건에서 공세를 얼마나 되받아쳤나(모든 당이 봄), S.amem[당] = 그 당 공세 성적. [공세 수, 역풍 수], 매주 0.96배로 옅어짐
+const postFx = (id, i) => 1 + RIV_MIX * ((POST_FX[party(id).plan?.k]?.[i] ?? 1) - 1);
+// 다른 당 공세 기억(L.bfRate): S.amem[사건 종류] = 우리가 그 사건에서 공세를 얼마나 되받아쳤나(모든 당이 봄). 당별 공세 성적은 당 객체 party(id).amem = [공세 수, 역풍 수], 매주 0.96배로 옅어짐
 const AM_DECAY = 0.96;
 const amem = k => ((S.amem ??= {})[k] ??= [0, 0]);
-const amAtk = (ev, id, s) => { amem(ev)[0] += s; amem(id)[0] += s; };
-const amBf = (ev, id, s) => { amem(ev)[1] += s; amem(id)[1] += s; };
+const pmem = id => id === 'P' || id === 'O' ? [0, 0] : (party(id).amem ??= [0, 0]); // 우리 당·무소속엔 공세 성적이 없음(읽는 곳도 없어 버리는 배열)
+const amAtk = (ev, id, s) => { amem(ev)[0] += s; pmem(id)[0] += s; };
+const amBf = (ev, id, s) => { amem(ev)[1] += s; pmem(id)[1] += s; };
 const amP0 = id => clamp(0.3 + tGap(id) / 100, 0.05, 0.8); // 사전 역풍 확률: 우리 신뢰가 그 당보다 높을수록 큼
-const rivBf = id => L.bfRate(S.amem?.[id], amP0(id));
+const rivBf = id => L.bfRate(party(id).amem, amP0(id));
 const tierNat = id => { const ts = R.map(r => party(id).tier[r.k]); return ts[0].map((_, i) => sum(ts.map(t => t[i])) / ts.length); };
 // 사건 공세 [이득, 역풍 손해](지지율 %p쯤): 소속 정치인 논란, 억까, 검찰 고발. 방침 보정: 공세 방침이면 더 나서고 몸 낮추기면 덜
 const ATK_EV = { self: [1.2, 1.5], smear: [1, 1.2], accuse: [1.5, 2] }, POST_X = { attack: 0.3, policy: -0.1, lowkey: -0.4 };
@@ -3215,7 +3221,7 @@ function atkWho(ev, ids = TR_IDS, full = false) {
   const [g, b] = ATK_EV[ev];
   // 새 AI: 우리 당이 그 당의 승패 직전 경기에서 위협일수록, 선거가 가까울수록 이득이 큼(×0.68~1.25)
   const gOf = id => { const f = smart(id) && fcOf(id); if (!f) return g; const wk = (nextElection()?.day - S.day) / 7 || 52; return g * (0.85 + 0.4 * f.thrP) * (0.8 + 0.2 * (1 - Math.min(wk, 52) / 52)); };
-  const cs = ids.map(id => { const u = L.atkU(gOf(id), b, L.bfRate(S.amem?.[ev], amP0(id)), tierNat(id), (POST_X[S.rplan?.[id]?.k] || 0) - (party(id).rel || 0) / 200);
+  const cs = ids.map(id => { const u = L.atkU(gOf(id), b, L.bfRate(S.amem?.[ev], amP0(id)), tierNat(id), (POST_X[party(id).plan?.k] || 0) - (party(id).rel || 0) / 200);
     return { id, u: full ? [u[0], u[2]] : u, z: Math.max(...u) + rr(-0.1, 0.1) }; });
   const c = cs.sort((x, y) => y.z - x.z)[0], i = L.softPick(c.u, rnd(), 0.2), s = full ? i : i / 2;
   return s ? { id: c.id, s } : null;
@@ -3229,16 +3235,17 @@ const rivCtx = id => {
     pres: presidency.party === id ? 1 : 0, appr: presidency.appr, hit: (S.day - (S.rhit?.[id] ?? -999)) / 7, bf: rivBf(id), tg: tGap(id), t: tierNat(id), ...(smart(id) && fcOf(id) ? { play: fcOf(id).play, thrP: fcOf(id).thrP } : {}) };
 };
 function rivPlan(id) {
-  const p = L.rivalPolicy(rivCtx(id)), pl = (S.rplan ??= {});
-  if (!(pl[id] && rnd() < 0.5)) {
+  const p = L.rivalPolicy(rivCtx(id)), P = party(id);
+  if (!(P.plan && rnd() < 0.5)) {
     let x = rnd(); const k = L.POSTURES.find((_, i) => (x -= p[i]) < 0) || L.POSTURES[0];
-    if (pl[id] && pl[id].k !== k) wire(`${pn(id)}, ${POST_WIRE[k]}`);
-    pl[id] = { k, d: S.day };
+    if (P.plan && P.plan.k !== k) wire(`${pn(id)}, ${POST_WIRE[k]}`);
+    P.plan = { k, d: S.day };
   }
 }
 function rivalWeek() {
   const camps = Object.values(S.camps).filter(inCampaign);
   for (const k in S.amem || {}) S.amem[k] = S.amem[k].map(x => x * AM_DECAY);
+  for (const id in S.parties) { const P = S.parties[id]; if (P.amem) P.amem = P.amem.map(x => x * AM_DECAY); }
   for (const id of TR_IDS) {
     FC[id] = forecast(id); // 이번 주 선거 예측(방침·유세·광고·네거티브·사건 공세가 같이 씀)
     rivPlan(id);

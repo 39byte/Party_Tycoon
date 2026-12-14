@@ -25,6 +25,15 @@
       delete o.runi;
       if ('splitT' in o) { mv('P', 'splitT', o.splitT); delete o.splitT; }
       for (const id in o.parties) { const x = o.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { mv(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
+      // 다른 당(P·O 제외)의 이번 주 방침(옛 최상위 rplan)·공세 성적(옛 최상위 amem의 당 키)은 당 기록이 가짐.
+      // 옮긴 키만 지움. 당 기록에 이미 그 칸이 있으면 최상위 값은 그대로 둠(데이터 잃지 않음). rplan은 당이 없는 키를 버림(읽는 곳 없음).
+      // amem의 사건 키(self·smear·accuse)는 당 id가 아니므로 최상위 amem에 남음.
+      const other = id => id !== 'P' && id !== 'O' && o.parties[id] && typeof o.parties[id] === 'object';
+      if (o.rplan && typeof o.rplan === 'object') {
+        for (const id in o.rplan) if (other(id) && o.parties[id].plan === undefined) { mv(id, 'plan', o.rplan[id]); delete o.rplan[id]; } else if (!other(id)) delete o.rplan[id];
+        if (!Object.keys(o.rplan).length) delete o.rplan;
+      }
+      if (o.amem && typeof o.amem === 'object') for (const id in o.amem) if (other(id) && o.parties[id].amem === undefined) { mv(id, 'amem', o.amem[id]); delete o.amem[id]; }
     }
     if (Array.isArray(o.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
       const byUid = new Map(o.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));

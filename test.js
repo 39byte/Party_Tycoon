@@ -788,3 +788,16 @@ console.log('ok');
     assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('S = null', ctx);
     console.log('대표 교체 player() ok'); }
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
+
+// ---- 다른 당의 공세 성적[공세 수, 역풍 수]·이번 주 방침은 당 기록이 가짐. 옛 최상위 rplan·amem의 당 키를 옮기고, 사건 키(self·smear·accuse)는 최상위 amem에 남김 ----
+{ const SF = require('./savefmt.js');
+  const o = SF.shape({ v: 3, parties: { A: { name: 'a' }, E: {}, P: {} }, rplan: { A: { k: 'attack', d: 5 }, Z: { k: 'policy', d: 1 } }, amem: { A: [2, 1], self: [3, 0], E: [1, 1], Z: [9, 9] } });
+  assert.deepStrictEqual(o.parties.A.amem, [2, 1], '당 키 공세 성적은 당 기록으로');
+  assert.deepStrictEqual(o.parties.A.plan, { k: 'attack', d: 5 }, '방침은 당 기록으로');
+  assert.deepStrictEqual(o.parties.E.amem, [1, 1]); assert(!('rplan' in o), '최상위 rplan은 사라짐');
+  assert.deepStrictEqual(o.amem, { self: [3, 0], Z: [9, 9] }, '사건 키와 당 id가 없는 키는 최상위에 남음');
+  assert.deepStrictEqual(SF.shape(JSON.parse(JSON.stringify(o))), o, '두 번 불러도 같음');
+  const m = SF.shape({ v: 3, parties: { A: { amem: [1, 1], plan: { k: 'policy', d: 2 } }, P: {} }, rplan: { A: { k: 'attack', d: 9 } }, amem: { A: [5, 5], P: [7, 7] } });
+  assert.deepStrictEqual(m.parties.A.amem, [1, 1], '당 기록이 이미 있으면 그 값 유지'); assert.deepStrictEqual(m.parties.A.plan, { k: 'policy', d: 2 });
+  assert.deepStrictEqual(m.amem, { A: [5, 5], P: [7, 7] }, '옮기지 못한 옛 값은 최상위에 남음(데이터 잃지 않음). P는 당 기록을 안 씀');
+  console.log('당별 공세 성적·방침 이동 ok'); }
