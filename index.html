@@ -717,7 +717,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .pager .btn{border-color:transparent;box-shadow:none}.pager .btn:not(.pri){background:none}.pager .btn:not(.pri):not(:disabled):hover{background:var(--surface2)} /* 쪽 버튼은 윤곽선 없이 */
 .psort{margin:0;grid-column:1}
 /* 작은 필터 버튼(인재 정렬·지역 소식 지역·원내 의원 소속): 같은 크기·간격 */
-.chips{gap:4px}.chips:not(.psort){margin-bottom:14px}.follow .chips{margin-bottom:22px}.chips .btn,.btn.sm{min-height:28px;padding:2px 9px;font-size:12px;border-radius:7px}
+.filters .btn{white-space:nowrap}.filters .btn .num{margin-left:4px;opacity:.65;font-weight:600}.chips{gap:4px}.chips:not(.psort){margin-bottom:14px}.follow .chips{margin-bottom:22px}.chips .btn,.btn.sm{min-height:28px;padding:2px 9px;font-size:12px;border-radius:7px}.filters.chips{margin-bottom:0}
 .phead{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;margin-bottom:14px}.phead h2{margin:0}.pact{display:flex;align-items:center;gap:10px;grid-column:2;grid-row:1/3;align-self:end} /* 영입 버튼 아래끝을 정렬 버튼과 맞춤 */.pact p{margin:0;max-width:280px;text-align:right}
 .pcard{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
 /* 본부(시안): 위 본부 카드(당 이름·지지층 띠 | 지표 5칸 | 오른쪽 대표 프로필) · 아래 왼쪽 당내 정치, 오른쪽 선거·뉴스 */
@@ -3240,7 +3240,7 @@ function rivPlan(id) {
   const p = L.rivalPolicy(rivCtx(id)), P = party(id);
   if (!(P.plan && rnd() < 0.5)) {
     let x = rnd(); const k = L.POSTURES.find((_, i) => (x -= p[i]) < 0) || L.POSTURES[0];
-    if (P.plan && P.plan.k !== k) wire(`${pn(id)}, ${POST_WIRE[k]}`);
+    if (P.plan && P.plan.k !== k) press.report('hall', `${pn(id)}, ${POST_WIRE[k]}`, { stance: 1 }); // 기조 뉴스: 탭·브리핑엔 안 나옴(효과는 아래 방침 값이 줌)
     P.plan = { k, d: S.day };
   }
 }
@@ -3278,15 +3278,14 @@ function rivalWeek() {
       if (rnd() >= 0.5 * postFx(id, 2) * (tg === 'P' ? clamp(1.3 - rivBf(id), 0.3, 1.2) * DF().fail : 1) * (same ? SAME_CAMP_NEG : 1)) continue; // 공세가 역풍을 맞아 온 당은 우리 당을 덜 침
       if (tg === 'P') {
         c.boost.reg[r.k] = Math.max(-0.15, (c.boost.reg[r.k] || 0) - 0.04); S.buzz -= 0.5; // 우리 유세가 없으면 마이너스까지
-        relAdd(id, -1, `${r.n} 네거티브 공세`); wire(`${pn(id)}, ${r.n}서 ${party('P').name} 겨냥 네거티브 공세`);
+        press.report('hall', `${pn(id)}, ${r.n}서 ${party('P').name} 겨냥 네거티브 공세`, { fx: () => relAdd(id, -1, `${r.n} 네거티브 공세`) });
       } else { // 다른 당끼리: 그 지역 유세 효과 −0.04, 전국 지지 −0.2(다른 당 지지는 하루 1%씩만 회복해, 하루 3%씩 식는 우리 당 화제성 −0.5와 누적 피해가 비슷)
-        const b = ((c.rb ??= {})[tg] ??= {}); b[r.k] = Math.max(-0.15, (b[r.k] || 0) - 0.04); party(tg).rw = Math.max(1, party(tg).rw - 0.2);
-        wire(`${pn(id)}, ${r.n}서 ${pn(tg)} 겨냥 네거티브 공세`);
+        press.report('hall', `${pn(id)}, ${r.n}서 ${pn(tg)} 겨냥 네거티브 공세`, { fx: () => { const b = ((c.rb ??= {})[tg] ??= {}); b[r.k] = Math.max(-0.15, (b[r.k] || 0) - 0.04); party(tg).rw = Math.max(1, party(tg).rw - 0.2); } });
       }
     }
     const vol = party(id).vol || 1;
-    if (rnd() < 0.3 * postFx(id, 3)) { trustAll(id, 1.5); rfameAdd(id, 1); party(id).rw += 0.3 * vol; wire(`${pn(id)} ${pick(RIV_GOOD)}`); }
-    if (rnd() < 0.06 * postFx(id, 4)) { const hit = rr(2.5, 5.5); party(id).rw = Math.max(1, party(id).rw - hit * 0.5 * vol); trustAll(id, -hit * 0.3); (S.rhit ??= {})[id] = S.day; wire(`${pn(id)} ${pick(RIV_GAFFE)}`); }
+    if (rnd() < 0.3 * postFx(id, 3)) { press.report('hall', `${pn(id)} ${pick(RIV_GOOD)}`, { fx: () => { trustAll(id, 1.5); rfameAdd(id, 1); party(id).rw += 0.3 * vol; } }); }
+    if (rnd() < 0.06 * postFx(id, 4)) { const hit = rr(2.5, 5.5); press.report('hall', `${pn(id)} ${pick(RIV_GAFFE)}`, { fx: () => { party(id).rw = Math.max(1, party(id).rw - hit * 0.5 * vol); trustAll(id, -hit * 0.3); (S.rhit ??= {})[id] = S.day; } }); }
   }
 }
 
@@ -3416,7 +3415,7 @@ function brief(t) {
   const wk = press.items().filter(x => x.d > S.day - TURN);
   // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건(국회는 이번 주 법안 진행이 먼저). 지방 정부·지역과 나머지는 언론 탭에서
   let more = 0;
-  const pol = ['hall', 'pres'].map(c => { const ws = wk.filter(x => x.c === c), ls = [...(c === 'hall' ? ws.filter(x => x.ref != null).map(x => x.t) : []), ...ws.filter(x => c !== 'hall' || x.ref == null).map(x => x.t).reverse()];
+  const pol = ['hall', 'pres'].map(c => { const ws = wk.filter(x => x.c === c || (c === 'hall' && x.c === 'scandal')), ls = [...(c === 'hall' ? ws.filter(x => x.ref != null).map(x => x.t) : []), ...ws.filter(x => c !== 'hall' || x.ref == null).map(x => x.t).reverse()];
     more += Math.max(0, ls.length - 4);
     return ls.length ? `<div><h4>${WIRE_C[c]}</h4>${noteList(ls.slice(0, 4))}</div>` : ''; }).join('');
   more += wk.filter(x => x.c === 'gov' || x.c === 'reg').length;
@@ -3428,8 +3427,8 @@ function brief(t) {
   });
 }
 // ---------- 언론: 언론사 객체가 분류별 소식 배열을 직접 듦 ----------
-// 정치 동향(언론 탭·주간 브리핑). c: hall 국회·정당 | pres 청와대 | gov 지방 정부(단체장·행정 사업) | reg 지역 소식(지역에서 터진 일·화제)
-const WIRE_C = { hall: '국회', pres: '청와대', gov: '지방 정부', reg: '지역' };
+// 정치 동향(언론 탭·주간 브리핑). c: hall 국회·정당 | pres 청와대 | gov 지방 정부(단체장·행정 사업) | reg 지역 소식(지역에서 터진 일·화제) | scandal 논란·의혹 대응(보도·고발·맞고소)
+const WIRE_C = { hall: '국회', pres: '청와대', gov: '지방 정부', reg: '지역', scandal: '논란·의혹' };
 const NEWS_CAP = 140, HEAD_CAP = 110; // 언론사마다 분류별로 남기는 소식 수(옛 전체 800건·브리핑 104턴을 언론사 6곳에 나눈 몫)
 // 뉴스 객체: S.outlets[].분류 배열의 원소. 저장 모양 { id, d, t, kind?, ref?, i?, a? }. 소속 분류 c는 배열이 정해 주고 저장하지 않음
 //  ref: 이 소식이 다룬 법안 번호(법안이 끝나 사라져도 소식 문구가 결과를 담음) | i·a: 헤드라인의 분야·보조 분야
@@ -3441,7 +3440,9 @@ class News {
 }
 class ScandalNews extends News { } // 논란·의혹 대응(분류 scandal)
 class StanceNews extends News { static KIND = 'stance'; } // 다른 당 방침·입장 표명(탭에는 안 나옴)
-const newsOf = (x, c) => x instanceof News ? x : new (c === 'scandal' ? ScandalNews : x.kind === 'stance' ? StanceNews : News)(x, c);
+// 옛 저장의 기조 소식은 kind가 없어 문구('당, 선거 총력 체제 돌입' 같은 POST_WIRE)로 알아봄. 저장하면 kind가 붙음
+const isStance = x => x.kind === 'stance' || (!x.kind && Object.values(POST_WIRE).some(p => x.t.endsWith(`, ${p}`)));
+const newsOf = (x, c) => x instanceof News ? x : new (c === 'scandal' ? ScandalNews : c === 'hall' && isStance(x) ? StanceNews : News)(x, c);
 // 언론사 객체: 이름과 분류별 소식 배열(hall·pres·gov·reg·scandal)·헤드라인(head). 지역 소식은 지역 객체(region(k).news)에 있고 press가 함께 다룸
 class Outlet {
   constructor(name) { this.name = name; for (const c of [...SF.PRESS_C, 'head']) this[c] = []; }
@@ -3470,9 +3471,10 @@ const press = {
     box.push(n); while (box.length > (c === 'head' ? HEAD_CAP : NEWS_CAP)) box.shift();
     return n;
   },
-  list(c) { return S.outlets.flatMap(o => o[c]).sort((p, q) => p.d - q.d || p.id - q.id); }, // 분류 하나(옛 날짜·번호 순)
-  items() { return S.outlets.flatMap(o => SF.PRESS_C.flatMap(c => o[c])).sort((p, q) => p.d - q.d || p.id - q.id); }, // 헤드라인을 뺀 모든 소식
-  find(id) { for (const o of S.outlets) for (const c of [...SF.PRESS_C, 'head']) { const n = o[c].find(x => x.id === id); if (n) return n; } },
+  list(c) { return S.outlets.flatMap(o => o[c]).filter(n => !(n instanceof StanceNews)).sort((p, q) => p.d - q.d || p.id - q.id); }, // 분류 하나(날짜·번호 순, 기조 뉴스 제외)
+  all() { return S.outlets.flatMap(o => SF.PRESS_C.flatMap(c => o[c])).sort((p, q) => p.d - q.d || p.id - q.id); }, // 헤드라인을 뺀 모든 소식(기조 뉴스 포함)
+  items() { return press.all().filter(n => !(n instanceof StanceNews)); }, // 탭·브리핑에 나오는 소식(기조 뉴스는 안 나옴)
+  find(id) { for (const o of S.outlets) for (const c of [...SF.PRESS_C, 'head']) { const n = o[c].find(x => x.id === id); if (n) return n; } return allNews().find(x => x.id === id); }, // 언론사 소식 → 지역 소식 순
   // 헤드라인 {s 언론사, h 제목, i?, a?}: 날짜 d의 것(안 주면 가장 최근 것 = 이번 주). 만든 순서대로
   heads(d) {
     const hs = S.outlets.flatMap(o => o.head.map(n => [o, n])), day = d ?? Math.max(-1, ...hs.map(([, n]) => n.d));
@@ -3694,8 +3696,7 @@ class Court {
     for (const h of this.hints(t)) if (ch.k.includes(refCharge(h.ref)?.k)) talkers().flatMap(m => m.talk || []).forEach(x => { if (x.id === h.id) x.acc = 1; }); // 이 죄목으로 고발한 얘기(그 사람 얘기·당 차원 소문)는 다시 추천하지 않음
     const pres = t.grp === 'pres', c = this.open({ t: `${t.name} ${ch.n}`, guilty: real, mine: true, target: t.party, acc: { name: t.name, role: t.role, ch: ch.k, ...(t.ref instanceof Person ? { person: t.ref } : { ...(alive(t.person) && { person: t.person }), ...(t.ref instanceof Party && { party: t.ref }) }), pres: pres && presidency } });
     if (pres) c.ev *= 0.7; // 살아 있는 권력 수사는 더 조심스러움
-    if (party(t.party)?.rel !== undefined) relAdd(t.party, -10, `${t.name} 고발`);
-    wire(`${party('P').name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`);
+    press.report('scandal', `${party('P').name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`, { fx: () => { if (party(t.party)?.rel !== undefined) relAdd(t.party, -10, `${t.name} 고발`); } });
     const msg = `${t.grp === 'pty' ? t.name : (!t.party || party(t.party).label + ' 소속') + ` ${t.role} ${t.name}`}을(를) '${ch.n}' 혐의로 고발했습니다. 검찰 처분은 몇 주 뒤 나옵니다.`;
     addLog(msg); toast(msg); Snd.sfx('ok'); renderAll();
   }
@@ -4612,9 +4613,9 @@ function incReport() {
     const me = alive(x.person) && x.person, f = fig(x.person), w = incWho(x);
     if (!w) return false; // 그 사이 명부에서 빠짐(낙선·은퇴)
     const h = x.k === 'party' ? `[단독] ${w}, ${x.d}는 의혹 보도… 당은 "사실무근"` : incT(x).h(w);
-    if (me) { S.trust -= 2; S.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
-    else { party(x.party).rw -= incT(x).pen; trustAll(x.party, -incT(x).pen * 0.5); (S.rhit ??= {})[x.party] = S.day; if (f) { f.hit = S.day; (f.news ??= []).push({ d: S.day, t: h, k: x.k }); } }
-    wire(h);
+    press.report('scandal', h, { fx: () => {
+      if (me) { S.trust -= 2; S.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
+      else { party(x.party).rw -= incT(x).pen; trustAll(x.party, -incT(x).pen * 0.5); (S.rhit ??= {})[x.party] = S.day; if (f) { f.hit = S.day; (f.news ??= []).push({ d: S.day, t: h, k: x.k }); } } } });
     const told = talkers().flatMap(p => (p.talk || []).filter(y => y.iid === x.id).map(y => (y.hit = 1, p)));
     if (told.length) { const msg = `${told[0].name}에게 들었던 얘기가 현실이 됐습니다. ${h}`; addLog(msg); toast(msg); }
     return false;
@@ -5078,7 +5079,7 @@ function poolTalk(id) {
 function gossip(m) {
   const own = [...TR_IDS].includes(m.party) ? m.party : null, near = m.rel >= 20, ne = nextElection(), tp = talkTrue(m), cat = jobCat(m);
   const others = [...TR_IDS].filter(id => id !== own), mine = assembly.ourBills(), theirs = own ? assembly.rivalBills().filter(b => b.by === own) : [];
-  const news = press.items().filter(x => x.c !== 'gov' && S.day - x.d < 21), STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
+  const news = press.all().filter(x => x.c !== 'gov' && S.day - x.d < 21), STANCE = ['찬성 쪽으로 기울었어요', '의원들 생각이 갈려 있어요. 설득하면 넘어올 사람도 있고요', '반대 기류가 강해요'];
   // 그 당(20석 이상) 대표·당직자·계파 수장은 당내 분위기도 말함
   const inner = rTitles(m).length > 0, rx = inner && rxOf(own);
   const uni = party(own).unity ?? 70, ui = uni >= 70 ? 0 : uni >= 50 ? 1 : uni >= 30 ? 2 : 3;
@@ -5805,8 +5806,7 @@ function selfAct() {
 const ETH_WIN = 8 * TURN, ETH_MAX = 2; // 징계 회부는 8주에 2번까지 괜찮음
 // '억까' 사건: 근거가 약해도 일단 퍼지면 지지율이 빠짐. 대응에 따라 회복하거나 역풍
 const SMEAR = (id, title, body) => ({ id, w: 2.5, cond: () => S.fame > 3, title,
-  pre: () => { const a = ET.a = atkWho('smear'); ET.att = a?.id; ET.hit = rr(2, 5) * (a ? gapHit(a.id) : 1) * (0.5 + 0.5 * (a?.s || 0)); ET.title = title; S.buzz -= ET.hit; S.trust -= ET.hit * 0.2;
-    if (a) { relAdd(a.id, -2 * a.s, title); amAtk('smear', a.id, a.s); } wire(`${title}… ${atkSay(a, '공세', '논평으로 거들어')}`); },
+  pre: () => { const a = ET.a = atkWho('smear'); ET.att = a?.id; ET.hit = rr(2, 5) * (a ? gapHit(a.id) : 1) * (0.5 + 0.5 * (a?.s || 0)); ET.title = title; press.report('scandal', `${title}… ${atkSay(a, '공세', '논평으로 거들어')}`, { fx: () => { S.buzz -= ET.hit; S.trust -= ET.hit * 0.2; if (a) { relAdd(a.id, -2 * a.s, title); amAtk('smear', a.id, a.s); } } }); },
   body: () => `${body()} ${esc(atkBody(ET.a, '이를 받아 공세에 나섰고,', '논평으로 거들었고,'))} 우리 당 지지율이 출렁입니다.${esc(gapNote(ET.att))}`,
   ch: [{ t: '팩트체크 자료로 정면 반박', s: '통하면 회복, 아니면 더 번짐', run: () => { if (vsLuck(0.5, ET.att)) { S.buzz += ET.hit * 0.8; if (!ET.a) return '반박 자료가 퍼지며 논란이 잦아들었습니다.'; party(ET.att).rw -= 0.5 * ET.a.s; trustAll(ET.att, -ET.a.s); amBf('smear', ET.att, ET.a.s); return '반박 자료가 퍼지며 오히려 상대 당이 머쓱해졌습니다.'; } S.buzz -= ET.hit * 0.4; return '반박이 논란을 더 키웠습니다. "해명이 더 수상하다"는 반응도 나옵니다.'; } },
     { t: '허위사실로 고소한다', s: '비용 1천만 | 결과는 몇 주 뒤', run: () => { spend(1e7, '법률 비용'); court.openSmear(ET.title, ET.hit); return '고소장을 냈습니다. 결과는 몇 주 뒤 나옵니다.'; } },
@@ -6274,7 +6274,7 @@ const XEV = {
     else if (q.kind === 'whip') { const b = assembly.bills.find(x => x.id === q.bid); if (!b) return; assembly.whip(b, q.id); t = `${pn(q.id)}, '${b.t}' 통과 위해 표 단속 돌입`; }
     else { if (S.done[q.ek]) return; // 그 선거가 이미 끝났으면 없던 일로
       party(q.id).rw += 0.5; t = `${pn(q.id)} 지도부 ${region(q).n} 총출동… 집중 공략 나서`; }
-    wire(t);
+    press.report(q.kind === 'scandal' ? 'scandal' : 'hall', t);
     const x = talkers().flatMap(p => p.talk || []).find(x => x.id === q.tid); if (x) x.hit = 1;
     const msg = `${q.who}에게 들었던 얘기가 현실이 됐습니다. ${t}`; addLog(msg); toast(msg);
   },
@@ -6288,7 +6288,7 @@ const XEV = {
   },
   selfAct: () => selfAct(),
   // 우리가 근거 없이 고발했던 상대의 맞고소: 일부러 허위 고발했는지가 쟁점이라 유죄는 드묾
-  mugo: q => { if (party(q.party)?.rel !== undefined) relAdd(q.party, -5, '무고 맞고소'); wire(`${q.name} 측, ${party('P').name} 지도부 무고 혐의로 맞고소`); court.open({ t: `${q.name} 측 무고 맞고소(형법 제156조)`, guilty: rnd() < 0.3, pen: { money: -2e7, trust: -4, note: '무고죄 벌금형' } }); },
+  mugo: q => { press.report('scandal', `${q.name} 측, ${party('P').name} 지도부 무고 혐의로 맞고소`, { fx: () => { if (party(q.party)?.rel !== undefined) relAdd(q.party, -5, '무고 맞고소'); } }); court.open({ t: `${q.name} 측 무고 맞고소(형법 제156조)`, guilty: rnd() < 0.3, pen: { money: -2e7, trust: -4, note: '무고죄 벌금형' } }); },
   smearCourt: q => { if (luck(0.6)) { S.buzz += q.hit * 0.7; S.trust += 1; info('법원 판단', `'${q.t}' 유포자에게 허위사실 명예훼손 유죄가 나왔습니다. 정정 보도가 이어지며 지지율이 회복됐습니다.`, false); }
     else info('법원 판단', `'${q.t}' 고소가 무혐의로 끝났습니다. "괜히 키웠다"는 말이 나옵니다.`, true); },
   inst: () => openModal({ title: '정책연구소 설치 안내', html: `<p>국고보조금 배분 대상 정당이 되었습니다. 보조금을 받는 정당은 정책연구소를 두어야 하고, 경상보조금의 30% 이상을 정책연구소에 배분해야 합니다. 활동 탭에서 정책연구소를 설립하세요.</p>`, buttons: [{ t: '확인', pri: true }] }),
@@ -8160,8 +8160,9 @@ function pLog() {
     return parts.length ? `<section class="card" style="margin-top:14px"><h2>${w.k}턴 <span class="small muted">${fdate((w.k - 1) * TURN)}</span>${w.k === cur ? ' <span class="pill">이번 턴</span>' : ''}</h2>${parts.join('')}</section>` : '';
   };
   const cards = Object.values(W).sort((a, b) => b.k - a.k).map(card).filter(Boolean);
-  return `<div class="card"><h2>소식</h2><p class="tip">턴마다 브리핑, 헤드라인, 국회·청와대·지방 정부·지역 소식, 우리 당 기록을 모았습니다. 지방 정부에는 직접·자동화로 펼친 행정 사업과 후속 보도, 단체장 직무 평가가, 지역 소식에는 지역에서 터진 사고·의혹과 화제가 된 소식이 모입니다. 지난 헤드라인을 이어 보면 민심의 흐름이 보입니다.</p>
-    <div class="filters" role="group" aria-label="소식 분류">${FEED_F.map(([k, n]) => `<button class="btn${feedF === k ? ' pri' : ''}" data-feed="${k}" aria-pressed="${feedF === k}">${n}</button>`).join('')}</div></div>
+  const cnt = { news: S.outlets.reduce((a, o) => a + o.head.length, 0), local: allNews().length, mine: S.log.length, ...Object.fromEntries(Object.keys(WIRE_C).map(c => [c, press.list(c).length])) }; // 분류 칩의 개수 배지(언론사에 남아 있는 소식 수)
+  return `<div class="card"><h2>소식</h2><p class="tip">턴마다 브리핑, 헤드라인, 국회·청와대·지방 정부·지역·논란·의혹 소식, 우리 당 기록을 모았습니다. 지방 정부에는 직접·자동화로 펼친 행정 사업과 후속 보도, 단체장 직무 평가가, 지역 소식에는 지역에서 터진 사고·의혹과 화제가 된 소식이 모입니다. 지난 헤드라인을 이어 보면 민심의 흐름이 보입니다.</p>
+    <div class="filters chips" role="group" aria-label="언론 분류">${FEED_F.map(([k, n]) => `<button class="btn${feedF === k ? ' pri' : ''}" data-feed="${k}" aria-pressed="${feedF === k}">${n}${cnt[k] != null ? ` <b class="num">${cnt[k]}</b>` : ''}</button>`).join('')}</div></div>
     ${S.stand.length ? `<section class="card" style="margin-top:14px"><h2>입장 대기 <span class="small muted">${S.stand.length}건</span></h2><p class="tip">미뤄 둔 발표입니다. 기한 턴이 끝날 때까지 입장을 안 내면 '입장 없음'으로 처리됩니다.</p><ul class="log">${S.stand.map((x, i) => `<li><time>${fdate(x.turn ? (x.turn - 1) * TURN : S.day)}</time><span>${x.kind === 'pol' ? '대통령 정책 발표' : `${region(x).n} 지사 역점사업`}: <b>${esc(x.t)}</b> <span class="small muted">${x.turn + STAND_TURNS - 1}턴까지</span></span> <button class="btn pri" data-stand="${i}">입장 정하기</button></li>`).join('')}</ul></section>` : ''}
     ${feedF === 'local' ? localNewsFeed() : cards.slice(0, feedN).join('') || '<div class="card" style="margin-top:14px"><p class="empty">아직 소식이 없습니다.</p></div>'}
     ${feedF !== 'local' && cards.length > feedN ?`<button class="btn" data-feedmore="1" style="margin-top:14px;width:100%">이전 소식 더 보기 (${cards.length - feedN}턴 남음)</button>` : ''}`;

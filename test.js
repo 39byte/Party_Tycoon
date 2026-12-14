@@ -806,6 +806,7 @@ console.log('ok');
     assert.strictEqual(R('__fx'), 1, '효과는 소식이 나올 때 한 번'); R('__n2.apply(); __n2.apply()'); assert.strictEqual(R('__fx'), 1, 'apply를 또 불러도 한 번만');
     assert(R('__n2 instanceof ScandalNews') && R('press.outlet("논란 시험").scandal.includes(__n2)'), 'scandal은 ScandalNews');
     R(`globalThis.__n3 = press.report('hall', '방침 시험', { stance: 1 })`); // 입장 표명(StanceNews)
+    assert(R('!press.items().includes(__n3) && !press.list("hall").includes(__n3) && press.all().includes(__n3) && press.find(__n3.id) === __n3'), '기조 뉴스(StanceNews)는 탭·브리핑 목록(items·list)엔 없고 all·find엔 있음(인물 대화는 all을 씀)');
     // 저장 → 불러오기: 하위 클래스·ref 유지, 효과는 되풀이되지 않음, 저장 JSON은 다시 저장해도 같음
     const j = JSON.parse(VSF.stringify(G('S'))); assert(!('wire' in j) && !('news' in j) && Array.isArray(j.outlets) && j.outlets.length === 6, '저장은 outlets');
     const sv = j.outlets.flatMap(u => CATS.flatMap(c => u[c])), ids = [...j.outlets.flatMap(u => [...CATS, 'head'].flatMap(c => u[c].map(x => x.id)))];
@@ -818,9 +819,13 @@ console.log('ok');
     assert(by('방침 시험') instanceof Stance && by('논란 시험') instanceof Scandal && by('국회 소식 시험') instanceof News && !(by('국회 소식 시험') instanceof Stance) && by('국회 소식 시험').ref === 77, '하위 클래스·ref 유지');
     assert(by('논란 시험').c === 'scandal' && by('국회 소식 시험').c === 'hall', '분류 c는 배열에서 정해짐');
     assert.strictEqual(VSF.stringify(fresh), JSON.stringify(j), '저장 → 불러오기 → 저장이 같음');
+    // 옛 저장의 기조 소식(kind 없음)은 문구로 알아보고, 저장하면 kind가 붙어 같은 JSON으로 돌아옴
+    { const o2 = JSON.parse(JSON.stringify(j)); o2.outlets[0].hall.push({ id: o2.seq + 1, d: 1, t: '한결당, 선거 총력 체제 돌입' }, { id: o2.seq + 2, d: 1, t: '선거 총력 체제 돌입을 고민' }); o2.seq += 2;
+      const h2 = restore(o2), st = h2.outlets[0].hall.filter(x => x instanceof Stance).map(x => x.t); eq(st, ['한결당, 선거 총력 체제 돌입']); const j2 = VSF.stringify(h2); assert.strictEqual(VSF.stringify(restore(JSON.parse(j2))), j2, '기조 소식 표시 뒤 왕복'); }
     // 지역 소식은 지역 객체 안(region(k).news)에 들고 현안·지정이 그 소식 객체에 있음. 번호는 같은 번호표
     const s0 = R('S.seq'); R(`globalThis.__rn = rnews('busan', '부산 시험', { pj: 'med', until: 99 }, 1)`);
     assert(R('region("busan").news.includes(__rn)') && R('__rn.r') === 1 && R('__rn.pj') === 'med' && R('__rn.v') === 1 && R('__rn.id') === s0 + 1, 'rnews → press.report("local") → 지역 소식 객체');
+    assert.strictEqual(R('press.find(__rn.id) === __rn'), true, 'find는 지역 소식도 찾음');
     // 법안 소식: 법안 번호(ref)를 달아 국회 소식으로. 법안이 끝나 사라져도 소식은 남음
     R(`(() => { const b = Object.assign(new OurBill(), { id: ++S.seq, t: '시험법', issue: 'econ', stage: 0, tries: 0, next: S.day, appeal: 0 }); globalThis.__bid = b.id; assembly.news(b, "'시험법' 본회의 부결"); })()`);
     assert(R('press.list("hall").some(x => x.ref === __bid && x.t.includes("부결"))'), '법안 소식에 법안 번호 ref');
