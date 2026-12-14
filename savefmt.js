@@ -9,12 +9,41 @@
   // 선거 결과의 종류: 대통령선거 'pres' | 보궐 'bye' | 국회의원선거 'nat' | 그 밖(지방선거) 'gov'
   const resKind = r => /대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov';
   const list = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object') : [];
+  // 지역 소식 이관(옛 최상위 rnews·rcur·rdes → regions[k].news). 옛 칸이 있을 때만 하고 옮긴 뒤 그 칸을 지워 여러 번 불러도 같음
+  //  · 현안(rcur)은 소식의 옛 연결 번호(r)로 찾아 pj·bad·until을 소식에 붙임. 짝이 없으면 소식 한 건으로 살림
+  //  · 지정(rdes)은 소식의 des 표시. 밀려나 없는 소식이면 같은 번호로 소식 한 건을 만들어 살림
+  //  · r는 옛 연결 번호였고, 이제는 '실제 문제에서 나온 소식' 표시(1 또는 없음)
+  function moveNews(o) {
+    if (!('rnews' in o) && !('rcur' in o) && !('rdes' in o)) return;
+    const items = list(o.rnews).map(x => ({ ...x })), cur = list(o.rcur), des = list(o.rdes);
+    const byR = new Map(), byId = new Map(), linked = new Set();
+    for (const x of items) { if (x.r) byR.set(x.r, x); byId.set(x.id, x); }
+    const issue = c => { const v = { until: c.until }; if (c.pj) v.pj = c.pj; if (c.bad) v.bad = c.bad; return v; };
+    for (const c of cur) { const x = byR.get(c.id); if (x) { linked.add(c.id); Object.assign(x, issue(c)); } }
+    for (const d of des) { // 지정한 소식 표시. 연결된 현안이 아직 짝 없이 남아 있으면 이 소식에 붙임
+      let x = byId.get(d.nid);
+      if (!x) { x = { id: d.nid, d: d.d, k: d.k, t: d.t }; items.push(x); byId.set(d.nid, x); }
+      x.des = 1; if (d.rid) x.r = 1;
+      const c = d.rid && cur.find(q => q.id === d.rid);
+      if (c && !linked.has(c.id) && !x.until) { linked.add(c.id); Object.assign(x, issue(c)); }
+    }
+    for (const c of cur) if (!linked.has(c.id)) items.push({ id: c.id, d: c.d, k: c.k, t: c.t, r: 1, ...issue(c) }); // 소식이 이미 밀려난 현안
+    for (const x of items) { if (x.r) x.r = 1; else delete x.r; }
+    for (const x of items.sort((a, b) => a.id - b.id)) {
+      if (typeof x.k !== 'string') continue;
+      const rec = o.regions && typeof o.regions === 'object' ? o.regions : (o.regions = {});
+      const r = rec[x.k] && typeof rec[x.k] === 'object' ? rec[x.k] : (rec[x.k] = {});
+      (r.news ??= []).push(x);
+    }
+    delete o.rnews; delete o.rcur; delete o.rdes;
+  }
   // 종류마다 뒤에서 max건만 남김(순서는 그대로)
   function trimResults(rs, max = RESULTS_MAX) {
     const n = {}; return rs.slice().reverse().filter(r => (n[resKind(r)] = (n[resKind(r)] || 0) + 1) <= max).reverse();
   }
   // 칸 모양 바로잡기(옛·현재 모두. 여러 번 불러도 결과가 같음). o.seq는 표결·선거 결과 번호를 받는 공용 번호표
   function shape(o) {
+    moveNews(o);
     if (!Number.isFinite(o.seq)) o.seq = 0;
     o.results = list(o.results); o.results.forEach(r => r.id ??= ++o.seq);
     o.results = trimResults(o.results);
@@ -25,6 +54,15 @@
       delete o.runi;
       if ('splitT' in o) { mv('P', 'splitT', o.splitT); delete o.splitT; }
       for (const id in o.parties) { const x = o.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { mv(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
+      // 다른 당(P·O 제외)의 이번 주 방침(옛 최상위 rplan)·공세 성적(옛 최상위 amem의 당 키)은 당 기록이 가짐.
+      // 옮긴 키만 지움. 당 기록에 이미 그 칸이 있으면 최상위 값은 그대로 둠(데이터 잃지 않음). rplan은 당이 없는 키를 버림(읽는 곳 없음).
+      // amem의 사건 키(self·smear·accuse)는 당 id가 아니므로 최상위 amem에 남음.
+      const other = id => id !== 'P' && id !== 'O' && o.parties[id] && typeof o.parties[id] === 'object';
+      if (o.rplan && typeof o.rplan === 'object') {
+        for (const id in o.rplan) if (other(id) && o.parties[id].plan === undefined) { mv(id, 'plan', o.rplan[id]); delete o.rplan[id]; } else if (!other(id)) delete o.rplan[id];
+        if (!Object.keys(o.rplan).length) delete o.rplan;
+      }
+      if (o.amem && typeof o.amem === 'object') for (const id in o.amem) if (other(id) && o.parties[id].amem === undefined) { mv(id, 'amem', o.amem[id]); delete o.amem[id]; }
     }
     if (Array.isArray(o.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
       const byUid = new Map(o.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));

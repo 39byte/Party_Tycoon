@@ -785,3 +785,31 @@ console.log('ok');
     assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('S = null', ctx);
     console.log('대표 교체 player() ok'); }
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
+
+// ---- 다른 당의 공세 성적[공세 수, 역풍 수]·이번 주 방침은 당 기록이 가짐. 옛 최상위 rplan·amem의 당 키를 옮기고, 사건 키(self·smear·accuse)는 최상위 amem에 남김 ----
+{ const SF = require('./savefmt.js');
+  const o = SF.shape({ v: 3, parties: { A: { name: 'a' }, E: {}, P: {} }, rplan: { A: { k: 'attack', d: 5 }, Z: { k: 'policy', d: 1 } }, amem: { A: [2, 1], self: [3, 0], E: [1, 1], Z: [9, 9] } });
+  assert.deepStrictEqual(o.parties.A.amem, [2, 1], '당 키 공세 성적은 당 기록으로');
+  assert.deepStrictEqual(o.parties.A.plan, { k: 'attack', d: 5 }, '방침은 당 기록으로');
+  assert.deepStrictEqual(o.parties.E.amem, [1, 1]); assert(!('rplan' in o), '최상위 rplan은 사라짐');
+  assert.deepStrictEqual(o.amem, { self: [3, 0], Z: [9, 9] }, '사건 키와 당 id가 없는 키는 최상위에 남음');
+  assert.deepStrictEqual(SF.shape(JSON.parse(JSON.stringify(o))), o, '두 번 불러도 같음');
+  const m = SF.shape({ v: 3, parties: { A: { amem: [1, 1], plan: { k: 'policy', d: 2 } }, P: {} }, rplan: { A: { k: 'attack', d: 9 } }, amem: { A: [5, 5], P: [7, 7] } });
+  assert.deepStrictEqual(m.parties.A.amem, [1, 1], '당 기록이 이미 있으면 그 값 유지'); assert.deepStrictEqual(m.parties.A.plan, { k: 'policy', d: 2 });
+  assert.deepStrictEqual(m.amem, { A: [5, 5], P: [7, 7] }, '옮기지 못한 옛 값은 최상위에 남음(데이터 잃지 않음). P는 당 기록을 안 씀');
+  console.log('당별 공세 성적·방침 이동 ok'); }
+// 지역 소식 이관: 옛 최상위 rnews·rcur·rdes → regions[k].news. 옛 칸은 지워지고, 현안·지정이 소식 객체에 붙음. 여러 번 shape해도 같음
+{ const SF = require('./savefmt.js'); const o = { v: 3, seq: 50, parties: {}, regions: {},
+    rnews: [{ id: 10, d: 1, k: 'seoul', t: 'a', r: 7 }, { id: 11, d: 2, k: 'seoul', t: 'b', v: 1 }, { id: 12, d: 3, k: 'busan', t: 'c' }],
+    rcur: [{ id: 7, k: 'seoul', pj: 'care', t: 'a', d: 1, until: 36 }, { id: 8, k: 'busan', bad: 'x', t: 'z', d: 2, until: 37 }],
+    rdes: [{ nid: 11, k: 'seoul', t: 'b', d: 2, rid: 0 }, { nid: 99, k: 'busan', t: 'q', d: 4, rid: 8 }] };
+  SF.shape(o);
+  assert(!('rnews' in o) && !('rcur' in o) && !('rdes' in o), '옛 최상위 지역 소식 칸 지움');
+  assert.deepStrictEqual(o.regions.seoul.news.map(x => x.id), [10, 11], '서울 소식(번호순)');
+  assert.deepStrictEqual(o.regions.busan.news.map(x => x.id), [12, 99], '부산 소식: 지정 소식 99는 현안 8과 붙어 한 건');
+  const [s10, s11] = o.regions.seoul.news, b99 = o.regions.busan.news.find(x => x.id === 99);
+  assert(s10.r === 1 && s10.pj === 'care' && s10.until === 36 && !('bad' in s10), '옛 연결 소식에 현안이 붙음');
+  assert(s11.des === 1 && !s11.r && s11.v === 1, '지정만 된 소식(현안 없음)은 des만 가짐');
+  assert(b99.des === 1 && b99.r === 1 && b99.bad === 'x' && b99.until === 37, '지정 소식이 현안을 가짐');
+  const once = JSON.stringify(o); SF.shape(o); assert.strictEqual(JSON.stringify(o), once, '이관 뒤 다시 shape해도 같음');
+  console.log('지역 소식 이관 ok'); }
