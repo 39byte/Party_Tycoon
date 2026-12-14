@@ -787,6 +787,61 @@ console.log('ok');
     assert.strictEqual(R('player().id'), G('__h'), '대표가 바뀐 뒤 player()는 새 대표'); assert.strictEqual(R('leader().id'), G('__h'));
     assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('S = null', ctx);
     console.log('대표 교체 player() ok'); }
+  // 언론 객체화: 언론사 객체(S.outlets)가 분류별 소식을 직접 들고, press가 소식을 내고 모아 봄. 뉴스 객체는 효과를 한 번만 적용하고 저장→불러오기에서 하위 클래스가 유지됨
+  { const R = c => vm.runInContext(c, ctx), CATS = ['hall', 'pres', 'gov', 'reg', 'scandal'];
+    ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
+    R('newState(__f)');
+    const Outlet = G('Outlet'), News = G('News'), Stance = G('StanceNews'), Scandal = G('ScandalNews');
+    assert.strictEqual(R('S.outlets.length'), 6, '언론사는 6곳'); assert(R('S.outlets.every(o => o instanceof Outlet)') && !R("'wire' in S || 'news' in S"), '언론사 객체가 소식을 들고 옛 S.wire·S.news는 없음');
+    eq(R('S.outlets.map(o => o.name)'), [...SF.OUTLET_NAMES], '기본 언론사 6곳이 순서대로');
+    const h0 = R('press.heads().length'); assert(h0 >= 5 && h0 <= 6, `새 게임 헤드라인 ${h0}건`);
+    assert(R('press.heads().every(n => typeof n.s === "string" && typeof n.h === "string")'), '헤드라인 보기 {s, h}');
+    // report: 문구로 언론사를 정함(난수 안 씀), 소식은 그 언론사의 분류 배열에 들어감
+    R(`globalThis.__n1 = press.report('hall', '국회 소식 시험', { ref: 77 })`);
+    assert(R('__n1 instanceof News') && R('__n1.c') === 'hall' && R('press.outlet("국회 소식 시험").hall.includes(__n1)') && R('__n1.ref') === 77, 'report → 언론사 hall 배열');
+    assert.strictEqual(R('press.find(__n1.id) === __n1'), true, 'find');
+    assert.strictEqual(R('press.items().includes(__n1) && press.list("hall").includes(__n1) && !press.list("pres").includes(__n1)'), true, 'items·list');
+    // 효과 apply: 한 번만
+    R(`globalThis.__fx = 0; globalThis.__n2 = press.report('scandal', '논란 시험', { fx: () => { __fx++; } })`);
+    assert.strictEqual(R('__fx'), 1, '효과는 소식이 나올 때 한 번'); R('__n2.apply(); __n2.apply()'); assert.strictEqual(R('__fx'), 1, 'apply를 또 불러도 한 번만');
+    assert(R('__n2 instanceof ScandalNews') && R('press.outlet("논란 시험").scandal.includes(__n2)'), 'scandal은 ScandalNews');
+    R(`globalThis.__n3 = press.report('hall', '방침 시험', { stance: 1 })`); // 입장 표명(StanceNews)
+    // 저장 → 불러오기: 하위 클래스·ref 유지, 효과는 되풀이되지 않음, 저장 JSON은 다시 저장해도 같음
+    const j = JSON.parse(VSF.stringify(G('S'))); assert(!('wire' in j) && !('news' in j) && Array.isArray(j.outlets) && j.outlets.length === 6, '저장은 outlets');
+    const sv = j.outlets.flatMap(u => CATS.flatMap(c => u[c])), ids = [...j.outlets.flatMap(u => [...CATS, 'head'].flatMap(c => u[c].map(x => x.id)))];
+    assert.strictEqual(new Set(ids).size, ids.length, '소식 번호는 겹치지 않음'); assert(j.seq >= Math.max(...ids), 'seq가 소식 번호 이상');
+    assert.strictEqual(sv.find(x => x.t === '방침 시험').kind, 'stance'); assert(!('fx' in sv.find(x => x.t === '논란 시험')) && !('c' in sv[0]), '효과(fx)·분류(c)는 저장 안 함');
+    const fresh = restore(JSON.parse(JSON.stringify(j)));
+    assert.strictEqual(R('__fx'), 1, '불러오기는 효과를 다시 적용하지 않음');
+    assert(fresh.outlets.every(u => u instanceof Outlet));
+    const by = t => fresh.outlets.flatMap(u => CATS.flatMap(c => u[c])).find(x => x.t === t);
+    assert(by('방침 시험') instanceof Stance && by('논란 시험') instanceof Scandal && by('국회 소식 시험') instanceof News && !(by('국회 소식 시험') instanceof Stance) && by('국회 소식 시험').ref === 77, '하위 클래스·ref 유지');
+    assert(by('논란 시험').c === 'scandal' && by('국회 소식 시험').c === 'hall', '분류 c는 배열에서 정해짐');
+    assert.strictEqual(VSF.stringify(fresh), JSON.stringify(j), '저장 → 불러오기 → 저장이 같음');
+    // 지역 소식은 지역 객체 안(region(k).news)에 들고 현안·지정이 그 소식 객체에 있음. 번호는 같은 번호표
+    const s0 = R('S.seq'); R(`globalThis.__rn = rnews('busan', '부산 시험', { pj: 'med', until: 99 }, 1)`);
+    assert(R('region("busan").news.includes(__rn)') && R('__rn.r') === 1 && R('__rn.pj') === 'med' && R('__rn.v') === 1 && R('__rn.id') === s0 + 1, 'rnews → press.report("local") → 지역 소식 객체');
+    // 법안 소식: 법안 번호(ref)를 달아 국회 소식으로. 법안이 끝나 사라져도 소식은 남음
+    R(`(() => { const b = Object.assign(new OurBill(), { id: ++S.seq, t: '시험법', issue: 'econ', stage: 0, tries: 0, next: S.day, appeal: 0 }); globalThis.__bid = b.id; assembly.news(b, "'시험법' 본회의 부결"); })()`);
+    assert(R('press.list("hall").some(x => x.ref === __bid && x.t.includes("부결"))'), '법안 소식에 법안 번호 ref');
+    vm.runInContext('S = null', ctx);
+    console.log('언론 객체화(언론사 객체·press·뉴스 효과·저장 왕복) ok'); }
+  // 옛 저장(wire·news·briefs[].news·notes) → 언론사 객체. 번호는 번호표에서, 옛 칸은 지워지고, 여러 번 shape해도 같음
+  { const o = { v: 3, seq: 100, day: 21, parties: {}, briefs: [{ d: 7, dm: 1, news: [{ s: '한빛일보', h: 'A', i: 'econ', a: ['region'] }, { s: '없는신문', h: 'B' }], notes: ["'법안' 상임위원회 통과"] }, { d: 14, news: [{ s: 'KBC 뉴스', h: 'C' }], notes: [] }],
+      news: [{ s: 'KBC 뉴스', h: 'C' }], wire: [{ d: 3, t: '가', c: 'hall' }, { d: 4, t: '나', c: 'pres' }, { d: 5, t: '다', c: 'zzz' }] };
+    SF.shape(o);
+    assert(!('wire' in o) && !('news' in o) && o.briefs.every(b => !('news' in b) && !('notes' in b)) && o.briefs[0].dm === 1, '옛 칸 지움');
+    assert.deepStrictEqual(o.outlets.map(u => u.name), [...SF.OUTLET_NAMES, '없는신문'], '기본 6곳 뒤에 모르는 언론사');
+    const all = c => o.outlets.flatMap(u => u[c]), allN = [...all('hall'), ...all('pres'), ...all('gov'), ...all('reg'), ...all('scandal'), ...all('head')];
+    assert.strictEqual(all('head').length, 3, '헤드라인 A·B·C(마지막 브리핑과 같은 이번 주 헤드라인은 두 번 안 올림)');
+    assert.deepStrictEqual(all('head').map(x => [x.t, x.d]).sort(), [['A', 7], ['B', 7], ['C', 14]], '헤드라인 날짜는 브리핑 날짜');
+    assert.deepStrictEqual(o.outlets.find(u => u.name === '없는신문').head.map(x => x.t), ['B']); assert.deepStrictEqual(all('head').find(x => x.t === 'A'), { id: all('head').find(x => x.t === 'A').id, d: 7, t: 'A', i: 'econ', a: ['region'] });
+    assert.strictEqual(all('hall').length, 3, '국회: 소식 가·다(모르는 분류 zzz) + 법안 진행 문장'); assert.strictEqual(all('pres').length, 1);
+    const ids = allN.map(x => x.id); assert(new Set(ids).size === ids.length && ids.every(i => i > 100) && o.seq === Math.max(...ids), '번호는 번호표(seq)에서 겹치지 않게');
+    const once = JSON.stringify(o); SF.shape(o); assert.strictEqual(JSON.stringify(o), once, '다시 shape해도 같음');
+    const p = { v: 3, seq: 5, day: 30, parties: {}, briefs: [{ d: 14, news: [{ s: 'KBC 뉴스', h: 'C' }] }], news: [{ s: 'KBC 뉴스', h: 'D' }], wire: [] }; SF.shape(p);
+    assert.deepStrictEqual(p.outlets.flatMap(u => u.head).map(x => [x.t, x.d]).sort(), [['C', 14], ['D', 28]], '이번 주 헤드라인이 다르면 그 턴 시작 날짜로 올림');
+    console.log('언론사 객체 이관 ok'); }
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
 
 // ---- 다른 당의 공세 성적[공세 수, 역풍 수]·이번 주 방침은 당 기록이 가짐. 옛 최상위 rplan·amem의 당 키를 옮기고, 사건 키(self·smear·accuse)는 최상위 amem에 남김 ----

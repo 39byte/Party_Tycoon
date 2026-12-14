@@ -37,6 +37,34 @@
     }
     delete o.rnews; delete o.rcur; delete o.rdes;
   }
+  // 언론 객체화: 옛 최상위 wire(국회·청와대·지방 정부·지역 소식)·news(이번 주 헤드라인)·briefs[].news·briefs[].notes(법안 진행 문장)를 언론사 기록 outlets로 옮김.
+  // 옛 칸이 있을 때만 하고 옮긴 뒤 그 칸을 지워 여러 번 불러도 같음. 언론사 기록: { name, hall, pres, gov, reg, scandal, head } (분류별 소식 배열). 소식: { id, d, t, kind?, ref?, i?, a? }
+  //  · 헤드라인(head)은 언론사(옛 s)를 따라가고 제목은 t로, 날짜 d는 브리핑 날짜. 이번 주 헤드라인(옛 news)은 마지막 브리핑과 같으면 건너뜀(같은 소식을 두 번 올리지 않음)
+  //  · 옛 wire 소식은 언론사가 없었으므로 문구로 언론사를 정함(outletIdx. 난수 안 씀). 분류 c가 모르는 값이면 국회(hall)
+  //  · 옛 브리핑의 법안 진행 문장(notes)은 그 브리핑 날짜의 국회 소식으로
+  const OUTLET_NAMES = ['한빛일보', '새아침신문', 'KBC 뉴스', '연합통신', '경제매일', '시사인사이트'];
+  const PRESS_C = ['hall', 'pres', 'gov', 'reg', 'scandal'], WEEK = 7;
+  const outletIdx = t => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h % OUTLET_NAMES.length; };
+  const blankOutlet = name => ({ name, hall: [], pres: [], gov: [], reg: [], scandal: [], head: [] });
+  function moveOutlets(o) {
+    if (!Array.isArray(o.outlets)) o.outlets = OUTLET_NAMES.map(blankOutlet);
+    const briefs = Array.isArray(o.briefs) ? o.briefs.filter(b => b && typeof b === 'object') : [];
+    if (!('wire' in o) && !('news' in o) && !briefs.some(b => 'news' in b || 'notes' in b)) return;
+    const out = o.outlets.filter(x => x && typeof x === 'object' && typeof x.name === 'string');
+    const outlet = name => out.find(x => x.name === name) || (out.push(blankOutlet(name)), out.at(-1));
+    for (const n of OUTLET_NAMES) outlet(n);
+    const items = []; let ord = 0; // 날짜 → 종류(헤드라인 0 < 법안 진행 1 < 소식 2) → 원래 순서로 정렬해 번호를 매김
+    const add = (d, kind, box, arr, x) => items.push({ d, kind, ord: ord++, box, arr, x });
+    const byText = t => outlet(OUTLET_NAMES[outletIdx(t)]), day0 = d => Number.isFinite(d) ? d : 0;
+    const heads = (d, ns) => { for (const n of list(ns)) if (typeof n.h === 'string') add(d, 0, outlet(typeof n.s === 'string' ? n.s : OUTLET_NAMES[0]), 'head', { t: n.h, ...(n.i && { i: n.i }), ...(Array.isArray(n.a) && n.a.length && { a: n.a }) }); };
+    const sig = ns => JSON.stringify(list(ns).map(n => [n.s, n.h])), lastSig = briefs.length ? sig(briefs.at(-1).news) : null; // 지우기 전의 마지막 브리핑 헤드라인
+    for (const b of briefs) { heads(day0(b.d), b.news); for (const t of Array.isArray(b.notes) ? b.notes : []) if (typeof t === 'string') add(day0(b.d), 1, byText(t), 'hall', { t }); delete b.news; delete b.notes; }
+    if (Array.isArray(o.news) && sig(o.news) !== lastSig) heads(Math.floor(day0(o.day) / WEEK) * WEEK, o.news); // 이번 주 헤드라인(마지막 브리핑과 같으면 이미 담김)
+    for (const x of list(o.wire)) if (typeof x.t === 'string') add(day0(x.d), 2, byText(x.t), PRESS_C.includes(x.c) ? x.c : 'hall', { t: x.t });
+    items.sort((p, q) => p.d - q.d || p.kind - q.kind || p.ord - q.ord);
+    for (const e of items) e.box[e.arr].push({ id: ++o.seq, d: e.d, ...e.x });
+    o.outlets = out; delete o.wire; delete o.news;
+  }
   // 종류마다 뒤에서 max건만 남김(순서는 그대로)
   function trimResults(rs, max = RESULTS_MAX) {
     const n = {}; return rs.slice().reverse().filter(r => (n[resKind(r)] = (n[resKind(r)] || 0) + 1) <= max).reverse();
@@ -45,6 +73,7 @@
   function shape(o) {
     moveNews(o);
     if (!Number.isFinite(o.seq)) o.seq = 0;
+    moveOutlets(o);
     o.results = list(o.results); o.results.forEach(r => r.id ??= ++o.seq);
     o.results = trimResults(o.results);
     if (o.parties && typeof o.parties === 'object') { // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
@@ -124,6 +153,6 @@
     if (r.negotiation && typeof r.negotiation === 'object') for (const k in NEGOTIATION) if (r.negotiation[NEGOTIATION[k]] !== undefined) p[k] = r.negotiation[NEGOTIATION[k]];
     return p;
   }
-  const SF = { VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
+  const SF = { OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
   if (typeof module !== 'undefined') module.exports = SF; else G.SF = SF;
 })(this);
