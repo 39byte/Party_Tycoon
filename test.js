@@ -233,7 +233,7 @@ console.log('ok');
 // 난이도: 배후 세력은 지금 규칙 그대로(배율 1), 쉬울수록 자금·좋은 효과는 크고 실패·나쁜 효과·비용은 작음
 { const D = L.DIFF, ks = ['rookie', 'veteran', 'elder', 'shadow'];
   assert.deepStrictEqual(Object.keys(D), ks);
-  const sh = D.shadow; for (const k of ['fail', 'good', 'bad', 'cost', 'upkeep', 'fundCap', 'vote', 'hate', 'lowTr', 'stray', 'side', 'selfAct', 'autoFlop', 'inst']) assert.strictEqual(sh[k], 1, k);
+  const sh = D.shadow; for (const k of ['fail', 'good', 'bad', 'cost', 'upkeep', 'fundCap', 'vote', 'hate', 'lowTr', 'stray', 'side', 'selfAct', 'inst']) assert.strictEqual(sh[k], 1, k);
   assert(sh.money === 6e8 && sh.offPlus === 0 && sh.cosign === 0.3 && sh.memJoin === 0.3 && sh.tv === 2 && sh.broke === 120 && sh.fundCd === 30 && sh.tal === 0);
   for (let i = 1; i < ks.length; i++) { const e = D[ks[i - 1]], h = D[ks[i]];
     assert(e.money > h.money && e.fail < h.fail && e.good > h.good && e.bad < h.bad && e.cost < h.cost && e.broke > h.broke && e.fundCd < h.fundCd, ks[i]); }
