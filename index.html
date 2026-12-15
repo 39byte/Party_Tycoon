@@ -7817,7 +7817,46 @@ function pElec() {
   return `<div class="ev">${evNav(views)}${body}</div>`;
 }
 // 선거별 워크벤치(작업 중: 선거 종류마다 새 화면으로 교체)
-function evCamp(c) { return c.type === 'nat' ? evNat(c) : c.type === 'gov' ? evGov(c) : campCard(c) + rvCard(c); }
+function evCamp(c) { return c.type === 'nat' ? evNat(c) : c.type === 'gov' ? evGov(c) : evPres(c); }
+// ===== 대선 화면: 정면 대진 스테이지 + 시·도 지지 지도 + TV 토론·캠페인 상황실. 득표 예측은 게임에 없어 '최신 여론 지지율'만 보여 주고 공표 금지 때는 숨김 =====
+const evDebates = c => DEB_DAYS[c.type].map((d, i) => ({ n: i + 1, day: c.day - d, done: (c.debN || 0) > i }));
+const evDebHtml = c => `<div style="display:flex;flex-direction:column;gap:7px">${evDebates(c).map(db => `<div class="tile" style="padding:10px 12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b class="small">${DEB_DAYS[c.type].length > 1 ? `${db.n}차 ` : ''}TV 토론</b><span class="pill ${db.done ? 'ok' : 'gold'} num">${db.done ? '완료' : `D-${db.day - S.day} (${fdate(db.day)})`}</span></div><div class="xs muted" style="margin-top:3px">${db.done ? '토론 결과는 후보 인지도와 지지에 반영됐습니다.' : '선거방송토론위원회 주관 | 후보 역량이 결과를 좌우합니다.'}</div></div>`).join('')}</div>`;
+let presMap = 'lead';
+function evPres(c) {
+  const reg = !!c.reg, ban = evDown(c), dd = c.day - S.day, dl = LAW.regDeadline.pres, uni = uniId(c);
+  const { out, err } = reg ? { out: null, err: [] } : buildReg(c);
+  const me = reg ? regPerson(c.reg.cand) : alive(c.draft.cand) ? c.draft.cand : null, over = !reg && out.cost > S.money;
+  const ids = ['P', ...Object.keys(c.rivals)].filter(id => id !== uni).sort((a, b) => (b === presidency.party) - (a === presidency.party) || seatTotal(b) - seatTotal(a));
+  const sh = pubShares(), k = R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k, r = region(k);
+  const cards = ids.map((id, i) => {
+    const col = party(id).faceColor, ours = id === 'P', x = c.rivals[id], p = ours ? me : (x && rvOut(x) ? fig(x.person) : null);
+    if (!p) return `<div class="pres-card" style="--pc:${col}"><div style="display:flex;align-items:center;gap:7px"><span class="pres-num">${i + 1}</span><b>${esc(pn(id))}</b><span class="pill">${ours ? '후보 미정' : '공천 전'}</span></div><div class="empty-box" style="padding:26px 10px">${ours ? '경선 후보를 고르세요' : '경선 진행 중'}<br><span class="xs">등록 마감(D-${dl}) 전 발표</span></div>${ours && !reg ? `<button class="btn sm pri" data-evpick="${c.key}::0">후보 고르기</button>` : ''}</div>`;
+    const home = homeOf(p) && region(homeOf(p)) ? region(homeOf(p)).n : '전국', inPool = poolList().some(q => q.id === p.id);
+    return `<div class="pres-card ${ours ? 'ours' : ''}" style="--pc:${col}"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pres-num num">${i + 1}번</span><b>${esc(pn(id))}</b><span class="score-chip num" style="margin-left:auto" title="후보 점수">${candPts(p)}</span></div>
+      <div class="pres-top">${face(p, col, 68)}<div style="min-width:0;flex:1"><div style="font-size:17px;font-weight:900;color:var(--ivory)">${esc(p.name)}</div><div class="xs muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ' | ' + esc(p.job) : ''}</div><div class="xs muted">${esc(home)} 출신${!ours && p.pos !== 'cand' ? ' | 현역' : ''}</div></div></div>
+      <div class="pres-share"><span class="xs muted">${ban ? '공표 금지 중' : '최신 여론 지지율'}</span><b class="num" style="color:${ours ? 'var(--party-lt)' : col}">${ban ? '비공개' : (sh[id] * 100).toFixed(1) + '%'}</b></div>
+      ${statBars(p)}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto"><span class="xs ${p.rec?.length ? 'bad' : 'muted'}">${p.rec?.length ? `전과 ${p.rec.length}건` : '전과 없음'}</span>${ours && !reg ? `<button class="btn xs ghost" data-evpick="${c.key}::0">${evIc('i-swap')}경선 후보 교체</button>` : ours ? (inPool ? `<button class="btn xs ghost" data-pinfo="p${p.id}">상세</button>` : '') : `<button class="btn xs ghost" data-pinfo="f${p.id}">상세 프로필</button>`}</div></div>`;
+  }).join('');
+  const lead = q => ['P', ...TR_IDS].filter(id => id !== uni).reduce((a, b) => region(q).pub(b) > region(q).pub(a) ? b : a);
+  const svg = ART.map({ sel: k, click: true, fill: q => ban ? '#273345' : presMap === 'sup' ? `color-mix(in srgb,var(--party) ${Math.round(8 + clamp(region(q).pub() / 45, 0, 1) * 82)}%,#273244)` : pc(lead(q)), label: q => ban ? '금지' : region(q).pub().toFixed(0) + '%' });
+  const rows = ['P', ...TR_IDS].filter(id => id !== uni).map(id => [id, region(k).pub(id)]).sort((a, b) => b[1] - a[1]), tot = sum(rows.map(x => x[1])) || 1;
+  const head = `<h2>${esc(c.name)} | 대선 후보 공천·대진표 <span class="pill gold num">D-${dd}</span><span class="pill ${reg ? 'ok' : 'warn'}">${reg ? '등록 완료' : `등록 마감 D-${Math.max(0, dd - dl)}`}</span>${ban ? `<span class="pill bad">공표 금지 (D-${LAW.pollBan})</span>` : ''}${reg && inCampaign(c) ? '<span class="pill ok">공식 선거운동 | 행동력 +1</span>' : ''}
+    <span class="h2-r">${!reg && S.phase === 'reg' && S.day <= c.day - dl ? `<button class="btn sm ghost" data-nomauto="${c.key}">${evIc('i-bolt')}최적 후보 추천</button><button class="btn sm pri" data-register="${c.key}">${evIc('i-check')}대선 후보 등록 신청</button>` : reg ? `<span class="xs ok num">등록 완료 | 사용 ${won(c.reg.cost)}</span>` : '<span class="xs bad">등록 기간 종료</span>'}</span></h2>`;
+  const strip = !reg ? `<div class="well nom-strip" style="justify-content:space-between"><div class="ns-item"><span>선거비용</span><b class="num ${over ? 'bad' : 'gold'}">${won(out.cost)}</b><span class="xs muted num">/ 보유 ${won(S.money)} (기탁금 ${won(out.deposits)} + 경선 관리비 5,000만원)</span></div><div class="seg" role="group" aria-label="선거비용">${PRES_SPEND.map((s, i) => `<button data-evsp="${i}" data-camp="${c.key}" aria-pressed="${c.draft.spend === i}" aria-selected="${c.draft.spend === i}">${s.n} ${won(dCost(s.c))} (+${Math.round(s.b * 100)}%)</button>`).join('')}</div></div>` : '';
+  const alerts = (over ? `<div class="alert-strip bad">${evIc('i-alert')}<span>예상 비용(${won(out.cost)})이 보유 자금(${won(S.money)})을 넘습니다. 선거비용 단계를 낮추세요.</span></div>` : '')
+    + (!reg ? err.filter(e => !/고르세요/.test(e) && !/비용/.test(e)).map(e => `<div class="alert-strip bad">${evIc('i-alert')}<span>${esc(e)}</span></div>`).join('') : '')
+    + (ban ? `<div class="alert-strip bad">${evIc('i-alert')}<span>공직선거법 제108조에 따라 선거일 ${LAW.pollBan}일 전부터 여론조사 결과 공표가 금지됩니다. 남은 기간 거리 유세와 방송 광고로 막판 결집에 힘쓰세요.</span></div>` : '');
+  const mapCard = `<section class="card"><h2>16개 시·도 판세 지도 <span class="h2-r"><span class="pill ${ban ? 'bad' : 'gold'}">${ban ? '공표 금지' : '지역 1위 정당 색 | 우리 %'}</span></span></h2><div class="map-box" style="padding:0"><div class="map-stage">${svg}</div>
+    <div class="well" style="padding:11px 13px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><b>${esc(r.n)}</b><span class="xs muted">유세 보정 +${Math.round(((c.boost?.reg || {})[k] || 0) * 100)}%</span>${ban ? '' : `<div class="seg" role="group" aria-label="지도 보기">${[['lead', '1위 정당'], ['sup', '우리 지지']].map(([m, t]) => `<button data-presmap="${m}" aria-selected="${presMap === m}">${t}</button>`).join('')}</div>`}</div>
+      ${ban ? '<p class="xs warn">여론조사 공표 금지 기간에는 지역별 지지율이 숨겨집니다.</p>' : `<div style="display:flex;flex-direction:column;gap:5px">${rows.map(([id, v]) => `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="min-width:68px"><span class="pdot" style="background:${pc(id)}"></span>${esc(pn(id))}</span><div class="bar" style="flex:1"><i style="width:${(v / tot * 100).toFixed(1)}%;background:${pc(id)}"></i></div><b class="num" style="min-width:40px;text-align:right">${v.toFixed(1)}%</b></div>`).join('')}</div>`}</div></div></section>`;
+  const room = `<section class="card" style="display:flex;flex-direction:column;gap:14px"><h2>TV 토론 | 캠페인 상황실</h2><div><div class="xs muted" style="font-weight:800;margin-bottom:7px">법정 TV 토론 일정 (${DEB_DAYS.pres.length}회)</div>${evDebHtml(c)}</div>
+    <div class="well" style="padding:12px 14px;display:flex;flex-direction:column;gap:7px"><b class="small">연대 전략</b><p class="xs muted">${uni ? `${esc(pn(uni))}이(가) 후보를 사퇴하고 우리 당 ${me ? esc(me.name) + ' ' : ''}후보 지지를 선언했습니다. 지지층 상당수가 결집했습니다.` : '소수정당이 후보 단일화를 제안해 오면 수락해 지지층을 모을 수 있습니다.'}</p></div>
+    <div class="well" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center"><div><b class="small">전국 캠페인 누적 보정</b><div class="xs muted">방송 광고, 전국 유세, TV 토론 성과 합산</div></div><b class="ok num" style="font-size:18px">+${Math.round((c.boost?.nat || 0) * 100)}%</b></div></section>`;
+  return `<section class="card">${head}${strip}${alerts}<div class="pres-stage" style="margin-bottom:0">${cards}</div></section><div class="pres-2col">${mapCard}${room}</div>
+    <p class="xs muted">헌법 제67조·제70조: 만 40세 이상, 단임제(전·현직 대통령 출마 불가) | 전국 선거인 약 ${Math.round(LAW.voters / 1e4).toLocaleString()}만명.</p>`;
+}
+
 // ===== 지선 화면: 지도 | 시·도별 공천 대진 + 16개 시·도 일람. 지선 승산 계산은 게임에 없어 보여 주지 않음(현직 당·우리 지지·출마 중심) =====
 let govTab = 'map', govMapMode = 'run';
 const govMine = (c, k) => c.reg ? regPerson(c.reg.gov?.[k]) : (c.draft.reg[k].run && alive(c.draft.reg[k].cand) ? c.draft.reg[k].cand : null);
@@ -7964,6 +8003,7 @@ function evNatOv(c, expD, expP, ban) {
   const side = `<div class="well" style="padding:13px;display:flex;flex-direction:column;gap:9px"><h4 style="font-size:14px;color:var(--ivory);margin:0">선거운동 | 우리 예상</h4>
     <div class="tile" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center"><div><b class="small">전국 캠페인 보정</b><div class="xs muted">방송 광고, 거리 유세 누적</div></div><b class="ok num" style="font-size:16px">+${Math.round((c.boost?.nat || 0) * 100)}%</b></div>
     ${ban ? '<div class="alert-strip warn">공표 금지 기간이라 예상 의석은 비공개입니다.</div>' : `<div class="tile" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center"><div><b class="small">우리 당 예상 의석</b><div class="xs muted">현재 공천안 + 최신 여론조사</div></div><b class="gold num" style="font-size:16px">${Math.round(expD + expP)}석</b></div>`}
+    <h4 style="font-size:14px;color:var(--ivory);margin:0">TV 토론</h4>${evDebHtml(c)}
     ${rebels ? `<h4 style="font-size:14px;color:var(--ivory)">공천 동향 | 무소속 이탈</h4>${rebels}` : ''}
     <div class="tile" style="padding:10px 12px"><b class="small">기탁금 반환 | 선거비용 보전</b><div class="xs muted" style="margin-top:3px">지역구 득표율 15% 이상 전액, 10% 이상 절반 반환. 비례대표는 1석 이상 당선 시 전액 반환.</div></div></div>`;
   return `<div class="hemi-grid" style="margin-bottom:16px"><div class="well hemi-wrap">${hemicycle()}</div>${tbl}</div>${side}`;
@@ -7980,6 +8020,7 @@ function prPickModal(c) {
 }
 function bindEv(m) {
   const camp = b => S.camps[b.dataset.camp];
+  m.querySelectorAll('[data-presmap]').forEach(b => b.onclick = () => { presMap = b.dataset.presmap; renderAll(); });
   m.querySelectorAll('[data-govtab]').forEach(b => b.onclick = () => { govTab = b.dataset.govtab; renderAll(); });
   m.querySelectorAll('[data-govmap]').forEach(b => b.onclick = () => { govMapMode = b.dataset.govmap; renderAll(); });
   m.querySelectorAll('[data-govfocus]').forEach(b => b.onclick = () => { selReg = b.dataset.govfocus; govTab = 'map'; renderAll(); });
