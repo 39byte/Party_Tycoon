@@ -65,11 +65,12 @@
     p.lastVote = num(rec.lastVote); p.sup = map(rec.sup, Number.isFinite) ?? {};
     p.regTrust = id === 'O' ? undefined : map(rec.trust, Number.isFinite) ?? Object.fromEntries(R.map(r => [r.k, 50]));
     p.tier = id === 'O' ? undefined : map(rec.tier, t => Array.isArray(t) && t.length === 5 && t.every(Number.isFinite));
+    if (id !== 'P' && id !== 'O') { const pair = x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite), pl = obj(rec.plan); p.amem = pair(rec.amem) ? [...rec.amem] : undefined; p.plan = pl && typeof pl.k === 'string' && Number.isFinite(pl.d) ? { k: pl.k, d: pl.d } : undefined; } // 다른 당의 공세 성적·이번 주 방침(게임 쪽 Party와 같은 칸. 검증은 게임 쪽 Party.fresh가 함)
     return p;
   }
   const partyRecord = p => { // 변환용 정당 객체 → 저장 기록(키 순서는 항상 같고 값이 없는 칸은 뺌). 당직(rx.posts·rx.lead)은 이 단계에선 번호 그대로
     const r = { name: p.name, color: p.color, ideo: p.ideo, slogan: p.slogan, home: p.home, img: p.img, base: p.base, vol: p.vol, refFame: p.refFame, from: p.from,
-      fame: p.id === 'P' ? p.fameRaw : p.fame, seats: p.seatRec, rel: p.rel, lastVote: p.lastVote, trust: p.regTrust, sup: p.sup, tier: p.tier, unity: p.unity, splitT: p.splitT, rx: p.rx }; // unity·splitT(결속·분당 타이머)를 빼면 옛 저장의 결속이 변환 중 사라져 70으로 돌아감
+      fame: p.id === 'P' ? p.fameRaw : p.fame, seats: p.seatRec, rel: p.rel, lastVote: p.lastVote, trust: p.regTrust, sup: p.sup, tier: p.tier, unity: p.unity, splitT: p.splitT, rx: p.rx, amem: p.amem, plan: p.plan }; // unity·splitT(결속·분당 타이머)를 빼면 옛 저장의 결속이 변환 중 사라져 70으로 돌아감
     for (const k in r) if (r[k] === undefined) delete r[k];
     return r;
   };
