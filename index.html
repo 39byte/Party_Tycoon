@@ -1190,6 +1190,215 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
 .dp .acts2>:only-child{grid-column:1/-1}
 .dp button.photo{display:block;width:100%;height:100%;padding:0;cursor:pointer}
 .split2 .dp{max-width:420px}
+/* ===== 선거 탭(#main .ev): 목업 doc/elec_remake_mockup.html 이식. 전부 .ev 아래로 한정(다른 탭과 충돌 방지) ===== */
+#main .ev{--fg:#e8ebf0;--muted:#aeb8c6;--border:#414d62;--ok:#4ade80;--warn:#fbbf24;--danger:#f87171;--accent:#38bdf8;--violet:#C084FC;--gilt:#c9a24a;--party-lt:color-mix(in srgb,var(--party) 62%,#fff);--well-bg:#161f28;--well-bd:#060b15;--well-rim:#2c3441;--tile-bg:#202a36;--tile-bd:#0b0e14;--tile-rim:#2c3442;--track:#10141d;color:var(--fg);display:flex;flex-direction:column;gap:14px;min-width:0}
+#main .ev .num{font-variant-numeric:tabular-nums}
+#main .ev .xs{font-size:11.5px}
+#main .ev .small{font-size:12.5px}
+#main .ev .gold{color:var(--gold)}
+#main .ev .tblwrap{overflow-x:auto}
+#main .ev .card{margin:0}
+#main .ev .my-slot.empty{padding:9px 11px;text-align:left;color:inherit}
+#main .ev .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#main .ev .btn.ok-btn{color: #0d2415; background: #4ade80; border-color: #10141c; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -3px 0 rgba(0,0,0,.2); font-weight: 800;}
+#main .ev .btn.ok-btn:hover:not(:disabled){background: #6ee799;}
+#main .ev .btn.ghost{background: #1b2431; border: 1px solid #354257; box-shadow: none; color: #c8d2e0;}
+#main .ev .btn.ghost:hover:not(:disabled){background: #263244; border-color: var(--gilt); color: #fff; box-shadow: none; transform: none;}
+#main .ev .btn.danger-ghost{background: #271a20; border: 1px solid #6b2e35; box-shadow: none; color: #fca5a5;}
+#main .ev .btn.danger-ghost:hover:not(:disabled){background: #3a2028; border-color: #f87171; box-shadow: none; transform: none;}
+#main .ev .btn.sm{min-height: 28px; padding: 2px 9px; font-size: 12px; border-radius: 6px;}
+#main .ev .btn.xs{min-height: 24px; padding: 1px 7px; font-size: 11.5px; border-radius: 5px;}
+#main .ev .pill.ok{color: var(--ok);}
+#main .ev .pill.gold{color: #e3b95a;}
+#main .ev .pill.warn{color: var(--warn);}
+#main .ev .pill.bad{color: var(--danger);}
+#main .ev .pill.blue{color: #7ea6f5;}
+#main .ev .pill.violet{color: var(--violet);}
+#main .ev .pill.party{color: var(--party-lt);}
+#main .ev .well{background: var(--well-bg); border: 1px solid var(--well-bd); border-radius: 9px; box-shadow: 0 0 0 1px var(--well-rim);}
+#main .ev .tile{background: var(--tile-bg); border: 1px solid var(--tile-bd); border-radius: 9px; box-shadow: inset 0 0 0 1px var(--tile-rim);}
+#main .ev .elec-nav{position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;}
+#main .ev .enav-btn{display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 10px; background: #17202b; border: 2px solid #2b3648; color: #c7d1df; cursor: pointer; text-align: left; transition: background .12s, border-color .12s, transform .1s;}
+#main .ev .enav-btn:hover{background: #222e3e; border-color: #546682;}
+#main .ev .enav-btn[aria-selected="true"]{background: linear-gradient(180deg, #2a3649, #1f2937); border-color: var(--gilt); box-shadow: 0 0 0 1px rgba(216,180,106,.35), 0 4px 12px rgba(0,0,0,.3); color: var(--ivory);}
+#main .ev .enav-dot{width: 9px; height: 9px; border-radius: 50%; flex: none; background: #64748b;}
+#main .ev .enav-dot.live{background: var(--ok); box-shadow: 0 0 0 3px rgba(74,222,128,.22);}
+#main .ev .enav-dot.hot{background: var(--warn); box-shadow: 0 0 0 3px rgba(251,191,36,.22);}
+#main .ev .enav-dot.ban{background: var(--danger); box-shadow: 0 0 0 3px rgba(248,113,113,.22);}
+#main .ev .enav-meta{display: flex; flex-direction: column; line-height: 1.2; gap: 2px;}
+#main .ev .enav-meta b{font-size: 13.5px; font-weight: 800;}
+#main .ev .enav-meta span{font-size: 11.5px; color: var(--muted);}
+#main .ev .nom-strip{display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 9px 13px; margin-bottom: 12px;}
+#main .ev .ns-item{display: flex; align-items: baseline; gap: 6px; font-size: 12.5px;}
+#main .ev .ns-item span{color: var(--muted); font-weight: 700;}
+#main .ev .ns-item b{color: #f6f8fb; font-weight: 800; font-size: 13.5px;}
+#main .ev .ns-sep{width: 1px; height: 14px; background: #2d394c;}
+#main .ev .sched-foot{margin-top: 16px;}
+#main .ev .sched-foot-hd{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;}
+#main .ev .stepper{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;}
+#main .ev .step{position: relative; padding: 8px 11px; border-radius: 8px; background: #131b24; border: 1px solid #263142; display: flex; flex-direction: column; gap: 2px;}
+#main .ev .step.done{border-color: rgba(74, 222, 128, .35); background: rgba(74, 222, 128, .06);}
+#main .ev .step.now{border-color: var(--gold); background: linear-gradient(135deg, rgba(216,180,106,.16), rgba(22,31,40,.9)); box-shadow: inset 0 0 0 1px rgba(216,180,106,.35);}
+#main .ev .step-k{display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted);}
+#main .ev .step.done .step-k{color: var(--ok);}
+#main .ev .step.now .step-k{color: #fde68a;}
+#main .ev .step b{font-size: 13px; color: #eef2f7;}
+#main .ev .step small{font-size: 11.5px; color: var(--muted);}
+#main .ev .kpi4{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;}
+#main .ev .kpi{padding: 10px 13px; display: flex; flex-direction: column; gap: 4px;}
+#main .ev .kpi-top{display: flex; align-items: center; justify-content: space-between; gap: 6px;}
+#main .ev .kpi-lbl{font-size: 11.5px; font-weight: 700; color: var(--muted);}
+#main .ev .kpi-val{font-size: 18px; font-weight: 900; color: #f6f8fb; line-height: 1.2;}
+#main .ev .kpi-val small{font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 3px;}
+#main .ev .kpi-sub{font-size: 11.5px; color: var(--muted);}
+#main .ev .alert-strip{display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600;}
+#main .ev .alert-strip.warn{background: color-mix(in srgb, var(--warn) 10%, #161f28); border: 1px solid color-mix(in srgb, var(--warn) 48%, #060b15); color: #fde68a;}
+#main .ev .alert-strip.bad{background: color-mix(in srgb, var(--danger) 10%, #161f28); border: 1px solid color-mix(in srgb, var(--danger) 50%, #060b15); color: #fecaca;}
+#main .ev .alert-strip.ok{background: color-mix(in srgb, var(--ok) 10%, #161f28); border: 1px solid color-mix(in srgb, var(--ok) 45%, #060b15); color: #bbf7d0;}
+#main .ev .alert-strip.info{background: color-mix(in srgb, var(--accent) 9%, #161f28); border: 1px solid color-mix(in srgb, var(--accent) 42%, #060b15); color: #bae6fd;}
+#main .ev .alert-strip .ar{margin-left: auto; display: flex; gap: 6px;}
+#main .ev .subtabs{display: flex; align-items: center; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #2f3b4e; margin-bottom: 14px;}
+#main .ev .subtabs button{position: relative; padding: 8px 15px 10px; background: none; border: 0; color: var(--muted); font-size: 13.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;}
+#main .ev .subtabs button:hover{color: var(--fg);}
+#main .ev .subtabs button[aria-selected="true"]{color: var(--ivory);}
+#main .ev .subtabs button[aria-selected="true"]::after{content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2.5px; background: var(--gold); border-radius: 2px;}
+#main .ev .subtabs .scnt{font-size: 11px; padding: 0 6px; border-radius: 4px; background: #141c26; border: 1px solid #354358; color: #cbd5e1;}
+#main .ev .seg{display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px; background: #0c131d; border: 1px solid #2c384a; border-radius: 7px;}
+#main .ev .seg button{min-height: 28px; padding: 2px 9px; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;}
+#main .ev .seg button:hover{color: var(--fg);}
+#main .ev .seg button[aria-selected="true"]{background: var(--gilt); color: #1c1509; font-weight: 800;}
+#main .ev .num-step{display: inline-flex; align-items: center; gap: 2px; background: #0d141e; border: 1px solid #334054; border-radius: 7px; padding: 2px;}
+#main .ev .num-step button{width: 26px; height: 26px; border: 0; border-radius: 5px; background: #243041; color: #eef2f7; font-weight: 900; cursor: pointer; display: grid; place-items: center;}
+#main .ev .num-step button:hover:not(:disabled){background: #36475f;}
+#main .ev .num-step button:disabled{opacity: .35; cursor: not-allowed;}
+#main .ev .num-step span{min-width: 44px; text-align: center; font-weight: 800; font-size: 13px; color: var(--ivory);}
+#main .ev .toggle{position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 12.5px; font-weight: 800;}
+#main .ev .toggle input{position: absolute; opacity: 0; width: 0; height: 0;}
+#main .ev .toggle-track{width: 36px; height: 20px; border-radius: 99px; background: #141c26; border: 1px solid #3a485e; position: relative; transition: background .15s, border-color .15s;}
+#main .ev .toggle-track::after{content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #8a99b0; transition: transform .15s, background .15s;}
+#main .ev .toggle input:checked + .toggle-track{background: rgba(201,162,74,.32); border-color: var(--gold);}
+#main .ev .toggle input:checked + .toggle-track::after{transform: translateX(16px); background: var(--gold);}
+#main .ev .ev-split{display: grid; grid-template-columns: minmax(275px, 330px) minmax(0, 1fr); gap: 15px; align-items: start;}
+#main .ev .ev-split.map-wide{grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);}
+#main .ev .left-pane{display: flex; flex-direction: column; gap: 8px;}
+#main .ev .reg-list{display: flex; flex-direction: column; gap: 5px;}
+#main .ev .reg-row{position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; text-align: left; background: var(--tile-bg); border: 1px solid var(--tile-bd); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--tile-rim); cursor: pointer; transition: background .12s, border-color .12s;}
+#main .ev .reg-row:hover{background: #263342;}
+#main .ev .reg-row.on{background: color-mix(in srgb, var(--gold) 14%, #1e2938); border-color: var(--gold); box-shadow: inset 0 0 0 1px rgba(216,180,106,.55);}
+#main .ev .reg-row-main{flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;}
+#main .ev .reg-row-top{display: flex; align-items: center; gap: 6px;}
+#main .ev .reg-row-top b{font-size: 13.5px; color: #f3f6fb;}
+#main .ev .reg-row-sub{font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px;}
+#main .ev .reg-row-r{margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;}
+#main .ev .pane-hd{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin-bottom: 12px;}
+#main .ev .pane-hd h4{font-size: 16.5px; font-weight: 900; color: var(--ivory); display: flex; align-items: center; gap: 8px;}
+#main .ev .pane-ctrl{display: flex; flex-wrap: wrap; align-items: center; gap: 10px;}
+#main .ev .race-list{display: flex; flex-direction: column; gap: 10px;}
+#main .ev .race-card{padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;}
+#main .ev .race-top{display: flex; flex-wrap: wrap; align-items: center; gap: 7px;}
+#main .ev .race-top h5{margin: 0; font-size: 14.5px; font-weight: 900; color: #f6ecd4;}
+#main .ev .race-odds{margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800;}
+#main .ev .odds-bar{width: 64px; height: 6px; background: #0e141d; border-radius: 99px; overflow: hidden;}
+#main .ev .odds-bar i{display: block; height: 100%; border-radius: inherit;}
+#main .ev .match-grid{display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px;}
+#main .ev .my-slot{position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--party) 10%, #151e28); border: 1px solid color-mix(in srgb, var(--party) 38%, #0b0e14);}
+#main .ev .my-slot.empty{background: #141c26; border: 1px dashed #475569;}
+#main .ev .cand-face{width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; background: #101620; box-shadow: 0 0 0 1.5px var(--pc, var(--party));}
+#main .ev .cand-info{flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;}
+#main .ev .cand-name{display: flex; align-items: center; gap: 6px; flex-wrap: wrap;}
+#main .ev .cand-name b{font-size: 13.5px; color: #f8fafc;}
+#main .ev .cand-stats{display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #b5c1d3;}
+#main .ev .cand-score{display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none;}
+#main .ev .score-chip{font-size: 12px; font-weight: 900; padding: 1px 6px; border-radius: 5px; background: #101620; border: 1px solid #354459; color: #fde68a;}
+#main .ev .rivals-box{display: flex; flex-direction: column; gap: 5px;}
+#main .ev .rv-chip{position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border-radius: 7px; background: #151e28; border: 1px solid #283344; text-align: left; cursor: pointer; transition: background .12s, border-color .12s;}
+#main .ev .rv-chip:hover{background: #1e2a38; border-color: #4b5d78;}
+#main .ev .rv-chip.blank{border-style: dashed; opacity: .72; cursor: default;}
+#main .ev .rv-chip.blank:hover{background: #151e28; border-color: #283344;}
+#main .ev .rv-chip img{width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--pc, #64748b);}
+#main .ev .rv-blank-av{width: 28px; height: 28px; border-radius: 6px; border: 1px dashed #475569; background: #101620; display: grid; place-items: center; font-size: 12px; color: #64748b; flex: none;}
+#main .ev .rv-txt{flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25;}
+#main .ev .rv-txt b{font-size: 12.5px; color: #eef2f7; display: flex; align-items: center; gap: 5px;}
+#main .ev .rv-txt span{font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+#main .ev .pr-layout{display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr); gap: 15px; align-items: start;}
+#main .ev .pr-slot{display: flex; align-items: center; gap: 10px; padding: 8px 11px;}
+#main .ev .pr-num{width: 34px; height: 34px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 12.5px; line-height: 1.1; background: #111822; border: 1px solid #354358; color: var(--ivory); flex: none;}
+#main .ev .pr-num.odd{border-color: rgba(244, 114, 182, .55); color: #f9a8d4; background: rgba(244, 114, 182, .08);}
+#main .ev .pr-num small{font-size: 9.5px; font-weight: 700; opacity: .85;}
+#main .ev .map-box{padding: 12px; display: flex; flex-direction: column; gap: 10px;}
+#main .ev .map-stage{position: relative; background: radial-gradient(circle at 50% 45%, #1c2939, #111923 80%); border: 1px solid #263447; border-radius: 10px; padding: 8px; display: grid; place-items: center;}
+#main .ev .kmap{width: 100%; max-height: 440px; height: auto; display: block;}
+#main .ev .kmap .rg{stroke: #0d131c; stroke-width: 4; stroke-linejoin: round; cursor: pointer; transition: filter .15s, stroke .15s;}
+#main .ev .kmap .rg:hover{filter: brightness(1.22);}
+#main .ev .kmap .rg.sel{stroke: #fde68a; stroke-width: 9; filter: brightness(1.18) drop-shadow(0 0 12px rgba(216,180,106,.55));}
+#main .ev .kmap .inset{fill: rgba(15,23,36,.75); stroke: #3b4b63; stroke-width: 3;}
+#main .ev .kmap .isle{fill: #4a5970; cursor: default;}
+#main .ev .kmap .ml text{font-size: 32px; font-weight: 800; fill: #f8fafc; text-anchor: middle; paint-order: stroke; stroke: #0a0f17; stroke-width: 8px; pointer-events: none;}
+#main .ev .kmap .ml.sm text{font-size: 27px;}
+#main .ev .kmap .ml text.sub{font-size: 23px; font-weight: 700; fill: #fde68a;}
+#main .ev .kmap .ml-isle{font-size: 20px; font-weight: 700; fill: #9aa7ba; text-anchor: middle;}
+#main .ev .map-legend{display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 11.5px; color: var(--muted);}
+#main .ev .map-legend span{display: inline-flex; align-items: center; gap: 5px;}
+#main .ev .map-legend i{width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+#main .ev .pres-stage{display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 12px; margin-bottom: 16px;}
+#main .ev .pres-card{position: relative; display: flex; flex-direction: column; gap: 10px; padding: 13px; border-radius: 10px; background: var(--tile-bg); border: 1px solid var(--tile-bd); box-shadow: inset 0 0 0 1px var(--tile-rim);}
+#main .ev .pres-card.ours{border-color: var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--party) 13%, #1f2937), #19222e); box-shadow: 0 0 0 1px rgba(216,180,106,.35);}
+#main .ev .pres-top{display: flex; align-items: center; gap: 10px;}
+#main .ev .pres-photo{position: relative; width: 68px; height: 68px; border-radius: 10px; border: 2px solid var(--pc, var(--gilt)); overflow: hidden; flex: none; background: var(--bd) center bottom / cover no-repeat, radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pc, #64748b) 50%, #fff), var(--pc, #64748b) 55%, #10141c);}
+#main .ev .pres-photo img{position: absolute; left: 0; top: 6%; width: 100%; height: 94%; object-fit: contain; object-position: 50% 100%;}
+#main .ev .pres-num{display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 5px; background: var(--pc, #64748b); color: #fff; font-weight: 900; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.45);}
+#main .ev .pres-share{display: flex; align-items: baseline; justify-content: space-between; padding: 7px 10px; border-radius: 7px; background: #121a24; border: 1px solid #263244;}
+#main .ev .pres-share b{font-size: 20px; font-weight: 900;}
+#main .ev .pres-2col{display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: 15px; align-items: start;}
+#main .ev .sbars{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;}
+#main .ev .sbar-item{display: flex; flex-direction: column; gap: 3px;}
+#main .ev .sbar-item span{display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);}
+#main .ev .sbar-item b{color: #eef2f7; font-weight: 800;}
+#main .ev .hemi-grid{display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 16px; align-items: center;}
+#main .ev .hemi-wrap{text-align: center; padding: 12px;}
+#main .ev .hemi-wrap svg{width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto;}
+#main .ev .tblwrap{overflow-x: auto;}
+#main .ev table.etbl{width: 100%; border-collapse: collapse; font-size: 13px;}
+#main .ev table.etbl th{text-align: left; font-size: 11.5px; font-weight: 800; color: var(--muted); padding: 7px 9px; border-bottom: 1px solid #323f54; white-space: nowrap;}
+#main .ev table.etbl td{padding: 8px 9px; border-bottom: 1px solid #232d3d; vertical-align: middle;}
+#main .ev table.etbl td:first-child{white-space: nowrap;}
+#main .ev table.etbl tr:last-child td{border-bottom: 0;}
+#main .ev table.etbl .r{text-align: right;}
+#main .ev .pdot{display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: middle;}
+#main .ev .gov-grid{display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px;}
+#main .ev .gov-card{padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;}
+#main .ev .bye-pick-list{display: flex; flex-direction: column; gap: 6px;}
+#main .ev .bye-cand-opt{display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: #151e28; border: 1px solid #283447; cursor: pointer; transition: border-color .12s, background .12s;}
+#main .ev .bye-cand-opt:hover{background: #1e2a38; border-color: #4e617d;}
+#main .ev .bye-cand-opt.sel{background: rgba(216,180,106,.12); border-color: var(--gold);}
+#main .ev .bye-cand-opt img{width: 34px; height: 34px; border-radius: 7px; object-fit: cover; flex: none;}
+#main .ev .roadmap{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;}
+#main .ev .rm-card{padding: 14px; display: flex; flex-direction: column; gap: 7px;}
+#main .ev .archive-list{display: flex; flex-direction: column; gap: 8px;}
+#main .ev .arch-row{display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 11px 14px;}
+#main .ev .arch-date{font-size: 12px; font-weight: 800; color: #d8c9a3; min-width: 80px;}
+#main .ev .arch-body{flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px;}
+#main .ev .arch-body b{font-size: 14px; color: var(--ivory);}
+#main .ev .arch-body span{font-size: 12.5px; color: var(--muted);}
+#main .ev .locked-box{display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 46px 20px;}
+#main .ev .locked-box h3{font-size: 19px; color: var(--ivory);}
+#main .ev .locked-box p{max-width: 460px; color: var(--muted);}
+#main .ev .empty-box{padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed #3a475d; border-radius: 9px;}
+#main .ev .pick-grid{display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 9px;}
+#main .ev .pick-card{padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; transition: border-color .12s;}
+#main .ev .pick-card.cur{border-color: var(--gold); background: rgba(216,180,106,.08);}
+#main .ev .pick-top{display: flex; align-items: center; gap: 9px;}
+#main .ev .pick-top img{width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex: none;}
+#main .ev .pick-foot{display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid #283446;}
+#main .ev .chips{display: flex; flex-wrap: wrap; gap: 5px; align-items: center;}
+#main .ev .ev-chip{padding: 3px 9px; border-radius: 6px; border: 1px solid #303d52; background: #151e28; color: #b8c4d4; font-size: 12px; font-weight: 700; cursor: pointer;}
+#main .ev .ev-chip:hover{border-color: #566987; color: #fff;}
+#main .ev .ev-chip[aria-pressed="true"]{background: rgba(201,162,74,.22); border-color: var(--gold); color: #fde68a;}
+#main .ev .search-inp{height: 32px; padding: 0 10px; background: #101620; border: 1px solid #2d394c; border-radius: 6px; color: var(--fg); font-size: 12.5px;}
+#main .ev .search-inp::placeholder{color: #6e7d94;}
+@media (max-width:1080px){#main .ev .kpi4{grid-template-columns:repeat(2,minmax(0,1fr))}#main .ev .ev-split,#main .ev .ev-split.map-wide,#main .ev .pr-layout,#main .ev .pres-2col,#main .ev .hemi-grid,#main .ev .match-grid,#main .ev .roadmap{grid-template-columns:1fr}}
+@media (max-width:900px){#main .ev .stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){#main .ev .kpi4,#main .ev .stepper{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -6932,6 +7141,7 @@ function bindPanel(m) {
   m.querySelectorAll('[data-ptyhl]').forEach(b => b.onclick = () => { ptyHl = !!b.dataset.ptyhl; Snd.sfx('click'); renderPanel(); });
   m.querySelectorAll('[data-ptysel]').forEach(b => b.onclick = () => { ptySel = b.dataset.ptysel; Snd.sfx('click'); renderPanel(); });
   m.querySelector('[data-gmapd]')?.addEventListener('toggle', e => { if (gmapOpen !== e.target.open) { gmapOpen = e.target.open; renderPanel(); } });
+  m.querySelectorAll('[data-evview]').forEach(b => b.onclick = () => { evSel = b.dataset.evview; Snd.sfx('click'); renderAll(); });
   m.querySelectorAll('[data-rescat]').forEach(b => b.onclick = () => { resCat = b.dataset.rescat; renderAll(); });
   m.querySelectorAll('[data-res]').forEach(b => b.onclick = () => resultModal(S.results.find(r => r.id === +b.dataset.res)));
   m.querySelectorAll('[data-distc]').forEach(b => b.onclick = () => distModal(S.camps[b.dataset.distc], b.dataset.distk));
@@ -7555,19 +7765,58 @@ function fire(id) {
       }
       fireFac(p); leaveParty(p); addLog(`${p.name} 제명${warn ? ' (무소속으로 직 유지)' : ''}`); renderAll(); } }] });
 }
-function pElec() {
-  const camps = Object.values(S.camps).sort((a, b) => a.day - b.day);
-  const ups = SCHED.filter(e => e.day >= S.day && !S.done[e.key]).slice(0, 3);
-  let html = '';
-  html += vacCard();
-  if (!camps.length) html += `<div class="card"><h2>공천 일정</h2><p class="empty">진행 중인 공천이 없습니다. 선거일 ${LAW.nomDays}일 전부터 공천을 시작할 수 있습니다.<br>다음 선거: ${ups[0] ? `${ups[0].name} (${fdate(ups[0].day)}, D-${ups[0].day - S.day})` : '-'}</p></div>`;
-  for (const c of camps) html += campCard(c) + rvCard(c);
-  html += byesHTML();
-  const RES_CAT = [['pres', '대통령선거'], ['nat', '국회의원선거'], ['gov', '전국동시지방선거'], ['bye', '보궐선거']];
-  const rows = S.results.filter(r => resOf(r) === resCat);
-  html += `<div class="card" style="margin-top:14px"><h2>지난 선거 결과</h2>${S.results.length ? `<div class="filters chips" role="group" aria-label="선거 종류">${RES_CAT.map(([k, n]) => `<button class="btn${resCat === k ? ' pri' : ''}" data-rescat="${k}" aria-pressed="${resCat === k}">${n} <span class="num">${S.results.filter(r => resOf(r) === k).length}</span></button>`).join('')}</div>${rows.length ? `<ul class="log">${rows.map(r => `<li><time>${fdate(r.d)}</time><span style="flex:1">${esc(r.t)}${r.joint ? ` <span class="small muted">(${esc(r.joint)}와 같은 날)</span>` : ''}</span><button class="btn" data-res="${r.id}">상세 보기</button></li>`).reverse().join('')}</ul><p class="tip">'상세 보기'로 선거구별 출마자 프로필과 득표율을 볼 수 있습니다.</p>` : '<p class="empty">이 종류의 선거는 아직 치르지 않았습니다.</p>'}` : '<p class="empty">아직 치른 선거가 없습니다.</p>'}</div>`;
-  return `<div class="stack">${html}</div>`;
+// ===== 선거 탭(리메이크): 선거 스위처 + 4단계 타임라인 + 선거별 워크벤치. 화면 상태는 저장하지 않는 모듈 변수 =====
+let evSel = ''; // 'c:<선거 key>' | 'byes' | 'sched'(일정·지난 결과)
+const evIc = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const evDown = c => S.day >= c.day - LAW.pollBan; // 여론조사 공표 금지 기간: 승산·예상 수치를 숨김
+function evViews() {
+  const camps = Object.values(S.camps).sort((a, b) => a.day - b.day), v = camps.map(c => ({ id: 'c:' + c.key, c }));
+  if (S.byes.length || S.vacant.length) v.push({ id: 'byes' });
+  v.push({ id: 'sched' });
+  return v;
 }
+function evNav(views) {
+  const btn = (v, dot, name, sub) => `<button class="enav-btn" role="tab" data-evview="${v.id}" aria-selected="${evSel === v.id}"><span class="enav-dot ${dot}" aria-hidden="true"></span><span class="enav-meta"><b>${name}</b><span class="num">${sub}</span></span></button>`;
+  return `<div class="elec-nav" role="tablist" aria-label="선거 선택">${views.map(v => {
+    if (v.c) { const c = v.c, dd = c.day - S.day, ban = evDown(c), live = c.reg && inCampaign(c), dl = c.day - LAW.regDeadline[c.type] - S.day;
+      return btn(v, ban ? 'ban' : live ? 'live' : !c.reg && dl >= 0 && S.phase === 'reg' ? 'hot' : '', esc(c.name), ban ? `D-${dd} | 공표 금지` : c.reg ? `D-${dd} | 등록 완료` : dl >= 0 ? `D-${dd} | 등록 마감 ${dl}일 전` : `D-${dd} | 등록 마감`); }
+    if (v.id === 'byes') { const open = S.byes.filter(b => b.on && !b.mine && S.day <= b.regDay).length;
+      return btn(v, open ? 'hot' : S.byes.length ? 'live' : '', '재·보궐선거 | 공석', `보궐 ${S.byes.length}곳${open ? ` (등록 가능 ${open})` : ''}`); }
+    return btn(v, '', '선거 일정 | 지난 결과', `${S.results.length}건 보관`);
+  }).join('')}</div>`;
+}
+// 4단계 타임라인: 공천·등록 → 선거 준비 → 공식 선거운동 → 공표 금지·투개표
+function evStepper(c) {
+  const dl = LAW.regDeadline[c.type], reg = c.day - dl, cd = LAW.campaignDays[c.type];
+  const cur = evDown(c) ? 3 : S.day >= campStart(c) ? 2 : S.day > reg ? 1 : 0;
+  const st = [['공천 | 후보 등록', `마감 ${fdate(reg)} (D-${dl})`], ['선거 준비', '후보 정산 | 온라인 홍보·정책 발표'], ['공식 선거운동', `${fdate(campStart(c))}부터 (${cd}일간 | 행동력 +1)`], ['공표 금지 | 투·개표', `D-${LAW.pollBan} 공표 금지 | ${fdate(c.day)} 투표`]];
+  return `<div class="stepper" role="list" aria-label="선거 진행 단계">${st.map(([t, sub], i) => `<div class="step ${i < cur ? 'done' : i === cur ? 'now' : ''}" role="listitem"${i === cur ? ' aria-current="step"' : ''}><span class="step-k"><span>${i + 1}단계</span><span>${i < cur ? '완료' : i === cur ? '진행 중' : '예정'}</span></span><b>${t}</b><small class="num">${sub}</small></div>`).join('')}</div>`;
+}
+function evSched() {
+  const ups = SCHED.filter(e => e.day >= S.day && !S.done[e.key]).slice(0, 3), ty = { pres: ['gold', '대선'], nat: ['blue', '총선'], gov: ['violet', '지선'] };
+  const road = `<section class="card"><h2>다가오는 정기 선거 로드맵${ups[0] ? ` <span class="h2-r"><span class="pill gold">${esc(ups[0].name)} D-${ups[0].day - S.day}</span></span>` : ''}</h2>
+    <p class="small muted" style="margin-bottom:12px">총선, 전국동시지방선거, 대선이 순환하며 열립니다. 선거일 ${LAW.nomDays}일 전부터 공천을 시작할 수 있으니 미리 인재를 영입하고 조직·지지율을 다져 두세요.</p>
+    ${ups.length ? `<div class="roadmap">${ups.map(u => `<div class="tile rm-card"><div style="display:flex;align-items:center;justify-content:space-between"><span class="pill ${ty[u.type][0]}">${ty[u.type][1]}</span><b class="gold num">D-${u.day - S.day}</b></div><h4 style="font-size:15.5px;color:var(--ivory)">${esc(u.name)}</h4><div class="xs muted num">예정일 ${fdate(u.day)} | 공천 개시 ${fdate(u.day - LAW.nomDays)}</div></div>`).join('')}</div>` : '<div class="empty-box">예정된 선거가 없습니다.</div>'}</section>`;
+  const cats = [['pres', '대통령선거', 'gold'], ['nat', '국회의원선거', 'blue'], ['gov', '전국동시지방선거', 'violet'], ['bye', '보궐선거', 'warn']];
+  const rows = S.results.filter(r => resOf(r) === resCat).slice().reverse();
+  const arch = `<section class="card"><h2>지난 선거 결과 <span class="h2-r"><span class="pill num">${S.results.length}건</span></span></h2>
+    ${S.results.length ? `<div class="chips" role="group" aria-label="선거 종류" style="margin-bottom:12px">${cats.map(([k, n]) => `<button class="ev-chip" data-rescat="${k}" aria-pressed="${resCat === k}">${n} <span class="num">${S.results.filter(r => resOf(r) === k).length}</span></button>`).join('')}</div>
+    ${rows.length ? `<div class="archive-list">${rows.map(r => `<div class="tile arch-row"><span class="arch-date num">${fdate(r.d)}</span><div class="arch-body"><b>${esc(r.name || '')}</b><span>${esc(r.t)}${r.joint ? ` | ${esc(r.joint)}와 같은 날` : ''}</span></div><button class="btn sm ghost" data-res="${r.id}">개표 상세</button></div>`).join('')}</div>` : '<div class="empty-box">이 종류의 선거는 아직 치르지 않았습니다.</div>'}` : '<div class="empty-box">아직 치른 선거가 없습니다.</div>'}</section>`;
+  return vacCard() + road + arch;
+}
+function pElec() {
+  if (S.phase !== 'reg') return `<div class="ev"><section class="card locked-box"><span class="pill warn">창당준비위원회</span><h3>정식 정당 등록 후 선거에 후보를 추천할 수 있습니다</h3><p>정당 등록을 마치면 총선, 지방선거, 대선, 보궐선거의 공천 화면이 열립니다.</p></section>${evSched()}</div>`;
+  const views = evViews();
+  if (!views.some(v => v.id === evSel)) evSel = views[0].id;
+  const v = views.find(x => x.id === evSel);
+  let body;
+  if (v.c) body = evStepper(v.c) + evCamp(v.c);
+  else if (v.id === 'byes') body = vacCard() + byesHTML();
+  else body = evSched();
+  return `<div class="ev">${evNav(views)}${body}</div>`;
+}
+// 선거별 워크벤치(작업 중: 선거 종류마다 새 화면으로 교체)
+function evCamp(c) { return campCard(c) + rvCard(c); }
 // 공천 현황: 출마는 하지만 아직 공천 전인 자리는 빈 프로필. 총선은 지역을 골라 당별로, 지방선거는 시·도별로(우리 당 포함). 5칸씩 쪽 넘김
 let rvReg = 'seoul';
 const rvPg = {}, RV_PER = 5; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
