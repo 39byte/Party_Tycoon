@@ -44,6 +44,36 @@ const Election = {
   addRaceFx: (c, id, race, v) => { const d = fxOf(c, id).race ??= {}; d[race] = (d[race] || 0) + v; },
 };
 
+// ---------- 선거 종류·직위 표 ----------
+const NAT_SPEND = [{ n: '최소', c: 3e7, b: 0 }, { n: '보통', c: 1e8, b: 0.06 }, { n: '최대', c: 2e8, b: 0.12 }];
+const GOV_SPEND = [{ n: '최소', f: 0.1, b: 0 }, { n: '보통', f: 0.35, b: 0.06 }, { n: '최대', f: 1, b: 0.12 }];
+const PRES_SPEND = [{ n: '최소', c: 3e9, b: 0 }, { n: '보통', c: 1.5e10, b: 0.05 }, { n: '최대', c: 4e10, b: 0.1 }];
+const govLimit = k => 3e8 + region(k).voters * 4e8; // 시·도지사 선거비용제한액 근사
+// 직위: law = 기탁금·피선거권 표(L.deposit·LAW.age)의 키 | spend(지역) = 선거비용 단계 [{ n 이름, c 비용, b 득표력 }]
+const OFFICES = {
+  mp: { law: 'nat', spend: () => NAT_SPEND },
+  pr: { law: 'pr', spend: () => [] },
+  gov: { law: 'gov', spend: k => GOV_SPEND.map(x => ({ n: x.n, c: govLimit(k) * x.f, b: x.b })) },
+  pres: { law: 'pres', spend: () => PRES_SPEND },
+};
+// 선거 종류: office = 뽑는 직위 | debates = TV 토론일(선거일 전) | forced(p) = 후보로 내면 포기해야 하는 직('gov' 단체장 | 'mp' 의원) | onWin = 그중 당선돼야 잃는 직
+// 총선·대선은 단체장직(선거일 90일 전 사직), 지선은 의원직(30일 전). 총선의 현직 의원은 재출마라 해당 없음. 대선의 현직 의원은 사직 없이 나가지만 당선되면 의원직을 잃음
+// 보궐(bye)은 직위가 kind(mp·gov)라 직위별 규칙은 nat·gov 것을 씀. 단독 실시 일정: 공천 시작·후보 등록 마감(선거일 전), 투표율은 총선의 약 65%(최근 재보선 35~45%). 동시 실시는 그 선거의 일정·투표율
+const KINDS = {
+  nat: { office: 'mp', debates: [14], forced: p => isGovP(p) ? 'gov' : null },
+  gov: { office: 'gov', debates: [14], forced: p => isMP(p) ? 'mp' : null },
+  pres: { office: 'pres', debates: [21, 14, 8], forced: p => isGovP(p) ? 'gov' : isMP(p) ? 'mp' : null, onWin: 'mp' },
+  bye: { nomDays: 45, regDays: 20, turnout: 0.65 },
+};
+const FORCED_TXT = { gov: '단체장직 사직', mp: '의원직 사직' };
+// 대통령은 5년 단임(헌법 제70조): 현직·전직 대통령(wasPres)은 대선에 다시 못 나감
+const eligible = (p, kind) => p && !p.ban && p.age >= LAW.age[kind] && !(presLike(p) || kind === 'pres' && p.wasPres);
+// 공천에 내보낼 수 있는 인재의 피선거권 종류
+const nomKind = c => OFFICES[KINDS[c.type].office].law;
+const nomForced = (p, c) => KINDS[c.type].forced(p);
+const nomImmediate = (p, c) => { const f = nomForced(p, c); return f && f !== KINDS[c.type].onWin ? f : null; }; // 등록하면 바로 사직하는 경우
+const nomTag = (p, c) => { const f = nomForced(p, c); return f ? (nomImmediate(p, c) ? `등록 시 ${FORCED_TXT[f]}` : '당선 시 의원직 상실') : ''; };
+
 // ---------- 공천이 열릴 때·게임 전 대선 ----------
 // ---------- 다른 당 공천: 공천이 열리면 자리(지역·당)와 발표일(at)만 정하고, 사람은 발표일에 정함 ----------
 // c.slates: { 자리: { 당: { at, person } } } 자리 = 총선은 선거구 번호(District.id), 지방선거는 지역 키(지역마다 한 자리), 대선은 'pres'. 등록 마감까지 모두 발표
