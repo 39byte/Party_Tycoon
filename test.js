@@ -311,7 +311,7 @@ console.log('ok');
   const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
   { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SF.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
-    const code = (src.slice(0, i) + src.slice(j)).replace(/\/\/.*$/gm, '');
+    const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀'); }
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
@@ -322,7 +322,7 @@ console.log('ok');
     URL: { createObjectURL() { } }, performance: { now: () => 0 }, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1 };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext('{ let s = 12345; Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }', ctx); // 시드 고정(옛 저장 변환·새 게임이 빈 칸을 무작위로 채우는 곳이 있음)
-  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js', 'election-ui.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
   const G = name => vm.runInContext(name, ctx); // 스크립트의 const·let·function은 전역 객체 속성이 아니라 이 식으로만 보임
   const { uidMigrate, refsToPool, packPeople, unpackPeople } = ctx.Legacy.make(), toV3 = raw => ctx.Legacy.toV3(raw), restore = G('restore');
