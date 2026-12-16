@@ -876,3 +876,5 @@ console.log('ok');
   assert(b99.des === 1 && b99.r === 1 && b99.bad === 'x' && b99.until === 37, '지정 소식이 현안을 가짐');
   const once = JSON.stringify(o); SF.shape(o); assert.strictEqual(JSON.stringify(o), once, '이관 뒤 다시 shape해도 같음');
   console.log('지역 소식 이관 ok'); }
+
+require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선거일까지 돌려 비교)
