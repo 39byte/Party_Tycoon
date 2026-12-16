@@ -117,14 +117,32 @@
   // 자리 키: 총선 = 선거구 번호 | 지선·보궐 = 지역 키 | 대선 = 'pres'. 우리 당(P)의 후보가 slates에 있으면 등록한 것
   // 정산(buildReg의 out)을 선거에 넣음: 후보 기록은 자리(slates)·비례 명부(lists)로, 나머지 값은 filings.P로. raceOf: 총선 후보 기록 → 자리 키
   function fileInto(c, out, raceOf) {
+    for (const s of Object.values(c.slates ??= {})) delete s.P; // 초안 후보는 등록 기록으로 바뀜
+    if (c.lists) delete c.lists.P;
     const { dist, gov, pr, cand, ...fil } = out, put = (k, x) => { ((c.slates ??= {})[k] ??= {}).P = x; return k; };
     fil.races = dist ? list(dist).map(x => put(raceOf(x), x)) : gov ? Object.entries(gov).map(([k, x]) => put(k, x)) : cand ? [put('pres', cand)] : [];
     if (pr) (c.lists ??= {}).P = pr;
     (c.filings ??= {}).P = fil;
   }
   // 형식 3 본선거 기록 → 형식 4. 이미 4면 그대로
+  // 우리 당 초안(옛 c.draft) → plan(출마 수·출마 여부·지출 단계·비례 수) + 자리·명부의 state 'draft' 후보. 등록한 선거는 plan만 남김
+  function draftUp(e) {
+    const d = e.draft; delete e.draft;
+    if (!d || typeof d !== 'object') return e;
+    const filed = !!e.filings?.P, plan = e.plan = {}, put = (k, x) => { (e.slates[k] ??= {}).P = { state: 'draft', ...x }; };
+    if (e.type === 'nat') {
+      plan.n = {}; plan.tier = {}; plan.prN = d.prN;
+      for (const [k, x] of Object.entries(d.reg || {})) { plan.n[k] = x.n; plan.tier[k] = x.spend; if (!filed) for (const s of list(x.slots)) put(s.district, { district: s.district, person: s.person }); }
+      if (!filed && d.pr?.length) (e.lists ??= {}).P = d.pr.map(person => ({ state: 'draft', person }));
+    } else if (e.type === 'gov') {
+      plan.run = {}; plan.tier = {};
+      for (const [k, x] of Object.entries(d.reg || {})) { plan.tier[k] = x.spend; if (x.run) { plan.run[k] = true; if (!filed) put(k, { person: x.cand }); } }
+    } else { plan.tier = { pres: d.spend }; if (!filed) put('pres', { person: d.cand }); }
+    return e;
+  }
   function campUp(c) {
-    if (!c || typeof c !== 'object' || c.slates) return c;
+    if (!c || typeof c !== 'object') return c;
+    if (c.slates) return c.draft ? draftUp({ ...c, slates: { ...c.slates } }) : c;
     const { reg, rv, rvp, rivals, boost, rn, rb, db, unifyAsked, ...e } = c;
     const fx = { P: { nat: boost?.nat || 0, region: { ...boost?.reg } } }, of = id => fx[id] ??= {};
     for (const id in rn || {}) of(id).nat = rn[id];
@@ -137,7 +155,7 @@
     if (e.unified === true) e.unified = 'C'; // 옛 단일화 표시: 상대는 늘 푸른내일당
     if (unifyAsked && !e.uniAsk) e.uniAsk = ['C'];
     if (reg && typeof reg === 'object') fileInto(e, reg, x => x.district);
-    return e;
+    return draftUp(e);
   }
   // 보궐선거 기록(메모리의 ByeElection 칸 c·mine) ↔ 형식 4
   function byeToV4(b) {
@@ -154,9 +172,10 @@
   }
   // 형식 3 → 4: camps·byes를 elections 하나로. 칸 모양으로 판단하므로 여러 번 불러도 같음(legacy.js 결과는 v 번호가 4여도 선거 칸은 3)
   function up4(o) {
-    if (o.camps || o.byes || !o.elections) {
+    if (o.camps || o.byes || !o.elections || Object.values(o.elections).some(c => c?.draft)) {
       const els = { ...o.elections };
       for (const [k, c] of Object.entries(o.camps || {})) els[k] = campUp(c);
+      for (const [k, c] of Object.entries(o.elections || {})) if (c?.type !== 'bye') els[k] = campUp(c);
       for (const b of list(o.byes)) els['bye' + b.id] = byeToV4(b);
       o.elections = els; delete o.camps; delete o.byes;
     }

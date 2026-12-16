@@ -74,16 +74,37 @@ const nomForced = (p, c) => KINDS[c.type].forced(p);
 const nomImmediate = (p, c) => { const f = nomForced(p, c); return f && f !== KINDS[c.type].onWin ? f : null; }; // 등록하면 바로 사직하는 경우
 const nomTag = (p, c) => { const f = nomForced(p, c); return f ? (nomImmediate(p, c) ? `등록 시 ${FORCED_TXT[f]}` : '당선 시 의원직 상실') : ''; };
 
+// ---------- 우리 당 공천 초안 ----------
+// 초안 후보는 선거의 자리(slates[자리].P = { state: 'draft', district?, person })·비례 명부(lists.P)에, 고른 값은 c.plan에 둠
+// plan: { n: 지역별 지역구 출마 수(총선) | run: 출마 지역(지선) | tier: 지역(대선은 'pres')별 선거비용 단계 | prN: 비례 후보 수 }. 사람은 우리 인재풀 Person 참조, 빈 자리는 null
+// 등록하면 초안 후보는 등록 기록으로 바뀌고 plan은 남음
+const PlayerNominator = {
+  n: (c, k) => +c.plan.n?.[k] || 0,
+  run: (c, k) => !!c.plan.run?.[k],
+  tier: (c, k = 'pres') => c.plan?.tier?.[k] ?? 1,
+  prN: c => +c.plan.prN || 0,
+  // 비례 명부에 직접 지정한 순서
+  picks: c => (c.lists.P || []).map(x => x.person),
+  setPicks: (c, ps) => { c.lists.P = ps.map(person => ({ state: 'draft', person })); },
+  // 자리의 우리 후보 칸. entry는 없으면 만듦
+  at: (c, key) => c.slates[key]?.P,
+  entry: (c, key, district) => (c.slates[key] ??= {}).P ??= { state: 'draft', ...(district && { district }), person: null },
+  drop: (c, key) => { if (c.slates[key]) delete c.slates[key].P; },
+  // 지역 k의 총선 후보 칸(우리 당 성향이 맞는 선거구 순)
+  regional: (c, k) => region(k).distOrder.map(d => c.slates[d.id]?.P).filter(Boolean),
+};
+
 // ---------- 공천이 열릴 때·게임 전 대선 ----------
 // ---------- 다른 당 공천: 공천이 열리면 자리(지역·당)와 발표일(at)만 정하고, 사람은 발표일에 정함 ----------
 // c.slates: { 자리: { 당: { at, person } } } 자리 = 총선은 선거구 번호(District.id), 지방선거는 지역 키(지역마다 한 자리), 대선은 'pres'. 등록 마감까지 모두 발표
 const raceReg = (c, key) => c.type === 'nat' ? DIST[key].k : key; // 자리 키 → 지역 키
 function newCamp(e) {
   const c = { key: e.key, type: e.type, day: e.day, name: e.name, slates: {}, lists: {}, filings: {}, fx: { P: { nat: 0, region: {} } }, unified: false };
-  if (e.type === 'nat') c.draft = { reg: Object.fromEntries(R.map(r => [r.k, { n: 0, slots: [], spend: 1 }])), prN: 0, pr: [] }; // 초안의 사람 칸(slots[].person·pr[]·cand)은 우리 인재풀 Person 참조, 빈 자리는 null
-  if (e.type === 'gov') c.draft = { reg: Object.fromEntries(R.map(r => [r.k, { run: false, cand: null, spend: 1 }])) };
+  const each = v => Object.fromEntries(R.map(r => [r.k, v]));
+  if (e.type === 'nat') c.plan = { n: each(0), tier: each(1), prN: 0 };
+  if (e.type === 'gov') c.plan = { run: {}, tier: each(1) };
   if (e.type === 'pres') {
-    c.draft = { cand: null, spend: 1 };
+    c.plan = { tier: { pres: 1 } };
     const rivals = c.slates.pres = {};
     for (const id of [...TR_IDS]) if (presRun(id)) {
       const b = presBest(id); // 대선 후보도 그 당 인재풀·현직 의원에서(경선을 거치며 알려져 인지도는 오름)
@@ -108,11 +129,12 @@ function rvPlan(c) {
   c.planned = true;
   if (c.type === 'pres') { const rivals = Election.rivals(c); for (const id in rivals) { const x = rivals[id]; x.at ??= Math.round(rr(S.day, c.day - LAW.regDeadline.pres)); x.person ??= genFig(S, id, figHome(id), 'cand', x.src ? Object.assign(x.src, { fame: x.fame }) : { age: Math.round(rr(52, 70)), ...x }); delete x.uid; /* 인재풀 번호는 genFig가 받아 인물에 넘김 */ } return; }
   const end = c.day - LAW.regDeadline[c.type], at = () => Math.round(rr(S.day, end)), nat = c.type === 'nat', q = nat ? 0.35 : 0.3, runs = rvEntry(c, q);
+  const mine = c.slates; c.slates = {}; // 자리 순서는 늘 지역 순(초안을 먼저 만들었어도)
   for (const r of R) for (const x of nat ? r.districts : [r]) {
     const key = nat ? x.id : r.k, s = { A: { at: at() }, B: { at: at() } };
     for (const id of TR_IDS.slice(2)) if (runs[id] ? runs[id].has(key) : rnd() < q) s[id] = { at: at() };
     if (rnd() < (nat ? 0.5 : 0.3)) s.O = { at: at() };
-    c.slates[key] = { ...s, ...c.slates[key] }; // 옛 저장: 공천 계획 전에 등록한 우리 후보는 남김
+    c.slates[key] = { ...s, ...mine[key] }; // 우리 초안·등록 후보는 남김
   }
   rvPr(c);
 }
