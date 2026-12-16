@@ -310,6 +310,9 @@ console.log('ok');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같은 구간을 찾도록
   const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
+  { const src = html.slice(a, b), i = src.indexOf('// 다른 당 공천 자리(c.rv'), j = src.indexOf("SF.register('byes'"); assert(i > 0 && j > i, '저장 등록 블록');
+    const code = (src.slice(0, i) + src.slice(j)).replace(/\/\/.*$/gm, '');
+    assert(!/(?<![\w.])c\??\.(reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀'); }
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
   const ctx = { console, setInterval() { }, setTimeout() { }, clearInterval() { }, clearTimeout() { }, addEventListener() { }, requestAnimationFrame() { },
