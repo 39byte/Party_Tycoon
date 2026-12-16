@@ -14,7 +14,7 @@ function game(seed) {
     URL: { createObjectURL() { } }, performance: { now: () => 0 }, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1 };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }`, ctx);
-  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
   return c => vm.runInContext(c, ctx);
 }

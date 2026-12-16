@@ -319,7 +319,7 @@ console.log('ok');
     URL: { createObjectURL() { } }, performance: { now: () => 0 }, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1 };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext('{ let s = 12345; Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }', ctx); // 시드 고정(옛 저장 변환·새 게임이 빈 칸을 무작위로 채우는 곳이 있음)
-  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
   const G = name => vm.runInContext(name, ctx); // 스크립트의 const·let·function은 전역 객체 속성이 아니라 이 식으로만 보임
   const { uidMigrate, refsToPool, packPeople, unpackPeople } = ctx.Legacy.make(), toV3 = raw => ctx.Legacy.toV3(raw), restore = G('restore');
