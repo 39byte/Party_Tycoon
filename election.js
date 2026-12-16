@@ -313,6 +313,244 @@ function rvPick(c, k, id, used, pr, need) {
   const f = b === cur ? cur : genFig(S, id, pr ? b.home || figHome(id) : k, 'cand', b); used.add(f.id); return f;
 }
 
+// ---------- 선거 시뮬레이션 ----------
+// ponytail: 지역 성향×전국 지지율×로그정규 잡음의 단순 모델. 세대·이슈별 유권자 모델은 필요해지면 추가
+// 노선 표(우리 당 포함): 불출마 당 지지층 이동(L.absentShift)과 진영 계산에 씀
+const ideoMap = () => ({ P: party('P').ideo, ...Object.fromEntries(TR_IDS.map(id => [id, party(id).ideo])) });
+// 한 경기 득표: 그 지역 몫(총선 지역구 d면 선거구 배율 dFac까지) × 배율(mods) + 안 나온 같은 진영 당에서 넘어온 몫(L.absentShift), 후보마다 로그정규 잡음
+const Tally = {};
+// 최다 득표(총선 지역구·지선·보궐)
+Tally.plurality = function (k, ids, mods, d) {
+  const ns = natShares(), v = {}, b = Object.fromEntries(['P', ...TR_IDS].map(id => [id, ns[id] * pf(id, k) * (d == null ? 1 : dFac(id, d))])), add = L.absentShift(b, ideoMap(), ids);
+  let tot = 0;
+  for (const id of ids) {
+    let x = ((id === 'O' ? ns.O : b[id]) * (mods[id] || 1) + (add[id] || 0)) * Math.exp(gauss() * 0.22);
+    if (id === 'O' && rnd() < 0.03) x *= 6; // 유력 무소속
+    v[id] = x; tot += x;
+  }
+  let win = ids[0];
+  for (const id of ids) { v[id] /= tot; if (v[id] > v[win]) win = id; }
+  return { v, win };
+};
+// 투표율(0~1): 지역마다 '그 선거 최근 20년 평균 + 지역 편차(21대 대선 지역 투표율 − 전국) + 선거 분위기(모든 지역 공통) + 지역 잡음'
+// 전국 투표율은 따로 뽑지 않고 지역 투표율의 선거인 가중 평균(전국 투표수 ÷ 선거인)
+function turnouts(type) {
+  const T = LAW.turnout, mood = gauss() * 3.5;
+  return Object.fromEntries(R.map(r => [r.k, clamp(T[type] + r.to - T.last + mood + gauss() * 1.5, 30, 95) / 100]));
+}
+// 개표: 선거인 e × 투표율 t = 투표수. 무효표를 빼고 유효표를 득표 몫 v대로 정수 배분
+function ballots(e, t, v, inv) {
+  const cast = Math.round(e * t), bad = Math.round(cast * inv * Math.exp(gauss() * 0.2)), ids = Object.keys(v), n = L.hare(cast - bad, ids.map(id => v[id]));
+  return { e, t, cast, bad, v: Object.fromEntries(ids.map((id, i) => [id, n[i]])) };
+}
+// 우리 후보는 등록 때 복사본 대신 인재풀의 지금 능력치(인재풀에 없으면 복사본)
+const live = x => x && (alive(x.person) ? x.person : x); // 등록 후보 기록(x.person: 인물 참조)의 지금 인물. 우리 인재풀을 떠났거나 참조가 없으면 등록 때 스냅숏 그대로
+const regPerson = x => alive(x?.person) ? x.person : undefined;
+// 선거운동 배율: 1 + 전국 효과(TV 광고) + 그 지역 거리 유세(유세할 때 지역 신뢰도만큼, 우리 당은 네거티브 피해도) + 그 선거구 TV 토론
+const campMul = (c, id, k, race) => (id === 'P' ? DF().vote : 1) * (!c ? 1 : 1 + (Election.natFx(c, id) + Election.regFx(c, id, k)) + Election.raceFx(c, id, race)); // 우리 당은 난이도 기본 득표력 배율
+
+// 비례 득표 가중(운 빼고). 비례 후보 수 추천에도 씀
+const prWeight = (c, id, ns) => id === 'P' ? ns.P * 1.15 * campMul(c, 'P', '') * (c?.sat ? 1.3 : 1) : ns[id] * (id === 'C' || id === 'D' ? 1.3 : id === 'O' ? 0.8 : 1);
+// 득표 요인: 목록 차례대로 곱함(순서를 바꾸면 실수 끝자리가 달라져 같은 시드의 결과가 바뀜). 새 요인은 여기 한 줄 — 개표와 예측(forecast)에 함께 반영됨
+// x = { c 선거, r 지역, d 선거구(총선만), race 토론 자리, id 당, p 그 당 후보, cand 우리 등록 후보 기록 }
+const MODIFIERS = {
+  rival: [
+    x => x.d && (x.id === 'A' || x.id === 'B') ? 1 + 0.12 * ((party(x.id).seatRec.d[x.r.k] || 0) / x.r.seats) : 1, // 총선 거대 양당 현역 프리미엄
+    x => S.day - (x.p?.hit ?? -999) < 120 ? 0.88 : 1, // 최근 의혹 보도된 후보
+    x => campMul(x.c, x.id, x.r.k, x.race), // 선거운동
+    x => candMul(x.p), // 후보 개인
+  ],
+  mine: [
+    x => candMul(x.p),
+    x => campMul(x.c, 'P', x.r.k, x.race),
+    x => 1 + x.cand.spendB, // 선거운동비
+    x => !x.d && region(x.r).govParty === 'P' ? 1 + ((region(x.r).ops ?? opsBase('P', x.r.k)) - opsBase('P', x.r.k)) / 100 : 1, // 지선: 우리 단체장의 행정 지지도
+  ],
+};
+const mulMods = (list, x) => list.reduce((m, f) => m * f(x), 1);
+// 한 자리의 당별 배율. 우리 후보가 있으면 ids에 'P'를 넣음. 총선은 후보 없는 'P'(계획 전 예측)에도 다른 당 요인을 적용
+function raceMods(c, r, d, slot, ids, cand) {
+  const race = d ? d.id : r.k, mods = {};
+  for (const id of ids) if (d || id !== 'P') mods[id] = mulMods(MODIFIERS.rival, { c, r, d, race, id, p: fig(slot?.[id]?.person) });
+  if (cand) { if (!ids.includes('P')) ids.push('P'); mods.P = mulMods(MODIFIERS.mine, { c, r, d, race, id: 'P', p: live(cand), cand }); }
+  return mods;
+}
+const natMods = (c, r, d, slot, ids) => raceMods(c, r, d, slot, ids, myDist(c, d));
+const govMods = (c, r, slot, ids) => raceMods(c, r, null, slot, ids, Election.gov(c, r.k));
+// 준연동형 비례 배분. votes: 비례 득표 | district: 당별 지역구 의석 | listN: 우리 비례 후보 수(미등록이면 null)
+Tally.mmp = (pv, votes, district, listN) => {
+  const pr = L.allocatePR(Object.keys(pv).map(id => ({ id, votes: votes[id], district: district[id] })));
+  let lostPR = 0;
+  if (listN != null && pr.P > listN) {
+    lostPR = pr.P - listN; pr.P = listN;
+    // 명부가 모자라 못 채운 비례 의석은 공석으로 두지 않고, 비례 의석을 받은 다른 정당에 득표 비율대로 넘김(국회 300석 유지)
+    const ids = Object.keys(pr).filter(id => id !== 'P' && pr[id] > 0);
+    if (ids.length) L.hare(lostPR, ids.map(id => pv[id])).forEach((n, i) => pr[ids[i]] += n);
+  }
+  return { pr, lostPR };
+};
+function simGeneral(c) {
+  const reg = Election.filing(c), seatsD = Object.fromEntries(PIDS.map(id => [id, {}])), pDist = [], wins = [], races = [], to = turnouts('nat'), reb = {};
+  for (const x of c?.rebels || []) { const key = `${x.party || 'P'}:${x.k}`; reb[key] = (reb[key] || 0) + 1; } // 당:지역 → 무소속으로 나온 그 당 탈락 현역 수
+  for (const r of R) {
+    for (const d of r.districts) {
+      const e = d.electors, slot = Election.slot(c, d.id), ids = slot ? Object.keys(slot) : ['A', 'B'];
+      if (!slot) { if (rnd() < 0.35) ids.push('C'); if (rnd() < 0.35) ids.push('D'); if (rnd() < 0.5) ids.push('O'); }
+      const cand = myDist(c, d); // 탈락 현역은 그 당 후보가 있는 그 지역 첫 선거구에 무소속 출마해 그 당 표를 28% 나눠 감
+      const rbs = Object.keys(reb).filter(key => reb[key] > 0 && key.endsWith(':' + r.k)).map(key => key.split(':')[0]).filter(id => id === 'P' ? !!cand : ids.includes(id));
+      rbs.forEach(id => reb[`${id}:${r.k}`]--);
+      if (rbs.length && !ids.includes('O')) ids.push('O');
+      const mods = natMods(c, r, d, slot, ids);
+      if (rbs.length) { const ns = natShares(); for (const id of rbs) { mods[id] = (mods[id] || 1) * 0.72; mods.O = (mods.O || 1) * (1 + 0.28 * ns[id] * pf(id, r.k) / Math.max(ns.O, 0.005)); } }
+      const { v, win } = Tally.plurality(r.k, ids, mods, d), b = ballots(e, to[r.k], v, LAW.invalid.nat);
+      seatsD[win][r.k] = (seatsD[win][r.k] || 0) + 1; races.push({ k: r.k, n: d.full, e, t: to[r.k], bad: b.bad, c: raceRow(ids, v, slot, cand, b) });
+      if (win !== 'P') wins.push({ k: r.k, person: slot?.[win]?.person });
+      if (cand) pDist.push({ k: r.k, n: d.full, name: cand.name, person: cand.person, share: v.P, votes: b.v.P, win: win === 'P', winner: win, cost: cand.dep + cand.spend });
+    }
+  }
+  const ns = natShares(), raw = {};
+  for (const id of [...TR_IDS, 'O']) raw[id] = prWeight(c, id, ns) * Math.exp(gauss() * 0.05);
+  raw.P = reg && Election.prs(c).length ? prWeight(c, 'P', ns) * Math.exp(gauss() * 0.05) : 0;
+  const rs = sum(Object.values(raw)), pv = {};
+  for (const id in raw) pv[id] = raw[id] / rs;
+  // 비례대표 개표: 같은 유권자가 한 장 더(투표수는 지역 투표율 합), 무효표가 지역구보다 많음
+  const prB = ballots(LAW.voters, sum(R.map(r => r.electors * to[r.k])) / LAW.voters, pv, LAW.invalid.pr);
+  const dist = id => sum(Object.values(seatsD[id]));
+  const { pr, lostPR } = Tally.mmp(pv, prB.v, Object.fromEntries(Object.keys(pv).map(id => [id, id === 'O' ? 0 : sum(Object.values(seatsD[id]))])), reg ? Election.prs(c).length : null);
+  return { seatsD, pr, pv, prB, pDist, lostPR, wins, races };
+}
+function applySeats(g) { for (const id in g.seatsD) party(id).seatRec = { d: g.seatsD[id], pr: g.pr[id] || 0 }; }
+
+// 지난 선거 팝업용: 한 선거구의 후보별 [정당, 이름, 득표율, 그때 프로필, 득표 수]. 낙선자는 명부에서 빠지므로 프로필을 같이 남김
+const raceProf = p => p && { g: p.gender, a: p.age, j: p.job || poolList().find(x => x.id === p.id)?.job, h: homeOf(p), fa: Math.round(p.fame), sk: Math.round(p.skill), ig: Math.round(p.integ), rec: p.rec?.length ? [...p.rec] : undefined };
+// b(개표 결과)가 있으면 득표율은 유효표 대비
+const raceRow = (ids, v, slot, cand, b) => { const valid = b && sum(Object.values(b.v));
+  return ids.map(id => { const p = id === 'P' ? live(cand) : fig(slot?.[id]?.person); return [id, p?.name || '', Math.round((b ? b.v[id] / valid : v[id]) * 1000) / 1000, raceProf(p), b?.v[id]]; }).sort((x, y) => y[2] - x[2]); };
+function simGov(c) {
+  const win = {}, mine = [], wins = [], races = [], to = turnouts('gov');
+  for (const r of R) {
+    const slot = Election.slot(c, r.k), ids = slot ? Object.keys(slot) : ['A', 'B'];
+    if (!slot) { if (rnd() < 0.3) ids.push('C'); if (rnd() < 0.3) ids.push('D'); if (rnd() < 0.3) ids.push('O'); }
+    const cand = Election.gov(c, r.k), lp = live(cand), mods = govMods(c, r, slot, ids);
+    const res = Tally.plurality(r.k, ids, mods), b = ballots(r.electors, to[r.k], res.v, LAW.invalid.gov);
+    win[r.k] = res.win; wins.push({ k: r.k, id: res.win, person: slot?.[res.win]?.person, sh: clamp(res.v[res.win] * 100, 5, 95) }); races.push({ k: r.k, n: r.n, e: b.e, t: to[r.k], bad: b.bad, c: raceRow(ids, res.v, slot, cand, b) });
+    if (cand) mine.push({ k: r.k, name: cand.name, person: cand.person, g: cand.gender, age: cand.age, sk: lp.skill, share: res.v.P, votes: b.v.P, win: res.win === 'P', winner: res.win, cost: cand.dep + cand.spend });
+  }
+  return { win, mine, wins, races, to: sum(R.map(r => r.electors * to[r.k])) / LAW.voters };
+}
+// 대선 후보 단일화한 당(푸른내일당·반석당). 옛 저장의 true는 푸른내일당
+const uniId = c => c.unified || null;
+// 대선: 시·도마다 득표 몫을 내 개표하고, 전국 득표는 지역 득표 수의 합
+// 지역 몫 = 전국 지지 × 지역 배율 pf(지역 성향·지역 지지·신뢰도·지사 행정 지지도) × 후보 × 선거운동(전국·그 지역) × 운(후보별 전국 공통 + 지역)
+function simPres(c) {
+  const ns = natShares(), ids = ['A', 'B'], u = uniId(c), to = turnouts('pres');
+  for (const id of TR_IDS.slice(2)) if (Election.rivals(c)[id] && u !== id) ids.push(id);
+  const cand = Election.presCand(c);
+  if (cand) ids.push('P');
+  const who = id => id === 'P' ? live(cand) : fig(Election.rivals(c)[id].person) || Election.rivals(c)[id];
+  const luck = Object.fromEntries(ids.map(id => [id, Math.exp(gauss() * 0.07)])), votes = Object.fromEntries(ids.map(id => [id, 0])), regs = {};
+  for (const r of R) {
+    const x = {}, bw = Object.fromEntries(['P', ...TR_IDS].filter(id => id !== u).map(id => [id, ns[id] * pf(id, r.k)])), add = L.absentShift(bw, ideoMap(), ids); // 단일화한 당은 아래 따로
+    for (const id of ids) {
+      const p = who(id);
+      x[id] = (ns[id] * pf(id, r.k) * candMul(p) * campMul(c, id, r.k, 'pres') * (id === 'P' ? 1 + cand.spendB : 1) + (add[id] || 0)) * luck[id] * Math.exp(gauss() * 0.05);
+      if (id === 'P' && u) x[id] += ns[u] * pf(u, r.k) * 0.6; // 단일화: 사퇴한 후보 지지층 일부 흡수
+    }
+    const t = sum(Object.values(x));
+    for (const id of ids) x[id] /= t;
+    const b = regs[r.k] = ballots(r.electors, to[r.k], x, LAW.invalid.pres);
+    for (const id of ids) votes[id] += b.v[id];
+  }
+  const valid = sum(Object.values(votes)), v = {}, cast = sum(Object.values(regs).map(b => b.cast));
+  let win = ids[0];
+  for (const id of ids) { v[id] = votes[id] / valid; if (v[id] > v[win]) win = id; }
+  return { v, win, ids, votes, regs, cast, bad: cast - valid, to: cast / LAW.voters };
+}
+
+
+// ---------- 개표 반영 ----------
+// count(c): 난수를 써서 결과(Outcome)만 만듦 | apply(c, outcome): 의석·직위에 반영하고 { refund 반환 예정액(비용 배율 전), psum 정당별 요약, races 기록, line 로그 문장 }
+const COUNT = { nat: c => simGeneral(c), gov: c => { ByeElection.clearGov(); return simGov(c); }, pres: c => simPres(c) };
+const APPLY = {
+  nat(c, g) {
+    let refund = 0, psum;
+    if (!Election.filing(c)) settlePledges(new Set());
+    const before = seatTotal('P'), s0 = Object.fromEntries(['P', ...TR_IDS].map(id => [id, seatTotal(id)]));
+    applySeats(g); setVotes(S, g.pv); ByeElection.clear(c);
+    S.crisis = {}; for (const id in s0) if (s0[id] >= 10 && seatTotal(id) < s0[id] * 0.8) S.crisis[id] = S.conv; // 참패한 당은 전당대회까지 비대위 국면(영향력 기준만 바뀜)
+    figElect(c, 'd', g.wins);
+    // 재선 의원: 교섭한 사람은 명단에 남기고, 나머지는 60%만. 명단에서 빠진 재선 의원의 친분은 그 사람에게 남음(다시 명단에 오르면 그대로 이어짐)
+    // 낙선·불출마한 교섭 상대는 figElect(figDrop)에서 이미 원외 '전 국회의원'으로 옮겨짐
+    const keep = mpList().filter(m => fig(m.id)?.pos === 'd' && (talked(m) || rnd() < 0.6));
+    const cut = mpList().filter(m => !keep.includes(m) && fig(m.id)?.pos !== 'd'); // 지역구를 잃은 교섭 의원
+    // 교섭한 적 없는 낙선·불출마 의원도 일부는 원외 인사로 남음
+    const toOut = cut.filter(m => m.party !== 'O' && rnd() < 0.5).slice(0, 3);
+    toOut.forEach(m => { if (!fig(m.id)) recast(S, m, 'outs', outShape(S, m, 'exMP')); }); // 명단에서 빠진 보관분이면 그 인스턴스가 원외로. 명부에 아직 자리가 있는 사람(비례로 남음)은 같은 인스턴스가 명부에 남아 친분·대화 내역을 이어 감(원외 사본 없음)
+    cut.forEach(m => { if (fig(m.id)) { if (toOut.includes(m)) delete m.neg; else dropTalk(m); } });
+    outFill(S);
+    setRoster(S, genMPs(S, keep));
+    poolList().forEach(p => { if (isMP(p)) setPos(p, 'pool'); });
+    if (assembly.bills.length) addLog(`국회 임기 만료로 계류 법안 ${assembly.bills.length}건이 자동 폐기되었습니다.`);
+    assembly.bills = [];
+    if (Election.filing(c)) {
+      S.everNat = true; S.lastPart = S.day;
+      g.pDist.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { setPos(p, 'd', d.k); wonBy(p); } } });
+      if (g.pr.P > 0) { refund += Election.filing(c).prCost; Election.prs(c).slice(0, g.pr.P).forEach(x => { const p = regPerson(x); if (p) { setPos(p, 'pr'); wonBy(p); } }); }
+    }
+    const now = seatTotal('P');
+    S.buzz += (now - before) / 8;
+    psum = partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, g.pv[id] || 0]);
+    return { refund, psum, races: g.races, line: `${c.name} 결과: ${party('P').name} ${now}석 (지역구 ${now - party('P').seatRec.pr}, 비례 ${party('P').seatRec.pr}) | 비례 득표 ${pct(g.pv.P)}` };
+  },
+  gov(c, g) {
+    let refund = 0, psum;
+    const prev = Object.fromEntries(R.map(r => [r.k, { p: region(r).govParty, chief: region(r).chief, ops: region(r).ops }]));
+    regSet(S, 'govParty', g.win); regSet(S, 'chief', {});
+    // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지, 우리 당은 우리 당 지사였을 때만 유지, 아니면 득표율에서 시작)
+    for (const w of g.wins) { const r = region(w), o = prev[w.k], f = w.id !== 'P' && fig(w.person); r.ops = w.id === 'P' ? (o.p === 'P' ? o.ops : undefined) ?? w.sh : f && o.chief === f ? o.ops : w.sh; if (f) r.chief = f; }
+    figElect(c, 'gov', g.wins);
+    S.aap = Math.min(S.aap, aapMax());
+    poolList().forEach(p => { if (isGovP(p)) setPos(p, 'pool'); });
+    if (Election.filing(c)) {
+      S.lastPart = S.day;
+      g.mine.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { setPos(p, 'gov', d.k); region(d.k).chief = p; wonBy(p); } } });
+    }
+    if (Election.filing(c)) for (const d of g.mine) if (d.win && !d.person) region(d.k).chief = govAnon(S, d.k, { name: d.name, gender: d.g, age: d.age, skill: d.sk }); // 공모 당선: 인재풀에 없는 지사
+    pgovSync(S); // 인재풀 사람이 당선된 곳은 그 사람을 단체장으로
+    psum = partyOrder().map(id => [id, R.filter(r => g.win[r.k] === id).length]).filter(x => x[1]);
+    R.forEach(r => rnews(r.k, `${r.n} 시·도지사 선거: ${govName(r.k) || '우리 당 후보'}(${pn(region(r).govParty)}) 당선`));
+    return { refund, psum, races: g.races, line: `${c.name} 결과: ${party('P').name} 광역단체장 ${govCount('P')}곳` };
+  },
+  pres(c, g) {
+    let refund = 0;
+    const winName = g.win === 'P' ? Election.presCand(c).name : Election.rivals(c)[g.win].name;
+    const who = id => id === 'P' ? live(Election.presCand(c)) : fig(Election.rivals(c)[id].person) || Election.rivals(c)[id];
+    // 기록: 맨 앞 전국(k 'nat'), 이어서 시·도별 개표
+    const row = b => { const valid = sum(Object.values(b.v)); return g.ids.map(id => [id, who(id).name, Math.round(b.v[id] / valid * 1000) / 1000, raceProf(who(id)), b.v[id]]).sort((x, y) => y[2] - x[2]); };
+    const races = [{ k: 'nat', n: '전국', e: LAW.voters, t: g.to, bad: g.bad, c: row({ v: g.votes }) }, ...R.map(r => ({ k: r.k, n: r.n, e: g.regs[r.k].e, t: g.regs[r.k].t, bad: g.regs[r.k].bad, c: row(g.regs[r.k]) }))];
+    const wp = who(g.win), wx = { job: wp?.job, gender: wp?.gender, age: wp?.age, fame: wp?.fame, skill: wp?.skill, integ: wp?.integ, ...aptKeep(wp) }; // 당선인의 출신·숨은 특기는 명부에서 빠지기 전에 받아 둠
+    rvFids(c).forEach(id => { const f = fig(id); if (f?.pos === 'cand') figDrop(S, f); });
+    if (!presidency.acting) presidency.end(false, g.win); // 파면된 대통령은 파면 때 이미 판단함
+    const a0 = clamp(g.v[g.win] * 100, 5, 90); // 취임 직후 국정 지지율 = 대선 득표율
+    presidency.renew({ party: g.win, name: winName, since: S.day, ...(g.win === 'P' && { person: regPerson(Election.presCand(c)) }), appr: a0, a0, ...wx });
+    poolList().forEach(p => { if (isPres(p)) { setPos(p, 'expres'); p.wasPres = 1; } });
+    if (g.win === 'P') { const p = regPerson(Election.presCand(c)); if (p) { presSeatLost(p); setPos(p, 'pres'); p.wasPres = 1; wonBy(p); } }
+    else { const wf = fig(Election.rivals(c)[g.win]?.person); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
+    if (Election.filing(c)) refund += (Election.presCand(c).dep + Election.presCand(c).spend) * L.refundRate(g.v.P);
+    return { refund, races, line: `${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (Election.filing(c) ? ` | ${party('P').name} 후보 ${pct(g.v.P)}` : '') };
+    },
+};
+// 개표·반영 뒤에 차례로 도는 일. x = { c, g, out, won0 }
+const AFTER = [
+  x => { // 기탁금 반환·선거비용 보전 예약: 낸 비용과 같은 배율(등록 때 난이도 기준. 옛 저장은 지금 난이도)
+    x.refund = x.out.refund * (Election.filing(x.c)?.cm ?? DF().cost);
+    if (x.refund > 0) S.pending.push({ d: S.day + 30, amt: x.refund, t: `${x.c.name} 기탁금 반환·선거비용 보전` });
+  },
+  x => { addLog(x.out.line, 'ok'); addResult({ d: S.day, name: x.c.name, t: x.out.line, races: x.out.races, psum: x.out.psum }); },
+  x => { if (seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0) > x.won0) uniAdd(6); }, // 선거에서 자리가 늘면 당이 뭉침
+  x => { S.done[x.c.key] = true; Calendar.close(x.c.key); checkAch(); },
+];
+
 // ---------- 공천이 열릴 때·게임 전 대선 ----------
 // ---------- 다른 당 공천: 공천이 열리면 자리(지역·당)와 발표일(at)만 정하고, 사람은 발표일에 정함 ----------
 // c.slates: { 자리: { 당: { at, person } } } 자리 = 총선은 선거구 번호(District.id), 지방선거는 지역 키(지역마다 한 자리), 대선은 'pres'. 등록 마감까지 모두 발표
