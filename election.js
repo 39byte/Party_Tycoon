@@ -65,7 +65,7 @@ const OFFICES = {
   pr: { law: 'pr', spend: () => [], sit: p => setPos(p, 'pr') },
   gov: {
     law: 'gov', spend: k => GOV_SPEND.map(x => ({ n: x.n, c: govLimit(k) * x.f, b: x.b })),
-    seat: (k, id, chief, ops) => Object.assign(region(k), { govParty: id, chief, ops, gact: undefined }),
+    seat: (id, k, chief, ops) => Object.assign(region(k), { govParty: id, chief, ops, gact: undefined }),
     sit: (p, k) => { setPos(p, 'gov', k); region(k).chief = p; },
     anon: (k, x) => { region(k).chief = govAnon(S, k, x); }, // 인재풀에 없는 우리 당 지사
     retire: k => poolList().forEach(p => { if (isGovP(p) && (k == null || p.k === k)) setPos(p, 'pool'); }),
@@ -548,7 +548,7 @@ const APPLY = {
   gov(c, g) {
     let refund = 0, psum;
     // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지, 우리 당은 우리 당 지사였을 때만 유지, 아니면 득표율에서 시작)
-    for (const w of g.wins) { const r = region(w), f = w.id !== 'P' && fig(w.person); OFFICES.gov.seat(w.k, w.id, f || undefined, w.id === 'P' ? (r.govParty === 'P' ? r.ops : undefined) ?? w.sh : f && r.chief === f ? r.ops : w.sh); }
+    for (const w of g.wins) { const r = region(w), f = w.id !== 'P' && fig(w.person); OFFICES.gov.seat(w.id, w.k, f || undefined, w.id === 'P' ? (r.govParty === 'P' ? r.ops : undefined) ?? w.sh : f && r.chief === f ? r.ops : w.sh); }
     figElect(c, 'gov', g.wins);
     S.aap = Math.min(S.aap, aapMax());
     OFFICES.gov.retire();
@@ -683,7 +683,7 @@ const Bye = {
     }
     if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
       OFFICES.gov.retire(b.k);
-      OFFICES.gov.seat(b.k, win, wf || undefined, clamp(v[win] * 100, 5, 95)); // 명부 인물이 없으면 figSync가 채움
+      OFFICES.gov.seat(win, b.k, wf || undefined, clamp(v[win] * 100, 5, 95)); // 명부 인물이 없으면 figSync가 채움
       if (win === 'P') OFFICES.gov.sit(lp, b.k);
       rgovSync(S); pgovSync(S); S.aap = Math.min(S.aap, aapMax());
     } else OFFICES.mp.seat(win, b.k);
