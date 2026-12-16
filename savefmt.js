@@ -1,11 +1,11 @@
 // 정당 키우기 — 저장 파일 형식. 형식 감지·칸 모양·직렬화/복원 층. 순수 JSON 함수(게임 전역·DOM 없음): 브라우저와 node(test.js) 양쪽에서 사용.
-// 형식 3(현재, doc/save-v3.md): 저장은 항상 o.v = 3. 불러올 때 detect가 3이면 변환 없이 shape → hydrate만 거침.
-// 형식 1·2(옛): detect가 1·2를 돌려주면 legacy.js가 형식 3으로 바꾼 뒤 같은 길을 감. 옛 형식의 규칙은 모두 legacy.js에만 있음.
+// 형식 4(현재): 저장은 항상 o.v = 4. 선거는 o.elections 하나(본선거 키 nat·gov·pres + 보궐 bye<id>). 형식 3은 up4가 선거 칸만 바꾸고, 그 밖의 칸은 같음(doc/save-v3.md).
+// 형식 1·2(옛): detect가 1·2를 돌려주면 legacy.js가 형식 3으로 바꾼 뒤 up4를 거쳐 같은 길을 감. 옛 형식의 규칙은 모두 legacy.js에만 있음.
 // 저장 파일은 남이 만든 것일 수 있어, 모든 형식에서 칸 모양(배열·숫자)을 여기서 바로잡음.
 (function (G) {
-  const VERSION = 3, VOTES_MAX = 20, PASSED_MAX = 20, RESULTS_MAX = 8; // RESULTS_MAX: 선거 종류(대선·총선·지선·보궐)마다
+  const VERSION = 4, VOTES_MAX = 20, PASSED_MAX = 20, RESULTS_MAX = 8; // RESULTS_MAX: 선거 종류(대선·총선·지선·보궐)마다
   // 저장 파일 모양인지와 형식 번호(1·2 옛 형식, 3 현재. 0이면 저장 파일이 아님). 새 형식 번호가 생기면 여기서 걸러 냄
-  const detect = o => o && typeof o === 'object' && (o.v === 3 ? o.parties && typeof o.parties === 'object' : o.party) && (o.v === 1 || o.v === 2 || o.v === 3) ? o.v : 0; // v3는 정당 기록(parties), 옛 형식은 우리 당 정의(party)로 저장 파일인지 봄
+  const detect = o => o && typeof o === 'object' && (o.v >= 3 ? o.parties && typeof o.parties === 'object' : o.party) && [1, 2, 3, 4].includes(o.v) ? o.v : 0; // v3·v4는 정당 기록(parties), 옛 형식은 우리 당 정의(party)로 저장 파일인지 봄
   // 선거 결과의 종류: 대통령선거 'pres' | 보궐 'bye' | 국회의원선거 'nat' | 그 밖(지방선거) 'gov'
   const resKind = r => /대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov';
   const list = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object') : [];
@@ -112,7 +112,58 @@
     }
     return o;
   }
-  // 직렬화·복원 층(형식 3 방향): 메모리 안 도메인 객체가 상태를 직접 들고, 저장 JSON도 그 구조를 따름. 객체끼리의 참조는 JSON에선 uid/키로 쓰고, 불러올 때 hydrate가 객체 참조로 연결.
+  // ---- 선거 칸 (형식 4) ----
+  // 선거 하나: { key, type, day, name, planned, slates: { 자리: { 당: 후보 } }, lists: { 당: [비례 후보] }, filings: { 당: 등록 정산 + races(등록한 자리 순서) }, fx: { 당: { nat, region, race } }, … }
+  // 자리 키: 총선 = 선거구 번호 | 지선·보궐 = 지역 키 | 대선 = 'pres'. 우리 당(P)의 후보가 slates에 있으면 등록한 것
+  // 정산(buildReg의 out)을 선거에 넣음: 후보 기록은 자리(slates)·비례 명부(lists)로, 나머지 값은 filings.P로. raceOf: 총선 후보 기록 → 자리 키
+  function fileInto(c, out, raceOf) {
+    const { dist, gov, pr, cand, ...fil } = out, put = (k, x) => { ((c.slates ??= {})[k] ??= {}).P = x; return k; };
+    fil.races = dist ? list(dist).map(x => put(raceOf(x), x)) : gov ? Object.entries(gov).map(([k, x]) => put(k, x)) : cand ? [put('pres', cand)] : [];
+    if (pr) (c.lists ??= {}).P = pr;
+    (c.filings ??= {}).P = fil;
+  }
+  // 형식 3 본선거 기록 → 형식 4. 이미 4면 그대로
+  function campUp(c) {
+    if (!c || typeof c !== 'object' || c.slates) return c;
+    const { reg, rv, rvp, rivals, boost, rn, rb, db, unifyAsked, ...e } = c;
+    const fx = { P: { nat: boost?.nat || 0, region: { ...boost?.reg } } }, of = id => fx[id] ??= {};
+    for (const id in rn || {}) of(id).nat = rn[id];
+    for (const id in rb || {}) of(id).region = { ...rb[id] };
+    for (const race in db || {}) for (const id in db[race]) (of(id).race ??= {})[race] = db[race][id];
+    if (rv) e.planned = true;
+    e.slates = {}; e.lists = { ...rvp }; e.filings = {}; e.fx = fx;
+    for (const k in rv || {}) e.slates[k] = { ...rv[k] };
+    if (rivals) e.slates.pres = { ...rivals };
+    if (e.unified === true) e.unified = 'C'; // 옛 단일화 표시: 상대는 늘 푸른내일당
+    if (unifyAsked && !e.uniAsk) e.uniAsk = ['C'];
+    if (reg && typeof reg === 'object') fileInto(e, reg, x => x.district);
+    return e;
+  }
+  // 보궐선거 기록(메모리의 ByeElection 칸 c·mine) ↔ 형식 4
+  function byeToV4(b) {
+    const { c, mine, ...r } = b, e = { type: 'bye', ...r, slates: {} };
+    if (c) e.slates[b.k] = { ...c };
+    if (mine) { const { cost, idx, b: spendB, ...m } = mine; (e.slates[b.k] ??= {}).P = { ...m, tier: idx, ...(spendB !== undefined && { spendB }) }; e.filings = { P: { cost } }; }
+    return e;
+  }
+  function byeFromV4(e) {
+    const { type, slates, filings, ...b } = e, { P, ...c } = slates?.[b.k] || {};
+    if (Object.keys(c).length) b.c = c;
+    if (P) { const { tier, spendB, ...m } = P; b.mine = { ...m, cost: filings?.P?.cost, idx: tier, ...(spendB !== undefined && { b: spendB }) }; }
+    return b;
+  }
+  // 형식 3 → 4: camps·byes를 elections 하나로. 칸 모양으로 판단하므로 여러 번 불러도 같음(legacy.js 결과는 v 번호가 4여도 선거 칸은 3)
+  function up4(o) {
+    if (o.camps || o.byes || !o.elections) {
+      const els = { ...o.elections };
+      for (const [k, c] of Object.entries(o.camps || {})) els[k] = campUp(c);
+      for (const b of list(o.byes)) els['bye' + b.id] = byeToV4(b);
+      o.elections = els; delete o.camps; delete o.byes;
+    }
+    o.v = VERSION;
+    return o;
+  }
+  // 직렬화·복원 층(현재 형식 방향): 메모리 안 도메인 객체가 상태를 직접 들고, 저장 JSON도 그 구조를 따름. 객체끼리의 참조는 JSON에선 uid/키로 쓰고, 불러올 때 hydrate가 객체 참조로 연결.
   // 저장: SF.stringify가 등록된 최상위 키마다 dump(값, S)로 JSON 모양을 만들어 냄(참조는 uid/키로).
   // 복원: register(S 최상위 키, build, link?, dump?)로 등록. hydrate가 1단계로 build(값, S)로 인스턴스를 만들어 끼운 뒤, 2단계로 link(S)에서 uid/키 참조를 객체 참조로 잇는다.
   // 옛 형식(v1·v2)은 이 층을 거치기 전에 legacy.js가 형식 감지 때만 현재 형식으로 변환해 둠. 현재 형식 저장은 변환 없이 곧바로 shape → hydrate.
@@ -153,6 +204,6 @@
     if (r.negotiation && typeof r.negotiation === 'object') for (const k in NEGOTIATION) if (r.negotiation[NEGOTIATION[k]] !== undefined) p[k] = r.negotiation[NEGOTIATION[k]];
     return p;
   }
-  const SF = { OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
+  const SF = { up4, fileInto, byeToV4, byeFromV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
   if (typeof module !== 'undefined') module.exports = SF; else G.SF = SF;
 })(this);

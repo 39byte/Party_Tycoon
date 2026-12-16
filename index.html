@@ -1503,10 +1503,10 @@ const regSet = (o, f, m) => { for (const k in o.regions) o.regions[k][f] = m[k];
 const BASE_SCHED = L.schedule(40);
 let SCHED = BASE_SCHED;
 // 선거 템포: 실제 법정 주기(총선·지방선거 4년, 대선 5년)보다 빠르게 — 총선·지방선거·대선 모두 2년 주기. 세 선거가 총선 → 지선 → 대선 순으로 돌아가며 약 243일(8개월)마다 하나씩 열림(L.cadence). 대선은 단임(헌법 제70조)
-// 일정 = 실제 일정(tempoFrom 전) + 이미 치렀거나 공천 중인 선거(o.done·o.camps 키, 날짜 고정) + 기준 선거 o.schedBase 뒤로 이어지는 순환.
+// 일정 = 실제 일정(tempoFrom 전) + 이미 치렀거나 공천 중인 선거(o.done·o.elections 키, 날짜 고정) + 기준 선거 o.schedBase 뒤로 이어지는 순환.
 // 기준이 저장돼 있어 다시 계산해도 날짜가 흔들리지 않음. 새 게임은 첫 총선이 시작 365일째
 const SCHED_NAME = { nat: n => `제${n}대 국회의원선거`, pres: n => `제${n}대 대통령선거`, gov: n => `제${n}회 전국동시지방선거` }, SCHED_N0 = { nat: 23, pres: 23, gov: 9 };
-const schedKeys = o => [...new Set([...Object.keys(o.done || {}), ...Object.keys(o.camps || {})])].flatMap(k => { const m = /^(nat|gov|pres)(\d+)$/.exec(k); return m ? [{ type: m[1], day: +m[2] }] : []; });
+const schedKeys = o => [...new Set([...Object.keys(o.done || {}), ...Object.keys(o.elections || {})])].flatMap(k => { const m = /^(nat|gov|pres)(\d+)$/.exec(k); return m ? [{ type: m[1], day: +m[2] }] : []; });
 function rebuildSched(o) {
   const a = o.tempoFrom ?? 0, past = BASE_SCHED.filter(e => e.day < a), have = new Set(past.map(e => e.key)), early = new Set(o.presEarly || []), ev = [...past];
   const add = (type, day) => { const key = type + day; if (day >= a && !have.has(key)) { have.add(key); ev.push({ type, day, key }); } };
@@ -1528,7 +1528,7 @@ function schedBaseFor(o) {
   let j = 1; while (L.cadence(last.day, last.type, j, rot).at(-1).day < o.day + LAW.nomDays) j++;
   return j === 1 ? { type: last.type, day: last.day } : { type: rot[(i0 + j - 1) % 3], day: last.day + Math.round((j - 1) * L.CYCLE / 3) };
 }
-const SAVE_KEY = 'party-tycoon-save-v3', OLD_SAVE_KEYS = ['party-tycoon-save-v2', 'party-tycoon-save-v1'] /* 형식 2·1 저장: 읽기만 하고 지우지 않음(옛 버전으로 돌아가도 안전). 새 키가 없을 때만 읽음 */, SET_KEY = 'party-tycoon-settings';
+const SAVE_KEY = 'party-tycoon-save-v4', OLD_SAVE_KEYS = ['party-tycoon-save-v3', 'party-tycoon-save-v2', 'party-tycoon-save-v1'] /* 형식 3·2·1 저장: 읽기만 하고 지우지 않음(옛 버전으로 돌아가도 안전). 새 키가 없을 때만 읽음 */, SET_KEY = 'party-tycoon-settings';
 // 게임 데이터(PARTY_DEF·RECORDS·SUR·NAMES·CORPS·OUT_KIND·ADM_FOLLOW·CAB·TALK_KEYS·FIG_JOBS·AP·INC)는 data.js
 const { PARTY_DEF, RECORDS, SUR, NAMES, CORPS, OUT_KIND, ADM_FOLLOW, CAB, TALK_KEYS, FIG_JOBS, AP, PCOLORS } = GameData;
 const IDEO = { '-1': '보수', '0': '중도', '1': '진보' };
@@ -1867,7 +1867,7 @@ function dFac(id, d) {
   return (t[id + k] ??= (() => { const r = region(k), f = r.districts.map(d => ideoFit(ideoOf(id), clamp(r.leanNow + d.lean, -1, 1))), a = sum(f.map((x, j) => x * r.districts[j].weight)) / sum(r.districts.map(d => d.weight)); return f.map(x => x / a); })())[d.i];
 }
 // myDist = 그 선거구 d에 낸 우리 후보(후보 기록 x.district가 선거구 객체)
-const myDist = (c, d) => Election.filing(c)?.dist.find(x => x.district === d);
+const myDist = (c, d) => Election.dists(c).find(x => x.district === d);
 // 지역 k의 선거구마다 낸 우리 후보(선거구 순서)
 const distCands = (c, k) => Election.dists(c).filter(x => x.district.k === k);
 const homePick = ideo => wRegion(r => ideoFit(ideo, r.leanNow)).k;
@@ -2279,7 +2279,7 @@ function newState(f) {
     up: {}, cd: {},
     regions: Object.fromEntries(R.map(r => [r.k, Region.fresh(r.k, { members: r.k === f.home ? LAW.founders : 0, lean: +clamp(r.lean + gauss() * r.sw, -1, 1).toFixed(3) })])), // 지역 성향을 게임마다 조금씩 다르게 → 기존 국회·지사·게임 전 대선과 이후 지역 지지율 모두 반영
     presidency: Presidency.from({ party: 'O', name: '', since: -200, appr: 50 }) /* 게임 전 대선 전까지 자리만(인재풀을 내각으로 빼가지 않게) */,
-    everNat: false, lastPart: null, people: new Map(), camps: {}, done: {}, results: [], assembly: new Assembly(), hist: [], log: [], risks: [],
+    everNat: false, lastPart: null, people: new Map(), elections: {}, done: {}, results: [], assembly: new Assembly(), hist: [], log: [], risks: [],
     pending: [], queue: [], ach: {}, ap: AP, issue: 'econ', fund: { year: 2026, raised: 0 }, ledger: { cur: {}, last: {} },
     negDays: 0, grace: null, over: null, ended: false, natv: 1, tempov: 1, tempoFrom: 0, // 새 게임: 총선 앞당김 없음, 처음부터 빠른 선거 일정
   };
@@ -2630,7 +2630,7 @@ function simGeneral(c) {
   }
   const ns = natShares(), raw = {};
   for (const id of [...TR_IDS, 'O']) raw[id] = prWeight(c, id, ns) * Math.exp(gauss() * 0.05);
-  raw.P = reg && reg.pr.length ? prWeight(c, 'P', ns) * Math.exp(gauss() * 0.05) : 0;
+  raw.P = reg && Election.prs(c).length ? prWeight(c, 'P', ns) * Math.exp(gauss() * 0.05) : 0;
   const rs = sum(Object.values(raw)), pv = {};
   for (const id in raw) pv[id] = raw[id] / rs;
   // 비례대표 개표: 같은 유권자가 한 장 더(투표수는 지역 투표율 합), 무효표가 지역구보다 많음
@@ -2638,8 +2638,8 @@ function simGeneral(c) {
   const dist = id => sum(Object.values(seatsD[id]));
   const pr = L.allocatePR(Object.keys(pv).map(id => ({ id, votes: prB.v[id], district: id === 'O' ? 0 : dist(id) })));
   let lostPR = 0;
-  if (reg && pr.P > reg.pr.length) {
-    lostPR = pr.P - reg.pr.length; pr.P = reg.pr.length;
+  if (reg && pr.P > Election.prs(c).length) {
+    lostPR = pr.P - Election.prs(c).length; pr.P = Election.prs(c).length;
     // 명부가 모자라 못 채운 비례 의석은 공석으로 두지 않고, 비례 의석을 받은 다른 정당에 득표 비율대로 넘김(국회 300석 유지)
     const ids = Object.keys(pr).filter(id => id !== 'P' && pr[id] > 0);
     if (ids.length) L.hare(lostPR, ids.map(id => pv[id])).forEach((n, i) => pr[ids[i]] += n);
@@ -2666,7 +2666,7 @@ function simGov(c) {
   return { win, mine, wins, races, to: sum(R.map(r => r.electors * to[r.k])) / LAW.voters };
 }
 // 대선 후보 단일화한 당(푸른내일당·반석당). 옛 저장의 true는 푸른내일당
-const uniId = c => c.unified === true ? 'C' : c.unified || null;
+const uniId = c => c.unified || null;
 // 대선: 시·도마다 득표 몫을 내 개표하고, 전국 득표는 지역 득표 수의 합
 // 지역 몫 = 전국 지지 × 지역 배율 pf(지역 성향·지역 지지·신뢰도·지사 행정 지지도) × 후보 × 선거운동(전국·그 지역) × 운(후보별 전국 공통 + 지역)
 function simPres(c) {
@@ -3336,7 +3336,7 @@ const smart = id => !DUMB.includes(id);
 // ---------- 다른 당 선거 예측(선거 승리 목표): 발표 여론조사와 지금 선거운동 상태로 다음 선거를 내다봄 ----------
 // 결과 { type, c, V 기대 성과(총선 의석 | 지선 단체장 수 | 대선 당선 확률 × PRES_V), el {지역: 그 지역 지지가 (로그로) 1 오를 때 V 증가},
 //   thr {상대 당: 승패 직전 경기에서 가장 센 상대였던 무게}, thrK {지역: {상대 당: 무게}}, play 걸린 몫(0~1쯤), thrP 우리 당 위협 비율 }
-// 공천 전(c.rv 없음)엔 거대 양당 + 군소 정당 모두 + (정식 등록한) 우리 당이 나온다고 봄. 매주 rivalWeek에서 새로 계산(FC, 저장 안 함)
+// 공천 전(planned 아님)엔 거대 양당 + 군소 정당 모두 + (정식 등록한) 우리 당이 나온다고 봄. 매주 rivalWeek에서 새로 계산(FC, 저장 안 함)
 const PRES_V = 30, PLAY_REF = { nat: 200, gov: 7, pres: 110 }, FC = {}; // PLAY_REF: 거대 양당이 접전일 때 play ≈ 1
 const fcIds = () => [...TR_IDS, ...(S.phase === 'reg' ? ['P'] : [])];
 const pubW = k => Object.fromEntries(['P', ...TR_IDS, 'O'].map(x => [x, Math.max(0.1, region(k).pub(x))]));
@@ -3483,7 +3483,7 @@ const debInvited = id => id !== 'O' && (seatTotal(id) >= 5 || (party(id).lastVot
 function debRaces(c) {
   if (c.type === 'pres') return [['pres', [...Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)).map(id => [id, fig(Election.rivals(c)[id].person) || Election.rivals(c)[id]]), ...(Election.presCand(c) ? [['P', live(Election.presCand(c))]] : [])]]];
   return R.flatMap(r => (c.type === 'gov' ? [r] : r.districts).map(d => { // 자리 키: 지방선거는 지역 키, 총선은 선거구 번호
-    const key = c.type === 'gov' ? r.k : d.id, slot = Election.slot(c, key) || {}, p = c.type === 'gov' ? Election.filing(c)?.gov[r.k] : myDist(c, d);
+    const key = c.type === 'gov' ? r.k : d.id, slot = Election.slot(c, key) || {}, p = c.type === 'gov' ? Election.gov(c, r.k) : myDist(c, d);
     return [key, [...Object.keys(slot).filter(id => rvOut(slot[id])).map(id => [id, fig(slot[id].person)]).filter(x => x[1]), ...(p ? [['P', live(p)]] : [])], r.k];
   }));
 }
@@ -4630,7 +4630,7 @@ SF.register('cases', rows => recs(rows).map(r => r instanceof Case ? r : Case.fr
   if ('party' in a) { const p = o.parties[a.party]; if (p && a.party !== 'P') a.party = p; else delete a.party; }
   if ('pres' in a) a.pres = a.pres ? presidency : false; } } });
 // 저장 ↔ 메모리: 공천 기록. 등록한 지역구 후보(reg.dist[])와 작성 중인 초안 자리(draft.reg[지역].slots[])의 district는 저장에선 선거구 번호(District.toJSON), 메모리에선 선거구 객체. 모르는 번호의 후보는 버림
-// 다른 당 공천 자리(c.rv[자리][당]·c.rvp[당][]·c.rivals[당]와 보궐 b.c[당])의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
+// 다른 당 공천 자리(c.slates[자리][당]·c.lists[당][]와 보궐 b.c[당])의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
 const slotIn = (o, x) => { if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } };
 const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)])) : m;
 const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
@@ -4651,19 +4651,38 @@ const draftOut = (o, c) => { const d = c.draft; if (!d || typeof d !== 'object')
   if (c.type === 'nat') return { ...d, reg: mapV(d.reg, x => x && typeof x === 'object' ? { ...x, slots: listV(x.slots, s => ({ ...s, person: refId(o, s.person) })) } : x), pr: (d.pr || []).filter(p => refId(o, p) != null).map(p => p.id) };
   if (c.type === 'gov') return { ...d, reg: mapV(d.reg, x => x && typeof x === 'object' ? { ...x, cand: refId(o, x.cand) } : x) };
   return { ...d, cand: refId(o, d.cand) }; };
-// 등록한 후보 기록(reg.dist[]·gov{}·pr[]·cand)의 person: 메모리 Person 참조(이름·능력치 스냅숏 name·age… 은 병행 보존), 저장 uid. 낡은 참조는 칸째 뺌
-const regOut = (o, g) => { const e = x => refOut(o, x, 'person'); return { ...g, ...(g.dist && { dist: listV(g.dist, e) }), ...(g.gov && typeof g.gov === 'object' && { gov: mapV(g.gov, e) }), ...(g.pr && { pr: listV(g.pr, e) }), ...(g.cand && { cand: e(g.cand) }) }; };
-SF.register('camps', v => v, o => {
-  for (const c of Object.values(o.camps || {})) {
-    if (c?.reg && typeof c.reg === 'object' && 'dist' in c.reg) c.reg.dist = (Array.isArray(c.reg.dist) ? c.reg.dist : []).flatMap(x => x && typeof x === 'object' && DIST[x.district] ? [{ ...x, district: DIST[x.district] }] : []);
+// 선거 저장 ↔ 메모리(S.elections: 본선거, S.byes: 보궐). 저장은 o.elections 하나(보궐은 bye<id>, 칸 변환은 savefmt.js).
+// 자리·명부의 사람: 우리 당(P) 기록은 person(저장소에 없으면 칸을 버려 스냅숏만 남음), 다른 당은 명부 인물. 낡은 참조는 저장에서 칸째 뺌
+const eachParty = (m, f) => mapV(m, s => s && Object.fromEntries(Object.entries(s).map(([id, x]) => [id, f(id, x)])));
+const byeOut = (o, b) => ({ ...b, ...(b.c && { c: mapV(b.c, x => refOut(o, x, 'person', FIGS)) }), ...(b.mine && { mine: refOut(o, b.mine, 'person', /^pool$/) }) });
+const campOut = (o, c) => {
+  if (!c || typeof c !== 'object') return c;
+  const r = { ...c }, ref = (id, x) => refOut(o, x, 'person', id === 'P' ? undefined : FIGS);
+  if (r.slates) r.slates = eachParty(r.slates, ref);
+  if (r.lists) r.lists = Object.fromEntries(Object.entries(r.lists).map(([id, a]) => [id, listV(a, x => ref(id, x))]));
+  if (r.draft) r.draft = draftOut(o, c);
+  return r;
+};
+SF.register('elections', (v, o) => {
+  const camps = {}, byes = [];
+  for (const [k, e] of Object.entries(v && typeof v === 'object' ? v : {})) if (e?.type === 'bye') byes.push(SF.byeFromV4(e)); else camps[k] = e;
+  if (byes.length || !o.byes) o.byes = [...(o.byes || []), ...byes];
+  return camps;
+}, o => {
+  for (const c of Object.values(o.elections)) {
+    if (!c) continue;
     draftIn(o, c);
-    if (c?.reg && typeof c.reg === 'object') { const r = c.reg; for (const x of [...objs(r.dist), ...Object.values(r.gov && typeof r.gov === 'object' ? r.gov : {}), ...objs(r.pr), r.cand]) refIn(o, x); } // 등록 후보 기록의 person: 저장소에 없으면 칸을 버려 스냅숏만 남음
-    for (const s of Object.values(c?.rv || {})) for (const x of Object.values(s || {})) slotIn(o, x);
-    for (const a of Object.values(c?.rvp || {})) if (Array.isArray(a)) a.forEach(x => slotIn(o, x));
-    for (const x of Object.values(c?.rivals || {})) slotIn(o, x);
+    for (const s of Object.values(c.slates || {})) for (const [id, x] of Object.entries(s || {})) if (id !== 'P') slotIn(o, x);
+    for (const [id, a] of Object.entries(c.lists || {})) if (Array.isArray(a)) { if (id === 'P') { c.lists.P = objs(a); c.lists.P.forEach(x => refIn(o, x)); } else a.forEach(x => slotIn(o, x)); }
+    const f = c.filings?.P; if (!f) continue;
+    f.races = (Array.isArray(f.races) ? f.races : []).filter(k => { // 모르는 선거구의 후보 기록은 버림
+      const x = c.slates?.[k]?.P; if (!x || typeof x !== 'object') return false;
+      if (c.type === 'nat') { if (!DIST[x.district]) { delete c.slates[k].P; return false; } x.district = DIST[x.district]; }
+      refIn(o, x); return true;
+    });
   }
-}, (v, o) => mapV(v, c => { if (!c || typeof c !== 'object') return c; const r = { ...c }; if (r.rv) r.rv = mapV(r.rv, s => mapV(s, x => refOut(o, x, 'person', FIGS))); if (r.rvp) r.rvp = mapV(r.rvp, a => listV(a, x => refOut(o, x, 'person', FIGS))); if (r.rivals) r.rivals = mapV(r.rivals, x => refOut(o, x, 'person', FIGS)); if (r.draft) r.draft = draftOut(o, c); if (r.reg && typeof r.reg === 'object') r.reg = regOut(o, r.reg); return r; }));
-SF.register('byes', v => (Array.isArray(v) ? v : []).filter(b => b && typeof b === 'object').map(b => b instanceof ByeElection ? b : ByeElection.from(b)), o => { for (const b of o.byes) if (b && typeof b === 'object') { for (const x of Object.values(b.c || {})) slotIn(o, x); if (b.mine && typeof b.mine === 'object' && 'person' in b.mine) { const p = refOf(o, b.mine.person); if (p?.box === 'pool') b.mine.person = p; else delete b.mine.person; } } }, (v, o) => v.map(b => !b || typeof b !== 'object' ? b : { ...b, ...(b.c && { c: mapV(b.c, x => refOut(o, x, 'person', FIGS)) }), ...(b.mine && { mine: refOut(o, b.mine, 'person', /^pool$/) }) }));
+}, (v, o) => ({ ...mapV(v, c => campOut(o, c)), ...Object.fromEntries((o.byes || []).map(b => ['bye' + b.id, SF.byeToV4(byeOut(o, b))])) }));
+SF.register('byes', v => (Array.isArray(v) ? v : []).filter(b => b && typeof b === 'object').map(b => b instanceof ByeElection ? b : ByeElection.from(b)), o => { for (const b of o.byes) if (b && typeof b === 'object') { for (const x of Object.values(b.c || {})) slotIn(o, x); if (b.mine && typeof b.mine === 'object' && 'person' in b.mine) { const p = refOf(o, b.mine.person); if (p?.box === 'pool') b.mine.person = p; else delete b.mine.person; } } }, () => undefined); // 저장은 elections에 함께
 // 입장 대기 S.stand[]: 다른 당 지사 역점사업(kind 'rgov')의 발표자 person(명부 Person 참조, 저장 uid. 옛 fid). 저장소에 없거나 명부 밖이면 칸을 버려 이름 스냅숏 gn만 남음
 SF.register('stand', v => Array.isArray(v) ? v : [], o => { for (const x of o.stand) if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } }, (v, o) => v.map(x => refOut(o, x, 'person', FIGS)));
 // 저장 ↔ 메모리: 언론사 기록 [{ name, hall, pres, gov, reg, scandal, head }] ↔ Outlet 인스턴스(소식은 News 하위 클래스). 기본 언론사 6곳은 항상 이 순서로 앞에 만듦(남이 만든 파일에 없어도. press.outlet이 번호로 고름), 모르는 이름은 뒤에 그대로
@@ -6618,8 +6637,8 @@ function checkAch() { for (const [k, n, f] of ACHS) if (!S.ach[k] && f()) { S.ac
 // ---------- 저장 ----------
 // 불러오기 공통 끝단(localStorage·옛 키·파일·QR·슬롯 모두 loadSave/loadText를 거쳐 여기로 옴): 형식 감지 → (옛 형식(v1·v2)일 때만 legacy.js가 v3로 변환) → shape → hydrate → wire. v3는 변환 없이 곧바로 shape → hydrate → wire(doc/save-v3.md)
 function restore(o) {
-  if (SF.detect(o) < SF.VERSION) o = Legacy.toV3(o);
-  return wireUp(SF.hydrate(SF.shape(o)));
+  if (SF.detect(o) < 3) o = Legacy.toV3(o);
+  return wireUp(SF.hydrate(SF.shape(SF.up4(o))));
 }
 // 불러온 v3(변환을 거쳤든 아니든)를 게임이 쓰는 모양으로 잇기: 저장 안 하는 것(당 목록 TR_IDS 등·값 창구·선거 일정)을 다시 세우고, 남이 만든 저장 파일을 막음
 function wireUp(o) {
@@ -9052,7 +9071,7 @@ setInterval(() => {
   if (!S || S.over || modalOpen || left || turnStart || S.queue.some(q => q.ev === 'unify')) return; // 턴 사이 쉬는 동안에만, 한 번에 한 건
   // 대선 선거운동기간에 우리가 앞서면 작은 당(푸른내일당·반석당)이 단일화를 제안. 당마다 한 번, 한 번에 하나씩
   for (const c of activeCamps()) if (c.type === 'pres' && !uniId(c)) {
-    const asked = c.uniAsk ??= c.unifyAsked ? ['C'] : [], id = TR_IDS.slice(2).find(x => Election.rivals(c)[x] && !asked.includes(x) && !(x === 'D' && party('P').ideo > 0) && !(x === 'C' && party('P').ideo < 0) && S.pub.P > party(x).poll); // 반석당(보수)은 진보, 푸른내일당(중도진보)은 보수 정당과 단일화하지 않음
+    const asked = c.uniAsk ??= [], id = TR_IDS.slice(2).find(x => Election.rivals(c)[x] && !asked.includes(x) && !(x === 'D' && party('P').ideo > 0) && !(x === 'C' && party('P').ideo < 0) && S.pub.P > party(x).poll); // 반석당(보수)은 진보, 푸른내일당(중도진보)은 보수 정당과 단일화하지 않음
     if (id) { asked.push(id); S.queue.push({ ev: 'unify', key: c.key, id }); processQueue(); save(); return; } // 바로 띄움(다음 턴까지 미루면 선거가 먼저 끝날 수 있음)
   }
 }, 1000);

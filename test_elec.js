@@ -63,7 +63,7 @@ const load = file => {
   return R;
 };
 // 선거 화면 문자열. 화면을 그리면 초안 채우기·난수가 돌아갈 수 있어 결과 계산과 다른 게임에서 부름
-const ui = R => R(`JSON.stringify([Object.values(S.camps).map(c => [c.key, evCamp(c)]), evBye(), evSched(), bannerItems(), nextSteps()])`);
+const ui = R => R(`JSON.stringify([Calendar.camps().map(c => [c.key, evCamp(c)]), evBye(), evSched(), bannerItems(), nextSteps()])`);
 
 // 저장 하나를 그 시점의 선거가 모두 끝날 때까지 돌림
 function run([name, file = name, sup = 40]) {
