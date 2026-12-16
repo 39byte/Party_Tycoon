@@ -779,7 +779,7 @@ console.log('ok');
     for (const s of ['seoul', 'busan']) for (const e of sl(s)) if (e.person) assert(out.dist.some(x => x.district === e.district && x.person === e.person), `${s} ${e.district.name} 후보 등록`);
     R('globalThis.__g = simGeneral(__c); applySeats(__g)'); const g = G('__g');
     assert.strictEqual(g.pDist.length, out.dist.length); for (const d of g.pDist) { const x = out.dist.find(x => x.district.full === d.n); assert(x && x.person === d.person && x.person instanceof Person && x.name === d.name, `개표 ${d.n} 우리 후보`); }
-    const html2 = R('natResultHTML(__g, __c)'); assert(typeof html2 === 'string' && html2.includes('지역구 ' + g.pDist.length + '곳 출마'), '총선 결과 화면');
+    const html2 = R("natResultHTML({ psum: partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, __g.pv[id] || 0]), view: natView(__g, __c) })"); assert(typeof html2 === 'string' && html2.includes('지역구 ' + g.pDist.length + '곳 출마'), '총선 결과 화면');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
     assert(!/undefined|NaN/.test(html2), '결과 화면에 undefined·NaN');
     vm.runInContext('S = null', ctx); }

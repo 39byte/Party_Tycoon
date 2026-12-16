@@ -468,6 +468,18 @@ function simPres(c) {
 }
 
 
+// ---------- 결과 화면에 남기는 값 ----------
+// 개표 직후의 게임 상태에서만 알 수 있는 것을 기록(results[].view)에 옮김. 정당별 의석·득표율은 psum, 후보별 득표는 races
+function natView(g, c) {
+  const best = [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8).map(d => [d.n, d.name, d.votes, d.share, d.win ? null : d.winner]);
+  return { prV: g.prB.v, e: g.prB.e, t: g.prB.t, bad: g.prB.bad, vac: Math.max(0, assembly.vacancies()), ...(Election.filing(c) && { mine: { n: g.pDist.length, won: g.pDist.filter(d => d.win).length, lostPR: g.lostPR, best } }) };
+}
+const govView = g => ({ win: g.win, to: g.to, mine: g.mine.map(m => ({ k: m.k, name: m.name, votes: m.votes, share: m.share, win: m.win })) });
+function presView(g, c) {
+  const face = id => { if (id !== 'P') return { name: Election.rivals(c)[id].name, age: 60 }; const p = Election.presCand(c); return { name: p.name, gender: p.gender, age: p.age }; };
+  return { ids: g.ids, win: g.win, votes: g.votes, v: g.v, to: g.to, bad: g.bad, top: Object.fromEntries(R.map(r => [r.k, g.ids.reduce((a, b) => g.regs[r.k].v[b] > g.regs[r.k].v[a] ? b : a)])), face: Object.fromEntries(g.ids.map(id => [id, face(id)])) };
+}
+
 // ---------- 개표 반영 ----------
 // count(c): 난수를 써서 결과(Outcome)만 만듦 | apply(c, outcome): 의석·직위에 반영하고 { refund 반환 예정액(비용 배율 전), psum 정당별 요약, races 기록, line 로그 문장 }
 const COUNT = { nat: c => simGeneral(c), gov: c => { ByeElection.clearGov(); return simGov(c); }, pres: c => simPres(c) };
@@ -500,7 +512,7 @@ const APPLY = {
     const now = seatTotal('P');
     S.buzz += (now - before) / 8;
     psum = partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, g.pv[id] || 0]);
-    return { refund, psum, races: g.races, line: `${c.name} 결과: ${party('P').name} ${now}석 (지역구 ${now - party('P').seatRec.pr}, 비례 ${party('P').seatRec.pr}) | 비례 득표 ${pct(g.pv.P)}` };
+    return { refund, psum, races: g.races, view: natView(g, c), line: `${c.name} 결과: ${party('P').name} ${now}석 (지역구 ${now - party('P').seatRec.pr}, 비례 ${party('P').seatRec.pr}) | 비례 득표 ${pct(g.pv.P)}` };
   },
   gov(c, g) {
     let refund = 0, psum;
@@ -519,7 +531,7 @@ const APPLY = {
     pgovSync(S); // 인재풀 사람이 당선된 곳은 그 사람을 단체장으로
     psum = partyOrder().map(id => [id, R.filter(r => g.win[r.k] === id).length]).filter(x => x[1]);
     R.forEach(r => rnews(r.k, `${r.n} 시·도지사 선거: ${govName(r.k) || '우리 당 후보'}(${pn(region(r).govParty)}) 당선`));
-    return { refund, psum, races: g.races, line: `${c.name} 결과: ${party('P').name} 광역단체장 ${govCount('P')}곳` };
+    return { refund, psum, races: g.races, view: govView(g), line: `${c.name} 결과: ${party('P').name} 광역단체장 ${govCount('P')}곳` };
   },
   pres(c, g) {
     let refund = 0;
@@ -537,7 +549,7 @@ const APPLY = {
     if (g.win === 'P') { const p = regPerson(Election.presCand(c)); if (p) { presSeatLost(p); setPos(p, 'pres'); p.wasPres = 1; wonBy(p); } }
     else { const wf = fig(Election.rivals(c)[g.win]?.person); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
     if (Election.filing(c)) refund += (Election.presCand(c).dep + Election.presCand(c).spend) * L.refundRate(g.v.P);
-    return { refund, races, line: `${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (Election.filing(c) ? ` | ${party('P').name} 후보 ${pct(g.v.P)}` : '') };
+    return { refund, races, view: presView(g, c), line: `${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (Election.filing(c) ? ` | ${party('P').name} 후보 ${pct(g.v.P)}` : '') };
     },
 };
 // 개표·반영 뒤에 차례로 도는 일. x = { c, g, out, won0 }
@@ -546,7 +558,11 @@ const AFTER = [
     x.refund = x.out.refund * (Election.filing(x.c)?.cm ?? DF().cost);
     if (x.refund > 0) S.pending.push({ d: S.day + 30, amt: x.refund, t: `${x.c.name} 기탁금 반환·선거비용 보전` });
   },
-  x => { addLog(x.out.line, 'ok'); addResult({ d: S.day, name: x.c.name, t: x.out.line, races: x.out.races, psum: x.out.psum }); },
+  x => { // 결과 기록: 결과 화면은 이 기록만 읽음(view가 없는 옛 기록은 간이 화면)
+    addLog(x.out.line, 'ok');
+    const view = { ...x.out.view, refund: x.refund, ...(Election.filing(x.c) && { filed: true }) };
+    x.rec = addResult({ d: S.day, name: x.c.name, kind: x.c.type, key: x.c.key, t: x.out.line, races: x.out.races, psum: x.out.psum, view });
+  },
   x => { if (seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0) > x.won0) uniAdd(6); }, // 선거에서 자리가 늘면 당이 뭉침
   x => { S.done[x.c.key] = true; Calendar.close(x.c.key); checkAch(); },
 ];

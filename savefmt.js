@@ -7,7 +7,7 @@
   // 저장 파일 모양인지와 형식 번호(1·2 옛 형식, 3 현재. 0이면 저장 파일이 아님). 새 형식 번호가 생기면 여기서 걸러 냄
   const detect = o => o && typeof o === 'object' && (o.v >= 3 ? o.parties && typeof o.parties === 'object' : o.party) && [1, 2, 3, 4].includes(o.v) ? o.v : 0; // v3·v4는 정당 기록(parties), 옛 형식은 우리 당 정의(party)로 저장 파일인지 봄
   // 선거 결과의 종류: 대통령선거 'pres' | 보궐 'bye' | 국회의원선거 'nat' | 그 밖(지방선거) 'gov'
-  const resKind = r => /대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov';
+  const resKind = r => r.kind || (/대통령/.test(r.name) ? 'pres' : r.bye ? 'bye' : /국회의원/.test(r.name) ? 'nat' : 'gov');
   const list = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object') : [];
   // 지역 소식 이관(옛 최상위 rnews·rcur·rdes → regions[k].news). 옛 칸이 있을 때만 하고 옮긴 뒤 그 칸을 지워 여러 번 불러도 같음
   //  · 현안(rcur)은 소식의 옛 연결 번호(r)로 찾아 pj·bad·until을 소식에 붙임. 짝이 없으면 소식 한 건으로 살림
