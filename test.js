@@ -775,6 +775,18 @@ console.log('ok');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
     assert(!/undefined|NaN/.test(html2), '결과 화면에 undefined·NaN');
     vm.runInContext('S = null', ctx); }
+  // 등록 전 초안은 개표·후보 번호·우리 후보 목록에 안 섞임
+  { const R = c => vm.runInContext(c, ctx);
+    ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
+    R('newState(__f)');
+    for (const [type, set] of [['gov', 'd.reg.seoul.run = d.reg.busan.run = true'], ['pres', '0']]) {
+      R(`globalThis.__c = Calendar.open({ key: '${type}9999', type: '${type}', day: S.day + 100, name: 't' }); { const d = __c.draft; ${set}; } nomFill(__c); rvPlan(__c); rvFill(__c);`);
+      assert(R('nomSlots(__c).some(([o, f]) => o[f])'), `${type} 초안 후보`);
+      assert(R('Election.mine(__c).length === 0 && !Election.filing(__c) && candIds().size === 0'), `${type} 초안은 우리 후보가 아님`);
+      assert(R(type === 'gov' ? 'simGov(__c).mine.length === 0' : '!simPres(__c).ids.includes("P")'), `${type} 초안은 개표에 안 나감`);
+      R('Calendar.close(__c.key)');
+    }
+    vm.runInContext('S = null', ctx); }
   // 상대 당 결속(rivUnity): 의석 20 이상인 상대가 있는 판에서 ReferenceError 없이 돈다(새 게임 + save/·test_saves/ 중 의석 20 이상 상대가 있는 저장)
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };

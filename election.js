@@ -20,13 +20,14 @@ const Election = {
   // 우리 당 등록: 정산 값(cost·deposits·cm·womenRatio·count·recs·prCost·auto·races). 있으면 등록한 것
   filing: c => c?.filings?.P,
   file: (c, out) => SF.fileInto(c, out, x => x.district.id),
-  // 우리 당 등록 후보(등록한 자리 순서)
+  // 우리 당 등록 후보. 모두 등록한 자리(filings.P.races)를 거쳐 읽음: 등록 전 후보 칸은 밖에 안 보임
   filed: c => (c?.filings?.P?.races || []).map(k => c.slates[k].P),
+  filedAt: (c, k) => c?.filings?.P?.races?.includes(k) ? c.slates[k].P : undefined,
   dists: c => c?.type === 'nat' ? Election.filed(c) : [],
-  gov: (c, k) => c?.type === 'gov' ? c.slates?.[k]?.P : undefined,
+  gov: (c, k) => c?.type === 'gov' ? Election.filedAt(c, k) : undefined,
   govs: c => c?.type === 'gov' ? Object.fromEntries((c.filings?.P?.races || []).map(k => [k, c.slates[k].P])) : {},
-  prs: c => c?.lists?.P || [],
-  presCand: c => c?.type === 'pres' ? c.slates?.pres?.P : undefined,
+  prs: c => c?.filings?.P && c.lists?.P || [],
+  presCand: c => c?.type === 'pres' ? Election.filedAt(c, 'pres') : undefined,
   mine: c => [...Election.dists(c), ...Object.values(Election.govs(c)), ...Election.prs(c), Election.presCand(c)].filter(Boolean),
   // 다른 당: 자리(slot) { 당: { at, person } } | 비례 명부 { 당: [자리] } | 대선 { 당: 자리 }. planned = 상대 당 공천 계획이 선 것
   planned: c => !!c?.planned,
