@@ -2256,7 +2256,7 @@ const leadFame = g => pFame(player(), g);
 // 매달: 직책·출마 중인 사람은 g만큼 오르고, 활동 없이 180일이 지나면 매달 3%씩 잊힘(최저 1)
 const FAME_POS = { gov: 1.5, min: 1, d: 1, pr: 1, cand: 2 };
 const roleG = p => p.pos === 'pres' ? 4 : p.pos === 'gov' ? 1.5 : isMP(p) ? 1 : 0; // 전직 대통령은 0
-const candIds = () => new Set(Calendar.camps().flatMap(c => Election.mine(c)).concat(Calendar.byes().filter(b => b.mine).map(b => ({ person: b.mine.person }))).filter(Boolean).map(x => x.person?.id).filter(id => id != null));
+const candIds = () => new Set(Calendar.camps().flatMap(c => Election.mine(c)).concat(Calendar.byes().map(b => Bye.mine(b)).filter(Boolean)).filter(Boolean).map(x => x.person?.id).filter(id => id != null));
 function fameDrift() {
   const cand = candIds();
   const step = (p, g) => { if (g) pFame(p, g); else if (S.day - (p.act ??= S.day) > 180) p.fame = Math.max(1, p.fame * 0.97); };
@@ -2307,7 +2307,7 @@ function freshWorld(o) {
   o.polOff = []; Object.assign(o.presidency, { a0: 58, gender: 'M', fame: Math.round(rr(40, 70)), skill: Math.round(rr(50, 85)), integ: Math.round(rr(40, 85)) }); // 게임 전 대선 전까지 자리만 채움(곧 prePres 결과로 바뀜)
   o.aap = 0; o.watch = {}; o.alerts = { act: [], neg: [], people: [], office: [], party: [] };
   for (const m of genOuts(o)) { m.neg = 1; addTo(o, 'outs', m); } o.outNeg = 1; outFill(o); // 원래 원외 인사는 교섭 명단에
-  o.byes = []; o.vacant = []; o.inc = []; o.prList = []; o.pledges = [];
+  o.vacant = []; o.inc = []; o.prList = []; o.pledges = [];
   o.posv = o.rosterv = o.opsv = o.wirev = o.uidv = 1; o.schedBase = schedBaseFor(o); o.schedv = 3;
   return wireUp(o);
 }
@@ -2560,7 +2560,7 @@ const activeCamps = () => Calendar.camps().filter(c => Election.filing(c) && inC
 function nextElection() { return SCHED.find(e => e.day >= S.day && !S.done[e.key]); }
 
 function timeline() {
-  ByeElection.tick();
+  byeTick();
   for (const e of SCHED) {
     const dd = e.day - S.day;
     if (dd > LAW.nomDays || dd < 0) continue;
@@ -2597,7 +2597,7 @@ const RESULT_HTML = { nat: r => natResultHTML(r), gov: r => govResultHTML(r), pr
 function resolveElection(c) {
   if (c.type === 'nat') S.conv = S.rconv = S.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있는 당만 열림, 다른 당도)
   const won0 = seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0);
-  const jr = Calendar.byes().filter(b => b.with === c.key).map(b => b.resolve()); // 같은 날 치르는 보궐선거도 함께 개표
+  const jr = Calendar.byes().filter(b => b.with === c.key).map(b => Bye.resolve(b)); // 같은 날 치르는 보궐선거도 함께 개표
   const g = COUNT[c.type](c), x = { c, g, out: APPLY[c.type](c, g), won0 };
   for (const f of AFTER) f(x);
   let html = RESULT_HTML[c.type](x.rec) + RES_TIP(c.type);
@@ -4411,7 +4411,7 @@ SF.register('cases', rows => recs(rows).map(r => r instanceof Case ? r : Case.fr
   if ('party' in a) { const p = o.parties[a.party]; if (p && a.party !== 'P') a.party = p; else delete a.party; }
   if ('pres' in a) a.pres = a.pres ? presidency : false; } } });
 // 저장 ↔ 메모리: 공천 기록. 등록한 지역구 후보(reg.dist[])와 작성 중인 초안 자리(draft.reg[지역].slots[])의 district는 저장에선 선거구 번호(District.toJSON), 메모리에선 선거구 객체. 모르는 번호의 후보는 버림
-// 다른 당 공천 자리(c.slates[자리][당]·c.lists[당][]와 보궐 b.c[당])의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
+// 다른 당 공천 자리(c.slates[자리][당]·c.lists[당][], 보궐 포함)의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
 const slotIn = (o, x) => { if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } };
 const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)])) : m;
 const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
@@ -4419,23 +4419,17 @@ const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
 const poolRef = (o, id) => { const p = refOf(o, id); return p?.box === 'pool' ? p : null; };
 const objs = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object');
 const refId = (o, p) => p instanceof Person && refLive(o, p, /^pool$/) ? p.id : null;
-// 선거 저장 ↔ 메모리(S.elections: 본선거, S.byes: 보궐). 저장은 o.elections 하나(보궐은 bye<id>, 칸 변환은 savefmt.js).
+// 선거 저장 ↔ 메모리(S.elections: 본선거와 보궐 bye<id>. 같은 모양, 칸 설명은 savefmt.js).
 // 자리·명부의 사람: 우리 당(P) 기록은 person(저장소에 없으면 칸을 버려 스냅숏만 남음), 다른 당은 명부 인물. 낡은 참조는 저장에서 칸째 뺌
 const eachParty = (m, f) => mapV(m, s => s && Object.fromEntries(Object.entries(s).map(([id, x]) => [id, f(id, x)])));
-const byeOut = (o, b) => ({ ...b, ...(b.c && { c: mapV(b.c, x => refOut(o, x, 'person', FIGS)) }), ...(b.mine && { mine: refOut(o, b.mine, 'person', /^pool$/) }) });
 const campOut = (o, c) => {
   if (!c || typeof c !== 'object') return c;
-  const r = { ...c }, ref = (id, x) => x?.state === 'draft' ? { ...x, person: refId(o, x.person) } : refOut(o, x, 'person', id === 'P' ? undefined : FIGS);
+  const r = { ...c }, ref = (id, x) => x?.state === 'draft' ? { ...x, person: refId(o, x.person) } : refOut(o, x, 'person', id !== 'P' ? FIGS : c.type === 'bye' ? /^pool$/ : undefined);
   if (r.slates) r.slates = eachParty(r.slates, ref);
   if (r.lists) r.lists = Object.fromEntries(Object.entries(r.lists).map(([id, a]) => [id, listV(a, x => ref(id, x))?.filter(x => x?.state !== 'draft' || x.person != null)]));
   return r;
 };
-SF.register('elections', (v, o) => {
-  const camps = {}, byes = [];
-  for (const [k, e] of Object.entries(v && typeof v === 'object' ? v : {})) if (e?.type === 'bye') byes.push(SF.byeFromV4(e)); else camps[k] = e;
-  if (byes.length || !o.byes) o.byes = [...(o.byes || []), ...byes];
-  return camps;
-}, o => {
+SF.register('elections', v => v && typeof v === 'object' ? v : {}, o => {
   for (const c of Object.values(o.elections)) {
     if (!c) continue;
     for (const s of Object.values(c.slates || {})) for (const [id, x] of Object.entries(s || {})) if (id !== 'P') slotIn(o, x);
@@ -4449,6 +4443,7 @@ SF.register('elections', (v, o) => {
       if (c.type === 'nat') { if (!DIST[x.district]) { delete s.P; continue; } x.district = DIST[x.district]; }
       x.person = poolRef(o, x.person);
     }
+    if (c.type === 'bye') { const x = c.slates?.[c.k]?.P; if (x && 'person' in x) { const p = refOf(o, x.person); if (p?.box === 'pool') x.person = p; else delete x.person; } continue; }
     const f = c.filings?.P; if (!f) continue;
     f.races = (Array.isArray(f.races) ? f.races : []).filter(k => { // 모르는 선거구의 후보 기록은 버림
       const x = c.slates?.[k]?.P; if (!x || typeof x !== 'object') return false;
@@ -4456,8 +4451,7 @@ SF.register('elections', (v, o) => {
       refIn(o, x); return true;
     });
   }
-}, (v, o) => ({ ...mapV(v, c => campOut(o, c)), ...Object.fromEntries((o.byes || []).map(b => ['bye' + b.id, SF.byeToV4(byeOut(o, b))])) }));
-SF.register('byes', v => (Array.isArray(v) ? v : []).filter(b => b && typeof b === 'object').map(b => b instanceof ByeElection ? b : ByeElection.from(b)), o => { for (const b of o.byes) if (b && typeof b === 'object') { for (const x of Object.values(b.c || {})) slotIn(o, x); if (b.mine && typeof b.mine === 'object' && 'person' in b.mine) { const p = refOf(o, b.mine.person); if (p?.box === 'pool') b.mine.person = p; else delete b.mine.person; } } }, () => undefined); // 저장은 elections에 함께
+}, (v, o) => mapV(v, c => campOut(o, c)));
 // 입장 대기 S.stand[]: 다른 당 지사 역점사업(kind 'rgov')의 발표자 person(명부 Person 참조, 저장 uid. 옛 fid). 저장소에 없거나 명부 밖이면 칸을 버려 이름 스냅숏 gn만 남음
 SF.register('stand', v => Array.isArray(v) ? v : [], o => { for (const x of o.stand) if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } }, (v, o) => v.map(x => refOut(o, x, 'person', FIGS)));
 // 저장 ↔ 메모리: 언론사 기록 [{ name, hall, pres, gov, reg, scandal, head }] ↔ Outlet 인스턴스(소식은 News 하위 클래스). 기본 언론사 6곳은 항상 이 순서로 앞에 만듦(남이 만든 파일에 없어도. press.outlet이 번호로 고름), 모르는 이름은 뒤에 그대로
@@ -4607,7 +4601,7 @@ const presBest = id => {
 };
 const presMP = (f, fame) => { if (f.pos === 'gov') figRun(f, f.k, '대선 출마 사직'); f.fame = Math.max(f.fame, fame); return { name: f.name, gender: f.gender, age: f.age, job: f.job, fame: f.fame, skill: f.skill, integ: f.integ, rec: f.rec, ban: f.ban, home: homeOf(f), person: f }; };
 // ---------- 의원직이 비는 경로: 대통령 당선 | 유죄 확정 | 사퇴 | 비례 탈당 ----------
-// 지역구 궐원은 보궐선거(아래 ByeElection.create), 비례대표 궐원은 명부 차순위 승계(공직선거법 제200조 제2항)라 의석은 그 당 몫으로 남음
+// 지역구 궐원은 보궐선거(election.js의 Bye.create), 비례대표 궐원은 명부 차순위 승계(공직선거법 제200조 제2항)라 의석은 그 당 몫으로 남음
 // 제명은 퇴직 사유가 아니라 무소속으로 직을 유지함(제192조 제4항). 비례대표가 스스로 탈당하면 퇴직
 // '~로/~으로' 고르기(끝의 괄호 설명은 무시)
 const ro = w => { const x = w.replace(/\([^)]*\)$/, '').trim(), c = x.charCodeAt(x.length - 1) - 0xAC00; return w + (c >= 0 && c <= 11171 && (c % 28 === 0 || c % 28 === 8) ? '로' : '으로'); };
@@ -4622,7 +4616,7 @@ function prSucceed(p, why, noSucc) {
 // 우리 인재 의원이 의원직을 잃음
 function mpOut(p, why, noSucc) {
   const dk = p.pos === 'd' ? p.k : undefined;
-  if (dk && party('P').seatRec.d[dk] > 0) { setPos(p, 'pool'); ByeElection.create(dk, 'P', why, `${p.name} 의원`); }
+  if (dk && party('P').seatRec.d[dk] > 0) { setPos(p, 'pool'); Bye.create(dk, 'P', why, `${p.name} 의원`); }
   else if (isPR(p)) prSucceed(p, why, noSucc);
 }
 // 유죄 확정 등으로 우리 의석 하나가 사라짐(의원 인재 → 없으면 무명 의석). 잃었으면 true
@@ -4630,7 +4624,7 @@ function seatVoid(why, noSucc) {
   const ps = poolList().filter(p => p.pos === 'd'), pr = poolList().filter(isPR), p = ps.length ? pick(ps) : pr.length ? pick(pr) : null;
   if (p) { mpOut(p, why, noSucc); return true; }
   const ks = Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0);
-  if (ks.length) { ByeElection.create(pick(ks), 'P', why); return true; }
+  if (ks.length) { Bye.create(pick(ks), 'P', why); return true; }
   if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; S.vacant.push({ id: ++S.seq, pr: 1, from: 'P', why, d0: S.day }); return true; }
   return false;
 }
@@ -4641,7 +4635,7 @@ function figLeave(f) { figDrop(S, f); keepIn(S, 'gone', m => m.id !== f.id); }
 function figOut(f, why) {
   const d = f.pos === 'd', k = f.k, id = f.party, nm = `${figParty(f)} ${f.name} 의원`;
   figLeave(f);
-  if (d) ByeElection.create(k, id, why, nm);
+  if (d) Bye.create(k, id, why, nm);
   else { addLog(`${nm}이(가) ${ro(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(S); }
 }
 const figPresSeat = f => figOut(f, '대통령 당선(겸직 금지)');
@@ -4650,7 +4644,7 @@ const figPresSeat = f => figOut(f, '대통령 당선(겸직 금지)');
 function figRun(f, k, why) {
   const pos = f.pos, id = f.party, hk = f.k, nm = `${figParty(f)} ${f.name}`;
   f.home ??= f.k; f.pos = 'cand'; f.k = k;
-  if (pos === 'd') ByeElection.create(hk, id, why, `${nm} 의원`);
+  if (pos === 'd') Bye.create(hk, id, why, `${nm} 의원`);
   else if (pos === 'gov') govVacate(hk, id, why, nm);
   else { addLog(`${nm} 의원이 ${ro(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(S); }
 }
@@ -4658,7 +4652,7 @@ function figRun(f, k, why) {
 function govVacate(k, id, why, who) {
   if (id !== 'P') region(k).chief = undefined; // figSync가 권한대행 인물을 새로 채움(같은 이름의 중복 인물 방지)
   region(k).gact = { d0: S.day, why };
-  ByeElection.create(k, id, why, who, 'gov');
+  Bye.create(k, id, why, who, 'gov');
 }
 // 우리 당 단체장(인재)이 물러남. p가 없으면 이름 없는 단체장(공모 당선)
 function govOutP(p, why, kk) {
@@ -4671,125 +4665,26 @@ function govOutP(p, why, kk) {
 // ---------- 재·보궐선거 ----------
 // 국회의원(지역구)·광역단체장 자리가 비면 그 자리만 따로 선거를 함. 일정은 L.byeDay(4월 첫 수요일, 사유가 일찍 확정되면 다른 선거와 같은 날: 의원 보궐은 지선·대선, 단체장 보궐은 총선·대선).
 // 사유가 확정되고 임기 만료까지 6개월 미만이면 하지 않음(공직선거법 제201조): 의원은 다음 총선까지 공석, 단체장은 다음 지선까지 권한대행. 총선·지선이 열리면 남은 보궐·공석은 정리됨
-// S.byes: { id, kind('mp'|'gov'), k 지역, from 궐원 정당, why 사유, d0 사유일, day 선거일, with 동시 선거 key, wt 그 유형, on 공천 시작, c: { 당: { at, person } }, mine: { person(우리 인재 Person 참조, 저장 uid), name, dep, cost, idx, b } }
-// S.vacant: 보궐을 안 하는 공석 { id, kind, k 지역(비례면 pr:1), from, why, d0 } | region.gact: 권한대행 중인 지역 { d0, why }
-// ponytail: 선거운동은 우리 후보의 지출 단계(최소·보통·최대)로만 반영. 토론·여론조사·지역 유세·후보 단일화는 없음. 보궐선거의 다른 당 후보는 인재풀에서만 나옴(현직 의원·단체장은 안 냄)
-const byeGov = b => b.kind === 'gov';
-class ByeElection { // 보궐선거 한 건(S.byes[]). 일정·공천·개표를 이 객체가 맡음. 공석(S.vacant)은 선거를 안 하므로 단순 기록
-  static from(rec) { return build(ByeElection, rec); }
-  static hosts(kind) { return kind === 'gov' ? ['nat', 'pres'] : ['gov', 'pres']; }
-  // 임기 만료일은 총선일 약 50일 뒤(5월 29일)·지선일 약 30일 뒤(6월 30일)라 그만큼을 더해 6개월 미만을 가림
-  static skip(day, kind) {
-    const e = SCHED.find(x => x.type === (kind === 'gov' ? 'gov' : 'nat') && x.day > S.day);
-    return !!e && e.day + (kind === 'gov' ? 30 : 50) - day < 183;
-  }
-  static create(k, from, why, who, kind = 'mp') {
-    const gov = kind === 'gov', r = L.byeDay(S.day, SCHED, 50, ByeElection.hosts(kind)), post = gov ? region(k).title : `${region(k).n} 지역구`;
-    if (!gov) party(from).seatRec.d[k]--; // 궐원
-    const t = `${post} ${who ? who + ' ' : ''}${ro(why)} ${gov ? '자리가 비었습니다(권한대행 체제)' : '의석이 비었습니다'}`;
-    if (ByeElection.skip(r.day, kind)) { S.vacant.push({ id: ++S.seq, kind, k, from, why, d0: S.day }); addLog(`${t}. 임기 만료까지 6개월 미만이라 보궐선거를 하지 않습니다(공직선거법 제201조). ${gov ? '다음 지방선거까지 권한대행입니다' : '총선까지 공석입니다'}.`, 'bad'); }
-    else { const b = ByeElection.from({ id: ++S.seq, kind, k, from, why, d0: S.day }); b.set(r); Calendar.addBye(b); addLog(`${t}. 보궐선거는 ${fdate(b.day)}${b.with ? ` (${b.joint.name}와 같은 날)` : ''}입니다.${gov ? '' : ' 그때까지 공석입니다.'}`, 'bad'); }
-    figSync(S);
-  }
-  // 총선이 열리면 의원 보궐·공석 정리(낙선 후보 명부 포함). prList: 이번 임기 우리 비례 명부(승계용). 단체장 보궐은 그대로
-  static clear(c) {
-    for (const b of Calendar.byes()) if (!byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.person); if (f?.pos === 'cand') figDrop(S, f); }
-    Calendar.dropByes(b => !byeGov(b)); S.vacant = S.vacant.filter(byeGov);
-    S.prList = Election.prs(c).map(regPerson).filter(Boolean); // 비례 명부(승계 순서): 인물 참조
-  }
-  // 지선이 열리면 단체장 보궐·권한대행 정리
-  static clearGov() {
-    for (const b of Calendar.byes()) if (byeGov(b)) for (const x of Object.values(b.c || {})) { const f = fig(x.person); if (f?.pos === 'cand') figDrop(S, f); }
-    Calendar.dropByes(byeGov); S.vacant = S.vacant.filter(v => !byeGov(v)); regSet(S, 'gact', {});
-  }
-  static tick() {
-    const done = [], opened = [];
-    for (const b of [...Calendar.byes()]) {
-      if (!b.on) { // 열리기 전엔 일정이 바뀔 수 있어(궐위 보궐 대선 등) 사유일 기준으로 다시 계산
-        b.set(L.byeDay(b.d0, SCHED, 50, ByeElection.hosts(b.kind)));
-        if (ByeElection.skip(b.day, b.kind)) { Calendar.dropByes(x => x === b); S.vacant.push({ id: ++S.seq, kind: b.kind, k: b.k, from: b.from, why: b.why, d0: b.d0 }); addLog(`${b.label}는 임기 만료까지 6개월 미만이 되어 하지 않습니다(공직선거법 제201조).`, 'bad'); continue; }
-      }
-      const dd = b.day - S.day;
-      if (!b.on && dd <= b.nomDays) { b.start(); opened.push(b); }
-      if (b.on) b.fill(S.day >= b.regDay); // 등록 마감까지 모두 발표
-      if (dd < 0 || (dd === 0 && !b.with)) done.push(b.resolve()); // 동시 실시는 본선거 개표(resolveElection) 때 함께
-    }
-    if (opened.length) toast(opened.length === 1 ? `${opened[0].label} D-${opened[0].day - S.day} | 선거 탭에서 후보를 낼 수 있습니다.` : `보궐선거 ${opened.length}곳 공천이 시작됐습니다 | 선거 탭에서 후보를 낼 수 있습니다.`, '', '보궐선거');
-    byeReport(done);
-  }
-  get label() { return `${region(this).n}${byeGov(this) ? ' 시·도지사' : ''} 보궐선거`; }
-  get mineP() { return alive(this.mine?.person) ? this.mine.person : undefined; } // 우리 당 보궐 후보(아직 우리 인재풀에 있을 때만)
-  get joint() { return this.with && SCHED.find(e => e.key === this.with); } // 같은 날 치르는 본선거 일정
-  get nomDays() { return this.wt ? LAW.nomDays : KINDS.bye.nomDays; }
-  get regDay() { return this.day - (this.wt ? LAW.regDeadline[this.wt] : KINDS.bye.regDays); }
-  set(r) { this.day = r.day; this.with = r.with; this.wt = r.with ? SCHED.find(e => e.key === r.with)?.type : null; }
-  start() {
-    this.on = 1;
-    const end = this.regDay, at = () => Math.round(rr(S.day, end - 1));
-    this.c = { A: { at: at() }, B: { at: at() } };
-    for (const [id, p] of [['C', 0.3], ['D', 0.3], ['O', byeGov(this) ? 0.3 : 0.4]]) if (rnd() < p) this.c[id] = { at: at() };
-    addLog(`${this.label} 공천이 시작되었습니다. 후보자 등록 마감 ${fdate(end)}.`, 'ok');
-  }
-  // 발표일이 된 자리에 사람을 정함(인재풀에서). 지금 현직 의원·단체장은 후보로 안 냄
-  fill(all) {
-    const busy = new Set([...figList().filter(f => f.pos !== 'cand').map(f => f.id), ...Calendar.byes().flatMap(x => Object.values(x.c || {}).map(y => y.person?.id)).filter(Boolean)]);
-    for (const id in this.c) { const x = this.c[id]; if (!x.person && (all || S.day >= x.at)) x.person = rvPick({ type: byeGov(this) ? 'gov' : 'nat' }, this.k, id, busy); }
-  }
-  get openForMe() { return S.phase === 'reg' && this.on && !this.mine && S.day <= this.regDay; }
-  // 보궐선거 후보가 되면 내려놓아야 하는 직: 의원 보궐은 단체장직(의원은 의석 둘을 못 가져 후보 목록에서 뺌), 단체장 보궐은 의원직
-  forced(p) { return KINDS[byeGov(this) ? 'gov' : 'nat'].forced(p); }
-  reg(pid, idx, sure) {
-    const p = person(pid); if (!p || this.mine) return;
-    const gov = byeGov(this), o = OFFICES[this.kind], sp = o.spend(this.k)[idx], cost = dCost(L.deposit(o.law, p.age) + sp.c), fc = this.forced(p);
-    if (S.money < cost) return toast(`자금이 부족합니다 (필요 ${won(cost)}).`, 'bad');
-    if (fc && sure !== true) return openModal({ title: `${FORCED_TXT[fc]}가 필요합니다`,
-      html: `<p><b>${esc(p.name)}</b>이(가) ${this.label} 후보로 등록하면 <b class="bad">즉시 ${fc === 'gov' ? `${region(isGovP(p) ? p : undefined)?.title || '단체장'}직을 사직</b>하고 권한대행 체제가 됩니다. 단체장 보궐선거는 임기가 1년 이상 남았을 때만 열립니다` : '의원직을 사직</b>합니다. 그 지역구는 보궐선거를 치릅니다'}. 낙선해도 직은 돌아오지 않습니다.</p><p class="small muted">되돌릴 수 없습니다. 실제 법은 보궐선거 후보가 선거일 30일 전까지 사직하는 것이며, 게임에서는 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
-      buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => this.reg(pid, idx, true) }] });
-    spend(cost, '선거', 1); this.mine = { person: p, name: p.name, dep: cost, cost, idx, b: sp.b };
-    addLog(`${this.label}에 ${p.name}을(를) 후보로 등록했습니다 (${won(cost)}).`, 'ok'); Snd.sfx('ok');
-    if (fc === 'gov') govOutP(p, `${this.label} 출마 사직`); else if (fc === 'mp') mpOut(p, `${this.label} 출마 사직`);
-    renderAll();
-  }
-  // 개표. 결과 화면은 byeReport/byeSummary가 따로 띄움(같은 날 여러 건은 한 화면으로)
-  resolve() {
-    this.fill(true);
-    const gov = byeGov(this), r = region(this), ids = Object.keys(this.c), mods = {}, lp = this.mineP, label = this.label;
-    if (!gov) for (const id of ['A', 'B']) mods[id] = 1 + 0.12 * ((party(id).seatRec.d[this.k] || 0) / r.seats);
-    for (const id of ids) { const f = fig(this.c[id].person); mods[id] = (mods[id] || 1) * candMul(f) * (S.day - (f?.hit ?? -999) < 120 ? 0.88 : 1); }
-    if (lp) { ids.push('P'); mods.P = candMul(lp) * (1 + (this.mine.b ?? NAT_SPEND[this.mine.idx].b)) * (gov && region(this).govParty === 'P' && !region(this).gact ? 1 + ((region(this).ops ?? opsBase('P', this.k)) - opsBase('P', this.k)) / 100 : 1); }
-    const tp = gov ? 'gov' : 'nat', { v, win } = Tally.plurality(this.k, ids, mods), e = gov ? r.electors : Math.round(r.electors / r.seats), t = this.wt ? turnouts(this.wt)[this.k] : turnouts(tp)[this.k] * KINDS.bye.turnout, bl = ballots(e, t, v, LAW.invalid[tp]);
-    const row = raceRow(ids, v, this.c, this.mine && { person: this.mine.person }, bl), wf = win !== 'P' && fig(this.c[win].person);
-    for (const id of ids) { // 당선자는 현직으로, 낙선한 다른 당 후보는 명부에서 뺌
-      const f = id !== 'P' && fig(this.c[id].person); if (!f) continue;
-      if (id === win) { f.pos = gov ? 'gov' : 'd'; f.k = this.k; wonBy(f); } else figDrop(S, f);
-    }
-    if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
-      region(this).govParty = win; region(this).gact = undefined;
-      poolList().forEach(p => { if (isGovP(p) && p.k === this.k) setPos(p, 'pool'); });
-      region(this).ops = clamp(v[win] * 100, 5, 95);
-      if (win === 'P') { setPos(lp, 'gov', this.k); region(this).chief = lp; } else region(this).chief = wf || undefined; // 명부 인물이 없으면 figSync가 채움
-      rgovSync(S); pgovSync(S); S.aap = Math.min(S.aap, aapMax());
-    } else party(win).seatRec.d[this.k] = (party(win).seatRec.d[this.k] || 0) + 1;
-    const winner = win === 'P' ? `${party('P').name} ${lp.name}` : `${party(win).label} ${wf?.name || ''}`;
-    let msg = `${label}: ${winner} 당선`;
-    if (lp) {
-      if (win === 'P') { if (!gov) setPos(lp, 'd', this.k); wonBy(lp); S.fame += 2; S.trust += 1; if (!this.with) uniAdd(3); }
-      const refund = this.mine.cost * L.refundRate(v.P);
-      if (refund > 0) S.pending.push({ d: S.day + 30, amt: refund, t: `${label} 기탁금 반환·선거비용 보전` });
-      msg += ` | 우리 후보 득표율 ${pct(v.P)}${refund > 0 ? `, 기탁금·선거비용 ${won(refund)} 30일 후 반환` : ''}`;
-    }
-    if (gov) rnews(this.k, `${label}: ${winner} 당선`);
-    Calendar.dropByes(x => x === this);
-    addLog(msg, win === 'P' ? 'ok' : '');
-    const res = addResult({ d: S.day, name: label, kind: 'bye', key: 'bye' + this.id, t: msg, bye: 1, joint: this.joint?.name, races: [{ k: this.k, n: label, e, t, bad: bl.bad, c: row }] });
-    figSync(S); checkAch();
-    return { res, k: this.k, label, winner, mine: !!lp, won: win === 'P', share: v.P };
-  }
-  get stage() { return S.day >= this.day ? 3 : S.day > this.regDay ? 2 : this.on ? 1 : 0; }
-  get suffix() { return Calendar.byes().filter(x => x.k === this.k && x.kind === this.kind).length > 1 ? ` (${Calendar.byes().filter(x => x.k === this.k && x.kind === this.kind).indexOf(this) + 1})` : ''; }
+// 재·보궐선거의 화면 쪽: 후보 등록(확인 창 포함)과 하루 진행 알림. 모델은 election.js의 Bye
+function byeReg(b, pid, idx, sure) {
+  const p = person(pid); if (!p || Bye.mine(b)) return;
+  const gov = byeGov(b), o = OFFICES[b.kind], sp = o.spend(b.k)[idx], cost = dCost(L.deposit(o.law, p.age) + sp.c), fc = Bye.forced(b, p), label = Bye.label(b);
+  if (S.money < cost) return toast(`자금이 부족합니다 (필요 ${won(cost)}).`, 'bad');
+  if (fc && sure !== true) return openModal({ title: `${FORCED_TXT[fc]}가 필요합니다`,
+      html: `<p><b>${esc(p.name)}</b>이(가) ${label} 후보로 등록하면 <b class="bad">즉시 ${fc === 'gov' ? `${region(isGovP(p) ? p : undefined)?.title || '단체장'}직을 사직</b>하고 권한대행 체제가 됩니다. 단체장 보궐선거는 임기가 1년 이상 남았을 때만 열립니다` : '의원직을 사직</b>합니다. 그 지역구는 보궐선거를 치릅니다'}. 낙선해도 직은 돌아오지 않습니다.</p><p class="small muted">되돌릴 수 없습니다. 실제 법은 보궐선거 후보가 선거일 30일 전까지 사직하는 것이며, 게임에서는 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
+    buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => byeReg(b, pid, idx, true) }] });
+  spend(cost, '선거', 1); Bye.file(b, p, cost, idx, sp.b);
+  addLog(`${label}에 ${p.name}을(를) 후보로 등록했습니다 (${won(cost)}).`, 'ok'); Snd.sfx('ok');
+  if (fc === 'gov') govOutP(p, `${label} 출마 사직`); else if (fc === 'mp') mpOut(p, `${label} 출마 사직`);
+  renderAll();
+}
+function byeTick() {
+  const { done, opened } = Bye.tick();
+  if (opened.length) toast(opened.length === 1 ? `${Bye.label(opened[0])} D-${opened[0].day - S.day} | 선거 탭에서 후보를 낼 수 있습니다.` : `보궐선거 ${opened.length}곳 공천이 시작됐습니다 | 선거 탭에서 후보를 낼 수 있습니다.`, '', '보궐선거');
+  byeReport(done);
 }
 function byeModal(id) {
-  const b = Calendar.bye(id); if (!b || b.mine || S.day > b.regDay) return;
+  const b = Calendar.bye(id); if (!b || Bye.mine(b) || S.day > Bye.regDay(b)) return;
   if (S.phase !== 'reg') return toast('등록된 정당만 후보자를 추천할 수 있습니다.', 'bad');
   const gov = byeGov(b), cs = candIds(), kind = OFFICES[b.kind].law;
   const ps = poolList().filter(p => eligible(p, kind) && !p.leader && !cs.has(p.id) && !presLike(p) && (gov ? !isGovP(p) : !isMP(p))).sort((a, b) => L.candScore(b) - L.candScore(a));
@@ -4797,12 +4692,12 @@ function byeModal(id) {
   const SP = OFFICES[b.kind].spend(b.k);
   let pid = ps[0].id, idx = 1;
   const dep = a => dCost(L.deposit(kind, a));
-  openModal({ title: `${b.label} 후보 등록`, wide: true,
-    html: `<p class="small muted">선거일 ${fdate(b.day)}${b.with ? ` | ${esc(b.joint.name)}와 같은 날` : ''} | 후보 등록 마감 ${fdate(b.regDay)}. 기탁금 ${won(dep(40))}${gov ? '' : '(청년 감액)'} + 선거운동비. 득표율 15% 이상이면 전액, 10% 이상이면 절반을 돌려받습니다. 보궐선거는 투표율이 낮아 후보 개인의 힘이 크게 작용합니다.${gov ? ' 권한대행 체제라 현직 프리미엄은 없습니다.' : ''}</p>
-      <fieldset style="border:1px solid var(--border);border-radius:8px"><legend class="small">후보 (후보 점수 순)</legend><div style="max-height:34vh;overflow:auto">${ps.map(p => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byep" value="${p.id}" ${p.id === pid ? 'checked' : ''}> <b>${esc(p.name)}</b> <span class="small muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세 | 역량 ${Math.round(p.skill)} | 청렴 ${Math.round(p.integ)} | 인지도 ${Math.round(p.fame)} | 점수 ${candPts(p)}${homeOf(p) === b.k ? ' | 지역 출신(+3%)' : ''}${p.rec.length ? ` | 전과 ${p.rec.length}` : ''}</span>${b.forced(p) ? ` <span class="pill warn">등록 시 ${FORCED_TXT[b.forced(p)]}</span>` : ''}</label>`).join('')}</div></fieldset>
+  openModal({ title: `${Bye.label(b)} 후보 등록`, wide: true,
+    html: `<p class="small muted">선거일 ${fdate(b.day)}${b.with ? ` | ${esc(Bye.joint(b).name)}와 같은 날` : ''} | 후보 등록 마감 ${fdate(Bye.regDay(b))}. 기탁금 ${won(dep(40))}${gov ? '' : '(청년 감액)'} + 선거운동비. 득표율 15% 이상이면 전액, 10% 이상이면 절반을 돌려받습니다. 보궐선거는 투표율이 낮아 후보 개인의 힘이 크게 작용합니다.${gov ? ' 권한대행 체제라 현직 프리미엄은 없습니다.' : ''}</p>
+      <fieldset style="border:1px solid var(--border);border-radius:8px"><legend class="small">후보 (후보 점수 순)</legend><div style="max-height:34vh;overflow:auto">${ps.map(p => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byep" value="${p.id}" ${p.id === pid ? 'checked' : ''}> <b>${esc(p.name)}</b> <span class="small muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세 | 역량 ${Math.round(p.skill)} | 청렴 ${Math.round(p.integ)} | 인지도 ${Math.round(p.fame)} | 점수 ${candPts(p)}${homeOf(p) === b.k ? ' | 지역 출신(+3%)' : ''}${p.rec.length ? ` | 전과 ${p.rec.length}` : ''}</span>${Bye.forced(b, p) ? ` <span class="pill warn">등록 시 ${FORCED_TXT[Bye.forced(b, p)]}</span>` : ''}</label>`).join('')}</div></fieldset>
       <fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">선거운동비</legend>${SP.map((x, i) => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byes" value="${i}" ${i === idx ? 'checked' : ''}> <b>${x.n}</b> <span class="small muted">${won(dCost(x.c))}${x.b ? ` | 득표력 +${Math.round(x.b * 100)}%` : ''}</span></label>`).join('')}</fieldset>`,
     onOpen: m => { m.querySelectorAll('input[name=byep]').forEach(i => i.onchange = () => { pid = +i.value; }); m.querySelectorAll('input[name=byes]').forEach(i => i.onchange = () => { idx = +i.value; }); },
-    buttons: [{ t: '취소' }, { t: '등록', pri: true, fn: () => b.reg(pid, idx) }] });
+    buttons: [{ t: '취소' }, { t: '등록', pri: true, fn: () => byeReg(b, pid, idx) }] });
 }
 const byeSummary = (rs, btn) => `<div class="tblwrap"><table><thead><tr><th>선거</th><th>당선</th><th>우리 후보</th>${btn ? '<th></th>' : ''}</tr></thead><tbody>${rs.map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.winner)}</td><td>${x.mine ? (x.won ? '<b class="ok">당선</b>' : `낙선 (${pct(x.share)})`) : '-'}</td>${btn ? `<td><button class="btn" data-bres="${rs.indexOf(x)}">상세 보기</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 function byeReport(rs) {
@@ -4817,7 +4712,7 @@ const BYE_STEPS = ['공고', '공천·등록', '선거운동', '투표'];
 const byeInfo = (k, sep = ' | ') => [...Calendar.byes().filter(b => b.k === k).map(b => `${byeGov(b) ? '시·도지사 ' : ''}보궐선거 ${fdate(b.day)} (D-${b.day - S.day})`), ...S.vacant.filter(v => v.k === k).map(v => byeGov(v) ? '다음 지선까지 권한대행' : '총선까지 공석')].join(sep);
 function vacCard() {
   const n = Math.max(0, assembly.vacancies()), gv = [...Calendar.byes().filter(byeGov), ...S.vacant.filter(byeGov)].length; if (!n && !gv) return '';
-  const rows = [...Calendar.byes().map(b => `<li>${region(b).n}${byeGov(b) ? ' 시·도지사' : ''}${b.suffix} | ${esc(b.why)} | 보궐선거 ${fdate(b.day)}${byeGov(b) ? ' | 권한대행' : ''}</li>`),
+  const rows = [...Calendar.byes().map(b => `<li>${region(b).n}${byeGov(b) ? ' 시·도지사' : ''}${Bye.suffix(b)} | ${esc(b.why)} | 보궐선거 ${fdate(b.day)}${byeGov(b) ? ' | 권한대행' : ''}</li>`),
     ...S.vacant.map(v => `<li>${v.pr ? '비례대표' : region(v).n + (byeGov(v) ? ' 시·도지사' : '')} | ${esc(v.why)} | ${v.pr ? '명부에 승계할 사람이 없어 총선까지 공석' : byeGov(v) ? '임기 만료 6개월 미만이라 다음 지방선거까지 권한대행(제201조)' : '임기 만료 6개월 미만이라 총선까지 공석(제201조)'}</li>`)];
   return `<div class="card"><h2>공석 ${n ? `<span class="pill bad">국회 ${n}석</span>` : ''}${gv ? ` <span class="pill bad">단체장 ${gv}곳</span>` : ''}</h2><ul style="margin:6px 0;padding-left:18px">${rows.join('') || '<li class="muted">-</li>'}</ul><p class="tip">${n ? `국회 공석은 재적 의석(${LAW.totalSeats - n}석)에서 빠지고 표결 정족수에도 영향을 줍니다. 지역구 의원이 물러나면 보궐선거를 하고, 비례대표는 명부 차순위가 승계합니다. ` : ''}${gv ? '단체장이 물러나면 권한대행 체제가 되고 보궐선거를 치릅니다. ' : ''}</p></div>`;
 }
@@ -5725,7 +5620,7 @@ const EVENTS = [
   { id: 'byelect', w: 1, cond: () => S.phase === 'reg', title: '당선무효 확정',
     pre: () => { [ET.k, ET.from] = pick(R.flatMap(r => [...TR_IDS, 'O'].filter(id => (party(id).seatRec.d[r.k] || 0) > 0).map(id => [r.k, id]))); },
     body: () => `${region(ET).n}의 ${party(ET.from).label} 소속 지역구 의원이 선거법 위반으로 당선무효형을 확정받았습니다(공직선거법 제264조). 그 자리는 보궐(재선거)로 채웁니다.`,
-    ch: [{ t: '확인', run: () => { const f = figList().find(x => x.pos === 'd' && x.party === ET.from && x.k === ET.k); if (f) figOut(f, '당선무효'); else ByeElection.create(ET.k, ET.from, '당선무효'); return '선거 탭에서 보궐선거 일정을 확인하세요. 우리 당도 후보를 낼 수 있습니다.'; } }] },
+    ch: [{ t: '확인', run: () => { const f = figList().find(x => x.pos === 'd' && x.party === ET.from && x.k === ET.k); if (f) figOut(f, '당선무효'); else Bye.create(ET.k, ET.from, '당선무효'); return '선거 탭에서 보궐선거 일정을 확인하세요. 우리 당도 후보를 낼 수 있습니다.'; } }] },
 
   // --- 우리 당 단체장이 있을 때 ---
   { id: 'devscandal', w: 1.5, cond: () => opsKs().length > 0, title: '개발사업 특혜 의혹', pre: () => { ET.k = pick(opsKs()); ET.real = S.risks.find(r => r.pen.gov === ET.k); wire(`${region(ET).n} 도시개발 특혜 의혹 보도`, 'reg'); },
@@ -6487,7 +6382,7 @@ function renderTop() {
 }
 function renderNav() {
   const nav = $('#nav'), vis = (tutUnlock(), TABS.filter(([k]) => tabOk(k)));
-  const pend = Calendar.camps().filter(c => !Election.filing(c) && S.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(b => b.openForMe).length;
+  const pend = Calendar.camps().filter(c => !Election.filing(c) && S.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(Bye.openForMe).length;
   const cases = S.cases.filter(c => !c.mine).length;
   const unread = R.filter(r => !autoOn(r.k) && rUnread(r.k)).length; // 행정 자동화 중이면 지방 정부 탭 새 소식 알림 끔
   const badge = { elec: S.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: S.stand.length, act: S.alerts.act.length, neg: S.alerts.neg.length, party: S.alerts.party.length, people: S.alerts.people.length, office: S.alerts.office.length }, badgeSr = { log: '입장 대기 ', elec: '공천·후보 등록이 필요한 선거 ', people: '다시 영입할 수 있음 ', office: '다시 할 수 있는 의회 활동 ', admin: '새 소식 지역 ', act: '다시 할 수 있는 활동 ', party: '다시 교섭할 수 있는 정당 ', neg: '다시 교섭할 수 있는 상대 ' };
@@ -6887,7 +6782,7 @@ function pHome() {
       <div class="ppan hq-lead"><div class="who"><button class="facebtn" data-pinfo="p${L_.id}" aria-label="${esc(L_.name)} 정보 보기" title="인물 정보">${face(L_, P.color, 88)}</button><div><div class="hq-ln"><b>${esc(L_.name)}</b><span class="pill gold">당 대표</span></div><div class="small muted">${L_.age}세 | ${esc(homeTxt(L_))}</div></div></div>
         ${statBars({ ...L_, loy: L_.loy ?? 100 }, false, true, sway(L_))}</div></div></div>`; // 계파가 생기기 전 대표 충성은 100으로 봄
   }
-  const ups = [...SCHED.filter(e => e.day >= S.day && !S.done[e.key]), ...Calendar.byes().map(b => ({ day: b.day, name: b.label + b.suffix, bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
+  const ups = [...SCHED.filter(e => e.day >= S.day && !S.done[e.key]), ...Calendar.byes().map(b => ({ day: b.day, name: Bye.label(b) + Bye.suffix(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
   const elec = `<div class="card"><h2>다가오는 선거<span class="pill" style="margin-left:auto" title="게임에서는 실제보다 빠르게 총선·지방선거·대선이 각각 2년마다(대선은 단임) 열리고, 세 선거가 약 8개월 간격으로 돌아가며 열립니다. 선거일은 수요일입니다(공직선거법 제34조).">일정</span></h2>
     <ul class="hq-els">${ups.map((e, i) => `<li${i ? '' : ' class="next"'}><div><b>${esc(e.name)}</b><span class="small muted">${fdate(e.day)}${!e.bye && Calendar.camp(e.key) ? ' | 공천 진행 중' : ''}</span></div><b class="hq-dd num">D-${e.day - S.day}</b></li>`).join('')}</ul></div>`;
   const news = `<div class="card"><h2>이번 주 뉴스<button class="btn sm" data-go="log" style="margin-left:auto" title="민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.">언론 보기</button></h2>
@@ -7287,7 +7182,7 @@ function evNav(views) {
   return `<div class="elec-nav" role="tablist" aria-label="선거 선택">${views.map(v => {
     if (v.c) { const c = v.c, dd = c.day - S.day, ban = evDown(c), live = Election.filing(c) && inCampaign(c), dl = c.day - LAW.regDeadline[c.type] - S.day;
       return btn(v, ban ? 'ban' : live ? 'live' : !Election.filing(c) && dl >= 0 && S.phase === 'reg' ? 'hot' : '', esc(c.name), ban ? `D-${dd} | 공표 금지` : Election.filing(c) ? `D-${dd} | 등록 완료` : dl >= 0 ? `D-${dd} | 등록 마감 ${dl}일 전` : `D-${dd} | 등록 마감`); }
-    if (v.id === 'byes') { const open = Calendar.byes().filter(b => b.on && !b.mine && S.day <= b.regDay).length;
+    if (v.id === 'byes') { const open = Calendar.byes().filter(b => b.on && !Bye.mine(b) && S.day <= Bye.regDay(b)).length;
       return btn(v, open ? 'hot' : Calendar.byes().length ? 'live' : '', '재·보궐선거 | 공석', `보궐 ${Calendar.byes().length}곳${open ? ` (등록 가능 ${open})` : ''}`); }
     return btn(v, '', '선거 일정 | 지난 결과', `${S.results.length}건 보관`);
   }).join('')}</div>`;
@@ -7413,34 +7308,34 @@ function evGovGrid(c) {
       ${run && p ? `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:#141d27">${face(p, pc('P'), 30)}<div style="min-width:0;flex:1"><div class="small" style="font-weight:800">${esc(p.name)} <span class="xs gold num">${candPts(p)}</span></div><div class="xs muted num">${GOV_SPEND[PlayerNominator.tier(c, r.k)]?.n || ''}</div></div><button class="btn xs ghost" data-govfocus="${r.k}">상세</button></div>` : `<div class="xs muted" style="padding:10px 0">${run ? '인재 부족' : '출마하지 않음'}</div>`}</div>`; }).join('')}</div>`;
 }
 
-// ===== 재·보궐선거 허브: 왼쪽 목록 + 오른쪽 상세(후보 등록을 화면 안에서). 등록은 ByeElection.reg를 그대로 씀 =====
+// ===== 재·보궐선거 허브: 왼쪽 목록 + 오른쪽 상세(후보 등록을 화면 안에서). 등록은 byeReg를 그대로 씀 =====
 let byeSel = 0, byePick = 0, byeSp = 1;
 function evBye() {
   const bs = Calendar.byes().slice().sort((a, b) => a.day - b.day), vac = vacCard();
   if (!bs.length) return `${vac}<section class="card"><div class="empty-box">현재 예정된 재·보궐선거가 없습니다. 의원직 상실·사직 또는 광역단체장 궐위 시 여기에서 보궐선거가 열립니다.</div></section>`;
   const b = bs.find(x => x.id === byeSel) || bs[0], gov = byeGov(b), r = region(b), dd = b.day - S.day;
-  const openCnt = bs.filter(x => x.openForMe).length, doneCnt = bs.filter(x => x.mine).length;
+  const openCnt = bs.filter(x => Bye.openForMe(x)).length, doneCnt = bs.filter(x => Bye.mine(x)).length;
   const kind = OFFICES[b.kind].law, SP = OFFICES[b.kind].spend(b.k);
-  const cs = candIds(), ps = b.openForMe ? poolList().filter(p => eligible(p, kind) && !p.leader && !cs.has(p.id) && !presLike(p) && (gov ? !isGovP(p) : !isMP(p))).sort((x, y) => L.candScore(y) - L.candScore(x)) : [];
+  const cs = candIds(), ps = Bye.openForMe(b) ? poolList().filter(p => eligible(p, kind) && !p.leader && !cs.has(p.id) && !presLike(p) && (gov ? !isGovP(p) : !isMP(p))).sort((x, y) => L.candScore(y) - L.candScore(x)) : [];
   if (!ps.some(p => p.id === byePick)) byePick = ps[0]?.id ?? 0;
-  const sp = SP[byeSp] || SP[1], pk = ps.find(p => p.id === byePick), dep = pk ? dCost(L.deposit(kind, pk.age)) : 0, total = pk ? dCost(L.deposit(kind, pk.age) + sp.c) : 0, fc = pk && b.forced(pk);
-  const list = bs.map(x => { const tag = x.mine ? '<span class="pill ok">등록 완료</span>' : S.day > x.regDay ? '<span class="pill bad">마감</span>' : x.on ? '<span class="pill warn">등록 필요</span>' : '<span class="pill">공천 전</span>';
-    return `<button class="reg-row ${x.id === b.id ? 'on' : ''}" data-byesel="${x.id}"><div class="reg-row-main"><div class="reg-row-top"><b>${esc(region(x).n)} ${byeGov(x) ? '시·도지사' : '지역구'}${esc(x.suffix)}</b><span class="pill ${byeGov(x) ? 'violet' : 'blue'}">${byeGov(x) ? '지사' : '국회'}</span></div><div class="reg-row-sub">${x.joint ? `${esc(x.joint.name)}와 같은 날` : '단독 실시'} | ${fdate(x.day)}</div></div><div class="reg-row-r"><b class="xs gold num">D-${x.day - S.day}</b>${tag}</div></button>`; }).join('');
-  const mine = b.mine ? `<div class="my-slot" style="padding:12px 14px">${b.mineP ? face(b.mineP, pc('P'), 46) : ''}<div class="cand-info"><div class="cand-name"><b>${esc(b.mine.name)}</b><span class="pill ok">후보 등록 완료</span></div><div class="xs muted num">집행 비용 ${won(b.mine.cost)} | 득표율 15% 이상 전액, 10% 이상 절반 반환</div></div></div>` : '';
-  const reg = b.mine ? mine : b.openForMe ? (ps.length ? `<div class="well" style="padding:13px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><h4 style="font-size:14.5px;color:var(--ivory);margin:0">우리 당 후보 등록</h4><span class="xs muted">후보 점수 상위 ${Math.min(40, ps.length)}명 | 기탁금 ${won(dCost(L.deposit(kind, 40)))}${gov ? '' : '(청년 감액)'}</span></div>
-      <div class="bye-pick-list" style="max-height:300px;overflow:auto" role="radiogroup" aria-label="보궐선거 후보">${ps.slice(0, 40).map(p => { const f = b.forced(p); return `<div class="bye-cand-opt ${p.id === byePick ? 'sel' : ''}" role="radio" aria-checked="${p.id === byePick}" tabindex="0" data-byepick="${p.id}">${face(p, pc('P'), 34)}<div class="cand-info"><div class="cand-name"><b>${esc(p.name)}</b><span class="xs muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세</span>${f ? `<span class="pill bad">등록 시 ${esc(FORCED_TXT[f])}</span>` : ''}${homeOf(p) === b.k ? '<span class="pill ok">지역 출신</span>' : ''}</div><div class="cand-stats num"><span>인지 ${Math.round(p.fame)}</span><span>역량 ${Math.round(p.skill)}</span><span>청렴 ${Math.round(p.integ)}</span>${p.rec?.length ? `<span class="bad">전과 ${p.rec.length}</span>` : ''}</div></div><span class="score-chip num">${candPts(p)}</span></div>`; }).join('')}</div>
+  const sp = SP[byeSp] || SP[1], pk = ps.find(p => p.id === byePick), dep = pk ? dCost(L.deposit(kind, pk.age)) : 0, total = pk ? dCost(L.deposit(kind, pk.age) + sp.c) : 0, fc = pk && Bye.forced(b, pk);
+  const list = bs.map(x => { const tag = Bye.mine(x) ? '<span class="pill ok">등록 완료</span>' : S.day > Bye.regDay(x) ? '<span class="pill bad">마감</span>' : x.on ? '<span class="pill warn">등록 필요</span>' : '<span class="pill">공천 전</span>';
+    return `<button class="reg-row ${x.id === b.id ? 'on' : ''}" data-byesel="${x.id}"><div class="reg-row-main"><div class="reg-row-top"><b>${esc(region(x).n)} ${byeGov(x) ? '시·도지사' : '지역구'}${esc(Bye.suffix(x))}</b><span class="pill ${byeGov(x) ? 'violet' : 'blue'}">${byeGov(x) ? '지사' : '국회'}</span></div><div class="reg-row-sub">${Bye.joint(x) ? `${esc(Bye.joint(x).name)}와 같은 날` : '단독 실시'} | ${fdate(x.day)}</div></div><div class="reg-row-r"><b class="xs gold num">D-${x.day - S.day}</b>${tag}</div></button>`; }).join('');
+  const my = Bye.mine(b), mine = my ? `<div class="my-slot" style="padding:12px 14px">${Bye.mineP(b) ? face(Bye.mineP(b), pc('P'), 46) : ''}<div class="cand-info"><div class="cand-name"><b>${esc(my.name)}</b><span class="pill ok">후보 등록 완료</span></div><div class="xs muted num">집행 비용 ${won(b.filings.P.cost)} | 득표율 15% 이상 전액, 10% 이상 절반 반환</div></div></div>` : '';
+  const reg = my ? mine : Bye.openForMe(b) ? (ps.length ? `<div class="well" style="padding:13px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><h4 style="font-size:14.5px;color:var(--ivory);margin:0">우리 당 후보 등록</h4><span class="xs muted">후보 점수 상위 ${Math.min(40, ps.length)}명 | 기탁금 ${won(dCost(L.deposit(kind, 40)))}${gov ? '' : '(청년 감액)'}</span></div>
+      <div class="bye-pick-list" style="max-height:300px;overflow:auto" role="radiogroup" aria-label="보궐선거 후보">${ps.slice(0, 40).map(p => { const f = Bye.forced(b, p); return `<div class="bye-cand-opt ${p.id === byePick ? 'sel' : ''}" role="radio" aria-checked="${p.id === byePick}" tabindex="0" data-byepick="${p.id}">${face(p, pc('P'), 34)}<div class="cand-info"><div class="cand-name"><b>${esc(p.name)}</b><span class="xs muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세</span>${f ? `<span class="pill bad">등록 시 ${esc(FORCED_TXT[f])}</span>` : ''}${homeOf(p) === b.k ? '<span class="pill ok">지역 출신</span>' : ''}</div><div class="cand-stats num"><span>인지 ${Math.round(p.fame)}</span><span>역량 ${Math.round(p.skill)}</span><span>청렴 ${Math.round(p.integ)}</span>${p.rec?.length ? `<span class="bad">전과 ${p.rec.length}</span>` : ''}</div></div><span class="score-chip num">${candPts(p)}</span></div>`; }).join('')}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid #2b3649"><div class="seg" role="group" aria-label="선거운동비">${SP.map((s, i) => `<button data-byesp="${i}" aria-pressed="${byeSp === i}">${s.n} ${won(dCost(s.c))}</button>`).join('')}</div>
       <div style="display:flex;align-items:center;gap:10px"><span class="small num">총 <b class="${total > S.money ? 'bad' : 'gold'}">${won(total)}</b> <span class="xs muted">(기탁금 ${won(dep)})</span></span><button class="btn pri" data-byereg="${b.id}" ${total > S.money ? 'disabled' : ''}>${fc ? '사직 확인 후 등록' : '후보 등록 확정'}</button></div></div></div>` : '<div class="empty-box">출마시킬 수 있는 인재가 없습니다.</div>')
-    : S.phase !== 'reg' ? '<div class="empty-box">후보를 내려면 먼저 정당 등록을 마쳐야 합니다.</div>' : S.day > b.regDay ? '<div class="empty-box">후보 등록이 마감됐습니다. 이번에는 후보를 내지 않았습니다.</div>' : `<div class="empty-box">공천은 ${fdate(b.day - b.nomDays)}부터 시작합니다.</div>`;
+    : S.phase !== 'reg' ? '<div class="empty-box">후보를 내려면 먼저 정당 등록을 마쳐야 합니다.</div>' : S.day > Bye.regDay(b) ? '<div class="empty-box">후보 등록이 마감됐습니다. 이번에는 후보를 내지 않았습니다.</div>' : `<div class="empty-box">공천은 ${fdate(b.day - Bye.nomDays(b))}부터 시작합니다.</div>`;
   const col = id => party(id).faceColor;
-  const rivals = b.on ? Object.keys(b.c).map(id => { const x = b.c[id], f = x.person && S.day >= x.at && fig(x.person);
+  const theirs = Bye.rivals(b), rivals = b.on ? Object.keys(theirs).map(id => { const x = theirs[id], f = x.person && S.day >= x.at && fig(x.person);
     return f ? `<button class="rv-chip" style="--pc:${col(id)}" data-pinfo="f${f.id}">${face(f, col(id), 28)}<div class="rv-txt"><b>${esc(f.name)} <span class="xs" style="color:${col(id)}">${esc(party(id).label)}</span>${f.pos === 'cand' ? '' : '<span class="pill">현역</span>'}</b><span>${f.job ? esc(f.job) + ' | ' : ''}점수 ${candPts(f)}</span></div></button>`
       : `<div class="rv-chip blank" style="--pc:${col(id)}"><span class="rv-blank-av" aria-hidden="true">?</span><div class="rv-txt"><b>${esc(party(id).label)} 후보 미정</b><span>마감 전 발표 예정</span></div></div>`; }).join('') : '<div class="empty-box">공천이 시작되면 타당 후보가 발표됩니다.</div>';
-  const st = b.stage, steps = ['공고', '공천·등록', '선거운동', '투표'];
-  const stepper = `<div class="well" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;flex-wrap:wrap;gap:6px"><span class="xs muted" style="font-weight:800">보궐선거 진행 단계</span><span class="xs muted num">선거일 ${fdate(b.day)}${gov ? ' | 권한대행 체제' : !b.joint ? ` | 단독 실시 시 투표율 ${Math.round(KINDS.bye.turnout * 100)}%` : ''}</span></div><div class="stepper" role="list" aria-label="보궐선거 진행 단계">${steps.map((t, i) => `<div class="step ${i < st ? 'done' : i === st ? 'now' : ''}" role="listitem"${i === st ? ' aria-current="step"' : ''} style="padding:6px 9px"><b style="font-size:12px">${i + 1}. ${t}</b></div>`).join('')}</div></div>`;
+  const st = Bye.stage(b), steps = ['공고', '공천·등록', '선거운동', '투표'];
+  const stepper = `<div class="well" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;flex-wrap:wrap;gap:6px"><span class="xs muted" style="font-weight:800">보궐선거 진행 단계</span><span class="xs muted num">선거일 ${fdate(b.day)}${gov ? ' | 권한대행 체제' : !Bye.joint(b) ? ` | 단독 실시 시 투표율 ${Math.round(KINDS.bye.turnout * 100)}%` : ''}</span></div><div class="stepper" role="list" aria-label="보궐선거 진행 단계">${steps.map((t, i) => `<div class="step ${i < st ? 'done' : i === st ? 'now' : ''}" role="listitem"${i === st ? ' aria-current="step"' : ''} style="padding:6px 9px"><b style="font-size:12px">${i + 1}. ${t}</b></div>`).join('')}</div></div>`;
   return `<div class="ev-split"><section class="card left-pane"><h2>보궐선거 목록<span class="h2-r">${openCnt ? `<span class="pill warn num">등록 ${openCnt}</span>` : ''}<span class="pill ok num">완료 ${doneCnt}</span></span></h2><div class="reg-list">${list}</div></section>
-    <section class="card" style="display:flex;flex-direction:column;gap:13px"><h2>${esc(b.label)}${esc(b.suffix)}<span class="h2-r"><span class="pill gold num">D-${dd}</span>${b.joint ? `<span class="pill warn">${esc(b.joint.name)}와 같은 날</span>` : '<span class="pill">단독 실시</span>'}</span></h2>
-      <div class="well nom-strip" style="margin-bottom:0"><div class="ns-item"><span class="pill bad">궐위</span><b>${esc(b.why)}</b></div><span class="ns-sep"></span><div class="ns-item"><span>우리 지지</span><b class="num" style="color:var(--party-lt)">${r.pub().toFixed(1)}%</b></div><span class="ns-sep"></span><div class="ns-item"><span>등록 마감</span><b class="num">${fdate(b.regDay)}</b></div></div>
+    <section class="card" style="display:flex;flex-direction:column;gap:13px"><h2>${esc(Bye.label(b))}${esc(Bye.suffix(b))}<span class="h2-r"><span class="pill gold num">D-${dd}</span>${Bye.joint(b) ? `<span class="pill warn">${esc(Bye.joint(b).name)}와 같은 날</span>` : '<span class="pill">단독 실시</span>'}</span></h2>
+      <div class="well nom-strip" style="margin-bottom:0"><div class="ns-item"><span class="pill bad">궐위</span><b>${esc(b.why)}</b></div><span class="ns-sep"></span><div class="ns-item"><span>우리 지지</span><b class="num" style="color:var(--party-lt)">${r.pub().toFixed(1)}%</b></div><span class="ns-sep"></span><div class="ns-item"><span>등록 마감</span><b class="num">${fdate(Bye.regDay(b))}</b></div></div>
       ${reg}<div><div class="xs muted" style="font-weight:800;margin-bottom:6px">타당 공천 대진</div><div class="rivals-box">${rivals}</div></div>${stepper}</section></div>${vac ? `<div>${vac}</div>` : ''}`;
 }
 // ===== 총선 화면: 지역구 공천·대진 | 비례대표 명부 | 전체 판세 =====
@@ -7560,7 +7455,7 @@ function bindEv(m) {
   m.querySelectorAll('[data-byesel]').forEach(b => b.onclick = () => { byeSel = +b.dataset.byesel; Snd.sfx('click'); renderAll(); });
   m.querySelectorAll('[data-byepick]').forEach(b => { b.onclick = () => { byePick = +b.dataset.byepick; renderAll(); }; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); b.click(); } }; });
   m.querySelectorAll('[data-byesp]').forEach(b => b.onclick = () => { byeSp = +b.dataset.byesp; renderAll(); });
-  m.querySelectorAll('[data-byereg]').forEach(b => b.onclick = () => Calendar.bye(+b.dataset.byereg)?.reg(byePick, byeSp));
+  m.querySelectorAll('[data-byereg]').forEach(b => b.onclick = () => { const x = Calendar.bye(+b.dataset.byereg); if (x) byeReg(x, byePick, byeSp); });
   m.querySelectorAll('[data-presmap]').forEach(b => b.onclick = () => { presMap = b.dataset.presmap; renderAll(); });
   m.querySelectorAll('[data-govtab]').forEach(b => b.onclick = () => { govTab = b.dataset.govtab; renderAll(); });
   m.querySelectorAll('[data-govmap]').forEach(b => b.onclick = () => { govMapMode = b.dataset.govmap; renderAll(); });
@@ -7976,10 +7871,10 @@ function bannerItems() {
     for (const c of camps) { const dl = c.day - LAW.regDeadline[c.type] - S.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
     for (const e of SCHED) { const st = e.day - LAW.nomDays - S.day; if (st > 0 && st <= 14 && !S.done[e.key]) out.push(['공천', `${e.name} 공천 시작 D-${st}`, 'elec', '']); }
   }
-  const regs = Calendar.byes().filter(b => b.openForMe), soon = Calendar.byes().filter(b => !b.on && b.day - b.nomDays - S.day <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && S.day > b.regDay && b.day - S.day <= 30);
-  const bn = xs => xs.length === 1 ? xs[0].label.replace(' 보궐선거', '') + ' ' : '', cnt = xs => xs.length > 1 ? `${xs.length}곳 ` : '';
-  if (regs.length) { const dl = Math.min(...regs.map(b => b.regDay - S.day)); out.push(['보궐', `${bn(regs)}보궐선거 ${cnt(regs)}후보 등록 마감 D-${dl}${regs.length > 1 ? '(가장 빠른 곳)' : ''}`, 'elec', dl <= 14 ? 'warn' : '']); }
-  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => b.day - b.nomDays - S.day))}`, 'elec', '']);
+  const regs = Calendar.byes().filter(Bye.openForMe), soon = Calendar.byes().filter(b => !b.on && b.day - Bye.nomDays(b) - S.day <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && S.day > Bye.regDay(b) && b.day - S.day <= 30);
+  const bn = xs => xs.length === 1 ? Bye.label(xs[0]).replace(' 보궐선거', '') + ' ' : '', cnt = xs => xs.length > 1 ? `${xs.length}곳 ` : '';
+  if (regs.length) { const dl = Math.min(...regs.map(b => Bye.regDay(b) - S.day)); out.push(['보궐', `${bn(regs)}보궐선거 ${cnt(regs)}후보 등록 마감 D-${dl}${regs.length > 1 ? '(가장 빠른 곳)' : ''}`, 'elec', dl <= 14 ? 'warn' : '']); }
+  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => b.day - Bye.nomDays(b) - S.day))}`, 'elec', '']);
   if (vote.length) out.push(['보궐', `${bn(vote)}보궐선거 ${cnt(vote)}투표일 D-${Math.min(...vote.map(b => b.day - S.day))}`, 'elec', '']);
   if (presidency.ruling() && !presidency.acting && CAB.some(c => !presidency.member(c.k))) out.push(['내각', `내각 공석 ${CAB.filter(c => !presidency.member(c.k)).length}자리 | 청와대 탭에서 지명하세요`, 'pres', 'warn']);
   if (presidency.trial) out.push(['탄핵', '헌법재판소 대통령 탄핵심판 진행 중', 'office', 'warn']);

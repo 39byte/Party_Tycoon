@@ -157,18 +157,12 @@
     if (reg && typeof reg === 'object') fileInto(e, reg, x => x.district);
     return draftUp(e);
   }
-  // 보궐선거 기록(메모리의 ByeElection 칸 c·mine) ↔ 형식 4
+  // 형식 3의 보궐선거 기록(c·mine) → 형식 4
   function byeToV4(b) {
     const { c, mine, ...r } = b, e = { type: 'bye', ...r, slates: {} };
     if (c) e.slates[b.k] = { ...c };
     if (mine) { const { cost, idx, b: spendB, ...m } = mine; (e.slates[b.k] ??= {}).P = { ...m, tier: idx, ...(spendB !== undefined && { spendB }) }; e.filings = { P: { cost } }; }
     return e;
-  }
-  function byeFromV4(e) {
-    const { type, slates, filings, ...b } = e, { P, ...c } = slates?.[b.k] || {};
-    if (Object.keys(c).length) b.c = c;
-    if (P) { const { tier, spendB, ...m } = P; b.mine = { ...m, cost: filings?.P?.cost, idx: tier, ...(spendB !== undefined && { b: spendB }) }; }
-    return b;
   }
   // 형식 3 → 4: camps·byes를 elections 하나로. 칸 모양으로 판단하므로 여러 번 불러도 같음(legacy.js 결과는 v 번호가 4여도 선거 칸은 3)
   function up4(o) {
@@ -223,6 +217,6 @@
     if (r.negotiation && typeof r.negotiation === 'object') for (const k in NEGOTIATION) if (r.negotiation[NEGOTIATION[k]] !== undefined) p[k] = r.negotiation[NEGOTIATION[k]];
     return p;
   }
-  const SF = { up4, fileInto, byeToV4, byeFromV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
+  const SF = { up4, fileInto, byeToV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
   if (typeof module !== 'undefined') module.exports = SF; else G.SF = SF;
 })(this);

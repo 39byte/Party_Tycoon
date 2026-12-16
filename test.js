@@ -310,7 +310,7 @@ console.log('ok');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같은 구간을 찾도록
   const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
-  { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SF.register('byes'"); assert(i > 0 && j > i, '저장 등록 블록');
+  { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SF.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
     const code = (src.slice(0, i) + src.slice(j)).replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀'); }
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
@@ -521,7 +521,7 @@ console.log('ok');
       assert.strictEqual(poolList().length + figList().length + outList().length + P.filter(p => /^(gone|fp:)/.test(p.box)).length, P.length, f);
       assert(mpList().every(m => m.neg && /^(figs|gone)$/.test(m.box)), f);
       for (const p of poolList()) assert.strictEqual(G('person')(p.id), p, f); for (const p of figList()) assert.strictEqual(G('fig')(p.id), p, f);
-      for (const x of [...Object.values(h.elections), ...(h.byes || [])]) for (const sl of x.slates ? [...Object.values(x.slates).flatMap(m => Object.entries(m)), ...Object.entries(x.lists).flatMap(([id, a]) => a.map(y => [id, y]))].filter(e => e[0] !== 'P').map(e => e[1]) : slotsOf(x)) if ('person' in sl) assert(sl.person instanceof Person && G('fig')(sl.person) === sl.person, `${f} 공천 자리 참조`); // 같은 객체(명부 소속은 참조 동일성)
+      for (const x of Object.values(h.elections)) for (const sl of x.slates ? [...Object.values(x.slates).flatMap(m => Object.entries(m)), ...Object.entries(x.lists || {}).flatMap(([id, a]) => a.map(y => [id, y]))].filter(e => e[0] !== 'P').map(e => e[1]) : slotsOf(x)) if ('person' in sl) assert(sl.person instanceof Person && G('fig')(sl.person) === sl.person, `${f} 공천 자리 참조`); // 같은 객체(명부 소속은 참조 동일성)
       for (const p of h.people.values()) for (const t of p.talk || []) if ('ab' in t) { assert(typeof t.ab === 'string' || (t.ab instanceof Person && h.people.get(t.ab.id) === t.ab), `${f} 인물평 대상 참조`); cov.ab = (cov.ab || 0) + 1; } // 대통령 직 키는 문자열, 사람은 같은 객체
       for (const x of h.stand || []) { assert(!('fid' in x), `${f} 입장 대기에 옛 fid`); if ('person' in x) { assert(x.person instanceof Person && h.people.get(x.person.id) === x.person && x.person.box === 'figs', `${f} 입장 대기 발표자 참조`); cov.st = (cov.st || 0) + 1; } }
       // 인물 칸은 Person 참조(같은 객체)
@@ -579,7 +579,7 @@ console.log('ok');
   { const o = { camps: { pres1: { key: 'pres1', type: 'pres', unified: true, unifyAsked: true, extra: 1, boost: { nat: 0.1, reg: {} }, rn: { C: 0.02 }, db: { pres: { P: 0.01 } } } }, byes: [{ id: 7, kind: 'mp', k: 'seoul', on: 1, c: { A: { at: 1 } }, mine: { person: 0, name: 'x', dep: 1, cost: 2, idx: 1 } }] };
     const v = SF.up4(clone(o)), c = v.elections.pres1, b = v.elections.bye7;
     assert(!('camps' in v) && !('byes' in v) && v.v === 4 && c.unified === 'C' && c.extra === 1); assert.deepStrictEqual(c.uniAsk, ['C']); assert.deepStrictEqual(c.fx, { P: { nat: 0.1, region: {}, race: { pres: 0.01 } }, C: { nat: 0.02 } });
-    assert.deepStrictEqual(SF.byeFromV4(JSON.parse(JSON.stringify(b))), o.byes[0]); assert.deepStrictEqual(SF.up4(clone(v)), v); }
+    assert.deepStrictEqual(b, { type: 'bye', id: 7, kind: 'mp', k: 'seoul', on: 1, slates: { seoul: { A: { at: 1 }, P: { person: 0, name: 'x', dep: 1, tier: 1 } } }, filings: { P: { cost: 2 } } }); assert.deepStrictEqual(SF.up4(clone(v)), v); }
   { const o = { v: 4, elections: { g: { key: 'g', type: 'gov', slates: { seoul: { A: { person: 1 } } }, lists: {}, filings: {}, draft: { reg: { seoul: { run: true, cand: 7, spend: 2 }, busan: { run: false, cand: null, spend: 0 } } } }, n: { key: 'n', type: 'nat', slates: {}, lists: {}, filings: { P: { races: [] } }, draft: { reg: { seoul: { n: 1, spend: 2, slots: [{ district: 3, person: 7 }] } }, prN: 4, pr: [7] } } } };
     const v = SF.up4(clone(o)), { g, n } = v.elections;
     assert(!('draft' in g) && !('draft' in n)); assert.deepStrictEqual(g.plan, { tier: { seoul: 2, busan: 0 }, run: { seoul: true } }); assert.deepStrictEqual(g.slates.seoul, { A: { person: 1 }, P: { state: 'draft', person: 7 } });
@@ -680,7 +680,7 @@ console.log('ok');
     R('newState(__f)');
     R(`(() => { const f = figList().find(x => x.party === 'A' && x.pos === 'd'), g = figList().find(x => x.party === 'B' && x.pos === 'd'), p = poolList()[0]; globalThis.__f = f; globalThis.__g = g; rxOf('A');
       S.inc.push({ id: ++S.seq, k: 'money', d: '시험', person: f, party: 'A', at: S.day + 10 }, { id: ++S.seq, k: 'money', d: '시험', person: g, party: 'B', at: S.day + 10 }, { id: ++S.seq, k: 'party', d: '루머', party: 'A', at: S.day + 10 });
-      S.byes.push({ id: ++S.seq, kind: 'mp', k: 'seoul', from: 'A', why: 'x', d0: S.day, day: S.day + 60, on: 1, c: { A: { at: S.day, person: f } }, mine: { person: p, name: p.name, dep: 1, cost: 1, idx: 0, b: 0 } });
+      Calendar.addBye({ type: 'bye', id: ++S.seq, kind: 'mp', k: 'seoul', from: 'A', why: 'x', d0: S.day, day: S.day + 60, on: 1, slates: { seoul: { A: { at: S.day, person: f }, P: { person: p, name: p.name, dep: 1, tier: 0, spendB: 0 } } }, filings: { P: { cost: 1 } } });
       S.elections.t = { key: 't', type: 'gov', day: S.day + 200, planned: true, slates: { seoul: { A: { at: S.day, person: f } }, pres: { B: { name: 'x', at: S.day, person: f } } }, lists: { A: [{ at: S.day, person: f }] } };
       (f.talk ??= []).push({ id: ++S.seq, d: S.day, k: 'x', t: 'x', ref: { person: g, party: 'B', ik: 'money', d: '시험' } }); f.talkN = 1;
       addTo(S, 'outs', { id: ++S.seq, was: g, ...outShape(S, g, 'exMP') }); })()`);
@@ -693,7 +693,7 @@ console.log('ok');
     ctx.Legacy.toV3 = () => { throw new Error('v3 저장이 legacy.js를 거침'); };
     try { const h = restore(clone(j)); assert.strictEqual(VSF.stringify(h), s1, '번호 칸 재로딩');
       const F = h.people.get(fid), Gp = h.people.get(gid);
-      const I = h.inc.slice(-3); assert(I[0].person === F && I[1].person === Gp && !('person' in I[2]) && h.byes[0].c.A.person === F && h.byes[0].mine.person === h.people.get(R('poolList()[0].id')), '사건·보궐 참조는 같은 객체');
+      const I = h.inc.slice(-3); assert(I[0].person === F && I[1].person === Gp && !('person' in I[2]) && Object.values(h.elections).find(e => e.type === 'bye').slates.seoul.A.person === F && Object.values(h.elections).find(e => e.type === 'bye').slates.seoul.P.person === h.people.get(R('poolList()[0].id')), '사건·보궐 참조는 같은 객체');
       assert(h.elections.t.slates.seoul.A.person === F && h.elections.t.lists.A[0].person === F && h.elections.t.slates.pres.B.person === F && F.talk[0].ref.person === Gp && withS(h, () => G('holderOf')('A', 'lead')) === h.people.get(lead.id), '공천 자리·대화 출처·대표 참조는 같은 객체');
       assert([...h.people.values()].some(r => r.was === Gp), '원외 was는 같은 객체');
       // 인물이 명부에서 빠지면 저장에서 칸이 사라지고, 낡은 Person은 fig()·alive()를 통과 못 함(참조 동일성). 사건은 같은 인스턴스를 가리켜 그대로 따라감
