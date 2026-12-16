@@ -2284,7 +2284,7 @@ function newState(f) {
   S.tut = { seq: 'main', i: 0, open: {}, q: [], off: false }; // 튜토리얼·탭 잠금(새 게임만)
   addTo(S, 'pool', { id: 0, dpost: { p: 'P', k: 'lead' }, name: f.leader, gender: f.gender, age: +f.age, job: '당 대표', fame: 5, skill: 62, integ: 75, rec: [], ban: false, party: 'P', pos: 'pool', home: f.home }); // 대표는 창당 지역 출신
   // 기존 국회·지자체 구성(가상): 플레이어 없이 한 번 시뮬레이션
-  const g = simGeneral(null); applySeats(g);
+  const g = simGeneral(null); OFFICES.mp.seatAll(g);
   setVotes(S, { ...g.pv, P: 0 });
   regSet(S, 'govParty', simGov(null).win); rgovSync(S);
   figSync(S); // 현직 의원 300명·광역단체장 전원
@@ -2600,6 +2600,7 @@ function resolveElection(c) {
   const jr = Calendar.byes().filter(b => b.with === c.key).map(b => Bye.resolve(b)); // 같은 날 치르는 보궐선거도 함께 개표
   const g = COUNT[c.type](c), x = { c, g, out: APPLY[c.type](c, g), won0 };
   for (const f of AFTER) f(x);
+  achToast([...jr.flatMap(r => r.ach), ...x.ach]);
   let html = RESULT_HTML[c.type](x.rec) + RES_TIP(c.type);
   Snd.sfx('win');
   const presWin = c.type === 'pres' && presidency.party === 'P';
@@ -5999,7 +6000,10 @@ const ACHS = [
   ['laws10', '도장 공장', () => assembly.lawN >= 10, '법률을 10건 통과시키세요.'], ['govall', '전국 지도 염색', () => govCount('P') > 0 && govCount('P') === R.filter(r => region(r).govParty).length, '모든 시·도지사 자리를 우리 당이 차지하세요.'],
   ['logfull', '기록광', () => S.log.length >= 400, '소식 기록을 400건까지 쌓으세요.'],
 ];
-function checkAch() { for (const [k, n, f] of ACHS) if (!S.ach[k] && f()) { S.ach[k] = S.day; addLog(`업적 달성: ${n}`, 'ok'); toast(`업적 달성: ${n}`, 'ok'); } }
+// achNew: 새로 달성한 업적을 기록하고 이름을 돌려줌(화면 없음, 선거 모델이 씀) | checkAch: 기록하고 바로 알림
+function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!S.ach[k] && f()) { S.ach[k] = S.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
+const achToast = names => names.forEach(n => toast(`업적 달성: ${n}`, 'ok'));
+function checkAch() { achToast(achNew()); }
 
 // ---------- 저장 ----------
 // 불러오기 공통 끝단(localStorage·옛 키·파일·QR·슬롯 모두 loadSave/loadText를 거쳐 여기로 옴): 형식 감지 → (옛 형식(v1·v2)일 때만 legacy.js가 v3로 변환) → shape → hydrate → wire. v3는 변환 없이 곧바로 shape → hydrate → wire(doc/save-v3.md)

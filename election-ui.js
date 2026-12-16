@@ -17,6 +17,7 @@ function byeReg(b, pid, idx, sure) {
 }
 function byeTick() {
   const { done, opened } = Bye.tick();
+  achToast(done.flatMap(r => r.ach));
   if (opened.length) toast(opened.length === 1 ? `${Bye.label(opened[0])} D-${opened[0].day - S.day} | 선거 탭에서 후보를 낼 수 있습니다.` : `보궐선거 ${opened.length}곳 공천이 시작됐습니다 | 선거 탭에서 후보를 낼 수 있습니다.`, '', '보궐선거');
   byeReport(done);
 }

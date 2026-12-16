@@ -51,11 +51,32 @@ const GOV_SPEND = [{ n: '최소', f: 0.1, b: 0 }, { n: '보통', f: 0.35, b: 0.0
 const PRES_SPEND = [{ n: '최소', c: 3e9, b: 0 }, { n: '보통', c: 1.5e10, b: 0.05 }, { n: '최대', c: 4e10, b: 0.1 }];
 const govLimit = k => 3e8 + region(k).voters * 4e8; // 시·도지사 선거비용제한액 근사
 // 직위: law = 기탁금·피선거권 표(L.deposit·LAW.age)의 키 | spend(지역) = 선거비용 단계 [{ n 이름, c 비용, b 득표력 }]
+// 나머지는 자리 넣고 빼기. 선거 코드는 의석·직위를 이것으로만 바꿈(보관 위치는 Party.seatRec·Region·presidency·인물의 pos)
+// seat 자리를 당에 줌 | vacate 자리를 뺌 | sit 인물이 앉음 | retire 임기가 끝나 우리 인재가 물러남
 const OFFICES = {
-  mp: { law: 'nat', spend: () => NAT_SPEND },
-  pr: { law: 'pr', spend: () => [] },
-  gov: { law: 'gov', spend: k => GOV_SPEND.map(x => ({ n: x.n, c: govLimit(k) * x.f, b: x.b })) },
-  pres: { law: 'pres', spend: () => PRES_SPEND },
+  mp: {
+    law: 'nat', spend: () => NAT_SPEND,
+    seat: (id, k) => { party(id).seatRec.d[k] = (party(id).seatRec.d[k] || 0) + 1; },
+    vacate: (id, k) => { party(id).seatRec.d[k]--; },
+    seatAll: g => { for (const id in g.seatsD) party(id).seatRec = { d: g.seatsD[id], pr: g.pr[id] || 0 }; }, // 총선: 당별 지역구·비례 의석을 통째로
+    sit: (p, k) => setPos(p, 'd', k),
+    retire: () => poolList().forEach(p => { if (isMP(p)) setPos(p, 'pool'); }), // 비례의원 포함
+  },
+  pr: { law: 'pr', spend: () => [], sit: p => setPos(p, 'pr') },
+  gov: {
+    law: 'gov', spend: k => GOV_SPEND.map(x => ({ n: x.n, c: govLimit(k) * x.f, b: x.b })),
+    seat: (k, id, chief, ops) => Object.assign(region(k), { govParty: id, chief, ops, gact: undefined }),
+    sit: (p, k) => { setPos(p, 'gov', k); region(k).chief = p; },
+    anon: (k, x) => { region(k).chief = govAnon(S, k, x); }, // 인재풀에 없는 우리 당 지사
+    retire: k => poolList().forEach(p => { if (isGovP(p) && (k == null || p.k === k)) setPos(p, 'pool'); }),
+  },
+  pres: {
+    law: 'pres', spend: () => PRES_SPEND,
+    seat: x => presidency.renew(x),
+    sit: p => { presSeatLost(p); setPos(p, 'pres'); p.wasPres = 1; }, // 우리 당 당선인은 의원직을 잃음
+    sitRival: f => { if (f && (f.pos === 'd' || f.pos === 'pr')) figPresSeat(f); },
+    retire: () => poolList().forEach(p => { if (isPres(p)) { setPos(p, 'expres'); p.wasPres = 1; } }),
+  },
 };
 // 선거 종류: office = 뽑는 직위 | debates = TV 토론일(선거일 전) | forced(p) = 후보로 내면 포기해야 하는 직('gov' 단체장 | 'mp' 의원) | onWin = 그중 당선돼야 잃는 직
 // 총선·대선은 단체장직(선거일 90일 전 사직), 지선은 의원직(30일 전). 총선의 현직 의원은 재출마라 해당 없음. 대선의 현직 의원은 사직 없이 나가지만 당선되면 의원직을 잃음
@@ -431,8 +452,6 @@ function simGeneral(c) {
   const { pr, lostPR } = Tally.mmp(pv, prB.v, Object.fromEntries(Object.keys(pv).map(id => [id, id === 'O' ? 0 : sum(Object.values(seatsD[id]))])), reg ? Election.prs(c).length : null);
   return { seatsD, pr, pv, prB, pDist, lostPR, wins, races };
 }
-function applySeats(g) { for (const id in g.seatsD) party(id).seatRec = { d: g.seatsD[id], pr: g.pr[id] || 0 }; }
-
 // 지난 선거 팝업용: 한 선거구의 후보별 [정당, 이름, 득표율, 그때 프로필, 득표 수]. 낙선자는 명부에서 빠지므로 프로필을 같이 남김
 const raceProf = p => p && { g: p.gender, a: p.age, j: p.job || poolList().find(x => x.id === p.id)?.job, h: homeOf(p), fa: Math.round(p.fame), sk: Math.round(p.skill), ig: Math.round(p.integ), rec: p.rec?.length ? [...p.rec] : undefined };
 // b(개표 결과)가 있으면 득표율은 유효표 대비
@@ -500,7 +519,7 @@ const APPLY = {
     let refund = 0, psum;
     if (!Election.filing(c)) settlePledges(new Set());
     const before = seatTotal('P'), s0 = Object.fromEntries(['P', ...TR_IDS].map(id => [id, seatTotal(id)]));
-    applySeats(g); setVotes(S, g.pv); Bye.clear(c);
+    OFFICES.mp.seatAll(g); setVotes(S, g.pv); Bye.clear(c);
     S.crisis = {}; for (const id in s0) if (s0[id] >= 10 && seatTotal(id) < s0[id] * 0.8) S.crisis[id] = S.conv; // 참패한 당은 전당대회까지 비대위 국면(영향력 기준만 바뀜)
     figElect(c, 'd', g.wins);
     // 재선 의원: 교섭한 사람은 명단에 남기고, 나머지는 60%만. 명단에서 빠진 재선 의원의 친분은 그 사람에게 남음(다시 명단에 오르면 그대로 이어짐)
@@ -513,13 +532,13 @@ const APPLY = {
     cut.forEach(m => { if (fig(m.id)) { if (toOut.includes(m)) delete m.neg; else dropTalk(m); } });
     outFill(S);
     setRoster(S, genMPs(S, keep));
-    poolList().forEach(p => { if (isMP(p)) setPos(p, 'pool'); });
+    OFFICES.mp.retire();
     if (assembly.bills.length) addLog(`국회 임기 만료로 계류 법안 ${assembly.bills.length}건이 자동 폐기되었습니다.`);
     assembly.bills = [];
     if (Election.filing(c)) {
       S.everNat = true; S.lastPart = S.day;
-      g.pDist.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { setPos(p, 'd', d.k); wonBy(p); } } });
-      if (g.pr.P > 0) { refund += Election.filing(c).prCost; Election.prs(c).slice(0, g.pr.P).forEach(x => { const p = regPerson(x); if (p) { setPos(p, 'pr'); wonBy(p); } }); }
+      g.pDist.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { OFFICES.mp.sit(p, d.k); wonBy(p); } } });
+      if (g.pr.P > 0) { refund += Election.filing(c).prCost; Election.prs(c).slice(0, g.pr.P).forEach(x => { const p = regPerson(x); if (p) { OFFICES.pr.sit(p); wonBy(p); } }); }
     }
     const now = seatTotal('P');
     S.buzz += (now - before) / 8;
@@ -528,18 +547,16 @@ const APPLY = {
   },
   gov(c, g) {
     let refund = 0, psum;
-    const prev = Object.fromEntries(R.map(r => [r.k, { p: region(r).govParty, chief: region(r).chief, ops: region(r).ops }]));
-    regSet(S, 'govParty', g.win); regSet(S, 'chief', {});
     // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지, 우리 당은 우리 당 지사였을 때만 유지, 아니면 득표율에서 시작)
-    for (const w of g.wins) { const r = region(w), o = prev[w.k], f = w.id !== 'P' && fig(w.person); r.ops = w.id === 'P' ? (o.p === 'P' ? o.ops : undefined) ?? w.sh : f && o.chief === f ? o.ops : w.sh; if (f) r.chief = f; }
+    for (const w of g.wins) { const r = region(w), f = w.id !== 'P' && fig(w.person); OFFICES.gov.seat(w.k, w.id, f || undefined, w.id === 'P' ? (r.govParty === 'P' ? r.ops : undefined) ?? w.sh : f && r.chief === f ? r.ops : w.sh); }
     figElect(c, 'gov', g.wins);
     S.aap = Math.min(S.aap, aapMax());
-    poolList().forEach(p => { if (isGovP(p)) setPos(p, 'pool'); });
+    OFFICES.gov.retire();
     if (Election.filing(c)) {
       S.lastPart = S.day;
-      g.mine.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { setPos(p, 'gov', d.k); region(d.k).chief = p; wonBy(p); } } });
+      g.mine.forEach(d => { refund += d.cost * L.refundRate(d.share); if (d.win && d.person) { const p = regPerson(d); if (p) { OFFICES.gov.sit(p, d.k); wonBy(p); } } });
     }
-    if (Election.filing(c)) for (const d of g.mine) if (d.win && !d.person) region(d.k).chief = govAnon(S, d.k, { name: d.name, gender: d.g, age: d.age, skill: d.sk }); // 공모 당선: 인재풀에 없는 지사
+    if (Election.filing(c)) for (const d of g.mine) if (d.win && !d.person) OFFICES.gov.anon(d.k, { name: d.name, gender: d.g, age: d.age, skill: d.sk }); // 공모 당선
     pgovSync(S); // 인재풀 사람이 당선된 곳은 그 사람을 단체장으로
     psum = partyOrder().map(id => [id, R.filter(r => g.win[r.k] === id).length]).filter(x => x[1]);
     R.forEach(r => rnews(r.k, `${r.n} 시·도지사 선거: ${govName(r.k) || '우리 당 후보'}(${pn(region(r).govParty)}) 당선`));
@@ -556,10 +573,10 @@ const APPLY = {
     rvFids(c).forEach(id => { const f = fig(id); if (f?.pos === 'cand') figDrop(S, f); });
     if (!presidency.acting) presidency.end(false, g.win); // 파면된 대통령은 파면 때 이미 판단함
     const a0 = clamp(g.v[g.win] * 100, 5, 90); // 취임 직후 국정 지지율 = 대선 득표율
-    presidency.renew({ party: g.win, name: winName, since: S.day, ...(g.win === 'P' && { person: regPerson(Election.presCand(c)) }), appr: a0, a0, ...wx });
-    poolList().forEach(p => { if (isPres(p)) { setPos(p, 'expres'); p.wasPres = 1; } });
-    if (g.win === 'P') { const p = regPerson(Election.presCand(c)); if (p) { presSeatLost(p); setPos(p, 'pres'); p.wasPres = 1; wonBy(p); } }
-    else { const wf = fig(Election.rivals(c)[g.win]?.person); wonBy(wf); if (wf && (wf.pos === 'd' || wf.pos === 'pr')) figPresSeat(wf); }
+    OFFICES.pres.seat({ party: g.win, name: winName, since: S.day, ...(g.win === 'P' && { person: regPerson(Election.presCand(c)) }), appr: a0, a0, ...wx });
+    OFFICES.pres.retire();
+    if (g.win === 'P') { const p = regPerson(Election.presCand(c)); if (p) { OFFICES.pres.sit(p); wonBy(p); } }
+    else { const wf = fig(Election.rivals(c)[g.win]?.person); wonBy(wf); OFFICES.pres.sitRival(wf); }
     if (Election.filing(c)) refund += (Election.presCand(c).dep + Election.presCand(c).spend) * L.refundRate(g.v.P);
     return { refund, races, view: presView(g, c), line: `${c.name} 결과: ${winName}(${pn(g.win)}) 당선` + (Election.filing(c) ? ` | ${party('P').name} 후보 ${pct(g.v.P)}` : '') };
     },
@@ -576,7 +593,7 @@ const AFTER = [
     x.rec = addResult({ d: S.day, name: x.c.name, kind: x.c.type, key: x.c.key, t: x.out.line, races: x.out.races, psum: x.out.psum, view });
   },
   x => { if (seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0) > x.won0) uniAdd(6); }, // 선거에서 자리가 늘면 당이 뭉침
-  x => { S.done[x.c.key] = true; Calendar.close(x.c.key); checkAch(); },
+  x => { S.done[x.c.key] = true; Calendar.close(x.c.key); x.ach = achNew(); }, // 업적 알림은 부른 쪽에서
 ];
 
 // ---------- 재·보궐선거 ----------
@@ -607,7 +624,7 @@ const Bye = {
   },
   create(k, from, why, who, kind = 'mp') {
     const gov = kind === 'gov', r = L.byeDay(S.day, SCHED, 50, Bye.hosts(kind)), post = gov ? region(k).title : `${region(k).n} 지역구`;
-    if (!gov) party(from).seatRec.d[k]--; // 궐원
+    if (!gov) OFFICES.mp.vacate(from, k); // 궐원
     const t = `${post} ${who ? who + ' ' : ''}${ro(why)} ${gov ? '자리가 비었습니다(권한대행 체제)' : '의석이 비었습니다'}`;
     if (Bye.skip(r.day, kind)) { S.vacant.push({ id: ++S.seq, kind, k, from, why, d0: S.day }); addLog(`${t}. 임기 만료까지 6개월 미만이라 보궐선거를 하지 않습니다(공직선거법 제201조). ${gov ? '다음 지방선거까지 권한대행입니다' : '총선까지 공석입니다'}.`, 'bad'); }
     else { const b = { type: 'bye', id: ++S.seq, kind, k, from, why, d0: S.day }; Bye.set(b, r); Calendar.addBye(b); addLog(`${t}. 보궐선거는 ${fdate(b.day)}${b.with ? ` (${Bye.joint(b).name}와 같은 날)` : ''}입니다.${gov ? '' : ' 그때까지 공석입니다.'}`, 'bad'); }
@@ -662,19 +679,18 @@ const Bye = {
     const row = raceRow(ids, v, slots, my && { person: my.person }, bl), wf = win !== 'P' && fig(slots[win].person);
     for (const id of ids) { // 당선자는 현직으로, 낙선한 다른 당 후보는 명부에서 뺌
       const f = id !== 'P' && fig(slots[id].person); if (!f) continue;
-      if (id === win) { f.pos = gov ? 'gov' : 'd'; f.k = b.k; wonBy(f); } else figDrop(S, f);
+      if (id === win) { OFFICES[b.kind].sit(f, b.k); wonBy(f); } else figDrop(S, f);
     }
     if (gov) { // 단체장 자리: 새 단체장(권한대행 끝)
-      region(b).govParty = win; region(b).gact = undefined;
-      poolList().forEach(p => { if (isGovP(p) && p.k === b.k) setPos(p, 'pool'); });
-      region(b).ops = clamp(v[win] * 100, 5, 95);
-      if (win === 'P') { setPos(lp, 'gov', b.k); region(b).chief = lp; } else region(b).chief = wf || undefined; // 명부 인물이 없으면 figSync가 채움
+      OFFICES.gov.retire(b.k);
+      OFFICES.gov.seat(b.k, win, wf || undefined, clamp(v[win] * 100, 5, 95)); // 명부 인물이 없으면 figSync가 채움
+      if (win === 'P') OFFICES.gov.sit(lp, b.k);
       rgovSync(S); pgovSync(S); S.aap = Math.min(S.aap, aapMax());
-    } else party(win).seatRec.d[b.k] = (party(win).seatRec.d[b.k] || 0) + 1;
+    } else OFFICES.mp.seat(win, b.k);
     const winner = win === 'P' ? `${party('P').name} ${lp.name}` : `${party(win).label} ${wf?.name || ''}`;
     let msg = `${label}: ${winner} 당선`;
     if (lp) {
-      if (win === 'P') { if (!gov) setPos(lp, 'd', b.k); wonBy(lp); S.fame += 2; S.trust += 1; if (!b.with) uniAdd(3); }
+      if (win === 'P') { if (!gov) OFFICES.mp.sit(lp, b.k); wonBy(lp); S.fame += 2; S.trust += 1; if (!b.with) uniAdd(3); }
       const refund = b.filings.P.cost * L.refundRate(v.P);
       if (refund > 0) S.pending.push({ d: S.day + 30, amt: refund, t: `${label} 기탁금 반환·선거비용 보전` });
       msg += ` | 우리 후보 득표율 ${pct(v.P)}${refund > 0 ? `, 기탁금·선거비용 ${won(refund)} 30일 후 반환` : ''}`;
@@ -683,8 +699,8 @@ const Bye = {
     Calendar.dropByes(y => y === b);
     addLog(msg, win === 'P' ? 'ok' : '');
     const res = addResult({ d: S.day, name: label, kind: 'bye', key: 'bye' + b.id, t: msg, bye: 1, joint: Bye.joint(b)?.name, races: [{ k: b.k, n: label, e, t, bad: bl.bad, c: row }] });
-    figSync(S); checkAch();
-    return { res, k: b.k, label, winner, mine: !!lp, won: win === 'P', share: v.P };
+    figSync(S);
+    return { res, k: b.k, label, winner, mine: !!lp, won: win === 'P', share: v.P, ach: achNew() };
   },
 };
 

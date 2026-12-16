@@ -312,7 +312,9 @@ console.log('ok');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
   { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SF.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
     const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
-    assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀'); }
+    assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀');
+    const model = fs.readFileSync(path.join(__dirname, 'election.js'), 'utf8').replace(/\/\/.*$/gm, '');
+    assert(!/(?<![\w.])(toast|openModal|checkAch)\(|document\./.test(model), '선거 모델은 화면을 모름(알릴 것은 돌려줌)'); }
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
   const ctx = { console, setInterval() { }, setTimeout() { }, clearInterval() { }, clearTimeout() { }, addEventListener() { }, requestAnimationFrame() { },
@@ -777,7 +779,7 @@ console.log('ok');
     const out = G('__out'), c = G('__c'); assert(out.dist.length >= 1);
     for (const x of out.dist) { const s = sl(x.district.k).find(s => s.district === x.district); assert(s && (!s.person || s.person === x.person), '후보는 자리의 선거구로'); }
     for (const s of ['seoul', 'busan']) for (const e of sl(s)) if (e.person) assert(out.dist.some(x => x.district === e.district && x.person === e.person), `${s} ${e.district.name} 후보 등록`);
-    R('globalThis.__g = simGeneral(__c); applySeats(__g)'); const g = G('__g');
+    R('globalThis.__g = simGeneral(__c); OFFICES.mp.seatAll(__g)'); const g = G('__g');
     assert.strictEqual(g.pDist.length, out.dist.length); for (const d of g.pDist) { const x = out.dist.find(x => x.district.full === d.n); assert(x && x.person === d.person && x.person instanceof Person && x.name === d.name, `개표 ${d.n} 우리 후보`); }
     const html2 = R("natResultHTML({ psum: partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, __g.pv[id] || 0]), view: natView(__g, __c) })"); assert(typeof html2 === 'string' && html2.includes('지역구 ' + g.pDist.length + '곳 출마'), '총선 결과 화면');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
