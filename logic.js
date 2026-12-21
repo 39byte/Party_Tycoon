@@ -1,5 +1,5 @@
 // 정당 키우기 — 순수 규칙(법률 수치·선거 산식). 브라우저와 node(test.js) 양쪽에서 사용.
-(function (G) {
+(function (globalScope) {
   // k, 이름, 22대 지역구 의석, 선거인(백만, 21대 대선 2025.6.3), 성향(-1 보수 ~ +1 진보, 근사), 타일맵 열/행, 21대 대선 투표율(%),
   // 성향 흔들림(게임마다 성향에 더하는 정규 잡음의 표준편차): 2006~2026 대선·총선·지선과 여론조사에서 '지역 보수 득표율 − 전국'이 선거마다 출렁인 폭(근사).
   //   예) 대선 보수 후보 득표율 편차 2012·2022·2025 — 대구 +28.5·+26.5·+26.4(작음), 세종 +0.3·−4.5·−8.0(큼), 부산은 대선 +8~10이나 2018 지선 민주 압승(지선까지 넣으면 큼)
@@ -110,7 +110,7 @@
   const DAY = 86400000;
   const dayToDate = d => new Date(EPOCH + d * DAY);
   const dateToDay = dt => Math.round((dt.getTime() - EPOCH) / DAY);
-  const ymd = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
+  const utcDate = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
   function firstWedOnOrAfter(dt) {
     const x = new Date(dt.getTime());
     while (x.getUTCDay() !== 3) x.setUTCDate(x.getUTCDate() + 1);
@@ -135,14 +135,14 @@
   // hosts: 같은 날 치를 수 있는 선거 유형(의원 보궐은 지선·대선, 단체장 보궐은 총선·대선)
   function byeDay(day, events = [], minLead = 50, hosts = ['gov', 'pres']) {
     let yy = dayToDate(day).getUTCFullYear(), base;
-    while ((base = electionDay(ymd(yy, 4, 1), 0)) - day < minLead) yy++;
+    while ((base = electionDay(utcDate(yy, 4, 1), 0)) - day < minLead) yy++;
     const j = events.filter(e => hosts.includes(e.type) && e.day < base && e.day - day >= JOINT_CUTOFF).sort((a, b) => a.day - b.day)[0];
     return j ? { day: j.day, with: j.key } : { day: base, with: null };
   }
   // 게임 선거 주기: 총선·지선·대선이 같은 2년(CYCLE일) 주기로 이 순서대로 돌아가며 CYCLE/3일(약 243일)마다 하나씩 열림.
   // 기준 선거(baseType, baseDay) 다음부터 n개. 날짜는 기준일에서 바로 계산해 오차가 쌓이지 않고, 수요일·공휴일 규칙은 electionDay와 같음
-  const CYCLE = 730, ROT = ['nat', 'gov', 'pres'];
-  function cadence(baseDay, baseType, n, rot = ROT) { // rot: 순환 순서(옛 저장은 총선 → 대선 → 지선)
+  const CYCLE = 730, ELECTION_ROTATION = ['nat', 'gov', 'pres'];
+  function cadence(baseDay, baseType, n, rot = ELECTION_ROTATION) { // rot: 순환 순서(옛 저장은 총선 → 대선 → 지선)
     const i0 = rot.indexOf(baseType);
     return Array.from({ length: n }, (_, j) => ({ type: rot[(i0 + j + 1) % 3], day: electionDay(dayToDate(baseDay + Math.round((j + 1) * CYCLE / 3)), 0) }));
   }
@@ -150,11 +150,11 @@
   function schedule(years = 30) {
     const out = [];
     for (let y = 2028, n = 23; y < 2026 + years; y += 4, n++)
-      out.push({ type: 'nat', name: `제${n}대 국회의원선거`, day: electionDay(ymd(y, 5, 29), 50) });
+      out.push({ type: 'nat', name: `제${n}대 국회의원선거`, day: electionDay(utcDate(y, 5, 29), 50) });
     for (let y = 2030, n = 21; y < 2026 + years; y += 5, n++)
-      out.push({ type: 'pres', name: `제${n + 2}대 대통령선거`, day: electionDay(ymd(y, 6, 3), 70) });
+      out.push({ type: 'pres', name: `제${n + 2}대 대통령선거`, day: electionDay(utcDate(y, 6, 3), 70) });
     for (let y = 2030, n = 9; y < 2026 + years; y += 4, n++)
-      out.push({ type: 'gov', name: `제${n}회 전국동시지방선거`, day: electionDay(ymd(y, 6, 30), 30) });
+      out.push({ type: 'gov', name: `제${n}회 전국동시지방선거`, day: electionDay(utcDate(y, 6, 30), 30) });
     out.forEach(e => (e.key = e.type + e.day));
     return out.sort((a, b) => a.day - b.day);
   }
@@ -176,44 +176,44 @@
   function allocatePR(parties, prSeats = LAW.prSeats, total = LAW.totalSeats) {
     const allVotes = parties.reduce((a, p) => a + p.votes, 0);
     const elig = parties.filter(p => p.votes > 0 && (p.votes / allVotes >= LAW.prThreshold || p.district >= LAW.prDistrictAlt));
-    const res = Object.fromEntries(parties.map(p => [p.id, 0]));
-    if (!elig.length) return res;
+    const seatsById = Object.fromEntries(parties.map(p => [p.id, 0]));
+    if (!elig.length) return seatsById;
     const eVotes = elig.reduce((a, p) => a + p.votes, 0);
     const otherDistrict = LAW.districtSeats - elig.reduce((a, p) => a + p.district, 0);
     const base = total - otherDistrict;
     // 연동배분의석: ((기준의석 × 득표비율) − 지역구당선수) ÷ 2, 소수점 첫째자리 반올림, 1 미만은 0
-    let s = elig.map(p => Math.max(0, Math.round((base * p.votes / eVotes - p.district) / 2)));
-    const sum = s.reduce((a, b) => a + b, 0);
-    if (sum < prSeats) {
-      const extra = hare(prSeats - sum, elig.map(p => p.votes)); // 잔여배분의석
-      s = s.map((v, i) => v + extra[i]);
-    } else if (sum > prSeats) {
-      s = hare(prSeats, s); // 조정의석
+    let linkedSeats = elig.map(p => Math.max(0, Math.round((base * p.votes / eVotes - p.district) / 2)));
+    const linkedTotal = linkedSeats.reduce((a, b) => a + b, 0);
+    if (linkedTotal < prSeats) {
+      const extra = hare(prSeats - linkedTotal, elig.map(p => p.votes)); // 잔여배분의석
+      linkedSeats = linkedSeats.map((v, i) => v + extra[i]);
+    } else if (linkedTotal > prSeats) {
+      linkedSeats = hare(prSeats, linkedSeats); // 조정의석
     }
-    elig.forEach((p, i) => (res[p.id] = s[i]));
-    return res;
+    elig.forEach((p, i) => (seatsById[p.id] = linkedSeats[i]));
+    return seatsById;
   }
 
   // 정치자금법 제27조 경상·선거보조금 배분 비율
   // parties: [{id, seats, voteShare(최근 총선 비례 득표율 0~1), participated}]
   function subsidyShares(parties) {
-    const res = Object.fromEntries(parties.map(p => [p.id, 0]));
+    const seatsById = Object.fromEntries(parties.map(p => [p.id, 0]));
     const caucus = parties.filter(p => p.seats >= LAW.caucus);
-    const mid = parties.filter(p => p.seats >= 5 && p.seats < LAW.caucus);
+    const midParties = parties.filter(p => p.seats >= 5 && p.seats < LAW.caucus);
     const small = parties.filter(p => p.seats < 5 && p.participated &&
       (p.voteShare >= 0.02 || (p.seats > 0 && p.voteShare >= 0.005)));
     let used = 0;
-    if (caucus.length) { caucus.forEach(p => (res[p.id] += 0.5 / caucus.length)); used += 0.5; }
-    mid.forEach(p => { res[p.id] += 0.05; used += 0.05; });
-    small.forEach(p => { res[p.id] += 0.02; used += 0.02; });
+    if (caucus.length) { caucus.forEach(p => (seatsById[p.id] += 0.5 / caucus.length)); used += 0.5; }
+    midParties.forEach(p => { seatsById[p.id] += 0.05; used += 0.05; });
+    small.forEach(p => { seatsById[p.id] += 0.02; used += 0.02; });
     const rest = Math.max(0, 1 - used);
     const seatSum = parties.reduce((a, p) => a + p.seats, 0);
     const voteSum = parties.reduce((a, p) => a + (p.participated ? p.voteShare : 0), 0);
     parties.forEach(p => {
-      if (seatSum) res[p.id] += rest * 0.5 * p.seats / seatSum;
-      if (voteSum && p.participated) res[p.id] += rest * 0.5 * p.voteShare / voteSum;
+      if (seatSum) seatsById[p.id] += rest * 0.5 * p.seats / seatSum;
+      if (voteSum && p.participated) seatsById[p.id] += rest * 0.5 * p.voteShare / voteSum;
     });
-    return res;
+    return seatsById;
   }
 
   // 공직선거법 제57조·제122조의2: 득표 15% 이상 전액, 10% 이상 절반
@@ -230,14 +230,14 @@
   // 당락 비중(doc/candidate_facts.md, 최고~최저 후보 차이 CAND_SPAN 중): 인지도 40% > 청렴 25%(전과 포함) > 역량 20% > 선거 승리 횟수 15%(5번까지). 출신 지역은 득표에 안 들어감
   // 정당 지지율(40% 대 5%면 2.1)이 인지도(1~95면 1.9)보다 조금 큼. 그래서 지지율이 높은 당이라도 이름 없고 흠 많은 후보는 짐
   const CAND_SPAN = 5;
-  const CW = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.15 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
-  const cl = (x, a, b) => Math.min(b, Math.max(a, x));
+  const CANDIDATE_WEIGHTS = { fame: 0.40 * CAND_SPAN, integ: 0.16 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.20 * CAND_SPAN, wins: 0.15 * CAND_SPAN }; // 청렴 25% = 청렴 16% + 전과 3건 × 3%
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const wScore = (W, p) => p ? W.fame * ((p.fame ?? 30) - 30) / 100 + W.integ * ((p.integ ?? 60) - 60) / 100 - W.rec * Math.min(3, p.rec?.length || 0)
     + W.skill * ((p.skill ?? 60) - 60) / 100 + W.wins * Math.min(5, p.wins || 0) / 5 : 0;
-  const candScore = p => wScore(CW, p);
+  const candScore = p => wScore(CANDIDATE_WEIGHTS, p);
   // 자동 공천 '능력 우선' 점수: 역량 40% > 청렴 35%(전과 3건 × 3% 포함) > 인지도 15% > 선거 승리 10%. 당선 뒤 논란(청렴)·사업·질의(역량)를 보고 고름
-  const AW = { fame: 0.15 * CAND_SPAN, integ: 0.26 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.40 * CAND_SPAN, wins: 0.10 * CAND_SPAN };
-  const abilScore = p => wScore(AW, p);
+  const ABILITY_WEIGHTS = { fame: 0.15 * CAND_SPAN, integ: 0.26 * CAND_SPAN, rec: 0.03 * CAND_SPAN, skill: 0.40 * CAND_SPAN, wins: 0.10 * CAND_SPAN };
+  const abilScore = p => wScore(ABILITY_WEIGHTS, p);
   // 후보 점수를 0~100으로(0 = 인지도·청렴·역량 0에 전과 3건·첫 출마, 100 = 모두 100에 전과 없음·5번 이상 당선)
   const CAND_LO = candScore({ fame: 0, integ: 0, skill: 0, rec: [1, 2, 3] }), candPct = p => (candScore(p) - CAND_LO) / CAND_SPAN * 100;
   // 당내 영향력 목표치(0~100). 국면별 비중(doc/candidate_facts.md) [당직, 인지도, 선거 승리(5번까지), 역량, 청렴]. 선거 직전(elec)만 후보 점수 80% + 당직 20%
@@ -252,7 +252,7 @@
   // 점수 HI 이상 고능력자 기대 인원(hi: 0~0.62명, 제한 없던 때 평균 0.31명의 2배까지)을 정함. 등급 0.5가 예전 수준
   const TAL_HI = 0.9;
   const talentCap = (fame, trust, lead, bonus = 0) => { // bonus: 난이도 인재풀 등급 보정
-    const g = cl(0.425 * fame / 100 + 0.425 * trust / 100 + 0.15 * (lead - 40) / 60 + bonus, 0, 1);
+    const g = clamp(0.425 * fame / 100 + 0.425 * trust / 100 + 0.15 * (lead - 40) / 60 + bonus, 0, 1);
     return { g, skill: Math.round(70 + 29 * g), hi: 0.62 * g };
   };
   // 영입비: 점수 0.3까지는 3천만×e^점수, 그 위로 가팔라져 1.5면 약 100억
@@ -283,7 +283,7 @@
   function tierAnchor(t, sup, r = 0.05) {
     const o = t.slice(), cap = sup / 100 * 0.8;
     if (o[0] > cap) { const m = (o[0] - cap) * r; o[0] -= m; o[1] += m; }
-    const need = o[0] * cl(1.5 - sup / 20, 0, 1.5) - o[4];
+    const need = o[0] * clamp(1.5 - sup / 20, 0, 1.5) - o[4];
     if (need > 0) { const m = Math.min(need * r, o[2]); o[2] -= m; o[4] += m; }
     return o;
   }
@@ -292,22 +292,22 @@
   // ② 반대 진영 두 당을 동시에 좋아할(충성+우호) 수 없음: 두 당의 호감층 합이 1을 넘으면 넘는 몫을 호감층 크기 비례로 중립층으로(우호부터, 모자라면 충성)
   // ③ 한 당의 충성층은 반대 진영 당들을 싫어함: 반대 진영 충성층 합만큼은 적대+혐오가 되도록 하루에 모자란 몫의 r씩 적대층으로(중립층부터, 모자라면 우호·충성층에서)
   // 같은 진영 여러 당을 함께 좋아하거나, 여러 당을 함께 싫어하거나, 어느 당도 좋아하지 않는 건 막지 않음
-  function tierCross(ts, ideo, r = 0.05) {
-    const ids = Object.keys(ts), o = Object.fromEntries(ids.map(id => [id, ts[id].slice()]));
-    const opp = (a, b) => ideo[a] * ideo[b] < 0, like = t => t[0] + t[1];
-    const L0 = ids.reduce((a, id) => a + o[id][0], 0);
-    if (L0 > 1) for (const id of ids) { const m = o[id][0] * (1 - 1 / L0); o[id][0] -= m; o[id][1] += m; }
+  function tierCross(tiers, ideo, rate = 0.05) {
+    const ids = Object.keys(tiers), adjusted = Object.fromEntries(ids.map(id => [id, tiers[id].slice()]));
+    const isOpposed = (a, b) => ideo[a] * ideo[b] < 0, likeShare = t => t[0] + t[1];
+    const likeTotal = ids.reduce((a, id) => a + adjusted[id][0], 0);
+    if (likeTotal > 1) for (const id of ids) { const m = adjusted[id][0] * (1 - 1 / likeTotal); adjusted[id][0] -= m; adjusted[id][1] += m; }
     const drop = (t, m) => { const a = Math.min(m, t[1]); t[1] -= a; t[0] -= m - a; t[2] += m; };
-    for (const a of ids) for (const b of ids) if (a < b && opp(a, b)) {
-      const la = like(o[a]), lb = like(o[b]), ex = la + lb - 1;
-      if (ex > 0) { drop(o[a], ex * la / (la + lb)); drop(o[b], ex * lb / (la + lb)); }
+    for (const a of ids) for (const b of ids) if (a < b && isOpposed(a, b)) {
+      const la = likeShare(adjusted[a]), lb = likeShare(adjusted[b]), ex = la + lb - 1;
+      if (ex > 0) { drop(adjusted[a], ex * la / (la + lb)); drop(adjusted[b], ex * lb / (la + lb)); }
     }
     for (const y of ids) {
-      const need = ids.filter(x => opp(x, y)).reduce((a, x) => a + ts[x][0], 0) - o[y][3] - o[y][4];
-      let m = need * r;
-      if (need > 0) for (const i of [2, 1, 0]) { const a = Math.min(m, o[y][i]); o[y][i] -= a; o[y][3] += a; m -= a; }
+      const need = ids.filter(x => isOpposed(x, y)).reduce((a, x) => a + tiers[x][0], 0) - adjusted[y][3] - adjusted[y][4];
+      let m = need * rate;
+      if (need > 0) for (const i of [2, 1, 0]) { const a = Math.min(m, adjusted[y][i]); adjusted[y][i] -= a; adjusted[y][3] += a; m -= a; }
     }
-    return o;
+    return adjusted;
   }
   // 다른 당 법안 당론의 지지층 효과. op: 당론이 여론과 맞는 정도(0~1, 0이면 효과 없음) → 혐오→적대, 적대→중립으로 끌어당김(최대 7%)
   // ln: 당론이 노선과 맞는 정도(0~1) → 우호→충성으로 굳히지만 적대→혐오도 굳음(최대 5%)
@@ -318,7 +318,7 @@
     return o;
   }
   // 지지율이 따라가는 속도 배율: 충성층이 두꺼우면 덜 빠지고(다른 당으로 덜 넘어감), 혐오층이 두꺼우면 덜 오름
-  const tierSup = (t, up) => cl((1 - 2 * t[up ? 4 : 0]) / 0.9, 0.3, 1.2);
+  const tierSup = (t, up) => clamp((1 - 2 * t[up ? 4 : 0]) / 0.9, 0.3, 1.2);
 
   // 다른 당 공세 기억: m = [공세 수, 역풍 수](논평은 0.5건, 매주 옅어짐). p0 = 신뢰 격차로 본 사전 역풍 확률(무게 2건).
   // 우리가 해명·반박으로 공세를 되받아칠수록 역풍 확률이 오르고, 다른 당은 그만큼 공세를 꺼림
@@ -338,7 +338,7 @@
     return [
       1.2 + 1.5 * near + c.camp - far + (fc ? c.play * near : 0), // 선거 총력: 선거가 가까울수록, 걸린 경기가 많을수록
       0.3 + 0.8 * far + Math.max(0, c.tg) / 20, // 민생 정책: 선거가 멀고, 신뢰가 우리보다 낮을수록(신뢰부터 다짐)
-      -0.4 + (fc ? 0.6 * c.play : 0.8 * cl(-c.gap / 10, 0, 1)) + 0.4 * c.camp - 2.5 * bf - baseCost(c.t), // 공세: 걸린 경기가 많을수록 하고 싶지만 역풍을 맞아 왔거나 지지층이 중도 쪽이면 접음
+      -0.4 + (fc ? 0.6 * c.play : 0.8 * clamp(-c.gap / 10, 0, 1)) + 0.4 * c.camp - 2.5 * bf - baseCost(c.t), // 공세: 걸린 경기가 많을수록 하고 싶지만 역풍을 맞아 왔거나 지지층이 중도 쪽이면 접음
       -0.2 + (c.seats < 20 ? 0.9 : 0) - 1.5 * c.seats / 300, // 연대: 작은 당
       -1 + (c.hit <= 4 ? 2.5 : 0) + 3 * Math.max(0, c.bf - 0.5) + (c.pres && c.appr < 35 ? 0.8 : 0), // 몸 낮추기: 악재·역풍 직후, 인기 없는 대통령의 당
     ];
@@ -386,8 +386,8 @@
   function aptGen(job, g) { // g: 표준정규 난수
     const j = job || '', b = (APT_JOB.find(([rx]) => rx.test(j)) || [0, [0, 0, 0, 0]])[1];
     let a = b.map(x => x + g() * 6);
-    for (let i = 0; i < 4; i++) { const m = a.reduce((s, x) => s + x, 0) / 4; a = a.map(x => cl(x - m, -20, 20)); } // 평균 0으로 맞추고 자름(반복하면 합이 0에 붙음)
-    return { apt: Object.fromEntries(PJ_CATS.map((c, i) => [c, +a[i].toFixed(1)])), st: +cl(g() * 0.5 + ((STYLE_JOB.find(([rx]) => rx.test(j)) || [0, 0])[1]), -1, 1).toFixed(2) };
+    for (let i = 0; i < 4; i++) { const m = a.reduce((s, x) => s + x, 0) / 4; a = a.map(x => clamp(x - m, -20, 20)); } // 평균 0으로 맞추고 자름(반복하면 합이 0에 붙음)
+    return { apt: Object.fromEntries(PJ_CATS.map((c, i) => [c, +a[i].toFixed(1)])), st: +clamp(g() * 0.5 + ((STYLE_JOB.find(([rx]) => rx.test(j)) || [0, 0])[1]), -1, 1).toFixed(2) };
   }
   const areaSkill = (skill, apt, c) => skill + (apt?.[c] || 0);
   // 수요·공급(지방 정부 탭): 공급 비중(최근 성공 사업) − 수요 비중(최근 소식) = 틈 g. 화면엔 수치 없이 5단계(공백 | 부족 | 보통 | 과잉 | 포화)만.
@@ -437,14 +437,14 @@
     const m = Math.min(0.95, Math.max(0.05, 0.55 + (unity - 50) / 150 + (loyH - 50) / 200));
     return memW * m + (1 - memW) * fameL / Math.max(1, fameL + fameH);
   };
-  const okP = (p, f) => 1 - (1 - p) * f; // 성공 확률 p의 실패 몫(1−p)만 f배
+  const reduceFailure = (p, f) => 1 - (1 - p) * f; // 성공 확률 p의 실패 몫(1−p)만 f배
   // 지사 AI 사업의 지지도 변화: 실제 변화 d에서 기대값 m을 빼고 절반으로(평균 0)
   const autoD = (d, m) => 0.5 * (d - m);
   const goodBad = (d, df) => d > 0 ? d * df.good : d * df.bad;
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const L = { DIFF, unityDrift, convVote, okP, goodBad, autoD, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
+  const Logic = { DIFF, unityDrift, convVote, okP: reduceFailure, goodBad, autoD, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT: ELECTION_ROTATION, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW: CANDIDATE_WEIGHTS, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
-  if (typeof module !== 'undefined') module.exports = L; else G.L = L;
+  if (typeof module !== 'undefined') module.exports = Logic; else globalScope.L = Logic;
 })(this);

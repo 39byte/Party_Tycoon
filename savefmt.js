@@ -2,7 +2,7 @@
 // 형식 4(현재): 저장은 항상 o.v = 4. 선거는 o.elections 하나(본선거 키 nat·gov·pres + 보궐 bye<id>). 형식 3은 up4가 선거 칸만 바꾸고, 그 밖의 칸은 같음(doc/save-v3.md).
 // 형식 1·2(옛): detect가 1·2를 돌려주면 legacy.js가 형식 3으로 바꾼 뒤 up4를 거쳐 같은 길을 감. 옛 형식의 규칙은 모두 legacy.js에만 있음.
 // 저장 파일은 남이 만든 것일 수 있어, 모든 형식에서 칸 모양(배열·숫자)을 여기서 바로잡음.
-(function (G) {
+(function (globalScope) {
   const VERSION = 4, VOTES_MAX = 20, PASSED_MAX = 20, RESULTS_MAX = 8; // RESULTS_MAX: 선거 종류(대선·총선·지선·보궐)마다
   // 저장 파일 모양인지와 형식 번호(1·2 옛 형식, 3 현재. 0이면 저장 파일이 아님). 새 형식 번호가 생기면 여기서 걸러 냄
   const detect = o => o && typeof o === 'object' && (o.v >= 3 ? o.parties && typeof o.parties === 'object' : o.party) && [1, 2, 3, 4].includes(o.v) ? o.v : 0; // v3·v4는 정당 기록(parties), 옛 형식은 우리 당 정의(party)로 저장 파일인지 봄
@@ -13,13 +13,13 @@
   //  · 현안(rcur)은 소식의 옛 연결 번호(r)로 찾아 pj·bad·until을 소식에 붙임. 짝이 없으면 소식 한 건으로 살림
   //  · 지정(rdes)은 소식의 des 표시. 밀려나 없는 소식이면 같은 번호로 소식 한 건을 만들어 살림
   //  · r는 옛 연결 번호였고, 이제는 '실제 문제에서 나온 소식' 표시(1 또는 없음)
-  function moveNews(o) {
-    if (!('rnews' in o) && !('rcur' in o) && !('rdes' in o)) return;
-    const items = list(o.rnews).map(x => ({ ...x })), cur = list(o.rcur), des = list(o.rdes);
-    const byR = new Map(), byId = new Map(), linked = new Set();
-    for (const x of items) { if (x.r) byR.set(x.r, x); byId.set(x.id, x); }
+  function moveNews(save) {
+    if (!('rnews' in save) && !('rcur' in save) && !('rdes' in save)) return;
+    const items = list(save.rnews).map(x => ({ ...x })), cur = list(save.rcur), des = list(save.rdes);
+    const byRegion = new Map(), byId = new Map(), linked = new Set();
+    for (const x of items) { if (x.r) byRegion.set(x.r, x); byId.set(x.id, x); }
     const issue = c => { const v = { until: c.until }; if (c.pj) v.pj = c.pj; if (c.bad) v.bad = c.bad; return v; };
-    for (const c of cur) { const x = byR.get(c.id); if (x) { linked.add(c.id); Object.assign(x, issue(c)); } }
+    for (const c of cur) { const x = byRegion.get(c.id); if (x) { linked.add(c.id); Object.assign(x, issue(c)); } }
     for (const d of des) { // 지정한 소식 표시. 연결된 현안이 아직 짝 없이 남아 있으면 이 소식에 붙임
       let x = byId.get(d.nid);
       if (!x) { x = { id: d.nid, d: d.d, k: d.k, t: d.t }; items.push(x); byId.set(d.nid, x); }
@@ -31,11 +31,11 @@
     for (const x of items) { if (x.r) x.r = 1; else delete x.r; }
     for (const x of items.sort((a, b) => a.id - b.id)) {
       if (typeof x.k !== 'string') continue;
-      const rec = o.regions && typeof o.regions === 'object' ? o.regions : (o.regions = {});
+      const rec = save.regions && typeof save.regions === 'object' ? save.regions : (save.regions = {});
       const r = rec[x.k] && typeof rec[x.k] === 'object' ? rec[x.k] : (rec[x.k] = {});
       (r.news ??= []).push(x);
     }
-    delete o.rnews; delete o.rcur; delete o.rdes;
+    delete save.rnews; delete save.rcur; delete save.rdes;
   }
   // 언론 객체화: 옛 최상위 wire(국회·청와대·지방 정부·지역 소식)·news(이번 주 헤드라인)·briefs[].news·briefs[].notes(법안 진행 문장)를 언론사 기록 outlets로 옮김.
   // 옛 칸이 있을 때만 하고 옮긴 뒤 그 칸을 지워 여러 번 불러도 같음. 언론사 기록: { name, hall, pres, gov, reg, scandal, head } (분류별 소식 배열). 소식: { id, d, t, kind?, ref?, i?, a? }
@@ -46,71 +46,71 @@
   const PRESS_C = ['hall', 'pres', 'gov', 'reg', 'scandal'], WEEK = 7;
   const outletIdx = t => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h % OUTLET_NAMES.length; };
   const blankOutlet = name => ({ name, hall: [], pres: [], gov: [], reg: [], scandal: [], head: [] });
-  function moveOutlets(o) {
-    if (!Array.isArray(o.outlets)) o.outlets = OUTLET_NAMES.map(blankOutlet);
-    const briefs = Array.isArray(o.briefs) ? o.briefs.filter(b => b && typeof b === 'object') : [];
-    if (!('wire' in o) && !('news' in o) && !briefs.some(b => 'news' in b || 'notes' in b)) return;
-    const out = o.outlets.filter(x => x && typeof x === 'object' && typeof x.name === 'string');
-    const outlet = name => out.find(x => x.name === name) || (out.push(blankOutlet(name)), out.at(-1));
+  function moveOutlets(save) {
+    if (!Array.isArray(save.outlets)) save.outlets = OUTLET_NAMES.map(blankOutlet);
+    const briefs = Array.isArray(save.briefs) ? save.briefs.filter(b => b && typeof b === 'object') : [];
+    if (!('wire' in save) && !('news' in save) && !briefs.some(b => 'news' in b || 'notes' in b)) return;
+    const validOutlets = save.outlets.filter(x => x && typeof x === 'object' && typeof x.name === 'string');
+    const outlet = name => validOutlets.find(x => x.name === name) || (validOutlets.push(blankOutlet(name)), validOutlets.at(-1));
     for (const n of OUTLET_NAMES) outlet(n);
-    const items = []; let ord = 0; // 날짜 → 종류(헤드라인 0 < 법안 진행 1 < 소식 2) → 원래 순서로 정렬해 번호를 매김
-    const add = (d, kind, box, arr, x) => items.push({ d, kind, ord: ord++, box, arr, x });
+    const items = []; let order = 0; // 날짜 → 종류(헤드라인 0 < 법안 진행 1 < 소식 2) → 원래 순서로 정렬해 번호를 매김
+    const addItem = (d, kind, box, arr, x) => items.push({ d, kind, ord: order++, box, arr, x });
     const byText = t => outlet(OUTLET_NAMES[outletIdx(t)]), day0 = d => Number.isFinite(d) ? d : 0;
-    const heads = (d, ns) => { for (const n of list(ns)) if (typeof n.h === 'string') add(d, 0, outlet(typeof n.s === 'string' ? n.s : OUTLET_NAMES[0]), 'head', { t: n.h, ...(n.i && { i: n.i }), ...(Array.isArray(n.a) && n.a.length && { a: n.a }) }); };
-    const sig = ns => JSON.stringify(list(ns).map(n => [n.s, n.h])), lastSig = briefs.length ? sig(briefs.at(-1).news) : null; // 지우기 전의 마지막 브리핑 헤드라인
-    for (const b of briefs) { heads(day0(b.d), b.news); for (const t of Array.isArray(b.notes) ? b.notes : []) if (typeof t === 'string') add(day0(b.d), 1, byText(t), 'hall', { t }); delete b.news; delete b.notes; }
-    if (Array.isArray(o.news) && sig(o.news) !== lastSig) heads(Math.floor(day0(o.day) / WEEK) * WEEK, o.news); // 이번 주 헤드라인(마지막 브리핑과 같으면 이미 담김)
-    for (const x of list(o.wire)) if (typeof x.t === 'string') add(day0(x.d), 2, byText(x.t), PRESS_C.includes(x.c) ? x.c : 'hall', { t: x.t });
+    const heads = (d, ns) => { for (const n of list(ns)) if (typeof n.h === 'string') addItem(d, 0, outlet(typeof n.s === 'string' ? n.s : OUTLET_NAMES[0]), 'head', { t: n.h, ...(n.i && { i: n.i }), ...(Array.isArray(n.a) && n.a.length && { a: n.a }) }); };
+    const signature = ns => JSON.stringify(list(ns).map(n => [n.s, n.h])), lastSig = briefs.length ? signature(briefs.at(-1).news) : null; // 지우기 전의 마지막 브리핑 헤드라인
+    for (const b of briefs) { heads(day0(b.d), b.news); for (const t of Array.isArray(b.notes) ? b.notes : []) if (typeof t === 'string') addItem(day0(b.d), 1, byText(t), 'hall', { t }); delete b.news; delete b.notes; }
+    if (Array.isArray(save.news) && signature(save.news) !== lastSig) heads(Math.floor(day0(save.day) / WEEK) * WEEK, save.news); // 이번 주 헤드라인(마지막 브리핑과 같으면 이미 담김)
+    for (const x of list(save.wire)) if (typeof x.t === 'string') addItem(day0(x.d), 2, byText(x.t), PRESS_C.includes(x.c) ? x.c : 'hall', { t: x.t });
     items.sort((p, q) => p.d - q.d || p.kind - q.kind || p.ord - q.ord);
-    for (const e of items) e.box[e.arr].push({ id: ++o.seq, d: e.d, ...e.x });
-    o.outlets = out; delete o.wire; delete o.news;
+    for (const e of items) e.box[e.arr].push({ id: ++save.seq, d: e.d, ...e.x });
+    save.outlets = validOutlets; delete save.wire; delete save.news;
   }
   // 종류마다 뒤에서 max건만 남김(순서는 그대로)
   function trimResults(rs, max = RESULTS_MAX) {
     const n = {}; return rs.slice().reverse().filter(r => (n[resKind(r)] = (n[resKind(r)] || 0) + 1) <= max).reverse();
   }
   // 칸 모양 바로잡기(옛·현재 모두. 여러 번 불러도 결과가 같음). o.seq는 표결·선거 결과 번호를 받는 공용 번호표
-  function shape(o) {
-    moveNews(o);
-    if (!Number.isFinite(o.seq)) o.seq = 0;
-    moveOutlets(o);
-    o.results = list(o.results); o.results.forEach(r => r.id ??= ++o.seq);
-    o.results = trimResults(o.results);
-    if (o.parties && typeof o.parties === 'object') { // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
-      const mv = (id, key, v) => { if (o.parties[id] && typeof o.parties[id] === 'object' && v !== undefined) o.parties[id][key] ??= v; };
-      if ('unity' in o) { mv('P', 'unity', o.unity); delete o.unity; }
-      if (o.runi && typeof o.runi === 'object') for (const id in o.runi) mv(id, 'unity', o.runi[id]);
-      delete o.runi;
-      if ('splitT' in o) { mv('P', 'splitT', o.splitT); delete o.splitT; }
-      for (const id in o.parties) { const x = o.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { mv(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
+  function shape(save) {
+    moveNews(save);
+    if (!Number.isFinite(save.seq)) save.seq = 0;
+    moveOutlets(save);
+    save.results = list(save.results); save.results.forEach(r => r.id ??= ++save.seq);
+    save.results = trimResults(save.results);
+    if (save.parties && typeof save.parties === 'object') { // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
+      const setDefault = (id, key, v) => { if (save.parties[id] && typeof save.parties[id] === 'object' && v !== undefined) save.parties[id][key] ??= v; };
+      if ('unity' in save) { setDefault('P', 'unity', save.unity); delete save.unity; }
+      if (save.runi && typeof save.runi === 'object') for (const id in save.runi) setDefault(id, 'unity', save.runi[id]);
+      delete save.runi;
+      if ('splitT' in save) { setDefault('P', 'splitT', save.splitT); delete save.splitT; }
+      for (const id in save.parties) { const x = save.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { setDefault(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
       // 다른 당(P·O 제외)의 이번 주 방침(옛 최상위 rplan)·공세 성적(옛 최상위 amem의 당 키)은 당 기록이 가짐.
       // 옮긴 키만 지움. 당 기록에 이미 그 칸이 있으면 최상위 값은 그대로 둠(데이터 잃지 않음). rplan은 당이 없는 키를 버림(읽는 곳 없음).
       // amem의 사건 키(self·smear·accuse)는 당 id가 아니므로 최상위 amem에 남음.
-      const other = id => id !== 'P' && id !== 'O' && o.parties[id] && typeof o.parties[id] === 'object';
-      if (o.rplan && typeof o.rplan === 'object') {
-        for (const id in o.rplan) if (other(id) && o.parties[id].plan === undefined) { mv(id, 'plan', o.rplan[id]); delete o.rplan[id]; } else if (!other(id)) delete o.rplan[id];
-        if (!Object.keys(o.rplan).length) delete o.rplan;
+      const other = id => id !== 'P' && id !== 'O' && save.parties[id] && typeof save.parties[id] === 'object';
+      if (save.rplan && typeof save.rplan === 'object') {
+        for (const id in save.rplan) if (other(id) && save.parties[id].plan === undefined) { setDefault(id, 'plan', save.rplan[id]); delete save.rplan[id]; } else if (!other(id)) delete save.rplan[id];
+        if (!Object.keys(save.rplan).length) delete save.rplan;
       }
-      if (o.amem && typeof o.amem === 'object') for (const id in o.amem) if (other(id) && o.parties[id].amem === undefined) { mv(id, 'amem', o.amem[id]); delete o.amem[id]; }
+      if (save.amem && typeof save.amem === 'object') for (const id in save.amem) if (other(id) && save.parties[id].amem === undefined) { setDefault(id, 'amem', save.amem[id]); delete save.amem[id]; }
     }
-    if (Array.isArray(o.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
-      const byUid = new Map(o.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));
+    if (Array.isArray(save.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
+      const byUid = new Map(save.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));
       const seatOld = (uid, id, k, box) => { const r = byUid.get(+uid); if (r && r.box === box && !r.dpost) r.dpost = { p: id, k }; };
       for (const r of byUid.values()) if ('leader' in r) { if (r.leader && r.box === 'pool' && !r.dpost) r.dpost = { p: 'P', k: 'lead' }; delete r.leader; }
-      if (o.posts && typeof o.posts === 'object') for (const k of Object.keys(o.posts)) seatOld(o.posts[k], 'P', k, 'pool');
+      if (save.posts && typeof save.posts === 'object') for (const k of Object.keys(save.posts)) seatOld(save.posts[k], 'P', k, 'pool');
       for (const r of byUid.values()) if (r.dpost && !(r.dpost.p === 'P' ? r.box === 'pool' : r.box === 'figs')) delete r.dpost; // 제 상자를 떠난 사람의 낡은 자리는 버림(저장과 같은 규칙)
-      delete o.posts;
-      if (o.parties && typeof o.parties === 'object') for (const id in o.parties) { const x = o.parties[id]?.rx; if (!x || typeof x !== 'object') continue;
+      delete save.posts;
+      if (save.parties && typeof save.parties === 'object') for (const id in save.parties) { const x = save.parties[id]?.rx; if (!x || typeof x !== 'object') continue;
         if (x.posts && typeof x.posts === 'object') for (const k of Object.keys(x.posts)) seatOld(x.posts[k], id, k, 'figs');
         if ('lead' in x) seatOld(x.lead, id, 'lead', 'figs');
         delete x.posts; delete x.lead; }
       for (const r of byUid.values()) canonDpost(r); // 키 순서를 저장 순서로(옛 칸에서 온 자리도 같은 순서)
     }
-    if (o.v >= 2) { // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
-      const a = o.assembly && typeof o.assembly === 'object' && !Array.isArray(o.assembly) ? o.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
-      a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; o.assembly = a;
+    if (save.v >= 2) { // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
+      const a = save.assembly && typeof save.assembly === 'object' && !Array.isArray(save.assembly) ? save.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
+      a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; save.assembly = a;
     }
-    return o;
+    return save;
   }
   // ---- 선거 칸 (형식 4) ----
   // 선거 하나: { key, type, day, name, planned, slates: { 자리: { 당: 후보 } }, lists: { 당: [비례 후보] }, filings: { 당: 등록 정산 + races(등록한 자리 순서) }, fx: { 당: { nat, region, race } }, … }
@@ -126,30 +126,30 @@
   }
   // 형식 3 본선거 기록 → 형식 4. 이미 4면 그대로
   // 우리 당 초안(옛 c.draft) → plan(출마 수·출마 여부·지출 단계·비례 수) + 자리·명부의 state 'draft' 후보. 등록한 선거는 plan만 남김
-  function draftUp(e) {
-    const d = e.draft; delete e.draft;
-    if (!d || typeof d !== 'object') return e;
-    const filed = !!e.filings?.P, plan = e.plan = {}, put = (k, x) => { (e.slates[k] ??= {}).P = { state: 'draft', ...x }; };
-    if (e.type === 'nat') {
-      plan.n = {}; plan.tier = {}; plan.prN = d.prN;
-      for (const [k, x] of Object.entries(d.reg || {})) { plan.n[k] = x.n; plan.tier[k] = x.spend; if (!filed) for (const s of list(x.slots)) put(s.district, { district: s.district, person: s.person }); }
-      if (!filed && d.pr?.length) (e.lists ??= {}).P = d.pr.map(person => ({ state: 'draft', person }));
-    } else if (e.type === 'gov') {
+  function draftUp(election) {
+    const draft = election.draft; delete election.draft;
+    if (!draft || typeof draft !== 'object') return election;
+    const filed = !!election.filings?.P, plan = election.plan = {}, putSlate = (k, x) => { (election.slates[k] ??= {}).P = { state: 'draft', ...x }; };
+    if (election.type === 'nat') {
+      plan.n = {}; plan.tier = {}; plan.prN = draft.prN;
+      for (const [k, x] of Object.entries(draft.reg || {})) { plan.n[k] = x.n; plan.tier[k] = x.spend; if (!filed) for (const s of list(x.slots)) putSlate(s.district, { district: s.district, person: s.person }); }
+      if (!filed && draft.pr?.length) (election.lists ??= {}).P = draft.pr.map(person => ({ state: 'draft', person }));
+    } else if (election.type === 'gov') {
       plan.run = {}; plan.tier = {};
-      for (const [k, x] of Object.entries(d.reg || {})) { plan.tier[k] = x.spend; if (x.run) { plan.run[k] = true; if (!filed) put(k, { person: x.cand }); } }
-    } else { plan.tier = { pres: d.spend }; if (!filed) put('pres', { person: d.cand }); }
-    return e;
+      for (const [k, x] of Object.entries(draft.reg || {})) { plan.tier[k] = x.spend; if (x.run) { plan.run[k] = true; if (!filed) putSlate(k, { person: x.cand }); } }
+    } else { plan.tier = { pres: draft.spend }; if (!filed) putSlate('pres', { person: draft.cand }); }
+    return election;
   }
-  function campUp(c) {
-    if (!c || typeof c !== 'object') return c;
-    if (c.slates) return c.draft ? draftUp({ ...c, slates: { ...c.slates } }) : c;
-    const { reg, rv, rvp, rivals, boost, rn, rb, db, unifyAsked, ...e } = c;
-    const fx = { P: { nat: boost?.nat || 0, region: { ...boost?.reg } } }, of = id => fx[id] ??= {};
-    for (const id in rn || {}) of(id).nat = rn[id];
-    for (const id in rb || {}) of(id).region = { ...rb[id] };
-    for (const race in db || {}) for (const id in db[race]) (of(id).race ??= {})[race] = db[race][id];
+  function campUp(camp) {
+    if (!camp || typeof camp !== 'object') return camp;
+    if (camp.slates) return camp.draft ? draftUp({ ...camp, slates: { ...camp.slates } }) : camp;
+    const { reg, rv, rvp, rivals, boost, rn, rb, db, unifyAsked, ...e } = camp;
+    const effects = { P: { nat: boost?.nat || 0, region: { ...boost?.reg } } }, effectsOf = id => effects[id] ??= {};
+    for (const id in rn || {}) effectsOf(id).nat = rn[id];
+    for (const id in rb || {}) effectsOf(id).region = { ...rb[id] };
+    for (const race in db || {}) for (const id in db[race]) (effectsOf(id).race ??= {})[race] = db[race][id];
     if (rv) e.planned = true;
-    e.slates = {}; e.lists = { ...rvp }; e.filings = {}; e.fx = fx;
+    e.slates = {}; e.lists = { ...rvp }; e.filings = {}; e.fx = effects;
     for (const k in rv || {}) e.slates[k] = { ...rv[k] };
     if (rivals) e.slates.pres = { ...rivals };
     if (e.unified === true) e.unified = 'C'; // 옛 단일화 표시: 상대는 늘 푸른내일당
@@ -180,12 +180,12 @@
   // 저장: SF.stringify가 등록된 최상위 키마다 dump(값, S)로 JSON 모양을 만들어 냄(참조는 uid/키로).
   // 복원: register(S 최상위 키, build, link?, dump?)로 등록. hydrate가 1단계로 build(값, S)로 인스턴스를 만들어 끼운 뒤, 2단계로 link(S)에서 uid/키 참조를 객체 참조로 잇는다.
   // 옛 형식(v1·v2)은 이 층을 거치기 전에 legacy.js가 형식 감지 때만 현재 형식으로 변환해 둠. 현재 형식 저장은 변환 없이 곧바로 shape → hydrate.
-  const REG = {};
-  const register = (key, build, link, dump) => { REG[key] = { build, link, dump }; };
-  const stringify = S => JSON.stringify(S, function (k, v) { return this === S && REG[k]?.dump ? REG[k].dump(v, S) : v; });
+  const REGISTRY = {};
+  const register = (key, build, link, dump) => { REGISTRY[key] = { build, link, dump }; };
+  const stringify = S => JSON.stringify(S, function (k, v) { return this === S && REGISTRY[k]?.dump ? REGISTRY[k].dump(v, S) : v; });
   const hydrate = o => {
-    for (const k in REG) if (k in o) o[k] = REG[k].build(o[k], o);
-    for (const k in REG) if (k in o && REG[k].link) REG[k].link(o);
+    for (const k in REGISTRY) if (k in o) o[k] = REGISTRY[k].build(o[k], o);
+    for (const k in REGISTRY) if (k in o && REGISTRY[k].link) REGISTRY[k].link(o);
     return o;
   };
   // 인물 저장 모양(v3): 메모리의 인물은 평평한 필드(id·box·pos·k·neg·rel·talk…)를 직접 들고, 저장에서는 uid · 소속 box · 직책 post{kind,k} · 교섭 negotiation{order,rel,talk,talkN,met,loyalty}로 묶어 씀.
@@ -217,6 +217,6 @@
     if (r.negotiation && typeof r.negotiation === 'object') for (const k in NEGOTIATION) if (r.negotiation[NEGOTIATION[k]] !== undefined) p[k] = r.negotiation[NEGOTIATION[k]];
     return p;
   }
-  const SF = { up4, fileInto, byeToV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG, register, stringify, hydrate, personRecord, personFlat };
-  if (typeof module !== 'undefined') module.exports = SF; else G.SF = SF;
+  const SaveFormat = { up4, fileInto, byeToV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG: REGISTRY, register, stringify, hydrate, personRecord, personFlat };
+  if (typeof module !== 'undefined') module.exports = SaveFormat; else globalScope.SF = SaveFormat;
 })(this);
