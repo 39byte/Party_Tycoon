@@ -328,9 +328,9 @@ console.log('ok');
   vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
   const G = name => vm.runInContext(name, ctx); // 스크립트의 const·let·function은 전역 객체 속성이 아니라 이 식으로만 보임
   const { uidMigrate, refsToPool, packPeople, unpackPeople } = ctx.Legacy.make(), toV3 = raw => ctx.Legacy.toV3(raw), restore = G('restore');
-  const { poolList, figList, outList, mpList, addTo, setList, keepIn, removeFrom, lookup, who, people } =
-    Object.fromEntries('poolList figList outList mpList addTo setList keepIn removeFrom lookup who people'.split(' ').map(n => [n, G(n)]));
-  const withS = (o, f) => { ctx.__o = o; const prev = G('S'); vm.runInContext('S = __o', ctx); try { return f(); } finally { ctx.__p = prev; vm.runInContext('S = __p', ctx); } };
+  const { poolList, figList, outList, mpList, addTo, setList, keepIn, removeFrom, lookup, personOfUid, people } =
+    Object.fromEntries('poolList figList outList mpList addTo setList keepIn removeFrom lookup personOfUid people'.split(' ').map(n => [n, G(n)]));
+  const withS = (o, f) => { ctx.__o = o; const prev = G('game'); vm.runInContext('game = __o', ctx); try { return f(); } finally { ctx.__p = prev; vm.runInContext('game = __p', ctx); } };
   const clone = o => JSON.parse(JSON.stringify(o)), eq = (x, y, m) => assert.strictEqual(JSON.stringify(x), JSON.stringify(y), m); // vm 안 배열은 prototype이 달라 deepStrictEqual이 거절함
 
   const Person = G('Person'), VSF = ctx.SF; // vm 안의 SF(인물 등록이 들어 있음). 위쪽 SF는 등록 없는 순수 층
@@ -368,11 +368,11 @@ console.log('ok');
       M.pgovSync(o); assert.strictEqual(o.govs.length, 1); assert.strictEqual(o.regions.busan.chief, o.govs[0]); o.regions.busan.govParty = 'A'; M.pgovSync(o); assert.strictEqual(o.govs.length, 0); } // 우리 당 지사: 인재풀 밖 지사를 만들고, 당이 바뀌면 치움
     // who/lookup/person/fig: 번호만으로 pool·figs·outs에서 찾음(gone·인재풀 사람은 못 찾음). 빈칸·null·글자는 대표(0)로 잘못 읽히지 않음
     withS(o, () => {
-      assert.strictEqual(who(0).name, '대표'); assert.strictEqual(who('0').name, '대표'); assert.strictEqual(lookup(0)[0], 'pool');
-      assert.strictEqual(lookup(11)[0], 'out'); assert.strictEqual(who(6), undefined); assert.strictEqual(who(7), undefined); assert.strictEqual(who(99), undefined);
-      for (const bad of ['', null, undefined, 'x', NaN]) assert.strictEqual(who(bad), undefined, String(bad));
-      const f = { id: 20, name: 'new' }; addTo(o, 'figs', f); assert.strictEqual(who(20), f); assert.strictEqual(G('fig')(20), f); assert.strictEqual(G('person')(20), undefined); assert.strictEqual(G('person')(0).name, '대표');
-      removeFrom(o, 'figs', f); assert.strictEqual(who(20), undefined); assert(!G('fig')(20));
+      assert.strictEqual(personOfUid(0).name, '대표'); assert.strictEqual(personOfUid('0').name, '대표'); assert.strictEqual(lookup(0)[0], 'pool');
+      assert.strictEqual(lookup(11)[0], 'out'); assert.strictEqual(personOfUid(6), undefined); assert.strictEqual(personOfUid(7), undefined); assert.strictEqual(personOfUid(99), undefined);
+      for (const bad of ['', null, undefined, 'x', NaN]) assert.strictEqual(personOfUid(bad), undefined, String(bad));
+      const f = { id: 20, name: 'new' }; addTo(o, 'figs', f); assert.strictEqual(personOfUid(20), f); assert.strictEqual(G('figureById')(20), f); assert.strictEqual(G('person')(20), undefined); assert.strictEqual(G('person')(0).name, '대표');
+      removeFrom(o, 'figs', f); assert.strictEqual(personOfUid(20), undefined); assert(!G('figureById')(20));
       // 명부에서 빠진 낡은 인물을 가리키는 caseFinal은 조용히 끝남(box는 'figs'로 남아 있어도 참조 동일성으로 거름)
       { const st = Object.assign(f, { pos: 'd', rec: ['t'] }); assert.strictEqual(st.box, 'figs'); assert.strictEqual(G('XEV').caseFinal({ person: st, tag: 't', ch: 'c', n: 'n' }), undefined); eq(st.rec, ['t']); assert(!st.ban); }
       eq(people({ kind: 'out' }).map(p => p.id), [11, 5]); eq(people({ kind: 'pool', party: 'P' }).map(p => p.id), [0]); eq(people({ kind: 'pool', party: 'A' }), []);
@@ -402,7 +402,7 @@ console.log('ok');
     const h = withS(o, () => G('alive')); withS(o, () => { assert(!h(o.pledges[0]) && h(o.people.get(0)) && !h(undefined)); }); }
 
   // ---- (c-1d) 지역 기록: 저장 ↔ Region 인스턴스. 모든 지역이 있고, 엉뚱한 칸 모양은 버림. 정적 인스턴스(R)는 이번 게임의 값을 비춤 ----
-  { const Region = G('Region'), RK = G('RK'), ks = G('R').map(r => r.k);
+  { const Region = G('Region'), RK = G('regionByKey'), ks = G('regionList').map(r => r.k);
     const o = VSF.hydrate({ seq: 0, people: [], regions: { seoul: { members: 'x', lean: 0.3, ops: 'a', rgov: [1], pgov: 5, gact: 'q', govParty: 5, fac: [1, 'a'], alert: 7, seen: NaN, auto: 1, chapter: 1 }, busan: { members: 7, ops: null, alert: 0, govParty: 'P', chapter: 0 }, bogus: { members: 1 } } });
     eq(Object.keys(o.regions), ks); const s = o.regions.seoul, b = o.regions.busan; assert(ks.every(k => o.regions[k] instanceof Region && o.regions[k] !== RK[k]));
     assert(s.members === 0 && s.leanNow === 0.3 && s.ops === undefined && s.rgov === undefined && s.pgov === undefined && s.gact === undefined && s.govParty === undefined && s.alert === undefined && s.seen === undefined && s.auto === true && s.chapter === true);
@@ -412,7 +412,7 @@ console.log('ok');
     assert.strictEqual(VSF.stringify(VSF.hydrate(JSON.parse(VSF.stringify(o)))), VSF.stringify(o)); // 저장 → 복원 → 저장
     assert.strictEqual(VSF.hydrate({ seq: 0, people: [] }).regions?.seoul, undefined); // 칸이 없는 판은 만들지 않음(hydrate는 있는 키만)
     // 게임 인스턴스와 정적 인스턴스: 정적 쪽에 쓰면 이번 게임의 지역으로, 두 게임이 서로 섞이지 않음
-    const p = G('R')[0], g1 = o.regions[p.k], o2 = VSF.hydrate({ seq: 0, people: [], regions: { [p.k]: { members: 99 } } });
+    const p = G('regionList')[0], g1 = o.regions[p.k], o2 = VSF.hydrate({ seq: 0, people: [], regions: { [p.k]: { members: 99 } } });
     withS(o, () => { assert.strictEqual(p.members, g1.members); p.members = 5; assert.strictEqual(g1.members, 5); assert.strictEqual(o2.regions[p.k].members, 99); assert.strictEqual(G('region')(p.k), g1); });
     withS(o2, () => { assert.strictEqual(p.members, 99); assert.strictEqual(G('totalMembers')(), 99); });
     assert.strictEqual(RK[p.k].members, undefined); // 게임 밖에선 값이 없음(throw 하지 않음)
@@ -480,12 +480,12 @@ console.log('ok');
     for (const p of P) if (p.box.startsWith('fp:')) assert(p.box === 'fp:' + p.party && p.post.kind === 'fpool' && o.pooled?.[p.party], `${f} 인재풀 사람`);
     for (const id in o.pooled || {}) assert.strictEqual(o.pooled[id], 1, f);
     // 지역: 지역마다 기록 하나(R 순서), 옛 지역 맵 열두 개는 남지 않음. 값 모양은 Region.fresh가 보장
-    assert(Object.keys(o.regions).join() === G('R').map(r => r.k).join(), `${f} 지역 기록`);
+    assert(Object.keys(o.regions).join() === G('regionList').map(r => r.k).join(), `${f} 지역 기록`);
     for (const m of ['members', 'chapters', 'lean', 'gov', 'ops', 'rgov', 'pgov', 'gact', 'autoK', 'rseen', 'ralert', 'fac']) assert(!(m in o), `${f} 옛 지역 맵 ${m}`);
     // 정당: 정당마다 기록 하나(우리 당·기본 4당·무소속은 항상), 옛 정당별 맵은 남지 않음
     for (const m of ['party', 'fame', 'seats', 'rel', 'lastVotes', 'rfame', 'rtr', 'rwr', 'rtier', 'rx', 'xp', 'rtrust', 'rsup']) assert(!Object.keys(o).includes(m), `${f} 옛 정당 맵 ${m}`);
     for (const id of ['P', 'A', 'B', 'C', 'D', 'O']) assert(o.parties[id], `${f} 정당 ${id}`);
-    for (const id in o.parties) { const p = o.parties[id]; assert(typeof p.name === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color), `${f} ${id} 이름·색`); assert(id === 'O' || Object.keys(p.trust).length === G('R').length, `${f} ${id} 신뢰도`); assert(Object.keys(p.sup).length === G('R').length, `${f} ${id} 지지율`); }
+    for (const id in o.parties) { const p = o.parties[id]; assert(typeof p.name === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color), `${f} ${id} 이름·색`); assert(id === 'O' || Object.keys(p.trust).length === G('regionList').length, `${f} ${id} 신뢰도`); assert(Object.keys(p.sup).length === G('regionList').length, `${f} ${id} 지지율`); }
     for (const k in o.regions) { const r = o.regions[k]; assert(Number.isFinite(r.members) && Number.isFinite(r.lean), `${f} ${k} 당원·성향`); assert(!('chapter' in r) || r.chapter === true, f); assert(!('auto' in r) || r.auto === true, f);
       assert(!('rgov' in r) && !('pgov' in r) && !('lgName' in r) && !('lgPgov' in r), `${f} ${k} 옛 지사 칸이 남음`);
       assert(r.govParty ? (r.ops === null || Number.isFinite(r.ops)) : !('ops' in r), `${f} ${k} 행정 지지도는 단체장이 있는 지역만(어느 당이든)`);
@@ -516,14 +516,14 @@ console.log('ok');
     const h = VSF.hydrate(SF.up4(clone(o)));
     assert(isMap(h.people) && h.people.size === P.length, f);
     withS(h, () => {
-      for (const k in o.regions) { const g = h.regions[k], RK = G('RK'); assert(g instanceof G('Region') && g !== RK[k] && Object.getPrototypeOf(g) === RK[k] && G('region')(k) === g, `${f} 지역 인스턴스 ${k}`);
+      for (const k in o.regions) { const g = h.regions[k], RK = G('regionByKey'); assert(g instanceof G('Region') && g !== RK[k] && Object.getPrototypeOf(g) === RK[k] && G('region')(k) === g, `${f} 지역 인스턴스 ${k}`);
         assert.strictEqual(RK[k].members, g.members, f); assert.strictEqual(RK[k].leanNow, g.leanNow, f); } // 정적 인스턴스(R)에서 읽어도 이번 게임의 값
       for (const r of P) { const p = h.people.get(r.uid); assert(p instanceof Person && p.id === r.uid && p.box === r.box, `${f} Person ${r.uid}`);
-        if (/^(pool|figs|outs)$/.test(p.box)) assert.strictEqual(who(p.id), p, `${f} who ${p.id}`); else assert.strictEqual(who(p.id), undefined, `${f} who(${p.box}) ${p.id}`); }
+        if (/^(pool|figs|outs)$/.test(p.box)) assert.strictEqual(personOfUid(p.id), p, `${f} personOfUid ${p.id}`); else assert.strictEqual(personOfUid(p.id), undefined, `${f} personOfUid(${p.box}) ${p.id}`); }
       assert.strictEqual(poolList().length + figList().length + outList().length + P.filter(p => /^(gone|fp:)/.test(p.box)).length, P.length, f);
       assert(mpList().every(m => m.neg && /^(figs|gone)$/.test(m.box)), f);
-      for (const p of poolList()) assert.strictEqual(G('person')(p.id), p, f); for (const p of figList()) assert.strictEqual(G('fig')(p.id), p, f);
-      for (const x of Object.values(h.elections)) for (const sl of x.slates ? [...Object.values(x.slates).flatMap(m => Object.entries(m)), ...Object.entries(x.lists || {}).flatMap(([id, a]) => a.map(y => [id, y]))].filter(e => e[0] !== 'P').map(e => e[1]) : slotsOf(x)) if ('person' in sl) assert(sl.person instanceof Person && G('fig')(sl.person) === sl.person, `${f} 공천 자리 참조`); // 같은 객체(명부 소속은 참조 동일성)
+      for (const p of poolList()) assert.strictEqual(G('person')(p.id), p, f); for (const p of figList()) assert.strictEqual(G('figureById')(p.id), p, f);
+      for (const x of Object.values(h.elections)) for (const sl of x.slates ? [...Object.values(x.slates).flatMap(m => Object.entries(m)), ...Object.entries(x.lists || {}).flatMap(([id, a]) => a.map(y => [id, y]))].filter(e => e[0] !== 'P').map(e => e[1]) : slotsOf(x)) if ('person' in sl) assert(sl.person instanceof Person && G('figureById')(sl.person) === sl.person, `${f} 공천 자리 참조`); // 같은 객체(명부 소속은 참조 동일성)
       for (const p of h.people.values()) for (const t of p.talk || []) if ('ab' in t) { assert(typeof t.ab === 'string' || (t.ab instanceof Person && h.people.get(t.ab.id) === t.ab), `${f} 인물평 대상 참조`); cov.ab = (cov.ab || 0) + 1; } // 대통령 직 키는 문자열, 사람은 같은 객체
       for (const x of h.stand || []) { assert(!('fid' in x), `${f} 입장 대기에 옛 fid`); if ('person' in x) { assert(x.person instanceof Person && h.people.get(x.person.id) === x.person && x.person.box === 'figs', `${f} 입장 대기 발표자 참조`); cov.st = (cov.st || 0) + 1; } }
       // 인물 칸은 Person 참조(같은 객체)
@@ -537,7 +537,7 @@ console.log('ok');
       h.assembly.audQ.forEach((p, i) => assert.strictEqual(p, h.people.get(o.assembly.audQ[i]), `${f} audQ 참조`));
     });
     // 공천: 선거구는 자리 색인이 아니라 번호(District.id). 총선 rv·db는 선거구 번호 키, 지방선거는 지역 키, 등록한 지역구 후보는 district 번호를 가진 목록
-    { const DIST = G('DIST'), RK = G('RK');
+    { const DIST = G('DIST'), RK = G('regionByKey');
       for (const [ck, c] of Object.entries(o.camps || {})) {
         if (c.rv && c.type !== 'pres') { const ks = Object.keys(c.rv); assert(ks.length === (c.type === 'nat' ? 254 : 16) && ks.every(x => c.type === 'nat' ? DIST[x] : RK[x]) && Object.values(c.rv).every(s => s && !Array.isArray(s) && s.A && s.B), `${f} ${ck} 공천 자리`); cov.rv++; }
         for (const x of Object.keys(c.db || {})) assert(/^\d+$/.test(x) ? c.type === 'nat' && DIST[x] : c.type === 'gov' ? RK[x] : x === 'pres', `${f} ${ck} 득표력 자리 ${x}`);
@@ -614,7 +614,7 @@ console.log('ok');
         m++; }
       // 새 게임: 곧바로 v3(옛 형식 변환 흔적 없음). 저장 → 재로딩이 같음
       ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
-      vm.runInContext('newState(__f)', ctx); const ns = VSF.stringify(G('S')), nj = JSON.parse(ns); vm.runInContext('S = null', ctx);
+      vm.runInContext('newState(__f)', ctx); const ns = VSF.stringify(G('game')), nj = JSON.parse(ns); vm.runInContext('game = null', ctx);
       assert(nj.v === 4 && SF.detect(nj) === 4 && Array.isArray(nj.people) && nj.people.every(p => p.uid != null && p.box) && !nj.pool && !nj.figs && !nj.outs && nj.uidv === 1 && nj.rosterv === 1, '새 게임 v3');
       ctx.Legacy.toV3 = noLegacy; assert.strictEqual(VSF.stringify(restore(JSON.parse(ns))), ns, '새 게임 재로딩'); ctx.Legacy.toV3 = T;
       assert.strictEqual(solo0, m); console.log(`직렬화·복원 층 ok (save/·test_saves/ ${m}개 + 새 게임, 게임 없이 단독 변환 ${solo0}개 같음)`);
@@ -642,7 +642,7 @@ console.log('ok');
   console.log(`사건·법안 ok (사건 ${JSON.stringify(cov.cases)} 고발 대상 ${cov.accP}, 법안 ${JSON.stringify(cov.bills)} 발의 의원 ${cov.sp}, 거부권 대기 ${cov.veto}, 표결→법안 ${cov.vb}, 공천 자리 ${cov.rv}건 인물 참조 ${cov.slot || 0}건(사건 ${cov.inc || 0}·대화 출처 ${cov.tref || 0}·원외 was ${cov.was || 0}) 지역구 후보 ${cov.dist}명, 초안 자리 ${cov.slots || 0}곳(비례 명부 ${cov.draftPr || 0}명), 등록 후보 인물 참조 ${cov.regP || 0}건, 인물평 대상 ${cov.ab || 0}·입장 대기 발표자 ${cov.st || 0}, 고발 대상 원외 ${cov.accO}·정당 ${cov.accY}·인재풀 밖 지사 ${cov.accG})`);
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
   { const R = c => vm.runInContext(c, ctx), src = html.slice(a, b), TV = ctx.Legacy.toV3;
-    assert(!/\bS\.(president|bills|rdone|billOff|billSide|voteOff|billNew|blun|audW|audQ|audT|vetoAuto)\b|\bET\.vote\b|\bo\.president\b/.test(src), '국회·청와대 상태는 assembly·presidency 필드(옛 S.* 전역·ET 임시값이 남음)');
+    assert(!/\bS\.(president|bills|rdone|billOff|billSide|voteOff|billNew|blun|audW|audQ|audT|vetoAuto)\b|\bET\.vote\b|\bo\.president\b/.test(src), '국회·청와대 상태는 assembly·presidency 필드(옛 game.* 전역·eventScratch 임시값이 남음)');
     // 옛 → v3: 최상위에 흩어진 칸이 국회·청와대 안으로. 거부권 대기는 청와대로, 큐에는 번호만. 진행 중 탄핵 심판은 trial로
     { const o = { assembly: { votes: [], passed: [], lawN: 2 }, bills: [{ id: 5 }], rdone: [{ t: 'x', d: 1 }], blun: [{ id: 9 }], audW: [10, 38], audQ: [3], audT: ['seoul'], billOff: [4], billNew: 1, vetoAuto: true, president: { party: 'A', cab: {} },
         queue: [{ ev: 'veto', b: { id: 7 }, y: 160 }, { ev: 'x' }], later: [{ d: 50, q: { ev: 'court', yes: false } }] };
@@ -653,16 +653,16 @@ console.log('ok');
       }
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
-    assert(R('S.presidency instanceof Presidency && S.assembly instanceof Assembly && presidency === S.presidency && assembly === S.assembly'), '전역 창구는 지금 게임의 인스턴스');
+    assert(R('game.presidency instanceof Presidency && game.assembly instanceof Assembly && presidency === game.presidency && assembly === game.assembly'), '전역 창구는 지금 게임의 인스턴스');
     assert(R('presidency.vetoWait.length === 0 && assembly.bills.length === 0 && assembly.audQ.length === 0'));
     // 영수회담 의제는 데이터(클로저 없음): JSON으로 왕복해도 같음
     { const T = G('presidency.agendas()'); eq(Object.keys(T), ['bill', 'coop', 'demand']); assert(Object.values(T).every(x => typeof x.t === 'string' && typeof x.d === 'string' && Object.keys(x).every(k => typeof x[k] !== 'function'))); eq(T, clone(T)); }
     // 진행 중 상태를 채우고 저장 → 복원 → 저장이 같음: 거부권 대기(법안 인스턴스)·탄핵 심판·국감 기간·질의자(Person 참조)·다른 당 내각(Person 참조)
-    R(`(() => { const b = Object.assign(new RivalBill(), { id: ++S.seq, t: '시험법', issue: 'econ', side: 0, by: 'A', gov: false, mp: '가', pop: 0.5, poll: 50, stance: 0, stage: 1, tries: 0, next: S.day + 7, lobbied: 0 });
-      presidency.vetoAuto = true; presidency.vetoWait.push({ b, y: 170 }); S.queue.push({ ev: 'veto', id: b.id }); presidency.trial = { yes: true, day: S.day + 70 };
-      assembly.audW = [S.day, S.day + 28]; assembly.audQ.push(poolList()[0]); assembly.audT.push('seoul'); assembly.billOff.push(S.day); assembly.billNew = 1; })()`);
+    R(`(() => { const b = Object.assign(new RivalBill(), { id: ++game.seq, t: '시험법', issue: 'econ', side: 0, by: 'A', gov: false, mp: '가', pop: 0.5, poll: 50, stance: 0, stage: 1, tries: 0, next: game.day + 7, lobbied: 0 });
+      presidency.vetoAuto = true; presidency.vetoWait.push({ b, y: 170 }); game.queue.push({ ev: 'veto', id: b.id }); presidency.trial = { yes: true, day: game.day + 70 };
+      assembly.audW = [game.day, game.day + 28]; assembly.audQ.push(poolList()[0]); assembly.audT.push('seoul'); assembly.billOff.push(game.day); assembly.billNew = 1; })()`);
     assert(Object.keys(R('presidency.rcab')).length === 5 && R('Object.values(presidency.rcab).every(f => f instanceof Person && f.box === "figs")'), '다른 당 내각은 Person 참조');
-    const s1 = VSF.stringify(G('S')), j = JSON.parse(s1);
+    const s1 = VSF.stringify(G('game')), j = JSON.parse(s1);
     assert.strictEqual(j.presidency.vetoWait[0].b.kind, 'rival'); eq(j.presidency.trial.yes, true); assert(j.presidency.vetoAuto === true && Object.values(j.presidency.rcab).every(id => Number.isInteger(id)));
     eq(j.assembly.audQ, [0]); eq(j.assembly.audW[1] - j.assembly.audW[0], 28); eq(j.assembly.audT, ['seoul']); eq(j.queue.at(-1), { ev: 'veto', id: j.presidency.vetoWait[0].b.id });
     ctx.Legacy.toV3 = () => { throw new Error('v3 저장이 legacy.js를 거침'); };
@@ -674,20 +674,20 @@ console.log('ok');
     // 거부권 대기 이벤트: 번호로 대기 법안을 꺼냄(창을 띄움), 없으면 조용히 무시
     R('XEV.veto({ id: presidency.vetoWait[0].b.id })'); assert.strictEqual(R('presidency.vetoWait.length'), 0); R('XEV.veto({ id: -1 })');
     // 헌재 탄핵 심판: 심판 상태를 청와대가 비움
-    R('presidency.trial = { yes: false, day: S.day }; presidency.ruleImpeach()'); assert(!R('"trial" in presidency'));
-    vm.runInContext('S = null', ctx); }
+    R('presidency.trial = { yes: false, day: game.day }; presidency.ruleImpeach()'); assert(!R('"trial" in presidency'));
+    vm.runInContext('game = null', ctx); }
   // 번호 칸 → Person 참조(대표 rx.lead·사건 inc·보궐 byes·공천 자리 rv/rvp/rivals·대화 출처 talk.ref·원외 was): 진행 중 상태를 채워 저장 → 변환 없이 재로딩 → 같은 JSON, 참조는 같은 객체. 인물이 명부에서 빠지면 칸이 사라지고 낡은 Person은 fig()·alive()를 통과 못 함
   { const R = c => vm.runInContext(c, ctx), TV = ctx.Legacy.toV3;
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
     R(`(() => { const f = figList().find(x => x.party === 'A' && x.pos === 'd'), g = figList().find(x => x.party === 'B' && x.pos === 'd'), p = poolList()[0]; globalThis.__f = f; globalThis.__g = g; rxOf('A');
-      S.inc.push({ id: ++S.seq, k: 'money', d: '시험', person: f, party: 'A', at: S.day + 10 }, { id: ++S.seq, k: 'money', d: '시험', person: g, party: 'B', at: S.day + 10 }, { id: ++S.seq, k: 'party', d: '루머', party: 'A', at: S.day + 10 });
-      Calendar.addBye({ type: 'bye', id: ++S.seq, kind: 'mp', k: 'seoul', from: 'A', why: 'x', d0: S.day, day: S.day + 60, on: 1, slates: { seoul: { A: { at: S.day, person: f }, P: { person: p, name: p.name, dep: 1, tier: 0, spendB: 0 } } }, filings: { P: { cost: 1 } } });
-      S.elections.t = { key: 't', type: 'gov', day: S.day + 200, planned: true, slates: { seoul: { A: { at: S.day, person: f } }, pres: { B: { name: 'x', at: S.day, person: f } } }, lists: { A: [{ at: S.day, person: f }] } };
-      (f.talk ??= []).push({ id: ++S.seq, d: S.day, k: 'x', t: 'x', ref: { person: g, party: 'B', ik: 'money', d: '시험' } }); f.talkN = 1;
-      addTo(S, 'outs', { id: ++S.seq, was: g, ...outShape(S, g, 'exMP') }); })()`);
+      game.inc.push({ id: ++game.seq, k: 'money', d: '시험', person: f, party: 'A', at: game.day + 10 }, { id: ++game.seq, k: 'money', d: '시험', person: g, party: 'B', at: game.day + 10 }, { id: ++game.seq, k: 'party', d: '루머', party: 'A', at: game.day + 10 });
+      Calendar.addBye({ type: 'bye', id: ++game.seq, kind: 'mp', k: 'seoul', from: 'A', blockReason: 'x', d0: game.day, day: game.day + 60, on: 1, slates: { seoul: { A: { at: game.day, person: f }, P: { person: p, name: p.name, dep: 1, tier: 0, spendB: 0 } } }, filings: { P: { cost: 1 } } });
+      game.elections.t = { key: 't', type: 'gov', day: game.day + 200, planned: true, slates: { seoul: { A: { at: game.day, person: f } }, pres: { B: { name: 'x', at: game.day, person: f } } }, lists: { A: [{ at: game.day, person: f }] } };
+      (f.talk ??= []).push({ id: ++game.seq, d: game.day, k: 'x', t: 'x', ref: { person: g, party: 'B', ik: 'money', d: '시험' } }); f.talkN = 1;
+      addTo(game, 'outs', { id: ++game.seq, was: g, ...outShape(game, g, 'exMP') }); })()`);
     const lead = R('holderOf("A", "lead")'); assert(lead instanceof G('Person') && lead.box === 'figs', '대표는 Person 참조');
-    const s1 = VSF.stringify(G('S')), j = JSON.parse(s1), fid = R('__f.id'), gid = R('__g.id');
+    const s1 = VSF.stringify(G('game')), j = JSON.parse(s1), fid = R('__f.id'), gid = R('__g.id');
     assert(j.people.find(r => r.uid === lead.id).dpost?.k === 'lead' && j.people.find(r => r.uid === lead.id).dpost.p === 'A', '대표 자리는 인물 기록의 dpost');
     eq(j.inc.slice(-3).map(x => x.person), [fid, gid, undefined]); const jb = Object.entries(j.elections).find(([k]) => k.startsWith('bye'))[1]; assert(!('byes' in j)); eq([jb.slates.seoul.A.person, jb.slates.seoul.P.person], [fid, R('poolList()[0].id')]);
     eq([j.elections.t.slates.seoul.A.person, j.elections.t.lists.A[0].person, j.elections.t.slates.pres.B.person], [fid, fid, fid]);
@@ -699,46 +699,46 @@ console.log('ok');
       assert(h.elections.t.slates.seoul.A.person === F && h.elections.t.lists.A[0].person === F && h.elections.t.slates.pres.B.person === F && F.talk[0].ref.person === Gp && withS(h, () => G('holderOf')('A', 'lead')) === h.people.get(lead.id), '공천 자리·대화 출처·대표 참조는 같은 객체');
       assert([...h.people.values()].some(r => r.was === Gp), '원외 was는 같은 객체');
       // 인물이 명부에서 빠지면 저장에서 칸이 사라지고, 낡은 Person은 fig()·alive()를 통과 못 함(참조 동일성). 사건은 같은 인스턴스를 가리켜 그대로 따라감
-      withS(h, () => { const f = h.people.get(fid); G('figDrop')(h, f); assert.strictEqual(G('fig')(f), undefined); assert.strictEqual(G('alive')(f), false);
+      withS(h, () => { const f = h.people.get(fid); G('figDrop')(h, f); assert.strictEqual(G('figureById')(f), undefined); assert.strictEqual(G('alive')(f), false);
         assert(!h.inc.some(x => x.person === f), '빠진 사람의 사건은 사라짐');
         const g2 = h.people.get(gid), seq0 = h.seq; G('joinPool')(g2, { job: 'x', pos: 'pool' });
         // 영입은 같은 인스턴스를 인재풀로 옮김: 번호·객체 그대로, 사건·대화 출처·원외 was 참조가 같은 객체를 계속 가리킴
         assert(h.people.get(gid) === g2 && g2.box === 'pool' && g2.party === 'P' && g2.id === gid && h.seq === seq0 && !('neg' in g2) && !('loyalty' in g2), '영입은 같은 인스턴스');
-        assert(G('alive')(g2) && !G('fig')(g2) && h.inc.some(x => x.person === g2) && G('incWho')(h.inc.find(x => x.person === g2)).includes(g2.name), '영입해도 사건이 같은 인물을 가리킴');
+        assert(G('alive')(g2) && !G('figureById')(g2) && h.inc.some(x => x.person === g2) && G('incWho')(h.inc.find(x => x.person === g2)).includes(g2.name), '영입해도 사건이 같은 인물을 가리킴');
         assert(F.talk[0].ref.person === g2 && [...h.people.values()].some(r => r.was === g2), '대화 출처·was도 같은 객체'); });
       { const j3 = JSON.parse(VSF.stringify(h)); assert(j3.people.find(r => r.uid === gid).box === 'pool'); }
       const j2 = JSON.parse(VSF.stringify(h)); assert(!JSON.stringify(j2.elections.t).includes('"person"') && !('person' in Object.entries(j2.elections).find(([k]) => k.startsWith('bye'))[1].slates.seoul.A) && j2.inc.every(x => x.person !== fid), '낡은 참조는 저장에서 빠짐');
       { let l; withS(h, () => { l = G('holderOf')('A', 'lead'); G('figDrop')(h, l); }); { const rec = JSON.parse(VSF.stringify(h)).people.find(r => r.uid === l.id); assert(!rec || !('dpost' in rec), '빠진 대표는 저장에서 자리가 사라짐'); } } }
-    finally { ctx.Legacy.toV3 = TV; vm.runInContext('S = null', ctx); } }
+    finally { ctx.Legacy.toV3 = TV; vm.runInContext('game = null', ctx); } }
   // 상자 이동은 같은 Person 인스턴스: 명부 → 원외(figDrop)·원외 → 인재풀(영입)·다른 당 인재풀 → 명부(genFig)에서 객체·번호·그 사람을 가리키던 참조가 그대로
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
-    R(`(() => { const f = figList().find(x => x.party === 'A' && x.pos === 'd'); globalThis.__f = f; S.inc.push({ id: ++S.seq, k: 'money', d: '시험', person: f, party: 'A', at: S.day + 10 }); f.met = 1; f.rel = 5; f.talk = []; f.talkN = 0; mpOf(S, f);
-      globalThis.__id = f.id; figDrop(S, f); })()`);
-    assert(R('S.people.get(__id) === __f && __f.box === "outs" && __f.pos === "out" && __f.rel === 5 && outList().includes(__f) && !figList().includes(__f)'), '원외로 옮겨도 같은 인스턴스');
-    R(`(() => { S.inc.length = 0; globalThis.__seq = S.seq; joinPool(__f, { job: __f.title, home: __f.k, ...talkKeep(__f) }, [40, 68]); })()`);
-    assert(R('S.people.get(__id) === __f && __f.box === "pool" && __f.party === "P" && poolList().includes(__f) && !outList().includes(__f) && S.seq === __seq && __f.rel === 5 && !("neg" in __f) && !("kind" in __f)'), '영입해도 같은 인스턴스');
-    R(`(() => { fpoolInit(S); fpoolAdd(S, 'A', { ...figSpec('cand'), home: 'seoul' }); const b = poolBest('A', 'nat', null); globalThis.__b = b; globalThis.__bid = b.id; poolTake('A', b); globalThis.__g = genFig(S, 'A', 'seoul', 'cand', b); })()`);
-    assert(R('__g === __b && S.people.get(__bid) === __b && __b.box === "figs" && __b.party === "A" && __b.pos === "cand" && figList().includes(__b)'), '인재풀 → 명부도 같은 인스턴스');
+    R(`(() => { const f = figList().find(x => x.party === 'A' && x.pos === 'd'); globalThis.__f = f; game.inc.push({ id: ++game.seq, k: 'money', d: '시험', person: f, party: 'A', at: game.day + 10 }); f.met = 1; f.rel = 5; f.talk = []; f.talkN = 0; mpOf(game, f);
+      globalThis.__id = f.id; figDrop(game, f); })()`);
+    assert(R('game.people.get(__id) === __f && __f.box === "outs" && __f.pos === "out" && __f.rel === 5 && outList().includes(__f) && !figList().includes(__f)'), '원외로 옮겨도 같은 인스턴스');
+    R(`(() => { game.inc.length = 0; globalThis.__seq = game.seq; joinPool(__f, { job: __f.title, home: __f.k, ...talkKeep(__f) }, [40, 68]); })()`);
+    assert(R('game.people.get(__id) === __f && __f.box === "pool" && __f.party === "P" && poolList().includes(__f) && !outList().includes(__f) && game.seq === __seq && __f.rel === 5 && !("neg" in __f) && !("kind" in __f)'), '영입해도 같은 인스턴스');
+    R(`(() => { fpoolInit(game); fpoolAdd(game, 'A', { ...figSpec('cand'), home: 'seoul' }); const b = poolBest('A', 'nat', null); globalThis.__b = b; globalThis.__bid = b.id; poolTake('A', b); globalThis.__g = genFig(game, 'A', 'seoul', 'cand', b); })()`);
+    assert(R('__g === __b && game.people.get(__bid) === __b && __b.box === "figs" && __b.party === "A" && __b.pos === "cand" && figList().includes(__b)'), '인재풀 → 명부도 같은 인스턴스');
     // 우리 인재가 당을 떠남(leaveParty): 지역구 의원 → 다른 당 명부, 직 없는 교섭 상대 → 원외. 같은 인스턴스·번호, 가리키던 참조(대화 출처·보궐·공천 자리)는 같은 객체, 우리 당 때 사건은 보도되지 않음
     R(`(() => { const p = poolList().find(x => !x.leader), o = poolList().find(x => !x.leader && x !== p), g = figList().find(x => x.party === 'B' && x.pos === 'd');
-      setPos(p, 'd', 'seoul'); party('P').seatRec.d.seoul = (party('P').seatRec.d.seoul || 0) + 1; p.met = 1; p.rel = 7; p.talk = [{ id: ++S.seq, d: S.day, k: 'x', t: 'x' }]; p.talkN = 1;
-      (g.talk ??= []).push({ id: ++S.seq, d: S.day, k: 'x', t: 'x', ref: { person: p, party: 'P', ik: 'money', d: '시험' } });
-      S.elections.t = { key: 't', type: 'gov', day: S.day + 200, lists: { P: [{ at: S.day, person: p }] } };
-      S.inc.push({ id: ++S.seq, k: 'money', d: '시험', person: p, party: 'P', at: S.day + 1 });
-      Object.assign(globalThis, { __p: p, __pid: p.id, __o: o, __oid: o.id, __g: g, __seq: S.seq, __sd: party('P').seatRec.d.seoul }); p.fame = 33; leaveParty(p); })()`);
-    assert(R('S.people.get(__pid) === __p && __p.id === __pid && __p.box === "figs" && __p.party === "O" && __p.pos === "d" && __p.k === "seoul" && figList().includes(__p) && !poolList().includes(__p) && __p.fame === 33 && __p.rel === 7 && __p.talk.length === 1 && __p.neg > 0'), '탈당해도 같은 인스턴스(지역구 의원)');
-    assert(R('__g.talk[__g.talk.length - 1].ref.person === __p && S.elections.t.lists.P[0].person === __p && S.inc.every(x => x.person !== __p) && party("P").seatRec.d.seoul === __sd - 1'), '가리키던 참조는 같은 객체, 우리 당 사건은 사라짐');
-    assert(R('(() => { const o = __o; o.met = 1; o.rel = 3; o.talk = []; o.talkN = 0; leaveParty(o); return S.people.get(__oid) === o && o.box === "outs" && o.pos === "out" && o.kind === "exOurs" && o.rel === 3 && outList().includes(o) && !poolList().includes(o); })()'), '직 없는 교섭 상대는 같은 인스턴스가 원외로');
-    vm.runInContext('S = null', ctx); }
+      setPos(p, 'd', 'seoul'); party('P').seatRec.d.seoul = (party('P').seatRec.d.seoul || 0) + 1; p.met = 1; p.rel = 7; p.talk = [{ id: ++game.seq, d: game.day, k: 'x', t: 'x' }]; p.talkN = 1;
+      (g.talk ??= []).push({ id: ++game.seq, d: game.day, k: 'x', t: 'x', ref: { person: p, party: 'P', ik: 'money', d: '시험' } });
+      game.elections.t = { key: 't', type: 'gov', day: game.day + 200, lists: { P: [{ at: game.day, person: p }] } };
+      game.inc.push({ id: ++game.seq, k: 'money', d: '시험', person: p, party: 'P', at: game.day + 1 });
+      Object.assign(globalThis, { __p: p, __pid: p.id, __o: o, __oid: o.id, __g: g, __seq: game.seq, __sd: party('P').seatRec.d.seoul }); p.fame = 33; leaveParty(p); })()`);
+    assert(R('game.people.get(__pid) === __p && __p.id === __pid && __p.box === "figs" && __p.party === "O" && __p.pos === "d" && __p.k === "seoul" && figList().includes(__p) && !poolList().includes(__p) && __p.fame === 33 && __p.rel === 7 && __p.talk.length === 1 && __p.neg > 0'), '탈당해도 같은 인스턴스(지역구 의원)');
+    assert(R('__g.talk[__g.talk.length - 1].ref.person === __p && game.elections.t.lists.P[0].person === __p && game.inc.every(x => x.person !== __p) && party("P").seatRec.d.seoul === __sd - 1'), '가리키던 참조는 같은 객체, 우리 당 사건은 사라짐');
+    assert(R('(() => { const o = __o; o.met = 1; o.rel = 3; o.talk = []; o.talkN = 0; leaveParty(o); return game.people.get(__oid) === o && o.box === "outs" && o.pos === "out" && o.kind === "exOurs" && o.rel === 3 && outList().includes(o) && !poolList().includes(o); })()'), '직 없는 교섭 상대는 같은 인스턴스가 원외로');
+    vm.runInContext('game = null', ctx); }
   // 선거 초안: 후보 자리가 순번이 아니라 선거구(District)에 묶임. 자리 맞바꿈·출마 수 조정·왕복·등록·총선 개표 결과 화면(natResultHTML)까지
   { const R = c => vm.runInContext(c, ctx), TV = ctx.Legacy.toV3;
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
-    R(`(() => { S.elections.t = newCamp({ key: 't', type: 'nat', day: S.day + 150, name: '총선' }); const n = S.elections.t.plan.n; n.seoul = 3; n.busan = 2; nomFill(S.elections.t); })()`);
-    const sl = k => R(`PlayerNominator.regional(S.elections.t, '${k}')`), top = k => R(`RK.${k}.distOrder`);
-    assert(R('RK.seoul.distOrder.every(d => d === DIST[d.id]) && new Set(RK.seoul.distOrder).size === RK.seoul.districts.length'), 'distOrder는 선거구 객체');
+    R(`(() => { game.elections.t = newCamp({ key: 't', type: 'nat', day: game.day + 150, name: '총선' }); const n = game.elections.t.plan.n; n.seoul = 3; n.busan = 2; nomFill(game.elections.t); })()`);
+    const sl = k => R(`PlayerNominator.regional(game.elections.t, '${k}')`), top = k => R(`regionByKey.${k}.distOrder`);
+    assert(R('regionByKey.seoul.distOrder.every(d => d === DIST[d.id]) && new Set(regionByKey.seoul.distOrder).size === regionByKey.seoul.districts.length'), 'distOrder는 선거구 객체');
     eq(sl('seoul').map(s => s.district), top('seoul').slice(0, 3)); eq(sl('busan').map(s => s.district), top('busan').slice(0, 2));
     // 자리 맞바꿈: 후보만 바뀌고 선거구는 그대로
     const ids0 = sl('seoul').map(s => s.person?.id), ds0 = sl('seoul').map(s => s.district);
@@ -746,36 +746,36 @@ console.log('ok');
     { R(`draftChange({ dataset: { camp: 't', f: 'slot', s: 0 }, value: ${ids0[1]} }, true)`);
       eq(sl('seoul').map(s => s.person.id).slice(0, 2), [ids0[1], ids0[0]]); eq(sl('seoul').map(s => s.district), ds0); }
     // 출마 수를 줄였다 늘려도 앞 자리의 후보·선거구는 그대로(새 자리는 다음 선거구)
-    const keep = sl('seoul')[0]; R('S.elections.t.plan.n.seoul = 1; nomFill(S.elections.t)');
-    assert(sl('seoul').length === 1 && sl('seoul')[0] === keep); R('S.elections.t.plan.n.seoul = 3; nomFill(S.elections.t)');
+    const keep = sl('seoul')[0]; R('game.elections.t.plan.n.seoul = 1; nomFill(game.elections.t)');
+    assert(sl('seoul').length === 1 && sl('seoul')[0] === keep); R('game.elections.t.plan.n.seoul = 3; nomFill(game.elections.t)');
     eq(sl('seoul').map(s => s.district), top('seoul').slice(0, 3)); assert(sl('seoul')[0] === keep);
     // 이념이 바뀌어 distOrder(성향 순서)가 달라져도 이미 정한 후보는 사라지지 않음(자리는 선거구에 묶여 보존)
     { const before = new Set(sl('seoul').map(s => s.person)), oldTop = top('seoul').slice(0, 3);
       let moved = false; for (const ideo of [0.95, -0.95, 0.5, -0.5]) { R(`party('P').ideo = ${ideo}`); if (top('seoul').slice(0, 3).some((d, i) => d !== oldTop[i]) && top('seoul').slice(0, 3).some(d => !oldTop.includes(d))) { moved = true; break; } }
-      assert(moved, '이념을 바꾸면 앞 3곳이 달라짐(검사 전제)'); R(`(() => { const x = PlayerNominator.regional(S.elections.t, 'seoul'), nt = RK.seoul.distOrder.slice(0, 3), s = x.find(s => !nt.includes(s.district)), p = poolList()[0]; for (const t of x) if (t.person === p) t.person = null; s.person = p; globalThis.__who = p; globalThis.__dist = s.district; nomFill(S.elections.t); })()`);
+      assert(moved, '이념을 바꾸면 앞 3곳이 달라짐(검사 전제)'); R(`(() => { const x = PlayerNominator.regional(game.elections.t, 'seoul'), nt = regionByKey.seoul.distOrder.slice(0, 3), s = x.find(s => !nt.includes(s.district)), p = poolList()[0]; for (const t of x) if (t.person === p) t.person = null; s.person = p; globalThis.__who = p; globalThis.__dist = s.district; nomFill(game.elections.t); })()`);
       assert.strictEqual(sl('seoul').length, 3); assert(!top('seoul').slice(0, 3).includes(G('__dist')), '앞 3곳 밖(이념이 바뀌어 밀려난 선거구)');
       assert.strictEqual(sl('seoul').find(s => s.district === G('__dist'))?.person, G('__who'), '앞 3곳 밖으로 밀린 선거구의 후보도 남음');
       eq(sl('seoul').map(s => s.district), [...sl('seoul').map(s => s.district)].sort((a, b) => top('seoul').indexOf(a) - top('seoul').indexOf(b)));
       // 후보가 인재풀을 떠나면(낡은 참조) 그 자리는 새 사람으로 채워짐: 낡은 Person은 자리에 남지 않음
-      R(`(() => { const p = PlayerNominator.regional(S.elections.t, 'seoul').find(s => s.person).person; globalThis.__gone = p; removeFrom(S, 'pool', p); nomFill(S.elections.t); })()`);
-      assert(sl('seoul').every(s => !s.person || R('alive')(s.person)) && !sl('seoul').some(s => s.person === G('__gone')), '낡은 참조는 자리에 남지 않음'); R('party("P").ideo = 0.2'); R('nomFill(S.elections.t)'); }
+      R(`(() => { const p = PlayerNominator.regional(game.elections.t, 'seoul').find(s => s.person).person; globalThis.__gone = p; removeFrom(game, 'pool', p); nomFill(game.elections.t); })()`);
+      assert(sl('seoul').every(s => !s.person || R('alive')(s.person)) && !sl('seoul').some(s => s.person === G('__gone')), '낡은 참조는 자리에 남지 않음'); R('party("P").ideo = 0.2'); R('nomFill(game.elections.t)'); }
     // 저장은 선거구 번호, 재로딩하면 같은 객체·같은 JSON
-    const s1 = VSF.stringify(G('S')), j = JSON.parse(s1);
-    const seoul = x => R('RK.seoul.districts').map(d => x.elections.t.slates[d.id]?.P).filter(Boolean);
+    const s1 = VSF.stringify(G('game')), j = JSON.parse(s1);
+    const seoul = x => R('regionByKey.seoul.districts').map(d => x.elections.t.slates[d.id]?.P).filter(Boolean);
     assert(seoul(j).length === 3 && seoul(j).every(s => s.state === 'draft' && Number.isInteger(s.district) && (s.person === null || Number.isInteger(s.person))) && !('draft' in j.elections.t), '초안 저장 모양');
     ctx.Legacy.toV3 = () => { throw new Error('v3 저장이 legacy.js를 거침'); };
     try { const h = restore(clone(j)); assert.strictEqual(VSF.stringify(h), s1, '초안 재로딩');
       assert(seoul(h).length === 3 && seoul(h).every(s => top('seoul').slice(0, 3).includes(s.district))); } finally { ctx.Legacy.toV3 = TV; }
     // 인물 칸(talk[].ab 인물평 대상·stand[].person·초안 자리): 저장은 uid, 불러오면 같은 Person, 명부·인재풀에서 빠진 낡은 참조는 저장에서 칸째 빠짐
-    { R(`(() => { const fs = figList(); globalThis.__m = fs[0]; globalThis.__f = fs[1]; __m.talk = [{ id: 1, d: 1, k: 'apt', t: 't', ab: __f }, { id: 2, d: 1, k: 'apt', t: 't', ab: 'pres:0:x' }]; S.stand.push({ kind: 'rgov', k: 'seoul', id: 'A', t: 't', gn: 'g', person: __f, o: 1, at: 1, turn: 1 }); })()`);
-      const tk = j => j.people.find(p => p.uid === G('__m').id).negotiation.talk, sj = JSON.parse(VSF.stringify(G('S'))), fid = G('__f').id;
+    { R(`(() => { const fs = figList(); globalThis.__m = fs[0]; globalThis.__f = fs[1]; __m.talk = [{ id: 1, d: 1, k: 'apt', t: 't', ab: __f }, { id: 2, d: 1, k: 'apt', t: 't', ab: 'pres:0:x' }]; game.stand.push({ kind: 'rgov', k: 'seoul', id: 'A', t: 't', gn: 'g', person: __f, o: 1, at: 1, turn: 1 }); })()`);
+      const tk = j => j.people.find(p => p.uid === G('__m').id).negotiation.talk, sj = JSON.parse(VSF.stringify(G('game'))), fid = G('__f').id;
       assert.strictEqual(tk(sj)[0].ab, fid); assert.strictEqual(tk(sj)[1].ab, 'pres:0:x'); assert.strictEqual(sj.stand.at(-1).person, fid);
       ctx.Legacy.toV3 = () => { throw new Error('v3 저장이 legacy.js를 거침'); };
       try { const h = restore(clone(sj)), m = h.people.get(G('__m').id), f = h.people.get(fid); assert(m.talk[0].ab === f && m.talk[1].ab === 'pres:0:x' && h.stand.at(-1).person === f, 'ab·stand 참조는 같은 Person'); } finally { ctx.Legacy.toV3 = TV; }
-      R('removeFrom(S, "figs", __f)'); const sj2 = JSON.parse(VSF.stringify(G('S')));
-      assert(!('ab' in tk(sj2)[0]) && tk(sj2)[1].ab === 'pres:0:x' && !('person' in sj2.stand.at(-1)) && sj2.stand.at(-1).gn === 'g', '낡은 참조는 저장에서 빠짐'); R('S.stand.pop()'); }
+      R('removeFrom(game, "figs", __f)'); const sj2 = JSON.parse(VSF.stringify(G('game')));
+      assert(!('ab' in tk(sj2)[0]) && tk(sj2)[1].ab === 'pres:0:x' && !('person' in sj2.stand.at(-1)) && sj2.stand.at(-1).gn === 'g', '낡은 참조는 저장에서 빠짐'); R('game.stand.pop()'); }
     // 등록 기록(buildReg): 후보는 자리의 선거구로, 총선 개표·결과 화면이 그 후보를 그 선거구에서 찾음
-    R(`(() => { const c = S.elections.t, { out } = buildReg(c); Election.file(c, out); globalThis.__out = out; globalThis.__c = c; })()`);
+    R(`(() => { const c = game.elections.t, { out } = buildReg(c); Election.file(c, out); globalThis.__out = out; globalThis.__c = c; })()`);
     const out = G('__out'), c = G('__c'); assert(out.dist.length >= 1);
     for (const x of out.dist) { const s = sl(x.district.k).find(s => s.district === x.district); assert(s && (!s.person || s.person === x.person), '후보는 자리의 선거구로'); }
     for (const s of ['seoul', 'busan']) for (const e of sl(s)) if (e.person) assert(out.dist.some(x => x.district === e.district && x.person === e.person), `${s} ${e.district.name} 후보 등록`);
@@ -784,27 +784,27 @@ console.log('ok');
     const html2 = R("natResultHTML({ psum: partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, __g.pv[id] || 0]), view: natView(__g, __c) })"); assert(typeof html2 === 'string' && html2.includes('지역구 ' + g.pDist.length + '곳 출마'), '총선 결과 화면');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
     assert(!/undefined|NaN/.test(html2), '결과 화면에 undefined·NaN');
-    vm.runInContext('S = null', ctx); }
+    vm.runInContext('game = null', ctx); }
   // 등록 전 초안은 개표·후보 번호·우리 후보 목록에 안 섞임
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
     for (const [type, set] of [['gov', '__c.plan.run.seoul = __c.plan.run.busan = true'], ['pres', '0']]) {
-      R(`globalThis.__c = Calendar.open({ key: '${type}9999', type: '${type}', day: S.day + 100, name: 't' }); { ${set}; } nomFill(__c); rvPlan(__c); rvFill(__c);`);
+      R(`globalThis.__c = Calendar.open({ key: '${type}9999', type: '${type}', day: game.day + 100, name: 't' }); { ${set}; } nomFill(__c); rvPlan(__c); rvFill(__c);`);
       assert(R('nomSlots(__c).some(([o, f]) => o[f])'), `${type} 초안 후보`);
       assert(R('Election.mine(__c).length === 0 && !Election.filing(__c) && candIds().size === 0'), `${type} 초안은 우리 후보가 아님`);
       assert(R(type === 'gov' ? 'simGov(__c).mine.length === 0' : '!simPres(__c).ids.includes("P")'), `${type} 초안은 개표에 안 나감`);
       R('Calendar.close(__c.key)');
     }
-    vm.runInContext('S = null', ctx); }
+    vm.runInContext('game = null', ctx); }
   // 상대 당 결속(rivUnity): 의석 20 이상인 상대가 있는 판에서 ReferenceError 없이 돈다(새 게임 + save/·test_saves/ 중 의석 20 이상 상대가 있는 저장)
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
-    R('newState(__f)'); R(`(() => { for (const id of TR_IDS) party(id).seatRec.pr = Math.max(party(id).seatRec.pr, 25); globalThis.__n = TR_IDS.filter(rOn).length; for (let i = 0; i < 40; i++) { S.day += 1; rivUnity(); } })()`);
+    R('newState(__f)'); R(`(() => { for (const id of TR_IDS) party(id).seatRec.pr = Math.max(party(id).seatRec.pr, 25); globalThis.__n = TR_IDS.filter(isMajorRival).length; for (let i = 0; i < 40; i++) { game.day += 1; rivUnity(); } })()`);
     assert(G('__n') >= 1, '의석 20 이상 상대 당이 있음(검사 전제)'); assert(R('TR_IDS.every(id => party(id).unity >= 0 && party(id).unity <= 100)'), 'rivUnity 결속 범위');
     let big = 0; for (const [dir, d, f] of saveFiles()) { const h = restore(clone(JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8'))));
-      withS(h, () => { if (!R('TR_IDS.some(rOn)')) return; big++; for (let i = 0; i < 3; i++) R('rivUnity()'); }); }
-    assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('S = null', ctx);
+      withS(h, () => { if (!R('TR_IDS.some(isMajorRival)')) return; big++; for (let i = 0; i < 3; i++) R('rivUnity()'); }); }
+    assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('game = null', ctx);
     console.log(`상대 당 결속 ok (새 게임 + 저장 ${big}개)`); }
   // 옛 저장(형식 1·2)의 최상위 결속(unity)은 변환 뒤에도 우리 당의 결속으로 남음(변환 중 70으로 돌아가지 않음)
   { let n = 0; for (const [dir, d, f] of saveFiles()) { const raw = JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8')); if (!Number.isFinite(raw.unity)) continue;
@@ -813,17 +813,17 @@ console.log('ok');
   // 전당대회로 대표가 바뀌면 능력·이름·얼굴을 쓰는 player()도 새 대표를 따라감(예전 leader() 동작). 옛 대표는 상임고문(dpost adv)으로 남음
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
-    R('newState(__f)'); R(`(() => { const h = genPerson(); addTo(S, 'pool', h); setPos(h, 'd', 'seoul'); h.fac = 2; h.loy = 90; globalThis.__h = h.id; leaderSwap(h); })()`);
+    R('newState(__f)'); R(`(() => { const h = genPerson(); addTo(game, 'pool', h); setPos(h, 'd', 'seoul'); h.fac = 2; h.loy = 90; globalThis.__h = h.id; leaderSwap(h); })()`);
     assert.strictEqual(R('player().id'), G('__h'), '대표가 바뀐 뒤 player()는 새 대표'); assert.strictEqual(R('leader().id'), G('__h'));
-    assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('S = null', ctx);
+    assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('game = null', ctx);
     console.log('대표 교체 player() ok'); }
   // 언론 객체화: 언론사 객체(S.outlets)가 분류별 소식을 직접 들고, press가 소식을 내고 모아 봄. 뉴스 객체는 효과를 한 번만 적용하고 저장→불러오기에서 하위 클래스가 유지됨
   { const R = c => vm.runInContext(c, ctx), CATS = ['hall', 'pres', 'gov', 'reg', 'scandal'];
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)');
     const Outlet = G('Outlet'), News = G('News'), Stance = G('StanceNews'), Scandal = G('ScandalNews');
-    assert.strictEqual(R('S.outlets.length'), 6, '언론사는 6곳'); assert(R('S.outlets.every(o => o instanceof Outlet)') && !R("'wire' in S || 'news' in S"), '언론사 객체가 소식을 들고 옛 S.wire·S.news는 없음');
-    eq(R('S.outlets.map(o => o.name)'), [...SF.OUTLET_NAMES], '기본 언론사 6곳이 순서대로');
+    assert.strictEqual(R('game.outlets.length'), 6, '언론사는 6곳'); assert(R('game.outlets.every(o => o instanceof Outlet)') && !R("'wire' in game || 'news' in game"), '언론사 객체가 소식을 들고 옛 game.wire·game.news는 없음');
+    eq(R('game.outlets.map(o => o.name)'), [...SF.OUTLET_NAMES], '기본 언론사 6곳이 순서대로');
     const h0 = R('press.heads().length'); assert(h0 >= 5 && h0 <= 6, `새 게임 헤드라인 ${h0}건`);
     assert(R('press.heads().every(n => typeof n.s === "string" && typeof n.h === "string")'), '헤드라인 보기 {s, h}');
     // report: 문구로 언론사를 정함(난수 안 씀), 소식은 그 언론사의 분류 배열에 들어감
@@ -838,7 +838,7 @@ console.log('ok');
     R(`globalThis.__n3 = press.report('hall', '방침 시험', { stance: 1 })`); // 입장 표명(StanceNews)
     assert(R('!press.items().includes(__n3) && !press.list("hall").includes(__n3) && press.all().includes(__n3) && press.find(__n3.id) === __n3'), '기조 뉴스(StanceNews)는 탭·브리핑 목록(items·list)엔 없고 all·find엔 있음(인물 대화는 all을 씀)');
     // 저장 → 불러오기: 하위 클래스·ref 유지, 효과는 되풀이되지 않음, 저장 JSON은 다시 저장해도 같음
-    const j = JSON.parse(VSF.stringify(G('S'))); assert(!('wire' in j) && !('news' in j) && Array.isArray(j.outlets) && j.outlets.length === 6, '저장은 outlets');
+    const j = JSON.parse(VSF.stringify(G('game'))); assert(!('wire' in j) && !('news' in j) && Array.isArray(j.outlets) && j.outlets.length === 6, '저장은 outlets');
     const sv = j.outlets.flatMap(u => CATS.flatMap(c => u[c])), ids = [...j.outlets.flatMap(u => [...CATS, 'head'].flatMap(c => u[c].map(x => x.id)))];
     assert.strictEqual(new Set(ids).size, ids.length, '소식 번호는 겹치지 않음'); assert(j.seq >= Math.max(...ids), 'seq가 소식 번호 이상');
     assert.strictEqual(sv.find(x => x.t === '방침 시험').kind, 'stance'); assert(!('fx' in sv.find(x => x.t === '논란 시험')) && !('c' in sv[0]), '효과(fx)·분류(c)는 저장 안 함');
@@ -853,13 +853,13 @@ console.log('ok');
     { const o2 = JSON.parse(JSON.stringify(j)); o2.outlets[0].hall.push({ id: o2.seq + 1, d: 1, t: '한결당, 선거 총력 체제 돌입' }, { id: o2.seq + 2, d: 1, t: '선거 총력 체제 돌입을 고민' }); o2.seq += 2;
       const h2 = restore(o2), st = h2.outlets[0].hall.filter(x => x instanceof Stance).map(x => x.t); eq(st, ['한결당, 선거 총력 체제 돌입']); const j2 = VSF.stringify(h2); assert.strictEqual(VSF.stringify(restore(JSON.parse(j2))), j2, '기조 소식 표시 뒤 왕복'); }
     // 지역 소식은 지역 객체 안(region(k).news)에 들고 현안·지정이 그 소식 객체에 있음. 번호는 같은 번호표
-    const s0 = R('S.seq'); R(`globalThis.__rn = rnews('busan', '부산 시험', { pj: 'med', until: 99 }, 1)`);
+    const s0 = R('game.seq'); R(`globalThis.__rn = rnews('busan', '부산 시험', { pj: 'med', until: 99 }, 1)`);
     assert(R('region("busan").news.includes(__rn)') && R('__rn.r') === 1 && R('__rn.pj') === 'med' && R('__rn.v') === 1 && R('__rn.id') === s0 + 1, 'rnews → press.report("local") → 지역 소식 객체');
     assert.strictEqual(R('press.find(__rn.id) === __rn'), true, 'find는 지역 소식도 찾음');
     // 법안 소식: 법안 번호(ref)를 달아 국회 소식으로. 법안이 끝나 사라져도 소식은 남음
-    R(`(() => { const b = Object.assign(new OurBill(), { id: ++S.seq, t: '시험법', issue: 'econ', stage: 0, tries: 0, next: S.day, appeal: 0 }); globalThis.__bid = b.id; assembly.news(b, "'시험법' 본회의 부결"); })()`);
+    R(`(() => { const b = Object.assign(new OurBill(), { id: ++game.seq, t: '시험법', issue: 'econ', stage: 0, tries: 0, next: game.day, appeal: 0 }); globalThis.__bid = b.id; assembly.news(b, "'시험법' 본회의 부결"); })()`);
     assert(R('press.list("hall").some(x => x.ref === __bid && x.t.includes("부결"))'), '법안 소식에 법안 번호 ref');
-    vm.runInContext('S = null', ctx);
+    vm.runInContext('game = null', ctx);
     console.log('언론 객체화(언론사 객체·press·뉴스 효과·저장 왕복) ok'); }
   // 옛 저장(wire·news·briefs[].news·notes) → 언론사 객체. 번호는 번호표에서, 옛 칸은 지워지고, 여러 번 shape해도 같음
   { const o = { v: 3, seq: 100, day: 21, parties: {}, briefs: [{ d: 7, dm: 1, news: [{ s: '한빛일보', h: 'A', i: 'econ', a: ['region'] }, { s: '없는신문', h: 'B' }], notes: ["'법안' 상임위원회 통과"] }, { d: 14, news: [{ s: 'KBC 뉴스', h: 'C' }], notes: [] }],

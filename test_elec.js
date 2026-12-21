@@ -25,7 +25,7 @@ const CASES = [['1_draft'], ['8_draft_file', '1_draft', 40, 1], ['2_filed'], ['3
 const hash = t => require('crypto').createHash('sha1').update(t).digest('hex');
 const load = file => {
   const R = game(4242), raw = fs.readFileSync(path.join(DIR, file + '.json'), 'utf8');
-  R(`globalThis.__raw = ${JSON.stringify(raw)}; S = restore(JSON.parse(__raw)); S.money = Math.max(S.money, 1e12);`);
+  R(`globalThis.__raw = ${JSON.stringify(raw)}; game = restore(JSON.parse(__raw)); game.money = Math.max(game.money, 1e12);`);
   return R;
 };
 // 선거 화면 문자열. 화면을 그리면 초안 채우기·난수가 돌아갈 수 있어 결과 계산과 다른 게임에서 부름
@@ -35,17 +35,17 @@ const ui = R => R(`JSON.stringify([Calendar.camps().map(c => [c.key, evCamp(c)])
 function run([name, file = name, sup = 40, fileDraft]) {
   const R = load(file);
   if (fileDraft) R(`for (const c of Calendar.camps()) { registerCands(c.key, true); if (!Election.filing(c)) throw new Error('초안 등록 실패: ' + buildReg(c).err.join(' | ')); }`);
-  const sha = () => hash(R('SF.stringify(S)'));
+  const sha = () => hash(R('SF.stringify(game)'));
   const loaded = sha(), ui0 = ui(load(file));
   // 개표 결과 창(총선·지선·대선·보궐)도 모음
   R('globalThis.__m = []; openModal = (orig => a => { __m.push([a.title, a.html]); return orig(a); })(openModal);');
   const end = R(`Math.max(...Calendar.camps().map(c => c.day), ...Calendar.byes().map(b => b.day))`);
   // 우리 당 지지율을 붙들어 당선·환급·보조금 경로까지 지나감
-  while (R('S.day') < end) { assert(!R('S.over'), name); R(`for (const r of R) S.parties.P.sup[r.k] = ${sup}; tick()`); }
-  const text = R('SF.stringify(S)'), modals = R('JSON.stringify(__m.filter(m => /개표|선거 결과|보궐/.test(m[0])))');
-  const out = JSON.parse(R(`JSON.stringify({ day: S.day, money: Math.round(S.money),
-    seats: Object.fromEntries(Object.entries(S.parties).map(([k, p]) => [k, p.seatRec])), gov: Object.fromEntries(Object.entries(S.regions).map(([k, r]) => [k, r.govParty])),
-    pres: presidency.party, presName: presidency.name, pending: S.pending, results: S.results.filter(r => r.d > 0), fx: S.log.filter(l => /개표|당선|결과|공천|후보/.test(l.t)).length })`));
+  while (R('game.day') < end) { assert(!R('game.over'), name); R(`for (const r of regionList) game.parties.P.sup[r.k] = ${sup}; tick()`); }
+  const text = R('SF.stringify(game)'), modals = R('JSON.stringify(__m.filter(m => /개표|선거 결과|보궐/.test(m[0])))');
+  const out = JSON.parse(R(`JSON.stringify({ day: game.day, money: Math.round(game.money),
+    seats: Object.fromEntries(Object.entries(game.parties).map(([k, p]) => [k, p.seatRec])), gov: Object.fromEntries(Object.entries(game.regions).map(([k, r]) => [k, r.govParty])),
+    pres: presidency.party, presName: presidency.name, pending: game.pending, results: game.results.filter(r => r.d > 0), fx: game.log.filter(l => /개표|당선|결과|공천|후보/.test(l.t)).length })`));
   const screens = [ui0, modals, ui(R)];
   const dump = process.argv.indexOf('--dump');
   if (dump > 0) { const d = process.argv[dump + 1]; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, name + '.after.json'), text); fs.writeFileSync(path.join(d, name + '.ui.json'), JSON.stringify(screens)); }
