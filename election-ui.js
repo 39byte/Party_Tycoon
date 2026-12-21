@@ -5,7 +5,7 @@
 // 재·보궐선거의 화면 쪽: 후보 등록(확인 창 포함)과 하루 진행 알림. 모델은 election.js의 ByElection
 function byeReg(bye, personId, spendIndex, sure) {
   const candidate = person(personId); if (!candidate || ByElection.mine(bye)) return;
-  const gov = byeGov(bye), office = OFFICES[bye.kind], spendOption = office.spend(bye.k)[spendIndex], cost = dCost(Logic.deposit(office.law, candidate.age) + spendOption.c), forced = ByElection.forced(bye, candidate), label = ByElection.label(bye);
+  const office = OFFICES[bye.kind], spendOption = office.spend(bye.k)[spendIndex], cost = dCost(Logic.deposit(office.law, candidate.age) + spendOption.c), forced = ByElection.forced(bye, candidate), label = ByElection.label(bye);
   if (game.money < cost) return toast(`자금이 부족합니다 (필요 ${formatWon(cost)}).`, 'bad');
   if (forced && sure !== true) return openModal({ title: `${FORCED_TXT[forced]}가 필요합니다`,
       html: `<p><b>${escapeHtml(candidate.name)}</b>이(가) ${label} 후보로 등록하면 <b class="bad">즉시 ${forced === 'gov' ? `${region(isGovP(candidate) ? candidate : undefined)?.title || '단체장'}직을 사직</b>하고 권한대행 체제가 됩니다. 단체장 보궐선거는 임기가 1년 이상 남았을 때만 열립니다` : '의원직을 사직</b>합니다. 그 지역구는 보궐선거를 치릅니다'}. 낙선해도 직은 돌아오지 않습니다.</p><p class="small muted">되돌릴 수 없습니다. 실제 법은 보궐선거 후보가 선거일 30일 전까지 사직하는 것이며, 게임에서는 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
