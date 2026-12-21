@@ -586,6 +586,11 @@ console.log('ok');
     const v = SF.up4(clone(o)), { g, n } = v.elections;
     assert(!('draft' in g) && !('draft' in n)); assert.deepStrictEqual(g.plan, { tier: { seoul: 2, busan: 0 }, run: { seoul: true } }); assert.deepStrictEqual(g.slates.seoul, { A: { person: 1 }, P: { state: 'draft', person: 7 } });
     assert.deepStrictEqual(n.plan, { n: { seoul: 1 }, tier: { seoul: 2 }, prN: 4 }); assert.deepStrictEqual([n.slates, n.lists], [{}, {}], '등록한 선거는 계획만'); assert.deepStrictEqual(SF.up4(clone(v)), v); }
+  // v3 모양(slates 없음) 본선거가 elections에만 있어도 변환하고, 보궐(slates 없음)·v4 선거는 그대로 둠
+  { const o = { v: 3, elections: { pres9: { key: 'pres9', type: 'pres', unified: true, rv: undefined, rivals: { C: { at: 1 } } }, bye3: { type: 'bye', id: 3, kind: 'mp', k: 'seoul' }, nat1: { key: 'nat1', type: 'nat', slates: { 5: { A: { at: 1 } } }, lists: {}, filings: {}, fx: { P: { nat: 0, region: {} } } } } };
+    const v = SF.up4(clone(o)), { pres9, bye3, nat1 } = v.elections;
+    assert.strictEqual(v.v, 4); assert.deepStrictEqual(pres9.slates, { pres: { C: { at: 1 } } }); assert.strictEqual(pres9.unified, 'C'); assert('fx' in pres9);
+    assert.deepStrictEqual(bye3, o.elections.bye3, '보궐은 그대로'); assert.deepStrictEqual(nat1, o.elections.nat1, 'v4 선거는 그대로'); assert.deepStrictEqual(SF.up4(clone(v)), v); }
   // ---- 직렬화·복원 층: 등록한 클래스가 있어도 저장 JSON은 그대로(왕복), hydrate는 등록된 키만 바꿈 ----
   { const raw = { v: 2, party: {}, pledges: [1, 2], probe: { sup: 1 }, x: 1 }, s0 = JSON.stringify(raw);
     assert.strictEqual(SF.hydrate(clone(raw)).pledges.length, 2); assert.strictEqual(SF.stringify(SF.hydrate(clone(raw))), s0); // 등록 없음: 아무 일도 안 함

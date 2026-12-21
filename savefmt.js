@@ -165,8 +165,10 @@
     return e;
   }
   // 형식 3 → 4: camps·byes를 elections 하나로. 칸 모양으로 판단하므로 여러 번 불러도 같음(legacy.js 결과는 v 번호가 4여도 선거 칸은 3)
+  // 변환할 때: 본선거는 slates가 없으면 옛 모양, 초안(draft)이 남았으면 초안만 옮김. 보궐은 slates 없이 만들어질 수 있어(공천 전) 모양으로 가리지 않음
+  // camps[k]와 elections[k]가 같은 키로 함께 있으면 elections가 이김(정상 저장에선 둘이 함께 있지 않음)
   function up4(o) {
-    if (o.camps || o.byes || !o.elections || Object.values(o.elections).some(c => c?.draft)) {
+    if (o.camps || o.byes || !o.elections || Object.values(o.elections).some(c => c?.draft || (c && c.type !== 'bye' && !c.slates))) {
       const els = { ...o.elections };
       for (const [k, c] of Object.entries(o.camps || {})) els[k] = campUp(c);
       for (const [k, c] of Object.entries(o.elections || {})) if (c?.type !== 'bye') els[k] = campUp(c);
