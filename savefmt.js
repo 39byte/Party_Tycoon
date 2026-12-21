@@ -177,7 +177,7 @@
     return o;
   }
   // 직렬화·복원 층(현재 형식 방향): 메모리 안 도메인 객체가 상태를 직접 들고, 저장 JSON도 그 구조를 따름. 객체끼리의 참조는 JSON에선 uid/키로 쓰고, 불러올 때 hydrate가 객체 참조로 연결.
-  // 저장: SF.stringify가 등록된 최상위 키마다 dump(값, S)로 JSON 모양을 만들어 냄(참조는 uid/키로).
+  // 저장: SaveFormat.stringify가 등록된 최상위 키마다 dump(값, S)로 JSON 모양을 만들어 냄(참조는 uid/키로).
   // 복원: register(S 최상위 키, build, link?, dump?)로 등록. hydrate가 1단계로 build(값, S)로 인스턴스를 만들어 끼운 뒤, 2단계로 link(S)에서 uid/키 참조를 객체 참조로 잇는다.
   // 옛 형식(v1·v2)은 이 층을 거치기 전에 legacy.js가 형식 감지 때만 현재 형식으로 변환해 둠. 현재 형식 저장은 변환 없이 곧바로 shape → hydrate.
   const REGISTRY = {};
@@ -218,5 +218,5 @@
     return p;
   }
   const SaveFormat = { up4, fileInto, byeToV4, OUTLET_NAMES, PRESS_C, outletIdx, VERSION, VOTES_MAX, PASSED_MAX, RESULTS_MAX, detect, resKind, trimResults, shape, REG: REGISTRY, register, stringify, hydrate, personRecord, personFlat };
-  if (typeof module !== 'undefined') module.exports = SaveFormat; else globalScope.SF = SaveFormat;
+  if (typeof module !== 'undefined') module.exports = SaveFormat; else globalScope.SaveFormat = SaveFormat;
 })(this);

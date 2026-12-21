@@ -446,5 +446,5 @@
 
   const Logic = { DIFF, unityDrift, convVote, okP: reduceFailure, goodBad, autoD, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT: ELECTION_ROTATION, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW: CANDIDATE_WEIGHTS, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
-  if (typeof module !== 'undefined') module.exports = Logic; else globalScope.L = Logic;
+  if (typeof module !== 'undefined') module.exports = Logic; else globalScope.Logic = Logic;
 })(this);

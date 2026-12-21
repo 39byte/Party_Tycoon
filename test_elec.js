@@ -35,14 +35,14 @@ const ui = R => R(`JSON.stringify([Calendar.camps().map(c => [c.key, evCamp(c)])
 function run([name, file = name, sup = 40, fileDraft]) {
   const R = load(file);
   if (fileDraft) R(`for (const c of Calendar.camps()) { registerCands(c.key, true); if (!Election.filing(c)) throw new Error('초안 등록 실패: ' + buildReg(c).err.join(' | ')); }`);
-  const sha = () => hash(R('SF.stringify(game)'));
+  const sha = () => hash(R('SaveFormat.stringify(game)'));
   const loaded = sha(), ui0 = ui(load(file));
   // 개표 결과 창(총선·지선·대선·보궐)도 모음
   R('globalThis.__m = []; openModal = (orig => a => { __m.push([a.title, a.html]); return orig(a); })(openModal);');
   const end = R(`Math.max(...Calendar.camps().map(c => c.day), ...Calendar.byes().map(b => b.day))`);
   // 우리 당 지지율을 붙들어 당선·환급·보조금 경로까지 지나감
   while (R('game.day') < end) { assert(!R('game.over'), name); R(`for (const r of regionList) game.parties.P.sup[r.k] = ${sup}; tick()`); }
-  const text = R('SF.stringify(game)'), modals = R('JSON.stringify(__m.filter(m => /개표|선거 결과|보궐/.test(m[0])))');
+  const text = R('SaveFormat.stringify(game)'), modals = R('JSON.stringify(__m.filter(m => /개표|선거 결과|보궐/.test(m[0])))');
   const out = JSON.parse(R(`JSON.stringify({ day: game.day, money: Math.round(game.money),
     seats: Object.fromEntries(Object.entries(game.parties).map(([k, p]) => [k, p.seatRec])), gov: Object.fromEntries(Object.entries(game.regions).map(([k, r]) => [k, r.govParty])),
     pres: presidency.party, presName: presidency.name, pending: game.pending, results: game.results.filter(r => r.d > 0), fx: game.log.filter(l => /개표|당선|결과|공천|후보/.test(l.t)).length })`));

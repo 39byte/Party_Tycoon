@@ -1,12 +1,12 @@
-// 옛 저장 형식(v1·v2) → 현재 형식(v3) 변환. 형식 감지(SF.detect)가 v3보다 낮다고 할 때만 불러옴: v3 저장은 이 모듈을 거치지 않고 곧바로 SF.hydrate.
+// 옛 저장 형식(v1·v2) → 현재 형식(v3) 변환. 형식 감지(SF.detect)가 v3보다 낮다고 할 때만 불러옴: v3 저장은 이 모듈을 거치지 않고 곧바로 SaveFormat.hydrate.
 // 브라우저(<script>)와 node(test.js) 양쪽에서 쓰는 모듈: index.html이나 게임 전역·게임 함수를 쓰지 않고, 데이터(data.js)·순수 규칙(logic.js)만 읽음. 그래서 node에서 require만으로 옛 저장을 바꿈(필요한 규칙은 이 파일의 자체 사본).
 // 변환 규칙의 목록은 doc/save-v3.md. 새 형식이 바뀔 때마다 여기에 옛 → 새 규칙만 더하고, 일반 불러오기 경로엔 변환 코드를 두지 않음.
 (function (globalScope) {
-  const node = typeof module !== 'undefined', SaveFormat = node ? require('./savefmt.js') : globalScope.SF, Logic = node ? require('./logic.js') : globalScope.L, gameData = node ? require('./data.js') : globalScope.GameData;
+  const node = typeof module !== 'undefined', SaveFormat = node ? require('./savefmt.js') : globalScope.SaveFormat, Logic = node ? require('./logic.js') : globalScope.Logic, gameData = node ? require('./data.js') : globalScope.GameData;
   const { ADM_FOLLOW, AP: START_ACTION_POINTS, CAB: CABINET_POSTS, FIG_JOBS, INC: INCIDENT_KINDS, NAMES, OUT_KIND, PARTY_DEF, PCOLORS, RECORDS, SUR: SURNAMES, TALK_KEYS } = gameData, REGIONS = Logic.REGIONS, FEMALE_NAMES = NAMES.flatMap(n => n.f);
   const list = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object') : [];
   // 형식 1 → 2: 국회 기록은 o.assembly = { votes, passed, lawN }, 선거 결과(o.results)는 결과마다 id가 있고 종류별로 최근 RESULTS_MAX건만 남음.
-  // 형식 1(옛): o.laws[{t,d}]·o.passed·o.votes가 최상위, 선거 결과에 id 없음, 옛 표결 기록엔 id도 없음. up()이 한 번에 형식 2로 바꿈. 형식 2 이상은 칸 모양만 바로잡음(SF.shape).
+  // 형식 1(옛): o.laws[{t,d}]·o.passed·o.votes가 최상위, 선거 결과에 id 없음, 옛 표결 기록엔 id도 없음. up()이 한 번에 형식 2로 바꿈. 형식 2 이상은 칸 모양만 바로잡음(SaveFormat.shape).
   // 옛 저장 파일: 당 기록의 '… 국회 통과' 줄에서 모든 당의 통과 법안을 되살림. partyId: 당 이름 → 당 번호
   const passedFromLog = (log, partyId = () => 'P') => list(log).flatMap(x => {
     const m = /^(?:(.+?) )?'(.+)' 국회 통과/.exec(x.t);
@@ -594,7 +594,7 @@
     delete save.mps;
   }
   // 인물: 옛 저장은 평평한 인물 배열(o.people, 각 인물에 box·pos·k·neg·rel…)이거나 더 옛 상자별 배열(o.pool·o.figs·o.outs·o.gone·o.mps·o.fpool).
-  // 변환 중엔 상자별 배열로 풀어 예전 모양 그대로 손보고(unpackPeople), 끝에서 v3 인물 기록(uid·box·post·negotiation, SF.personRecord)으로 묶음(packPeople)
+  // 변환 중엔 상자별 배열로 풀어 예전 모양 그대로 손보고(unpackPeople), 끝에서 v3 인물 기록(uid·box·post·negotiation, SaveFormat.personRecord)으로 묶음(packPeople)
   // v3: 공약(pledges)·비례 명부(prList)는 우리 인재풀 인물의 참조(저장에선 uid 배열). 풀에 없는 번호·빈 칸(떠난 사람·옛 번호)은 변환에서 버리고 번호는 숫자로 고침 — 읽을 때 어차피 건너뛰던 칸
   function refsToPool(o) {
     const ok = new Set((o.pool || []).map(p => p.id));

@@ -310,7 +310,7 @@ console.log('ok');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같은 구간을 찾도록
   const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
   assert(a > 0 && b > a, 'index.html 스크립트 구간');
-  { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SF.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
+  { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SaveFormat.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
     const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀');
     const model = fs.readFileSync(path.join(__dirname, 'election.js'), 'utf8').replace(/\/\/.*$/gm, '');
@@ -333,7 +333,7 @@ console.log('ok');
   const withS = (o, f) => { ctx.__o = o; const prev = G('game'); vm.runInContext('game = __o', ctx); try { return f(); } finally { ctx.__p = prev; vm.runInContext('game = __p', ctx); } };
   const clone = o => JSON.parse(JSON.stringify(o)), eq = (x, y, m) => assert.strictEqual(JSON.stringify(x), JSON.stringify(y), m); // vm 안 배열은 prototype이 달라 deepStrictEqual이 거절함
 
-  const Person = G('Person'), VSF = ctx.SF; // vm 안의 SF(인물 등록이 들어 있음). 위쪽 SF는 등록 없는 순수 층
+  const Person = G('Person'), VSF = ctx.SaveFormat; // vm 안의 SF(인물 등록이 들어 있음). 위쪽 SF는 등록 없는 순수 층
   const isMap = x => Object.prototype.toString.call(x) === '[object Map]'; // vm 안 Map은 prototype이 달라 instanceof가 거절함
   const mkP = (seq, rows) => ({ seq, people: new Map(rows.map(r => [r.id, Person.of(r)])) }); // 저장소(Map)를 가진 판
   // ---- (c-1) 인물 저장소: Map(uid → Person) 위에서 넣기·빼기·바꾸기·조회 ----
