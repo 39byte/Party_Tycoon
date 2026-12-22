@@ -270,3 +270,12 @@ function meetSay(p) {
   pushCap(p.talk ??= [], { id: ++game.seq, d: game.day, k, t }, TALK_N);
   return `\n\n면담 중에 이런 얘기를 들었습니다.\n\n"${t}"`;
 }
+// ---------- 인물 조회 창구 ----------
+// 인물 번호(uid)는 게임 전체에서 하나뿐이라 접두사 없이 어느 목록에 있든 S.people에서 곧바로 찾음
+const KIND_OF = { pool: 'pool', figs: 'fig', outs: 'out' };
+const lookup = uid => { // [어느 목록, 인물] | undefined. gone·인재풀 사람은 못 찾음. 빈칸·null은 대표(0)로 잘못 읽히지 않게 막음
+  const p = game.people.get(uidOf(uid)); if (p && KIND_OF[p.box]) return [KIND_OF[p.box], p];
+};
+const personOfUid = uid => lookup(uid)?.[1];
+// 조건(어느 목록 kind, 소속 party, 직책 pos)에 맞는 인물. 우리 인재(pool)의 소속은 'P'
+const people = ({ kind, party: pt, pos } = {}) => Object.entries(KIND_OF).filter(([, k]) => !kind || k === kind).flatMap(([box, k]) => (listOf(game, box) || []).filter(p => (pt == null || (k === 'pool' ? 'P' : p.party) === pt) && (pos == null || p.pos === pos)));

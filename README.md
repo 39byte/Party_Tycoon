@@ -15,7 +15,7 @@
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 화면 뼈대와 스크립트·스타일 목록(불러오는 순서가 곧 실행 순서) |
-| `js/` | 게임 본체(전역 스크립트, 위에서 아래로 순서대로 불러옴): `core.js`(지역 객체·공용 도우미·`game` 선언) → 인물·상태·시간 흐름·의회·선거·활동·이벤트 → `save.js` → 화면(`render-shell.js`, `tabs-*.js`, `admin.js`) → `main.js`(시작) |
+| `js/` | 게임 본체(전역 스크립트, `index.html`의 `<script src>` 순서가 곧 실행 순서): `core.js`(지역 객체·공용 도우미·`game` 선언) → `people.js`·`state.js` → 시간 흐름(`turn.js`)·의회(`assembly.js`)·선거(`byelection.js`)·활동·이벤트 → `save-register.js`·`save.js` → 화면(`render-shell.js`, `tabs-*.js`, `admin.js`) → `main.js`(시작). 최상위에서 곧바로 실행되는 줄은 그 함수가 정의된 뒤에 둘 것(파일을 넘어선 함수 선언 끌어올림은 없음) |
 | `style.css` | 화면 스타일 |
 | `logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
 | `data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
