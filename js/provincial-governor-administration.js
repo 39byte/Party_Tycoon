@@ -1,21 +1,21 @@
 'use strict';
 // ---------- 행정: 우리 당 광역단체장 ----------
 // 역점사업 재사용 대기: 지역마다 분야(대분류)별로 — 한 분야에서 한 사업을 하면 그 분야 사업은 모두 대기
-const govCdEnd = (k, pj) => Math.max(0, ...GOV_PROJ.filter(p => p.c === PJC[pj]).map(p => game.cd[`govern:${k}:${p.k}`] || 0));
+const govCdEnd = (k, pj) => Math.max(0, ...GOV_PROJ.filter(p => p.c === PJC[pj]).map(p => GameState.current.cd[`govern:${k}:${p.k}`] || 0));
 const govCd = (k, pj) => govCdEnd(k, pj) > Clock.day;
 function govModal(k) {
-  if (game.over) return;
+  if (GameState.current.over) return;
   ScreenRequests.openModal({
     title: `${region(k).area} 행정 사업`, wide: true,
     tip: '<p class="tip">행정 지지도가 높으면 이 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다.</p><p class="tip">단체장 역량이 높을수록 모든 사업의 성공률이 오릅니다. 단체장마다 출신에 따라 잘하는 분야와 서툰 분야가 있지만 겉으로 드러나지 않습니다. 같은 지역에서 여러 사업을 펼칠 수 있지만, 한 분야에서는 한 턴에 사업 하나만 할 수 있습니다. 지정한 현안이 진짜 지역 문제이고 세부 사업이 맞으면 성공률과 효과가 오르고 문제가 풀립니다. 같은 분야라도 세부 사업이 다르면 보탬이 없습니다. 헛짚으면 보탬이 없습니다. 드러나지 않은 악재가 성공률을 깎기도 합니다.</p>',
-    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${region(k).local.skill}</b> | 남은 행정 행동력 <b class="num">${game.aap}</b></p>
+    html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${region(k).local.skill}</b> | 남은 행정 행동력 <b class="num">${GameState.current.aap}</b></p>
       ${desOf(k).length ? `<h3>지정한 ${region(k).n} 현안</h3><ul class="log">${desOf(k).map(x => `<li><span>${escapeHtml(shortT(x))}</span></li>`).join('')}</ul>` : `<p class="small muted">이 지역에 지정한 현안이 없습니다. 지방 정부 탭 지역 소식에서 '현안 지정'을 눌러 담을 수 있습니다.</p>`}
       <div class="pjgrid" style="--n:${2 + Math.max(...Object.keys(PJ_D).map(c => GOV_PROJ.filter(p => p.c === c).length))}">${Object.keys(PJ_D).map(cat => `<div><h3>${PJ_N[cat]} <span class="pill dsc ds${dsLv(k, cat)}">공급 ${Logic.DS_LV[dsLv(k, cat)]}</span></h3><p class="small muted">${PJ_D[cat]}</p><div class="choices">${GOV_PROJ.filter(p => p.c === cat).map(p => { const c = govCd(k, p.k);
         return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - Clock.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
     buttons: [{ t: '취소' }],
     onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
       const pj = b.dataset.pj;
-      if (game.aap < 1 || govCd(k, pj)) return;
+      if (GameState.current.aap < 1 || govCd(k, pj)) return;
       const r = region(k).local.run(pj); ScreenRequests.closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);
     }),
   });
@@ -30,7 +30,7 @@ const GOV_FLOP = [
   k => `${region(k).n} 사업이 업체 선정 잡음으로 첫 삽도 못 뜨고 멈췄습니다.`,
 ];
 // 행정 실책 장부 assembly.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
-const blunAdd = (k, p, t) => { assembly.blun = assembly.blun.filter(x => Clock.day - x.d < 365).slice(-39); assembly.blun.push({ id: ++game.seq, k, p, t, d: Clock.day }); };
+const blunAdd = (k, p, t) => { assembly.blun = assembly.blun.filter(x => Clock.day - x.d < 365).slice(-39); assembly.blun.push({ id: ++GameState.current.seq, k, p, t, d: Clock.day }); };
 // ---------- 지방 정부 객체 ----------
 // 지역마다 객체 하나(GOVS, region(k).local). 지역 상태(단체장 당·행정 지지도·지사 기록·권한대행)는 region(k)가 들고, 여기선 값을 담지 않은 채 그때그때 읽음(지역 소식·현안은 region(k).news 안에 있음)
 // 단체장 당(govParty)이 우리 당이면(mine) 우리 규칙, 아니면(다른 당·무소속·공석) 다른 당 규칙. 집권당이 바뀌어도 객체는 그대로
@@ -66,13 +66,13 @@ class LocalGov {
   // 역점사업 보정(pj 세부 사업): 지정한 현안이 진짜 문제이고 세부 사업이 맞으면 +15%p씩(못 맞히면 0). 악재는 지정과 상관없이 −20%p씩. 그달 전국 쟁점과 맞물리면 +5%p
   // 그 지역 단체장 역량: 50 기준 ±(역량−50)/250(역량 80이면 +12%p, 30이면 −8%p)
   // 옛 저장 파일의 현안은 pj가 분야(care 등)라 그 분야의 세부 사업 어느 것이든 맞음
-  pjAdj(pj) { return sum(this.designated.map(x => pjHit(realOf(x), pj) ? 0.15 : 0)) + sum(this.issues.map(x => x.bad === PJC[pj] ? -0.2 : 0)) + (PJ_ISSUE[PJC[pj]] === game.issue ? 0.05 : 0) + (this.area(PJC[pj]) - 50) / 250; }
+  pjAdj(pj) { return sum(this.designated.map(x => pjHit(realOf(x), pj) ? 0.15 : 0)) + sum(this.issues.map(x => x.bad === PJC[pj] ? -0.2 : 0)) + (PJ_ISSUE[PJC[pj]] === GameState.current.issue ? 0.05 : 0) + (this.area(PJC[pj]) - 50) / 250; }
   // 역점사업 한 건 실행(행정 행동력 1). 창에서 고르든 자동화든 여기로
   // 자동화(auto)는 현상 유지용: 지지도 변화를 기대값 0으로 옮기고 절반으로 줄임(Logic.autoD). 성공 부수 효과(당원·신뢰·인지도)·실책 기록 없음, 후속 보도는 소식만(효과 없음)
   run(pj, auto) {
     if (!this.mine) return;
     const k = this.k, n = this.name;
-    game.cd[`govern:${k}:${pj}`] = Clock.day + ACT.govern.cd; game.aap--;
+    GameState.current.cd[`govern:${k}:${pj}`] = Clock.day + ACT.govern.cd; GameState.current.aap--;
     const pj_ = this.pjAdj(pj), pr = x => clamp(x + pj_, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
     const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
     const pB = pr(p0), pOk = Logic.okP(c === 'care' || c === 'safe' ? clamp(pB + (player().skill - 55) / 200, 0.1, 0.92) : pB, difficulty().fail); // 돌봄·안전은 대표 역량 운(luck)을 탐
@@ -92,7 +92,7 @@ class LocalGov {
   }
   // ---- 다른 당 지사의 역점사업 ----
   // 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 Logic.admU), 효용으로 고르기
-  pr(c) { return clamp(PJ_BASE[c][0] + (this.area(c) - 50) / 250 + RG_PR - (this.issues.some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === game.issue ? 0.05 : 0), 0.05, 0.95); }
+  pr(c) { return clamp(PJ_BASE[c][0] + (this.area(c) - 50) / 250 + RG_PR - (this.issues.some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === GameState.current.issue ? 0.05 : 0), 0.05, 0.95); }
   x(c) { const ap = this.apt; return { c, p: this.pr(c), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(this.k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 }; }
   u(c) { const x = this.x(c); return Logic.admJ(x) ?? Logic.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); } // Jeff 가중치가 있으면 그걸로
   pick(cs) {

@@ -65,7 +65,7 @@ function regionNews() {
   }
 }
 function randomEvent() {
-  const pool = EVENTS.filter(e => !(e.once && game.seen[e.id]) && e.cond());
+  const pool = EVENTS.filter(e => !(e.once && GameState.current.seen[e.id]) && e.cond());
   const w = sum(pool.map(e => e.w));
   let x = random() * w;
   const e = pool.find(e => (x -= e.w) < 0);
@@ -84,9 +84,9 @@ const joinSide = p => '<h3>입당 희망자</h3>' + evProf(p, '#64748B', [`전�
 let evCard = ''; // 선택 결과 창에 덧붙일 인물 프로필(run이 채움)
 function showEvent(e) {
   if (e.pre) e.pre();
-  if (e.id) game.seen[e.id] = true;
+  if (e.id) GameState.current.seen[e.id] = true;
   const ch = typeof e.ch === 'function' ? e.ch() : e.ch;
-  Sound.sfx('event');
+  ScreenRequests.sfx('event');
   const side = e.side?.();
   ScreenRequests.openModal({
     title: e.title, dismiss: false, wide: !!side,
@@ -94,7 +94,7 @@ function showEvent(e) {
     onOpen: m => m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
       PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
-      addLog(`[${e.title}] ${msg}`); Sound.sfx('click');
+      addLog(`[${e.title}] ${msg}`); ScreenRequests.sfx('click');
       ScreenRequests.openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
       ScreenRequests.renderAll();
     }),
@@ -112,36 +112,36 @@ function scandalEv(p) {
       { t: '감싼다', s: '신뢰 크게 하락', run: () => { PlayerStanding.trust -= 6; return '"정치 공작"이라며 감쌌지만 여론이 싸늘합니다.'; } }] });
 }
 function processQueue() {
-  const q = game.queue.shift();
+  const q = GameState.current.queue.shift();
   if (!q) return;
   XEV[q.ev]?.(q);
 }
 function gameOver(title, text) {
-  game.over = { title, text }; left = 0; turnStart = null; save(); Sound.sfx('bad');
+  GameState.current.over = { title, text }; left = 0; turnStart = null; ScreenRequests.save(); ScreenRequests.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
   ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }] });
 }
 function ending() {
-  game.ended = true; save();
+  GameState.current.ended = true; ScreenRequests.save();
   ScreenRequests.openModal({ title: '집권 성공!', img: 'ending_victory', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 창당 ${Math.floor(Clock.day / 365)}년 ${Math.floor(Clock.day % 365 / 30)}개월 만에 대통령을 배출했습니다.</p><p>국회 ${seatTotal('P')}석 | 광역단체장 ${govCount('P')}곳 | 당원 ${totalMembers().toLocaleString()}명</p><p class="muted">계속 플레이하며 과반 의석과 재집권에 도전할 수 있습니다.</p>`, buttons: [{ t: '계속하기', pri: true }] });
 }
 const ACHS = [
-  ['found', '간판 달았다', () => game.phase === 'reg', '창당준비위원회를 마치고 선관위에 정당으로 등록하세요.'], ['m10k', '동네 한 바퀴', () => totalMembers() >= 1e4, '전국 당원 수를 1만 명 넘게 늘리세요.'],
+  ['found', '간판 달았다', () => GameState.current.phase === 'reg', '창당준비위원회를 마치고 선관위에 정당으로 등록하세요.'], ['m10k', '동네 한 바퀴', () => totalMembers() >= 1e4, '전국 당원 수를 1만 명 넘게 늘리세요.'],
   ['seat1', '여의도 입성', () => seatTotal('P') > 0, '국회의원 선거에서 처음으로 의석을 얻으세요.'], ['caucus', '목소리 좀 낸다', () => seatTotal('P') >= 20, '의석 20석 이상을 확보하세요.'],
   ['gov1', '우리 동네 대장', () => govCount('P') > 0, '시·도지사 선거에서 처음으로 당선자를 내세요.'], ['m100k', '인산인해', () => totalMembers() >= 1e5, '전국 당원 수를 10만 명 넘게 늘리세요.'],
   ['first', '1등 먹었다', () => [...TR_IDS, 'O'].every(id => seatTotal('P') > seatTotal(id)), '다른 모든 정당보다 의석을 많이 차지하세요.'],
   ['law1', '펜이 칼보다 세다', () => assembly.lawN > 0, '우리 당 법안을 국회에서 통과시켜 법률로 만드세요.'], ['major', '저희 뜻대로', () => seatTotal('P') >= assembly.passNeed(), '혼자서 재적 과반 의석을 차지하세요.'], ['pres', '청와대 이사 가는 날', () => presidency.party === 'P', '우리 당 후보를 대통령에 당선시키세요.'],
   // 기상천외 업적: 새 저장 필드 없이 기존 상태만 봄
-  ['debt', '외상이오', () => game.money < 0, '당 자금을 0원 아래로 떨어뜨려 보세요.'], ['debt60', '배 째라', () => game.negDays >= 60, '자금이 마이너스인 채로 60일을 버티세요.'], ['rich', '돈이 썩어난다', () => game.money >= 1e11, '보유 자금을 1,000억 원 넘게 모으세요.'],
+  ['debt', '외상이오', () => GameState.current.money < 0, '당 자금을 0원 아래로 떨어뜨려 보세요.'], ['debt60', '배 째라', () => GameState.current.negDays >= 60, '자금이 마이너스인 채로 60일을 버티세요.'], ['rich', '돈이 썩어난다', () => GameState.current.money >= 1e11, '보유 자금을 1,000억 원 넘게 모으세요.'],
   ['chaos', '가족회의 폭발', () => unityOn() && party('P').unity <= 10, '당내 결속을 10 이하까지 무너뜨려 보세요.'], ['one', '원 팀', () => unityOn() && party('P').unity >= 98, '당내 결속을 98 이상으로 끌어올리세요.'],
   ['rec3', '화려한 이력서', () => people({ kind: 'pool' }).filter(p => p.rec?.length).length >= 3, '전과 기록이 있는 인재를 3명 이상 데리고 계세요.'], ['zero', '믿고 거르는 당', () => PlayerStanding.trust <= 0, '국민 신뢰를 바닥까지 떨어뜨려 보세요.'], ['hero', '국민 짝사랑', () => PlayerStanding.trust >= 100, '국민 신뢰를 100까지 끌어올리세요.'],
   ['face', '전국구 얼굴', () => PlayerStanding.fame >= 95, '당 인지도를 95 이상으로 올리세요.'], ['nobody', '누구세요?', () => presidency.party === 'P' && PlayerStanding.fame < 30, '인지도 30 미만인 채로 대통령을 배출하세요.'], ['nozero', '맨손의 기적', () => presidency.party === 'P' && seatTotal('P') === 0, '국회 의석이 하나도 없는 채로 대통령을 배출하세요.'],
   ['fast', '벼락출세', () => presidency.party === 'P' && Clock.day < 365 * 5, '창당 5년 안에 대통령을 배출하세요.'], ['seat200', '못 바꾸는 게 없다', () => seatTotal('P') >= 200, '의석 200석(3분의 2) 이상을 차지하세요.'],
   ['laws10', '도장 공장', () => assembly.lawN >= 10, '법률을 10건 통과시키세요.'], ['govall', '전국 지도 염색', () => govCount('P') > 0 && govCount('P') === regionList.filter(r => region(r).govParty).length, '모든 시·도지사 자리를 우리 당이 차지하세요.'],
-  ['logfull', '기록광', () => game.log.length >= 400, '소식 기록을 400건까지 쌓으세요.'],
+  ['logfull', '기록광', () => GameState.current.log.length >= 400, '소식 기록을 400건까지 쌓으세요.'],
 ];
 // achNew: 새로 달성한 업적을 기록하고 이름을 돌려줌(화면 없음, 선거 모델이 씀) | checkAch: 기록하고 바로 알림
-function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!game.ach[k] && f()) { game.ach[k] = Clock.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
+function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!GameState.current.ach[k] && f()) { GameState.current.ach[k] = Clock.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
 const achToast = names => names.forEach(n => ScreenRequests.toast(`업적 달성: ${n}`, 'ok'));
-function checkAch() { achToast(achNew()); }
+function checkAch() { ScreenRequests.achToast(achNew()); }
 

@@ -28,32 +28,32 @@ class Outlet {
 }
 // 언론 래퍼: 소식을 내고(report) 모아 보고(list·items·find·heads·headWeeks) 호출부는 이것만 앎. 언론사는 문구로 정해(난수를 안 씀) 소식 한 건이 난수 흐름을 바꾸지 않음
 const press = {
-  outlet(t) { return game.outlets[SaveFormat.outletIdx(t)]; },
+  outlet(t) { return GameState.current.outlets[SaveFormat.outletIdx(t)]; },
   // c: hall | pres | gov | reg | scandal | head(헤드라인, x.outlet 필수) | local(지역 소식: x.k 지역, x.iss 실제 문제, x.v 화제). x.ref 법안 번호, x.fx 딸린 효과(나올 때 한 번)
   report(c, t, x = {}) {
     if (c === 'local') { // 지역 소식은 지역 객체 안(region(k).news)에 둠. 현안 지정·해결 상태가 그 소식 객체에 있음
-      const { k, iss, v } = x, n = { id: ++game.seq, d: Clock.day, k, t, n: 1 };
+      const { k, iss, v } = x, n = { id: ++GameState.current.seq, d: Clock.day, k, t, n: 1 };
       if (iss) { n.r = 1; n.until = iss.until; if (iss.pj) n.pj = iss.pj; if (iss.bad) n.bad = iss.bad; }
       if (v) n.v = 1;
       pushRegionNews(k, n); return n;
     }
-    const n = newsOf({ id: ++game.seq, d: Clock.day, t, ...(x.stance && { kind: 'stance' }), ...(x.ref != null && { ref: x.ref }), ...(x.i && { i: x.i }), ...(x.a && { a: x.a }) }, c);
+    const n = newsOf({ id: ++GameState.current.seq, d: Clock.day, t, ...(x.stance && { kind: 'stance' }), ...(x.ref != null && { ref: x.ref }), ...(x.i && { i: x.i }), ...(x.a && { a: x.a }) }, c);
     if (x.fx) Object.defineProperty(n, 'fx', { value: x.fx, configurable: true });
     n.apply();
     const box = (x.outlet || press.outlet(t))[c];
     box.push(n); while (box.length > (c === 'head' ? HEAD_CAP : NEWS_CAP)) box.shift();
     return n;
   },
-  list(c) { return game.outlets.flatMap(o => o[c]).filter(n => !(n instanceof StanceNews)).sort((p, q) => p.d - q.d || p.id - q.id); }, // 분류 하나(날짜·번호 순, 기조 뉴스 제외)
-  all() { return game.outlets.flatMap(o => SaveFormat.PRESS_C.flatMap(c => o[c])).sort((p, q) => p.d - q.d || p.id - q.id); }, // 헤드라인을 뺀 모든 소식(기조 뉴스 포함)
+  list(c) { return GameState.current.outlets.flatMap(o => o[c]).filter(n => !(n instanceof StanceNews)).sort((p, q) => p.d - q.d || p.id - q.id); }, // 분류 하나(날짜·번호 순, 기조 뉴스 제외)
+  all() { return GameState.current.outlets.flatMap(o => SaveFormat.PRESS_C.flatMap(c => o[c])).sort((p, q) => p.d - q.d || p.id - q.id); }, // 헤드라인을 뺀 모든 소식(기조 뉴스 포함)
   items() { return press.all().filter(n => !(n instanceof StanceNews)); }, // 탭·브리핑에 나오는 소식(기조 뉴스는 안 나옴)
-  find(id) { for (const o of game.outlets) for (const c of [...SaveFormat.PRESS_C, 'head']) { const n = o[c].find(x => x.id === id); if (n) return n; } return allNews().find(x => x.id === id); }, // 언론사 소식 → 지역 소식 순
+  find(id) { for (const o of GameState.current.outlets) for (const c of [...SaveFormat.PRESS_C, 'head']) { const n = o[c].find(x => x.id === id); if (n) return n; } return allNews().find(x => x.id === id); }, // 언론사 소식 → 지역 소식 순
   // 헤드라인 {s 언론사, h 제목, i?, a?}: 날짜 d의 것(안 주면 가장 최근 것 = 이번 주). 만든 순서대로
   heads(d) {
-    const hs = game.outlets.flatMap(o => o.head.map(n => [o, n])), day = d ?? Math.max(-1, ...hs.map(([, n]) => n.d));
+    const hs = GameState.current.outlets.flatMap(o => o.head.map(n => [o, n])), day = d ?? Math.max(-1, ...hs.map(([, n]) => n.d));
     return hs.filter(([, n]) => n.d === day).sort((p, q) => p[1].id - q[1].id).map(([o, n]) => ({ s: o.name, h: n.t, ...(n.i && { i: n.i }), ...(n.a && { a: n.a }) }));
   },
-  headWeeks(wk) { const W = {}; for (const d of new Set(game.outlets.flatMap(o => o.head.map(n => n.d)))) (W[wk(d)] ??= []).push(...press.heads(d)); return W; }, // 턴 번호 → 그 턴의 헤드라인
+  headWeeks(wk) { const W = {}; for (const d of new Set(GameState.current.outlets.flatMap(o => o.head.map(n => n.d)))) (W[wk(d)] ??= []).push(...press.heads(d)); return W; }, // 턴 번호 → 그 턴의 헤드라인
 };
 const wire = (t, c = 'hall') => { press.report(c, t); };
 
@@ -74,15 +74,15 @@ function makeNews() {
   const fill = h => { let k = null;
     const t = h.replace(/\{r\}/g, () => { const r = pick(regionList.filter(x => x.allows(h))); k = r.k; return r.n; }).replace(/\{p\} 대통령/g, presidency.title()).replace(/\{a\}/g, party('A').name).replace(/\{b\}/g, party('B').name);
     return { t, k: k || (regionList.find(r => t.startsWith(r.n + ' ')) || {}).k }; };
-  const hot = shuffle(NEWS[game.issue]).slice(0, random() < 0.4 ? 3 : 2).map(h => [h, game.issue]);
-  const cold = shuffle(ISSUES.filter(i => i.k !== game.issue)).slice(0, 2).map(i => [pick(NEWS[i.k]), i.k]);
+  const hot = shuffle(NEWS[GameState.current.issue]).slice(0, random() < 0.4 ? 3 : 2).map(h => [h, GameState.current.issue]);
+  const cold = shuffle(ISSUES.filter(i => i.k !== GameState.current.issue)).slice(0, 2).map(i => [pick(NEWS[i.k]), i.k]);
   // i: 헤드라인 분야(정책 발표 '뜬금없음' 판정)
-  for (const [h, i] of shuffle([...hot, ...cold, [pick(NEWS.misc)]])) { const { t, k } = fill(h), o = pick(game.outlets); if (k) rnews(k, `${t} (${o.name})`); press.report('head', t, { outlet: o, i, a: ALSO[h] }); }
+  for (const [h, i] of shuffle([...hot, ...cold, [pick(NEWS.misc)]])) { const { t, k } = fill(h), o = pick(GameState.current.outlets); if (k) rnews(k, `${t} (${o.name})`); press.report('head', t, { outlet: o, i, a: ALSO[h] }); }
 }
 const newsList = (ns = press.heads()) => ns.length ? `<ul class="news">${ns.map(n => `<li><span>${escapeHtml(n.s)}</span>${escapeHtml(n.h)}</li>`).join('')}</ul>` : '<p class="empty">아직 뉴스가 없습니다.</p>';
 
 // ---------- 수사·재판 (검찰 → 법원) ----------
-const later = (days, q) => game.later.push({ d: Clock.day + Math.round(days), q });
+const later = (days, q) => GameState.current.later.push({ d: Clock.day + Math.round(days), q });
 // 저장 기록 → 클래스 인스턴스(남이 만든 파일이 getter·메서드 이름 칸을 갖고 있어도 덮어쓰지 않음)
 const build = (cls, r) => Object.assign(new cls(), Object.fromEntries(Object.entries(r).filter(([k]) => !(k in cls.prototype))));
 // 사건 객체: S.cases 원소가 상태(id·d·t·guilty·pen·mine·target·acc·stage·ev …)를 직접 듦. 종류마다 step(한 단계 진행)이 다름
@@ -93,7 +93,7 @@ class Case {
   get label() { return '고소'; } // 법원 탭 구분(종결 내역에도 남음)
   get steps() { return ['고소 접수', '검찰 수사 중', '기소 여부 결정']; } // 법원 탭 진행 단계. cur: 지금 단계 번호
   get cur() { return 1; }
-  close() { game.cases = game.cases.filter(x => x !== this); }
+  close() { GameState.current.cases = GameState.current.cases.filter(x => x !== this); }
   wait(a, b) { later(randomBetween(a, b), { ev: 'case', id: this.id }); } // a~b일 뒤 다음 단계
   get subject() { const a = this.acc; return a && (a.person ?? a.party ?? (a.pres ? presidency : undefined)); } // 고발 대상(인물 | 정당 | 대통령 자리)
   toJSON() {
@@ -132,7 +132,7 @@ class AccCase extends Case { // 고발장으로 연 사건
     if (!thisCase.stage) {
       if (own ? random() >= thisCase.ev : !succeeds(thisCase.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
         this.close();
-        if (own) PlayerStanding.trust -= 1; else { PlayerStanding.trust -= 1.5 * (riv ? gapHit(targetId) : 1); game.buzz -= 0.5; hit(1, 0.5); }
+        if (own) PlayerStanding.trust -= 1; else { PlayerStanding.trust -= 1.5 * (riv ? gapHit(targetId) : 1); GameState.current.buzz -= 0.5; hit(1, 0.5); }
         // 근거 없는 고발이었으면 상대가 무고로 맞고소할 수 있음(형법 제156조)
         if (!thisCase.guilty && !own && random() < 0.3) later(randomBetween(4, 10), { ev: 'mugo', name: accusation.name, party: targetId });
         return info('고발 사건 불기소', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 ${thisCase.guilty ? '증거 불충분으로' : '혐의 없음으로'} 불기소했습니다. ${own ? '"내부 총질"이었다는 말이 나옵니다.' : '"무리한 정치 고발"이라는 비판이 나옵니다.'}`, true);
@@ -142,11 +142,11 @@ class AccCase extends Case { // 고발장으로 연 사건
       if (accusation.pres) { // 헌법 제84조: 대통령은 내란·외환 말고는 재직 중 형사 소추를 받지 않음 → 수사 결과만 공개되고 퇴임 뒤로(presidency.end)
         this.close();
         if (presidency.name === accusation.name) (presidency.sus ??= []).push(chargeMix.n);
-        if (own) { PlayerStanding.trust -= 3; game.buzz -= 2; } else { hit(-3, -2.5); PlayerStanding.trust += 1; game.buzz += 1; }
+        if (own) { PlayerStanding.trust -= 3; GameState.current.buzz -= 2; } else { hit(-3, -2.5); PlayerStanding.trust += 1; GameState.current.buzz += 1; }
         return info('대통령 수사 결과 발표', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 상당 부분 확인했다고 발표했습니다. 대통령은 재직 중 형사 소추를 받지 않아(헌법 제84조) 기소는 임기 뒤로 미뤄졌지만, ${own ? '우리 당 정부에 큰 타격입니다' : `${partyName(targetId)}에 큰 타격입니다`}.`, own);
       }
       thisCase.stage = 1; this.wait(10, 21);
-      if (own) { PlayerStanding.trust -= 1.5; game.buzz -= 1.5; } else { hit(-2.5, -1.5); PlayerStanding.trust += 1; PlayerStanding.fame += 1; game.buzz += 1; }
+      if (own) { PlayerStanding.trust -= 1.5; GameState.current.buzz -= 1.5; } else { hit(-2.5, -1.5); PlayerStanding.trust += 1; PlayerStanding.fame += 1; GameState.current.buzz += 1; }
       return info('고발 사건 기소', `검찰이 ${who}을(를) '${chargeMix.n}' 혐의로 재판에 넘겼습니다(${chargeMix.law}). 선고까지 몇 주 걸립니다.${own ? ' 우리 당 사람이라 타격이 있지만 "제 식구 감싸기는 안 한다"는 평도 나옵니다.' : ''}`, own);
     }
     this.close(); // ponytail: 한 번의 재판으로 끝. 확정 전엔 무죄추정(헌법 제27조 제4항)이라 직은 유지. 항소·당선무효가 필요해지면 stage를 늘릴 것
@@ -154,7 +154,7 @@ class AccCase extends Case { // 고발장으로 연 사건
       const tag = `${chargeMix.n}(유죄, 항소 중)`, p = accusedPerson?.box === 'pool' ? accusedPerson : null;
       if (accusedFigure) accusedFigure.rec.push(tag);
       if (p) { p.rec.push(tag); p.integ = clamp(p.integ - 15, 0, 100); }
-      if (own) { PlayerStanding.trust -= 2; game.buzz -= 2; } else { hit(-4, -2.5); PlayerStanding.trust += 1.5; game.buzz += 1; }
+      if (own) { PlayerStanding.trust -= 2; GameState.current.buzz -= 2; } else { hit(-4, -2.5); PlayerStanding.trust += 1.5; GameState.current.buzz += 1; }
       wire(`법원, ${who} '${chargeMix.n}' 유죄`);
       const mpF = accusedFigure && (accusedFigure.pos === 'd' || accusedFigure.pos === 'pr'), mpP = p && isMP(p);
       if (mpF || mpP) later(randomBetween(120, 240), { ev: 'caseFinal', ...(mpF && { person: accusedFigure }), ...(mpP && { person: p }), n: accusation.name, ch: chargeMix.n, tag }); // 항소·상고 끝에 확정
@@ -204,22 +204,22 @@ const dirPerson = t => t.ref instanceof Person ? t.ref : t.grp === 'pres' ? pres
 class Court {
   // guilty: 실제로 한 일인지. mine: 우리가 고소·고발한 사건
   open({ t, guilty, pen, mine, target, acc, bf }) { // bf: 다른 당 공세를 되받아친 사건이면 그 공세 종류(기소되면 공세 기억에 역풍으로 남음)
-    const c = Object.assign(new (acc ? AccCase : mine ? SuitCase : ProbeCase)(), { id: ++game.seq, d: Clock.day, t, guilty, pen, mine, target, acc, bf, stage: 0, ev: mine ? (guilty ? randomBetween(0.4, 0.75) : randomBetween(0.03, 0.12)) : guilty ? randomBetween(0.55, 0.85) : randomBetween(0.08, 0.3) });
-    game.cases.push(c);
-    if (mine) c.wait(7, 14); else game.queue.push({ ev: 'case', id: c.id });
+    const c = Object.assign(new (acc ? AccCase : mine ? SuitCase : ProbeCase)(), { id: ++GameState.current.seq, d: Clock.day, t, guilty, pen, mine, target, acc, bf, stage: 0, ev: mine ? (guilty ? randomBetween(0.4, 0.75) : randomBetween(0.03, 0.12)) : guilty ? randomBetween(0.55, 0.85) : randomBetween(0.08, 0.3) });
+    GameState.current.cases.push(c);
+    if (mine) c.wait(7, 14); else GameState.current.queue.push({ ev: 'case', id: c.id });
     return c;
   }
   // 허위사실 고소(조작·비방 대응): 처음부터 재판 단계, 30~60일 뒤 판결
   openSmear(title, hit) {
-    const c = Object.assign(new SmearCase(), { id: ++game.seq, d: Clock.day, t: `'${title}' 허위사실 고소`, mine: true, stage: 1, smear: { hit, t: title } });
-    game.cases.push(c); c.wait(30, 60);
+    const c = Object.assign(new SmearCase(), { id: ++GameState.current.seq, d: Clock.day, t: `'${title}' 허위사실 고소`, mine: true, stage: 1, smear: { hit, t: title } });
+    GameState.current.cases.push(c); c.wait(30, 60);
   }
   // 사건 한 단계 진행. 끝난 사건(불기소·판결)은 법원 탭 수사 내역에 남김(최근 30건)
   run(id) {
-    const c = game.cases.find(x => x.id === id); if (!c) return;
+    const c = GameState.current.cases.find(x => x.id === id); if (!c) return;
     c.ev = clamp(c.ev, 0.02, 1);
     infoT = null; const r = c.step();
-    if (!game.cases.includes(c)) { pushCap(game.caseLog ??= [], { t: c.t, k: c.label, d: c.d, end: Clock.day, res: infoT?.title || '종결', bad: !!infoT?.bad }, 30); }
+    if (!GameState.current.cases.includes(c)) { pushCap(GameState.current.caseLog ??= [], { t: c.t, k: c.label, d: c.d, end: Clock.day, res: infoT?.title || '종결', bad: !!infoT?.bad }, 30); }
     return r;
   }
   // 대상: 현직 국회의원·광역단체장(모든 당) | 대통령 | 원외 인사 | 등록을 마친 이번 선거 후보(사퇴·단일화로 내려오면 '후보'로는 못 고름)
@@ -253,28 +253,28 @@ class Court {
   // 이미 고발한 얘기(x.acc)는 빼고 보여 줌
   // 이미 터졌거나(현실이 됨) 처리돼 S.inc에서 사라진 사건 얘기도 뺌
   hints(t) {
-    return talkers().flatMap(m => (m.talk || []).filter(x => x.ref && !x.acc && !x.hit && (x.iid == null || game.inc.some(i => i.id === x.iid)) && ((
+    return talkers().flatMap(m => (m.talk || []).filter(x => x.ref && !x.acc && !x.hit && (x.iid == null || GameState.current.inc.some(i => i.id === x.iid)) && ((
       dirPerson(t) && x.ref.person === dirPerson(t)
     ) || (x.ref.ik === 'party' && t.grp === 'pty' && x.ref.party === t.party))).map(x => ({ ...x, who: m.name, wm: m, pty: x.ref.ik === 'party' }))); // pty: 그 사람 얘기가 아닌 당 소문
   }
-  isOpen(t) { return game.cases.some(c => c.acc && c.subject === t.ref); } // 같은 대상(인물·정당·대통령)을 이미 수사 중인지
+  isOpen(t) { return GameState.current.cases.some(c => c.acc && c.subject === t.ref); } // 같은 대상(인물·정당·대통령)을 이미 수사 중인지
   accuse(t, ks) {
     const ch = chMix(ks);
-    spend(ACT.accuse.c(), '법률 비용'); game.ap--; game.cd.accuse = Clock.day + ACT.accuse.cd;
+    spend(ACT.accuse.c(), '법률 비용'); GameState.current.ap--; GameState.current.cd.accuse = Clock.day + ACT.accuse.cd;
     // 진위: 아직 보도 안 된 그 사람 사건 | 이미 보도된 그 사람 의혹 | 그 당 차원 루머(현역 의원이면 40% 연루) | 그 밖엔 청렴도만큼
-    const f = figureById(t.ref), inc = game.inc.find(x => ch.inc.includes(x.k) && dirPerson(t) && x.person === dirPerson(t));
-    const pinc = ch.rum.length && t.grp === 'pty' && game.inc.find(x => x.k === 'party' && x.party === t.party && ch.rum.some(r => r.test(x.d)));
+    const f = figureById(t.ref), inc = GameState.current.inc.find(x => ch.inc.includes(x.k) && dirPerson(t) && x.person === dirPerson(t));
+    const pinc = ch.rum.length && t.grp === 'pty' && GameState.current.inc.find(x => x.k === 'party' && x.party === t.party && ch.rum.some(r => r.test(x.d)));
     const real = !!inc || !!pinc || !!f?.news?.some(n => ch.inc.includes(n.k)) || random() < (100 - (t.integ ?? 55)) / 100 * 0.2;
-    game.inc = game.inc.filter(x => x !== inc && x !== pinc); // 고발로 드러났으니 따로 보도되지 않음
+    GameState.current.inc = GameState.current.inc.filter(x => x !== inc && x !== pinc); // 고발로 드러났으니 따로 보도되지 않음
     for (const h of this.hints(t)) if (ch.k.includes(refCharge(h.ref)?.k)) talkers().flatMap(m => m.talk || []).forEach(x => { if (x.id === h.id) x.acc = 1; }); // 이 죄목으로 고발한 얘기(그 사람 얘기·당 차원 소문)는 다시 추천하지 않음
     const pres = t.grp === 'pres', c = this.open({ t: `${t.name} ${ch.n}`, guilty: real, mine: true, target: t.party, acc: { name: t.name, role: t.role, ch: ch.k, ...(t.ref instanceof Person ? { person: t.ref } : { ...(alive(t.person) && { person: t.person }), ...(t.ref instanceof Party && { party: t.ref }) }), pres: pres && presidency } });
     if (pres) c.ev *= 0.7; // 살아 있는 권력 수사는 더 조심스러움
     press.report('scandal', `${party('P').name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`, { fx: () => { if (party(t.party)?.rel !== undefined) relAdd(t.party, -10, `${t.name} 고발`); } });
     const msg = `${t.grp === 'pty' ? t.name : (!t.party || party(t.party).label + ' 소속') + ` ${t.role} ${t.name}`}을(를) '${ch.n}' 혐의로 고발했습니다. 검찰 처분은 몇 주 뒤 나옵니다.`;
-    addLog(msg); ScreenRequests.toast(msg); Sound.sfx('ok'); ScreenRequests.renderAll();
+    addLog(msg); ScreenRequests.toast(msg); ScreenRequests.sfx('ok'); ScreenRequests.renderAll();
   }
   // 숨긴 일 하나를 수사로 넘김(국정감사·내부 제보·고발)
-  exposeRisk(k = pick(game.risks)) { if (!k) return null; game.risks = game.risks.filter(x => x !== k); return this.open({ t: k.label, guilty: true, pen: k.pen }); }
+  exposeRisk(k = pick(GameState.current.risks)) { if (!k) return null; GameState.current.risks = GameState.current.risks.filter(x => x !== k); return this.open({ t: k.label, guilty: true, pen: k.pen }); }
 }
 const court = new Court();
 let infoWho = null; // 다음 info 창에 프로필을 같이 띄울 인물('p'+id 우리 당 | 'f'+id 명부 | 'pres' 대통령). 대화 내역엔 안 남김
@@ -289,10 +289,10 @@ let infoT = null; // 마지막 info 제목·좋고 나쁨(사건 결과를 수�
 function info(title, text, bad) {
   infoT = { title, bad };
   PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
-  addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); Sound.sfx(bad ? 'bad' : 'ok');
+  addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); ScreenRequests.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
   ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
-    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
+    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
 }
 
 // ---------- 퇴임 후 수사 ----------
@@ -306,7 +306,7 @@ const talked = m => !!(m && (m.met || m.talk?.length));
 // 인물 능력치 묶음: 인재풀 사람·명부 인물(fig)·교섭 의원(mp)·원외 인사 어느 모양에서든 같은 필드를 뽑음. 나이가 없으면 ageRange 안에서 무작위
 const statBlock = (s, ageRange = [45, 65]) => ({ name: s.name, gender: s.gender || 'M', age: s.age || Math.round(randomBetween(...ageRange)), job: s.job, fame: s.fame, skill: s.skill, integ: s.integ, rec: [...(s.rec || [])], ban: !!s.ban, ...(s.wins && { wins: s.wins }) });
 // 다른 당·원외 인물을 우리 인재풀 사람으로: 같은 Person 인스턴스를 인재풀로 옮김(번호·사건·교섭 참조 그대로). src: 능력치를 읽을 곳(기본은 그 사람). 이전 소속의 필드(교섭 neg·loyalty 등)는 지워지고 extra만 이어 감
-const joinPool = (p, extra, ageRange, src = p) => recast(game, p, 'pool', { ...statBlock(src, ageRange), party: 'P', pos: 'pool', ...extra });
+const joinPool = (p, extra, ageRange, src = p) => recast(GameState.current, p, 'pool', { ...statBlock(src, ageRange), party: 'P', pos: 'pool', ...extra });
 const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
 // 직을 잃은 교섭 상대 → 원외 인사('전 ○○', 교섭 명단에). 친분·대화 내역은 그대로
 const outShape = (o, m, kind) => ({ name: m.name, gender: m.gender, k: m.k, job: m.job, fame: m.fame, skill: m.skill, integ: m.integ, rec: m.rec, ban: m.ban, ...Object.fromEntries(TALK_KEYS.filter(k => m[k] !== undefined).map(k => [k, m[k]])),
@@ -344,11 +344,11 @@ function accuseModal(keep) {
           <div class="accf"><div><div class="acctags"><span class="pill gold">비용 ${formatWon(dCost(ACT.accuse.c()))}</span><span class="pill ok">행동력 1</span><span class="pill">재사용 ${Math.ceil(ACT.accuse.cd / TURN)}턴</span></div>
             <p class="small ${warn ? 'warnt' : 'muted'}">${escapeHtml(warn || `불기소·무죄 시 역풍 | 근거 없는 고발 시 무고 맞고소(형법 제156조) 위험 | 상대 당보다 신뢰가 높을수록 기소·유죄의 파장이 큼${viewState.g === 'pres' ? ' | 대통령은 재직 중 기소되지 않아(헌법 제84조) 수사 결과 발표로 끝남' : ''}`)}</p></div>
             <div class="btns"><button class="btn" data-cancel>취소</button><button class="btn pri" data-go ${!entry || busy || !viewState.ch.length || blockReason('accuse') ? 'disabled' : ''}>고발장 제출</button></div></div></div>`;
-        box.querySelector('[data-cancel]').onclick = () => { Sound.sfx('click'); ScreenRequests.closeModal(); };
+        box.querySelector('[data-cancel]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
         box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
         box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
         box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
-        box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = $('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
+        box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = ScreenRequests.query('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
         box.querySelector('[data-go]').onclick = () => { ScreenRequests.closeModal(); court.accuse(entry, viewState.ch); };
       };
       draw();

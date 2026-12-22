@@ -1,7 +1,7 @@
 'use strict';
 // ---------- 의회: 법안 발의 → 상임위 → 본회의 → 정부 이송(거부권) ----------
 // 법안·정책으로 바뀐 제도의 배율(후원금·보조금·수사)
-const fxMul = k => game.fx.filter(f => f.k === k && f.until > Clock.day).reduce((m, f) => m * f.m, 1);
+const fxMul = k => GameState.current.fx.filter(f => f.k === k && f.until > Clock.day).reduce((m, f) => m * f.m, 1);
 // 의원 한 명의 [찬성, 기권] 확률(나머지는 반대). 당론이 있으면 90%는 당론을 따르고 나머지는 자기 판단(billLean)대로 = 이탈표. 표 단속(b.whip)이 따르는 비율을 올림
 // 기권: 자기 판단이 당론과 어긋나면 절반은 반대표 대신 기권으로 피하고, 판단이 애매할수록(billLean 0.5 근처) 최대 15%가 기권
 // 당론: 발의 당은 찬성 | 우리 당은 stance | 다른 당은 본회의 상정 때 정한 b.lines(없으면 자유투표) | 우리 법안엔 우리 당 전원 찬성
@@ -31,7 +31,7 @@ class OurBill extends Bill { // 우리 당 발의
     const b = this, lob = b.plob?.[id] || 0; // plob: 교섭 탭 '법안 협조 요청'으로 그 의원의 당에만 붙는 찬성
     if (id === 'O') return clamp(0.45 + b.appeal + lob, 0.03, 0.95);
     const ide = ideoOf(id), fit = ISSUES.find(i => i.k === b.issue).fit[Math.round(ide) + 1];
-    let a = 0.55 - 0.3 * Math.abs(ide - party('P').ideo) + 0.8 * (fit - 1) + b.appeal + lob + party(id).rel / 500 + (game.pacts[id] > Clock.day ? 0.2 : 0);
+    let a = 0.55 - 0.3 * Math.abs(ide - party('P').ideo) + 0.8 * (fit - 1) + b.appeal + lob + party(id).rel / 500 + (GameState.current.pacts[id] > Clock.day ? 0.2 : 0);
     if (presidency.party === id) a -= 0.12; // 여당은 다른 당 법안에 소극적
     return clamp(a, 0.03, 0.95);
   }
@@ -71,7 +71,7 @@ class Assembly {
   partyLines(b) { return Object.fromEntries([...TR_IDS].filter(id => id !== b.by).map(id => { const a = billLean(b, id) + gauss() * 0.05; return [id, a >= 0.5 ? 1 : a <= 0.3 ? 0 : null]; })); }
   // 의결 정족수는 정원(300)이 아니라 재적의원(지금 의석을 가진 의원 수) 기준. 표결엔 모두 출석한다고 봄
   // 일반 의결: 재적 과반 출석·출석 과반 찬성(헌법 제49조) | 거부권 재의결: 출석 3분의 2 이상(제53조④) | 대통령 탄핵소추: 재적 3분의 2 이상(제65조②)
-  size() { return sum(Object.keys(game.parties).map(seatTotal)); }
+  size() { return sum(Object.keys(GameState.current.parties).map(seatTotal)); }
   passNeed() { return Math.floor(this.size() / 2) + 1; }
   twoThirds() { return Math.ceil(this.size() * 2 / 3); }
   expectedYes(b) { return sum(['P', ...TR_IDS, 'O'].map(id => seatTotal(id) * billAgree(b, id))); }
@@ -84,7 +84,7 @@ class Assembly {
     });
   }
   // 본회의 표결 기록: 최근 20건(최근 통과 법안 상세 보기·본회의 표결 기록). 이름은 표결 당시 그대로 저장
-  logVote(b, roll, res) { b.vid = ++game.seq; pushCap(assembly.votes, { id: b.vid, ...b.record(res), bill: b, need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }, SaveFormat.VOTES_MAX); }
+  logVote(b, roll, res) { b.vid = ++GameState.current.seq; pushCap(assembly.votes, { id: b.vid, ...b.record(res), bill: b, need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }, SaveFormat.VOTES_MAX); }
   // 법안 진행 소식: 언론 국회 소식으로 내고(ref는 그 법안 번호) 문구가 결과를 담음. 법안이 끝나 사라져도 소식은 남음
   news(b, t) { press.report('hall', t, { ref: b.id }); }
   step() {
@@ -93,30 +93,30 @@ class Assembly {
       const roll = b.stage === 1 && this.rollCall(b), y = roll ? tally(roll, 1) : this.countYes(b);
       if (b.stage === 0) {
         if (random() < clamp((y / this.size() * 300 - 110) / 100, 0.05, 0.9)) { b.stage = 1; b.next = Clock.day + 14; b.lines = this.partyLines(b); this.news(b, `'${b.t}' 상임위원회 통과${b.by && seatTotal('P') ? ' | 2주 뒤 본회의, 당론을 정하세요' : ''}`); return true; }
-        if (++b.tries >= 3) { if (b.issue === game.issue) PlayerStanding.trust -= 1; this.logResult(b, '상임위 폐기'); this.news(b, `'${b.t}' 상임위에서 끝내 계류, 사실상 폐기`); return false; }
+        if (++b.tries >= 3) { if (b.issue === GameState.current.issue) PlayerStanding.trust -= 1; this.logResult(b, '상임위 폐기'); this.news(b, `'${b.t}' 상임위에서 끝내 계류, 사실상 폐기`); return false; }
         b.next = Clock.day + 28; this.news(b, `'${b.t}' 상임위 계류, 다음 달 재논의`); return true;
       }
       if (b.by) return this.voteRival(b, y, roll), false;
-      if (y < this.passNeed()) { PlayerStanding.trust -= 0.5 + (b.issue === game.issue ? 1 : 0); this.logVote(b, roll, '부결'); this.logResult(b, '부결'); this.news(b, `'${b.t}' 본회의 부결 (찬성 ${y}표)`); return false; }
+      if (y < this.passNeed()) { PlayerStanding.trust -= 0.5 + (b.issue === GameState.current.issue ? 1 : 0); this.logVote(b, roll, '부결'); this.logResult(b, '부결'); this.news(b, `'${b.t}' 본회의 부결 (찬성 ${y}표)`); return false; }
       let res = '가결';
       if (presidency.vetoesOurs(b)) {
         if (y < this.twoThirds()) { PlayerStanding.fame += 1; this.logVote(b, roll, '거부권 폐기'); this.logResult(b, '거부권 폐기'); this.news(b, `'${b.t}' 본회의 통과했으나 대통령 재의요구(거부권)로 폐기`); return false; }
         res = '재의결 가결'; this.news(b, `'${b.t}' 대통령 거부권 행사 → 국회 재의결 성립`);
       }
       this.logVote(b, roll, res);
-      const hot = (b.issue === game.issue ? 1.6 : 1) * billFit(b.issue) / 1.3; // 밸런스: 궁합 최고(1.3)로 쟁점을 맞혀야 예전 쟁점 효과 1.6
-      assembly.lawN++; this.logResult(b, res); PlayerStanding.trust += 1.5 * hot; PlayerStanding.fame += 1 * hot; game.buzz += 0.8 * hot;
+      const hot = (b.issue === GameState.current.issue ? 1.6 : 1) * billFit(b.issue) / 1.3; // 밸런스: 궁합 최고(1.3)로 쟁점을 맞혀야 예전 쟁점 효과 1.6
+      assembly.lawN++; this.logResult(b, res); PlayerStanding.trust += 1.5 * hot; PlayerStanding.fame += 1 * hot; GameState.current.buzz += 0.8 * hot;
       this.news(b, `'${b.t}' 본회의 통과, 법률 공포 (찬성 ${Math.round(y)}표)`); addLog(`'${b.t}' 국회 통과`, 'ok');
       return false;
     });
     this.submitRival();
     PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
-    checkAch();
+    ScreenRequests.checkAch();
   }
   // 법안 발의: 비용·재사용 대기 → 노선 역풍 → 공동발의 서명 → 상임위 회부
   propose(issue, t) {
-    const f = billFit(issue), hotI = issue === game.issue;
-    spend(ACT.bill.c(), '활동'); game.cd.bill = Clock.day + ACT.bill.cd; game.ap--;
+    const f = billFit(issue), hotI = issue === GameState.current.issue;
+    spend(ACT.bill.c(), '활동'); GameState.current.cd.bill = Clock.day + ACT.bill.cd; GameState.current.ap--;
     // 역풍(정책 발표보다 느슨): 노선 밖 분야는 90일 안에 3번째부터, 헤드라인에 없는 분야는 조금만
     assembly.billOff = (assembly.billOff || []).filter(d => Clock.day - d < BILL_OFF_DAYS);
     if (f < 1) assembly.billOff.push(Clock.day);
@@ -131,7 +131,7 @@ class Assembly {
     if (nSide >= 3) { PlayerStanding.trust = clamp(PlayerStanding.trust - Math.min(4, nSide - 2), 0, 100); bad.push(`중도를 내세우면서 ${ln > 0 ? '진보' : '보수'} 쪽 법안만 낸다는 비판이 나왔습니다.`); }
     if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 0.75, 0, 100); bad.push('지금 여론과 동떨어진 법안이라는 비판이 나왔습니다.'); }
     if (seatTotal('P') < 10 && random() < difficulty().cosign) return info('법안 발의 무산', `공동발의 서명 10명을 채우지 못해 '${t}' 발의가 무산됐습니다.`, true);
-    const mine = Object.assign(new OurBill(), { id: ++game.seq, t, issue, stage: 0, tries: 0, next: Clock.day + 21, appeal: randomBetween(-0.1, 0.25) + (hotI ? 0.05 : 0) });
+    const mine = Object.assign(new OurBill(), { id: ++GameState.current.seq, t, issue, stage: 0, tries: 0, next: Clock.day + 21, appeal: randomBetween(-0.1, 0.25) + (hotI ? 0.05 : 0) });
     assembly.bills.push(mine); this.news(mine, `${party('P').name}, '${t}' 대표발의`);
     PlayerStanding.fame += 0.5;
     info('법안 발의', `'${t}'을(를) 대표 발의했습니다. 상임위원회에 회부됩니다.${bad.length ? ' ' + bad.join(' ') : hotI ? ' 민심이 쏠린 쟁점이라 반응이 뜨겁습니다.' : ''}`, !!bad.length);
@@ -149,8 +149,8 @@ class Assembly {
     const ide = party(by).ideo, hs = press.heads(), ws = pool.map(r => { const f = ISSUES.find(i => i.k === r.issue).fit[Math.round(ide) + 1]; return f ** 4 * (f < 1 ? 0.3 : 1) * (1.2 - Math.abs(r.side - ide)) * (1 + 0.3 * hs.filter(n => n.i === r.issue).length); });
     let y = random() * sum(ws);
     const r = pool.find((_, i) => (y -= ws[i]) < 0) || pool[0], mp = mpList().find(m => m.party === by && (party(by).seatRec.d[m.k] || 0) > 0);
-    const pop = clamp(0.5 + (r.issue === game.issue ? 0.05 : 0) + gauss() * 0.15, 0.15, 0.85), poll = Math.round(clamp(pop + gauss() * 0.05, 0.05, 0.95) * 100);
-    const b = Object.assign(new RivalBill(), { id: ++game.seq, t: r.t, issue: r.issue, side: r.side, fx: r.fx, by, gov, mp: mp ? mp.name : genName('M', mp?.age ?? randomBetween(40, 65)), ...(mp && { sponsor: mp }), pop, poll, stance: 0, stage: 0, tries: 0, next: Clock.day + 21, lobbied: 0 });
+    const pop = clamp(0.5 + (r.issue === GameState.current.issue ? 0.05 : 0) + gauss() * 0.15, 0.15, 0.85), poll = Math.round(clamp(pop + gauss() * 0.05, 0.05, 0.95) * 100);
+    const b = Object.assign(new RivalBill(), { id: ++GameState.current.seq, t: r.t, issue: r.issue, side: r.side, fx: r.fx, by, gov, mp: mp ? mp.name : genName('M', mp?.age ?? randomBetween(40, 65)), ...(mp && { sponsor: mp }), pop, poll, stance: 0, stage: 0, tries: 0, next: Clock.day + 21, lobbied: 0 });
     assembly.bills.push(b); assembly.billNew = 1; // 국회 탭 빨간 점
     this.news(b, `${gov ? '정부' : `${partyName(by)} ${b.mp} 의원`}, '${r.t}' ${gov ? '국회 제출' : '대표발의'} (여론조사 찬성 ${poll}%)`);
   }
@@ -160,7 +160,7 @@ class Assembly {
   enact(b, y) {
     const who = b.who;
     party(b.by).rw += 0.5 + (b.pop - 0.5) * 4; rfameAdd(b.by, 1); assembly.rdone = [...assembly.rdone.filter(x => x.t !== b.t), { t: b.t, d: Clock.day }]; this.logResult(b);
-    if (b.fx && !game.fx.some(f => f.t === b.t)) game.fx.push({ ...b.fx, t: b.t, until: 1e9 });
+    if (b.fx && !GameState.current.fx.some(f => f.t === b.t)) GameState.current.fx.push({ ...b.fx, t: b.t, until: 1e9 });
     addLog(`${who} '${b.t}' 국회 통과${b.fx ? ` (${b.fx.n})` : ''}`);
     return `${who} '${b.t}' 본회의 통과 (찬성 ${Math.round(y)}표)${b.fx ? ` → ${b.fx.n}` : ''}`;
   }
@@ -170,7 +170,7 @@ class Assembly {
     // 우리 대통령: 자동이면 반대 당론 법안이 3분의 2 미만일 때 행사, 직접이면 반대 당론·노선과 어긋나는 법안마다 물어봄
     const ask = presidency.asksVeto(b, y, s);
     let pass = y >= this.passNeed();
-    if (ask) { this.logVote(b, roll, '가결'); presidency.vetoWait.push({ b, y }); game.queue.push({ ev: 'veto', id: b.id }); this.news(b, `${who} '${b.t}' 본회의 통과 (찬성 ${Math.round(y)}표) | 정부 이송, 공포 또는 거부권을 결정하세요`); }
+    if (ask) { this.logVote(b, roll, '가결'); presidency.vetoWait.push({ b, y }); GameState.current.queue.push({ ev: 'veto', id: b.id }); this.news(b, `${who} '${b.t}' 본회의 통과 (찬성 ${Math.round(y)}표) | 정부 이송, 공포 또는 거부권을 결정하세요`); }
     else if (presidency.autoVetoes(b, y, s)) { this.logVote(b, roll, '가결'); this.news(b, presidency.veto(b)); pass = false; }
     else if (pass && presidency.vetoesRival(b, y)) {
       pass = false; this.logVote(b, roll, '거부권 폐기'); this.logResult(b, '거부권 폐기'); this.news(b, `${who} '${b.t}' 본회의 통과했으나 대통령이 거부권 행사로 폐기`);
@@ -198,7 +198,7 @@ class Assembly {
   recentBills() { return assembly.passed.slice().sort((a, b) => b.d - a.d).slice(0, 10).map(l => [l, this.voteOf(l.vid)]); }
   setStance(id, s) {
     const b = assembly.bills.find(x => x.id === id);
-    if (!b || game.over || left || b.lobbied) return;
+    if (!b || GameState.current.over || left || b.lobbied) return;
     if (b.pledge && s !== -1) { // 계파에 약속한 반대 당론을 뒤집음
       delete b.pledge; uniAdd(-10);
       const h = facHead(2) || facHead(1); if (h) h.loy = clamp(h.loy - 10, 0, 100);
@@ -208,19 +208,19 @@ class Assembly {
   }
   // 표 단속(다른 당 법안): 당론을 정한 뒤 법안마다 한 번, 우리 의원의 당론 이탈을 줄임(따르는 비율 90% → 98%)
   whip(b, id) { b.whip ??= {}; b.whip[id] = (b.whip[id] || 0) + 0.08; }
-  canLobby(b) { return b.by && b.stance && !b.lobbied && !left && game.ap >= 1 && game.money >= dCost(1e7); }
+  canLobby(b) { return b.by && b.stance && !b.lobbied && !left && GameState.current.ap >= 1 && GameState.current.money >= dCost(1e7); }
   lobby(id) {
     const b = assembly.bills.find(x => x.id === id);
     if (!b || !this.canLobby(b)) return;
-    spend(1e7, '활동'); game.ap--; b.lobbied++; this.whip(b, 'P');
+    spend(1e7, '활동'); GameState.current.ap--; b.lobbied++; this.whip(b, 'P');
     const msg = `'${b.t}' 표 단속: 우리 당 의원들에게 ${b.stance > 0 ? '찬성' : '반대'} 당론을 지키라고 단속했습니다. (예상 찬성 ${Math.round(this.expectedYes(b))}표)`;
-    ScreenRequests.toast(msg); addLog(msg); Sound.sfx('ok'); ScreenRequests.renderAll();
+    ScreenRequests.toast(msg); addLog(msg); ScreenRequests.sfx('ok'); ScreenRequests.renderAll();
   }
   vacancies() { return LAW.totalSeats - sum(['P', ...TR_IDS, 'O'].map(seatTotal)); } // 국회 공석(보궐 대기 포함)
   question(k, mp) {
-    const c = CAB.find(x => x.k === k), m = presidency.minister(k), opp = !presidency.ruling(), mul = c.is.includes(game.issue) ? 1.5 : 1, pp = presidency.party;
+    const c = CAB.find(x => x.k === k), m = presidency.minister(k), opp = !presidency.ruling(), mul = c.is.includes(GameState.current.issue) ? 1.5 : 1, pp = presidency.party;
     if (!m) return;
-    ScreenRequests.closeModal(); game.ap--; game.cd.question = Clock.day + ACT.question.cd;
+    ScreenRequests.closeModal(); GameState.current.ap--; GameState.current.cd.question = Clock.day + ACT.question.cd;
     const who = `${c.n} ${m.name}`;
     let msg, ok = random() < qOdds(mp, m);
     if (ok) {
@@ -228,15 +228,15 @@ class Assembly {
       if (opp) {
         PlayerStanding.trust = clamp(PlayerStanding.trust + 0.5 * mul, 0, 100); party(pp).rw = Math.max(1, party(pp).rw - 1.5 * mul); presidency.apprAdd(-1.5 * mul);
         msg = `${mp.name} 의원의 송곳 질문에 ${who}이(가) 진땀을 뺐습니다. 영상이 화제입니다.`;
-        if (m.skill < 55 && random() < 0.2 * mul) { figDrop(game, m); delete presidency.rcab[k]; rcabSync(game); presidency.apprAdd(-1); msg += ` 결국 ${m.name}은(는) 경질됐습니다.`; wire(`${who} 경질… 대정부 질문 후폭풍`, 'pres'); }
+        if (m.skill < 55 && random() < 0.2 * mul) { figDrop(GameState.current, m); delete presidency.rcab[k]; rcabSync(GameState.current); presidency.apprAdd(-1); msg += ` 결국 ${m.name}은(는) 경질됐습니다.`; wire(`${who} 경질… 대정부 질문 후폭풍`, 'pres'); }
       } else { PlayerStanding.trust = clamp(PlayerStanding.trust + 1 * mul, 0, 100); presidency.apprAdd(0.5 * mul); msg = `${mp.name} 의원이 ${who}에게 정책을 날카롭게 따져 물어 "건강한 여당"이라는 평을 들었습니다.`; }
     } else {
       PlayerStanding.trust = clamp(PlayerStanding.trust - 1, 0, 100); pFame(mp, 0.5);
       if (opp) { presidency.apprAdd(0.5); msg = `${mp.name} 의원이 준비 부족으로 ${who}에게 역공을 당했습니다.`; }
       else { presidency.apprAdd(-0.5); msg = `${mp.name} 의원과 ${who}이(가) 엇박자를 냈습니다. "여당 내 혼선"이라는 지적이 나옵니다.`; }
     }
-    Sound.sfx(ok ? 'ok' : 'bad'); ScreenRequests.toast(msg, ok ? 'ok' : 'bad'); addLog(msg, ok ? '' : 'bad');
-    checkAch(); ScreenRequests.renderAll();
+    ScreenRequests.sfx(ok ? 'ok' : 'bad'); ScreenRequests.toast(msg, ok ? 'ok' : 'bad'); addLog(msg, ok ? '' : 'bad');
+    ScreenRequests.checkAch(); ScreenRequests.renderAll();
   }
   auditWindow() {
     const prev = SCHED.filter(e => e.day <= Clock.day).at(-1)?.day ?? 0, next = SCHED.find(e => e.day > Clock.day)?.day;
@@ -269,7 +269,7 @@ class Assembly {
   audit(k, mp) {
     const g = this.auditGroups().find(x => x.k === k); if (!g) return;
     const b = g.bs[0], def = g.def, d = audDp(b);
-    ScreenRequests.closeModal(); game.ap--; game.cd.audit = Clock.day + ACT.audit.cd; (assembly.audQ ||= []).push(mp); (assembly.audT ||= []).push(k);
+    ScreenRequests.closeModal(); GameState.current.ap--; GameState.current.cd.audit = Clock.day + ACT.audit.cd; (assembly.audQ ||= []).push(mp); (assembly.audT ||= []).push(k);
     const odds = audOdds(mp.skill, def), who = `${region(k).title} ${govName(k)}(${partyName(b.p)})`;
     const r = this.resolveAudit(b, 'P', mp.skill, def, random() < audPick(odds));
     g.bs.forEach(x => x.used = 1); // 그 단체장의 실책은 한꺼번에 따짐
@@ -279,8 +279,8 @@ class Assembly {
     else if (r === 'back') { if (d) pFame(d, 2); msg = `${who}이(가) 조목조목 반박하며 ${mp.name} 의원의 준비 부족을 꼬집었습니다. 역공을 당해 우리 당 신뢰도가 떨어졌습니다.`; }
     else msg = `${who}이(가) 차분히 반박해 ${mp.name} 의원의 질의가 힘을 잃었습니다.`;
     const good = r === 'sorry' || r === 'fail';
-    wire(`[국정감사] ${msg}`, 'hall'); Sound.sfx(good ? 'ok' : 'bad'); ScreenRequests.toast(msg, good ? 'ok' : 'bad'); addLog(msg, good ? '' : 'bad');
-    checkAch(); ScreenRequests.renderAll();
+    wire(`[국정감사] ${msg}`, 'hall'); ScreenRequests.sfx(good ? 'ok' : 'bad'); ScreenRequests.toast(msg, good ? 'ok' : 'bad'); addLog(msg, good ? '' : 'bad');
+    ScreenRequests.checkAch(); ScreenRequests.renderAll();
   }
   // 국감 질의자: 그 당 의원 중 역량 상위 15명 중 무작위(의원이 없으면 null)
   pickAuditor(id) { const top = figList().filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr')).sort((a, b) => b.skill - a.skill).slice(0, 15); return top.length ? pick(top) : null; }
@@ -289,7 +289,7 @@ class Assembly {
   auditByRivals() {
     if (!this.auditOpen()) return;
     const bs = assembly.blun.filter(b => !b.used && b.p === 'P' && region(b).govParty === 'P'), b = bs.length && pick(bs), ids = this.auditParties();
-    if (b && ids.length && random() < 0.5) game.queue.push({ ev: 'auditHit', bid: b.id, id: pick(ids) });
+    if (b && ids.length && random() < 0.5) GameState.current.queue.push({ ev: 'auditHit', bid: b.id, id: pick(ids) });
     if (random() < 0.5) this.auditAmongRivals();
   }
   // 다른 당끼리: 실책 낸 당이 아닌 의석 있는 당이 추궁, 방어 단체장(AI)은 audPick 확률로 반박(공세 성공 상한 80%)
@@ -301,7 +301,7 @@ class Assembly {
     wire(`[국정감사] ${{ sorry: `${by} 추궁에 ${who} 행정 실책 사과`, fail: `${by} 송곳 질의… ${who} 반박 무너져`, back: `${who}, ${by}에 역공… "준비 안 된 국감"`, ok: `${who}, ${by} 추궁에 차분히 반박` }[r]}`, 'hall');
   }
 }
-Object.defineProperty(globalThis, 'assembly', { configurable: true, get: () => game.assembly }); // 지금 게임의 국회
+Object.defineProperty(globalThis, 'assembly', { configurable: true, get: () => GameState.current.assembly }); // 지금 게임의 국회
 const billLine = (b, id) => b.line(id), voteProb = (b, id) => b.voteProb(id), billLean = (b, id) => b.lean(id);
 const billAgree = (b, id) => voteProb(b, id)[0];
 const LINE_N = l => l == null ? '자유투표' : l ? '찬성' : '반대';
@@ -333,7 +333,7 @@ const hearT = p => { const r = 1 - cabFlawP(p); return `<div class="small ${r < 
 // 다른 당 인사 서류철(협치 총리 후보): 청렴은 가림
 const otherCard = (p, id, foot) => dosCard(p, { c: partyColor(id), info: [escapeHtml(partyName(id)), ...basicInfo(p)], roles: [], rec: p.rec, hide: true, foot });
 function cabAuto() {
-  if (game.over || left) return;
+  if (GameState.current.over || left) return;
   const plan = presidency.autoPlan();
   if (!plan.length) return info('내각 자동 임명', '빈자리가 없습니다.', false);
   const card = ({ c, p, cp }) => `<div class="dpi"><h3>${c.n}</h3>${!p ? '<p class="empty">지명할 수 있는 인재가 없습니다.</p>' : (cp === 'P' ? poolCard(p) : otherCard(p, cp)) + (c.k === 'pm' ? expT(p, cp) : hearT(p))}</div>`;
@@ -354,7 +354,7 @@ const cstats = (sk, ig) => `<div class="cstats">${[['역량', sk, 'var(--ok)'], 
 function cabCard() {
   const mine = presidency.ruling(), n = CAB.filter(c => presidency.minister(c.k)).length, avg = Math.round(sum(CAB.map(c => presidency.skillOf(c.k))) / CAB.length); // 공석은 45로 치는 국정 지지율 식 그대로
   const slot = c => {
-    const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? partyColor(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(game.issue);
+    const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? partyColor(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(GameState.current.issue);
     const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${escapeHtml(partyName(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
     if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
     const bx = [`<button class="btn sm" data-cabpick="${c.k}">교체</button>`, `<button class="btn sm danger" data-cabfire="${c.k}">해임</button>`], btns = mine ? `<div class="btns cabb">${(pm ? bx : bx.reverse()).join('')}</div>` : ''; // 장관은 이름 오른쪽에 해임·교체 세로, 총리는 줄 끝에 교체·해임
@@ -362,7 +362,7 @@ function cabCard() {
     return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${escapeHtml(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${escapeHtml(p.name)}</b><div class="small muted">${bio}</div></div>${pm ? '' : btns}</div>
       ${cstats(p.skill, p.integ)}${pm ? btns : ''}</div></div>`;
   };
-  return `<div class="card"><h2 class="rgh">내각 <span class="pill gold">${n} / ${CAB.length} 임명</span><span class="pill" style="margin-left:auto">평균 역량 <b class="num">${avg}</b></span>${mine && !game.over && n < CAB.length ? '<button class="btn pri sm" data-cabauto title="역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다">빈자리 자동 임명</button>' : ''}</h2>
+  return `<div class="card"><h2 class="rgh">내각 <span class="pill gold">${n} / ${CAB.length} 임명</span><span class="pill" style="margin-left:auto">평균 역량 <b class="num">${avg}</b></span>${mine && !GameState.current.over && n < CAB.length ? '<button class="btn pri sm" data-cabauto title="역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다">빈자리 자동 임명</button>' : ''}</h2>
     <div class="cabg">${CAB.map(slot).join('')}</div></div>`;
 }
 function cabFire(k) {

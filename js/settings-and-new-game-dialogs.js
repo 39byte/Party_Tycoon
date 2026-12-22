@@ -30,8 +30,8 @@ function settingsModal(saveOnly) {
         <div class="krow snd"><label><input type="checkbox" id="sBgm" ${settings.bgm ? 'checked' : ''}> <b>배경음악</b></label><select id="sSong" aria-label="배경음악 곡">${[[0, '게임 메뉴'], [6, '그림자']].map(([i, n]) => `<option value="${i}" ${(Sound.FILES[settings.song] ? settings.song : 0) == i ? 'selected' : ''}>${n}</option>`).join('')}</select><input type="range" id="sBgmVol" min="0" max="1" step="0.05" value="${settings.bgmVol}" aria-label="배경음악 음량"></div>
         <div class="krow snd"><label><input type="checkbox" id="sSfx" ${settings.sfx ? 'checked' : ''}> <b>효과음</b></label><input type="range" id="sSfxVol" min="0" max="1" step="0.05" value="${settings.sfxVol}" aria-label="효과음 음량"></div>
       </div>`)}
-      ${pane('play', `${game ? `<h3>난이도</h3><p class="small muted">게임 중에도 바꿀 수 있습니다. 바꾼 뒤부터 비용·성공률·효과·규칙이 새 난이도를 따르고, 시작 자금은 다시 주지 않습니다.</p>
-      <fieldset class="diffpick" id="sDiff"><legend class="sr">난이도</legend>${diffCards(game.diff)}</fieldset>
+      ${pane('play', `${GameState.current ? `<h3>난이도</h3><p class="small muted">게임 중에도 바꿀 수 있습니다. 바꾼 뒤부터 비용·성공률·효과·규칙이 새 난이도를 따르고, 시작 자금은 다시 주지 않습니다.</p>
+      <fieldset class="diffpick" id="sDiff"><legend class="sr">난이도</legend>${diffCards(GameState.current.diff)}</fieldset>
       <h3 style="margin-top:16px">턴 종료 확인</h3>` : '<h3>턴 종료 확인</h3>'}<p class="small muted">행동력이 남은 채 턴을 종료하려 하면 한 번 더 묻습니다.</p>
       <div class="row"><label class="small"><input type="checkbox" id="sConfAp" ${settings.confAp ? 'checked' : ''}> 행동력(의회·당 활동)이 남았을 때</label><label class="small"><input type="checkbox" id="sConfAap" ${settings.confAap ? 'checked' : ''}> 행정 행동력이 남았을 때</label></div>
       <h3 style="margin-top:16px">실행 확인</h3><p class="small muted">활동·인재 영입·표 단속 등을 누르면 비용과 행동력을 한 번 더 보여 줍니다.</p>
@@ -78,7 +78,7 @@ function settingsModal(saveOnly) {
       modal.querySelector('#sConfAap').onchange = e => { settings.confAap = e.target.checked; Sound.saveSet(); };
       modal.querySelector('#sCost').onchange = e => { settings.skipCost = !e.target.checked; Sound.saveSet(); };
       modal.querySelector('#sDiff')?.addEventListener('change', e => { // 게임 중 난이도 변경: 바로 적용하고 기록에 남김
-        if (game) setDiff(e.target.value);
+        if (GameState.current) setDiff(e.target.value);
       });
       modal.querySelector('#sExp').onclick = exportSave;
       modal.querySelector('#sImp').onclick = () => $('#importFile').click();

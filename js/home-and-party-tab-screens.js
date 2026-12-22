@@ -2,28 +2,28 @@
 function pHome() {
   const ourParty = party('P');
   let top;
-  if (game.phase === 'prep') {
+  if (GameState.current.phase === 'prep') {
     const ok = chaptersOk(), left = LAW.prepDays - Clock.day;
     top = `<div class="card"><h2>창당 진행 상황</h2>
       <div class="sloganrow">${ourParty.slogan ? `<p class="muted">"${escapeHtml(ourParty.slogan)}"</p>` : ''}<button class="ib" data-partyedit aria-label="당 정보 변경" title="당 정보 변경">${icon('i-pencil')}</button></div>
       <div class="leader">${face(player(), ourParty.color, 64)}<div><b style="font-size:17px">${escapeHtml(player().name)}</b> <span class="pill">창당준비위원장</span><div class="small muted">${escapeHtml(ourParty.name)} | ${IDEO[ourParty.ideo]} | 발기인 ${LAW.founders}명</div></div></div><ul class="check">
       <li><span class="st done">✓</span><div><b>중앙당창당준비위원회 결성 신고</b><div class="small muted">발기인 200명 이상 (정당법 제6조)</div></div></li>
       <li><span class="st ${ok >= 5 ? 'done' : ''}">${ok >= 5 ? '✓' : ok}</span><div><b>시·도당 5곳 이상 창당</b> <span class="pill">${ok}/5</span><div class="small muted">각 시·도당 당원 1,000명 이상 (정당법 제17조·제18조). '조직·지역' 탭에서 당원을 모집하고 창당대회를 여세요.</div></div></li>
-      <li><span class="st">3</span><div><b>중앙선관위에 정당 등록 신청</b><div class="small ${left < 45 ? 'bad' : 'muted'}">기한까지 ${Math.max(0, left)}일 (결성신고 후 6개월, 정당법 제8조)</div><button class="btn pri" id="regParty" style="margin-top:6px" ${ok < 5 || game.over ? 'disabled' : ''}>등록 신청</button></div></li></ul></div>`;
+      <li><span class="st">3</span><div><b>중앙선관위에 정당 등록 신청</b><div class="small ${left < 45 ? 'bad' : 'muted'}">기한까지 ${Math.max(0, left)}일 (결성신고 후 6개월, 정당법 제8조)</div><button class="btn pri" id="regParty" style="margin-top:6px" ${ok < 5 || GameState.current.over ? 'disabled' : ''}>등록 신청</button></div></li></ul></div>`;
   } else {
     // 본부(시안): 당 이름·지지층 띠 | 지표 5칸 | 오른쪽 당 대표 프로필(두 줄 높이)
-    const L_ = player(), ruling = presidency.ruling(), t = game.pub.tier.nat.P;
+    const L_ = player(), ruling = presidency.ruling(), t = GameState.current.pub.tier.nat.P;
     const tile = (k, big, unit, go) => `<${go ? `button data-go="${go}" title="${TABS.find(x => x[0] === go)[1]} 탭으로"` : 'div'} class="ptile"><span class="muted small">${k}</span><b class="big num">${big}${unit ? `<small>${unit}</small>` : ''}</b></${go ? 'button' : 'div'}>`;
-    const warn = [game.grace != null && `시·도당 요건 미달: ${fdate(game.grace)}까지 회복해야 합니다`, Clock.day - game.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(game.lastPart + 4 * 365)}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
-    top = `<div class="card hq" style="--pc:${ourParty.color}"><h2>중앙당 본부<span class="pill blue">${IDEO[ourParty.ideo]}</span><span class="pill ${ruling ? 'ok' : ''}">${ruling ? '집권 여당' : '야당'}</span><span class="hq-hr"><span class="pill">등록일 ${fdate(game.regDay)}</span><button class="btn sm" data-partyedit>당 정보 변경</button></span></h2>
-      <div class="hq-top"><div class="hq-main"><div class="hq-id"><div class="hq-name">${SHIELD}<div><div class="hq-pn"><b>${escapeHtml(ourParty.name)}</b><span class="pill gold">지지율 <b class="num">${game.pub.P.toFixed(1)}%</b></span></div>${ourParty.slogan ? `<div class="muted">"${escapeHtml(ourParty.slogan)}"</div>` : ''}</div></div></div>
+    const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, Clock.day - GameState.current.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(GameState.current.lastPart + 4 * 365)}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
+    top = `<div class="card hq" style="--pc:${ourParty.color}"><h2>중앙당 본부<span class="pill blue">${IDEO[ourParty.ideo]}</span><span class="pill ${ruling ? 'ok' : ''}">${ruling ? '집권 여당' : '야당'}</span><span class="hq-hr"><span class="pill">등록일 ${fdate(GameState.current.regDay)}</span><button class="btn sm" data-partyedit>당 정보 변경</button></span></h2>
+      <div class="hq-top"><div class="hq-main"><div class="hq-id"><div class="hq-name">${SHIELD}<div><div class="hq-pn"><b>${escapeHtml(ourParty.name)}</b><span class="pill gold">지지율 <b class="num">${GameState.current.pub.P.toFixed(1)}%</b></span></div>${ourParty.slogan ? `<div class="muted">"${escapeHtml(ourParty.slogan)}"</div>` : ''}</div></div></div>
         <div class="ptiles">${tile('인지도', PlayerStanding.fame.toFixed(1))}${tile('신뢰도', PlayerStanding.trust.toFixed(1))}${tile('시·도당', chaptersOk(), '곳')}${tile('국회 의석', seatTotal('P'), '석', 'office')}${tile('광역단체장', govCount('P'), '곳', 'admin')}</div>
         ${t ? `<div class="ppan hq-tier"><div class="pty-row"><span class="muted">우리 당 지지층 (%)</span><span class="hq-tlg small">${Logic.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n} <b class="num">${Math.round(t[i] * 100)}%</b></span>`).join('')}</span></div>${tierBar('P')}</div>` : ''}
         ${warn.map(w => `<p class="small bad" style="margin:0">${w}</p>`).join('')}</div>
       <div class="ppan hq-lead"><div class="who"><button class="facebtn" data-pinfo="p${L_.id}" aria-label="${escapeHtml(L_.name)} 정보 보기" title="인물 정보">${face(L_, ourParty.color, 88)}</button><div><div class="hq-ln"><b>${escapeHtml(L_.name)}</b><span class="pill gold">당 대표</span></div><div class="small muted">${L_.age}세 | ${escapeHtml(homeTxt(L_))}</div></div></div>
         ${statBars({ ...L_, loy: L_.loy ?? 100 }, false, true, sway(L_))}</div></div></div>`; // 계파가 생기기 전 대표 충성은 100으로 봄
   }
-  const ups = [...SCHED.filter(e => e.day >= Clock.day && !game.done[e.key]), ...Calendar.byes().map(b => ({ day: b.day, name: ByElection.label(b) + ByElection.suffix(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
+  const ups = [...SCHED.filter(e => e.day >= Clock.day && !GameState.current.done[e.key]), ...Calendar.byes().map(b => ({ day: b.day, name: ByElection.label(b) + ByElection.suffix(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
   const elec = `<div class="card"><h2>다가오는 선거<span class="pill" style="margin-left:auto" title="게임에서는 실제보다 빠르게 총선·지방선거·대선이 각각 2년마다(대선은 단임) 열리고, 세 선거가 약 8개월 간격으로 돌아가며 열립니다. 선거일은 수요일입니다(공직선거법 제34조).">일정</span></h2>
     <ul class="hq-els">${ups.map((e, i) => `<li${i ? '' : ' class="next"'}><div><b>${escapeHtml(e.name)}</b><span class="small muted">${fdate(e.day)}${!e.bye && Calendar.camp(e.key) ? ' | 공천 진행 중' : ''}</span></div><b class="hq-dd num">D-${e.day - Clock.day}</b></li>`).join('')}</ul></div>`;
   const news = `<div class="card"><h2>이번 주 뉴스<button class="btn sm" data-go="log" style="margin-left:auto" title="민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.">언론 보기</button></h2>
@@ -35,7 +35,7 @@ function pHome() {
 // 정당 탭: 정당별 현황·지지율 추이 한 카드. 위 의석 분포 띠 | 좌 정당 목록 | 우 고른 정당 상세(지표 4칸, 여론 분포, 고른 당을 강조한 지지율 추이). 인물 명부는 교섭 탭 아래
 const TIER_PIE = TIER_C.map((c, i) => i === 2 ? 'var(--border)' : c); // 중립은 빈칸 대신 회색
 // 여론 분포: 5계층 도넛(가운데 긍정·부정 중 우세한 쪽) + 계층별 막대
-const tierDist = id => { const t = game.pub.tier.nat[id]; if (!t) return '<p class="empty">여론 조사 결과가 아직 없습니다.</p>';
+const tierDist = id => { const t = GameState.current.pub.tier.nat[id]; if (!t) return '<p class="empty">여론 조사 결과가 아직 없습니다.</p>';
   const p = x => Math.round(x * 100), pos = p(t[0] + t[1]), neg = p(t[3] + t[4]), ng = neg > pos, mx = Math.max(...t);
   let a = 0; const stops = t.map((x, i) => `${TIER_PIE[i]} ${(a * 100).toFixed(1)}% ${((a += x) * 100).toFixed(1)}%`).join(',');
   return `<div class="tdist"><div class="donut" role="img" aria-label="지지층 ${Logic.TIERS.map((n, i) => `${n} ${p(t[i])}%`).join(', ')}" style="background:conic-gradient(${stops})"><span><b class="${ng ? 'neg' : 'pos'}">${ng ? '부정' : '긍정'} 우세</b><b class="num dv ${ng ? 'neg' : 'pos'}">${ng ? neg : pos}%</b><b class="${ng ? 'pos' : 'neg'}">${ng ? '긍정' : '부정'} ${ng ? pos : neg}%</b></span></div>
@@ -45,22 +45,22 @@ const IDEO_C = { '진보': 'var(--accent)', '보수': 'var(--danger)', '중도':
 const ideoN = id => IDEO[id === 'P' ? party('P').ideo : Math.round(party(id).ideo)];
 // 국회 의석 분포 띠: 목록 순서대로, 과반선 표시
 const seatStrip = ids => { const n = assembly.size(); if (!n) return '';
-  const all = [...ids, 'O'].filter(id => game.parties[id] && seatTotal(id) > 0), need = assembly.passNeed();
+  const all = [...ids, 'O'].filter(id => GameState.current.parties[id] && seatTotal(id) > 0), need = assembly.passNeed();
   return `<div class="seatstrip"><div class="pty-row"><span class="small">국회 의석 분포 <b class="num">총 ${n}석</b> | 과반 ${need}석</span><span class="sslg small">${all.map(id => `<span><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))} <b class="num">${seatTotal(id)}</b></span>`).join('')}</span></div>
     <div class="ssbar" role="img" aria-label="국회 의석 ${all.map(id => `${partyName(id)} ${seatTotal(id)}석`).join(', ')}, 과반 ${need}석">${all.map(id => `<i style="flex:${seatTotal(id)};background:${partyColor(id)}"></i>`).join('')}<b style="left:${need / n * 100}%"></b></div></div>`; };
 function pParty() {
-  const support = game.pub, pollBlackout = pollBanned(), isRegPhase = game.phase === 'reg', star = k => game.watch[k] ? 0 : 1;
+  const support = GameState.current.pub, pollBlackout = pollBanned(), isRegPhase = GameState.current.phase === 'reg', star = k => GameState.current.watch[k] ? 0 : 1;
   const ids = ['P', ...[...TR_IDS].sort((x, y) => star('neg:' + x) - star('neg:' + y))], sel = ids.includes(ptySel) ? ptySel : 'P'; // 우리 당 먼저, 별 켠 당이 앞으로
   const seen = id => !pollBlackout || id === 'P', maxSupport = Math.max(...ids.filter(seen).map(x => support[x])) * 1.25; // 공표 금지 기간엔 다른 당 지지율 숨김
-  const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && game.pacts[id] > Clock.day, r = me ? 0 : party(id).rel;
+  const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && GameState.current.pacts[id] > Clock.day, r = me ? 0 : party(id).rel;
     return `<li><button class="ptytile${on ? ' on' : ''}${me ? ' me' : ''}${gov ? ' ruling' : pact ? ' allied' : ''}" data-ptysel="${id}" aria-pressed="${on}" style="--pc:${partyColor(id)}">
-      <span class="pt1">${SHIELD}<b>${escapeHtml(partyName(id))}</b>${game.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<b class="num pq">${seen(id) ? support[id].toFixed(1) + '%' : '-'}</b></span>
+      <span class="pt1">${SHIELD}<b>${escapeHtml(partyName(id))}</b>${GameState.current.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<b class="num pq">${seen(id) ? support[id].toFixed(1) + '%' : '-'}</b></span>
       <span class="pt2"><span class="muted">${ideoN(id)} | 의석 ${seatTotal(id)}</span>${me ? (gov ? '<b class="gold">집권 여당</b>' : '') : `<b class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</b>`}</span>
       ${new Bar(seen(id) ? support[id] / maxSupport * 100 : null, partyColor(id))}</button></li>`; };
-  const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && game.pacts[id] > Clock.day, ideo = ideoN(id);
+  const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && GameState.current.pacts[id] > Clock.day, ideo = ideoN(id);
     const fame = me ? PlayerStanding.fame : party(id).fame, tr = trAvg(id), r = me ? 0 : party(id).rel, un = !me && isMajorRival(id) ? Math.round(party(id).unity ?? 70) : null;
     const n = assembly.size(), st = seatTotal(id), gc = govCount(id), sRank = 1 + ['P', ...TR_IDS].filter(x => seatTotal(x) > st).length;
-    const prev = game.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+support[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => support[x] > support[id]).length;
+    const prev = GameState.current.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+support[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => support[x] > support[id]).length;
     // go: 누르면 그 탭으로(의석 → 국회, 광역단체장 → 지방 정부)
     const box = (k, right, big, sub, cls = '', go = '') => `<${go ? `button data-go="${go}" title="${TABS.find(t => t[0] === go)[1]} 탭으로"` : 'div'} class="ptile${cls}"><div class="pty-row"><span class="muted">${k}</span>${right}</div><b class="big num">${big}</b>${sub}</${go ? 'button' : 'div'}>`;
     const lead = me ? player() : rLead(id), hl = ptyHl && seen(id) ? id : '';
@@ -77,7 +77,7 @@ function pParty() {
           : box('우리와 관계', un != null ? `<span class="pill small${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span>` : '', `<span class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</span>`, Bar.rel(r), r >= 20 ? ' good' : r <= -20 ? ' bad' : '')}
       </div>
       <div class="pdpan">
-        <section class="ppan"><div class="pty-row"><b>${escapeHtml(partyName(id))} 여론 분포</b>${game.pub.tier.nat[id] ? `<span class="small"><b class="pos">긍정 <span class="num">${Math.round((game.pub.tier.nat[id][0] + game.pub.tier.nat[id][1]) * 100)}%</span></b> | <b class="neg">부정 <span class="num">${Math.round((game.pub.tier.nat[id][3] + game.pub.tier.nat[id][4]) * 100)}%</span></b></span>` : ''}</div>${tierDist(id)}
+        <section class="ppan"><div class="pty-row"><b>${escapeHtml(partyName(id))} 여론 분포</b>${GameState.current.pub.tier.nat[id] ? `<span class="small"><b class="pos">긍정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][0] + GameState.current.pub.tier.nat[id][1]) * 100)}%</span></b> | <b class="neg">부정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][3] + GameState.current.pub.tier.nat[id][4]) * 100)}%</span></b></span>` : ''}</div>${tierDist(id)}
           <div class="pty-ft"><div><div class="pty-row"><span class="muted">인지도</span><b class="num">${fame.toFixed(1)}</b></div>${new Bar(fame, 'var(--accent)')}</div><div><div class="pty-row"><span class="muted">신뢰도</span><b class="num">${tr.toFixed(1)}</b></div>${new Bar(tr, 'var(--warn)')}</div></div></section>
         <section class="ppan ptychart"><div class="pty-row"><b>정당 지지율 추이 (주별)</b>${seen(id) ? `<span class="seg" role="group" aria-label="곡선 강조"><button data-ptyhl="1" aria-pressed="${ptyHl}">${escapeHtml(partyName(id))} 강조</button><button data-ptyhl="" aria-pressed="${!ptyHl}">전체 동일</button></span>` : ''}</div>
           ${pollBlackout ? '<p class="small warn" style="margin:0">선거일 전 6일부터 여론조사 공표 금지 기간입니다(공직선거법 제108조). 우리 당 내부조사만 표시합니다.</p>' : ''}
@@ -85,7 +85,7 @@ function pParty() {
           <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}><i style="background:${partyColor(x)}"></i>${escapeHtml(partyName(x))} <b class="num">${support[x].toFixed(1)}%</b></span>`).join('')}${pollBlackout ? '' : `<span class="muted">무당 ${support.U.toFixed(1)}%</span>`}<span class="muted">매주 ${formatNumber(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
       </div></div>`; };
   return `<div class="stack">
-    <div class="card ptycard"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 · 지지율 추이 <span class="small muted" style="font-weight:500">정당을 고르면 상세 지표와 지지율 곡선이 함께 강조됩니다</span><span class="tlg small" aria-hidden="true">${Logic.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${isRegPhase && (left || game.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
+    <div class="card ptycard"><h2 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">정당별 현황 · 지지율 추이 <span class="small muted" style="font-weight:500">정당을 고르면 상세 지표와 지지율 곡선이 함께 강조됩니다</span><span class="tlg small" aria-hidden="true">${Logic.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n}</span>`).join('')}</span></h2>${isRegPhase && (left || GameState.current.ap < 1) ? `<p class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</p>` : ''}${seatStrip(ids)}
       <div class="ptygrid"><ul class="ptylist" aria-label="정당 목록">${ids.map(tile).join('')}</ul>
       ${detail(sel)}</div>
       <p class="tip">왼쪽 목록에서 정당을 고르면 오른쪽에 자세한 정보가 나옵니다. ${isRegPhase ? `교섭 버튼으로 회동·법안 공조를 제안합니다(협상가: ${escapeHtml(player().name)} 대표, 역량 ${player().skill}). 결과는 대표 역량, 노선 차이, 그동안의 관계에 따라 달라집니다. 별을 켠 정당은 앞으로 오고, 다시 교섭할 수 있게 되면 메뉴의 '정당' 옆에 숫자로 알려 줍니다.` : '정식 정당으로 등록하면 다른 정당과 교섭할 수 있습니다.'}</p></div>
@@ -178,7 +178,7 @@ function cvElec(a, b, X, y0, y1, xr, box) { // box: 시안식 금색 점선 + �
   addEventListener('dblclick', e => { const el = e.target.closest?.('[data-zc]'); if (el) { delete chartZoom[el.dataset.zc]; chartRedraw[el.dataset.zc](el); } });
 })();
 function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영역 채움, 나머지는 흐리게)
-  const h = game.hist; // 주별 기록(옛 기록은 월별이라 가로축은 날짜 기준)
+  const h = GameState.current.hist; // 주별 기록(옛 기록은 월별이라 가로축은 날짜 기준)
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
   const ids = ban ? ['P'] : ['B', 'A', ...TR_IDS.slice(2), 'P'];
   if (!ids.includes(hl)) hl = '';
@@ -216,7 +216,7 @@ function pOrg() {
   const seatRows = sIds.map(id => `<span><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))} <b class="num">${party(id).seatRec.d[area.k]}</b></span>`).join('');
   // 지역 정보(시안): 지표 4칸 | 정당별 지지율 막대 · 지역구 의원 분포 띠 + 우리 당 지지층 띠(계층별 %)
   const supportRanking = ['P', ...TR_IDS].map(id => [id, area.pub(id)]).sort((a, b) => b[1] - a[1]), qMax = supportRanking[0][1] || 1, rank = 1 + supportRanking.findIndex(x => x[0] === 'P');
-  const tierShares = game.pub.tier.reg[area.k]?.P, toPercent = x => Math.round(x * 100), tTop = tierShares && tierShares.indexOf(Math.max(...tierShares)), gov = region(area).govParty, myS = party('P').seatRec.d[area.k] || 0;
+  const tierShares = GameState.current.pub.tier.reg[area.k]?.P, toPercent = x => Math.round(x * 100), tTop = tierShares && tierShares.indexOf(Math.max(...tierShares)), gov = region(area).govParty, myS = party('P').seatRec.d[area.k] || 0;
   const tile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
   return `<div class="mapwrap">
     <div class="card"><h2 style="display:flex;align-items:center;gap:8px">전국 지도 <span class="pill gold" style="margin-left:auto">선택: ${area.n} <b class="num">${area.pub().toFixed(1)}%</b></span></h2><div class="mapbox">${kmap}<div class="mapctl" role="group" aria-label="지도 보기"><button class="ib" data-zoom="in" aria-label="확대" title="확대">+</button><button class="ib" data-zoom="out" aria-label="축소" title="축소">−</button><button class="ib" data-zoom="reset" title="전체 보기">전체</button></div>
@@ -226,7 +226,7 @@ function pOrg() {
       ${!region(area).chapter ? `<div style="margin:0 0 10px"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(area).members.toLocaleString()} / 1,000</span></div>${new Bar(region(area).members / 10)}</div>` : ''}
       <div class="acts n2" style="margin:4px 0 14px">${actBtn('recruit', area.k)}${actBtn('volunteer', area.k)}${hasCamps ? actBtn('rally', area.k) : ''}${region(area).chapter ? '' : actBtn('chapter', area.k)}</div>
       <div class="ptiles">
-        ${tile('우리 당 지지율', `<span style="color:${ourColor}">${area.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(area.pub(), game.pub.reg[area.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
+        ${tile('우리 당 지지율', `<span style="color:${ourColor}">${area.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(area.pub(), GameState.current.pub.reg[area.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
         ${tile('지역 신뢰도', party('P').regTrust[area.k].toFixed(1), `전국 평균 ${PlayerStanding.trust.toFixed(1)}`)}
         ${tile('당원 수', `${region(area).members.toLocaleString()}<small>명</small>`, region(area).chapter && region(area).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(area).members >= region(area).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${formatNumber(Math.round(area.voters * 100))}만 명`)}
         ${tile('지역구 의석', `${area.seats}<small>석</small>`, `우리 당 ${myS}석 확보`)}
@@ -248,8 +248,8 @@ function pOrg() {
 // 당 시설·조직 카드(시안): 위 그림 띠에 상태 배지·이름 | 효과 한 줄·설명 | 아래 유지비(미설립은 설립비도)·버튼
 const upkeepText = u => difficulty().upkeep ? `월 ${formatWon(u.m * difficulty().upkeep)}` : '유지비 없음';
 function upCard(u) {
-  const on = game.up[u.k], poor = game.money < dCost(u.c);
+  const on = GameState.current.up[u.k], poor = GameState.current.money < dCost(u.c);
   return `<div class="upc${on ? ' on' : poor ? ' poor' : ''}"><div class="upc-img">${ART.act(u.k)}<span class="upc-st">${on ? '운영 중 ✓' : poor ? '자금 부족' : '설립 가능'}</span><h3>${u.n}</h3></div>
     <div class="upc-bd"><b class="upc-ef">${u.e}</b><p>${u.d}</p>
-      <div class="upc-ft"><span>${on ? (difficulty().upkeep ? `유지비 ${upkeepText(u)}` : '유지비 없음') : `설립 ${formatWon(dCost(u.c))} | ${upkeepText(u)}`}</span><button class="btn sm${on ? '' : ' pri'}" data-up="${u.k}" ${game.over || on || poor ? 'disabled' : ''}>${on ? '가동 중' : poor ? '자금 부족' : '설립'}</button></div></div></div>`;
+      <div class="upc-ft"><span>${on ? (difficulty().upkeep ? `유지비 ${upkeepText(u)}` : '유지비 없음') : `설립 ${formatWon(dCost(u.c))} | ${upkeepText(u)}`}</span><button class="btn sm${on ? '' : ' pri'}" data-up="${u.k}" ${GameState.current.over || on || poor ? 'disabled' : ''}>${on ? '가동 중' : poor ? '자금 부족' : '설립'}</button></div></div></div>`;
 }

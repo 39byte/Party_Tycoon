@@ -7,4 +7,6 @@ const LIBS = ['logic', 'data', 'savefmt', 'legacy', 'art', 'election', 'election
 const GAME = SCRIPTS.filter(f => f.startsWith('js/') && f !== BOOT && !LIBS.includes(f));
 const src = GAME.map(f => read(f).replace(/^'use strict';\n/, '')).join('');
 if (!SCRIPTS.includes(BOOT) || GAME.length < 20 || src.length < 200000) throw new Error('index.html 스크립트 목록을 못 읽음');
-module.exports = { SCRIPTS, GAME, BOOT, src, loadAll: (vm, ctx) => { for (const f of SCRIPTS) if (f !== BOOT) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f }); } };
+module.exports = { SCRIPTS, GAME, BOOT, src, loadAll: (vm, ctx) => { for (const f of SCRIPTS) if (f !== BOOT) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+    // 테스트가 R('game.day')처럼 읽는 편의 별칭(읽기 전용). 게임 코드는 GameState.current를 씀
+    vm.runInContext("Object.defineProperty(globalThis, 'game', { get: () => GameState.current })", ctx); } };

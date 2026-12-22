@@ -2,13 +2,13 @@
 // ---------- 가이드 ----------
 // 현재 상태에서 급한 일부터: [문구, 이동할 탭, 경고 여부]
 function nextSteps() {
-  if (game.over) return [['게임이 끝났습니다. 저장 창에서 새 게임을 시작하세요.', '', true]];
+  if (GameState.current.over) return [['게임이 끝났습니다. 저장 창에서 새 게임을 시작하세요.', '', true]];
   const out = [];
-  if (game.money < 0) out.push([`자금이 바닥났습니다(${game.negDays}일째). ${Math.max(0, difficulty().broke - game.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
-  if (game.money >= 0 && !blockReason('fund') && fundCap() > (game.fund.year === Logic.dayToDate(Clock.day).getUTCFullYear() ? game.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
-  if (game.grace != null) out.push([`정당 등록요건 미달: ${fdate(game.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
-  if (game.phase === 'reg' && Clock.day - game.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(game.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
-  if (game.phase === 'prep') {
+  if (GameState.current.money < 0) out.push([`자금이 바닥났습니다(${GameState.current.negDays}일째). ${Math.max(0, difficulty().broke - GameState.current.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
+  if (GameState.current.money >= 0 && !blockReason('fund') && fundCap() > (GameState.current.fund.year === Logic.dayToDate(Clock.day).getUTCFullYear() ? GameState.current.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
+  if (GameState.current.grace != null) out.push([`정당 등록요건 미달: ${fdate(GameState.current.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
+  if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(GameState.current.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
+  if (GameState.current.phase === 'prep') {
     const ok = chaptersOk(), ready = regionList.filter(r => !region(r).chapter && region(r).members >= LAW.chapterMembers);
     if (ok >= LAW.minChapters) out.push(['시·도당 요건을 채웠습니다. 본부 탭에서 정당 등록을 신청하세요.', 'home']);
     else {
@@ -16,11 +16,11 @@ function nextSteps() {
       out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${LAW.prepDays - Clock.day}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', LAW.prepDays - Clock.day < 45]);
     }
   }
-  if (game.phase === 'reg') for (const c of Calendar.camps()) {
+  if (GameState.current.phase === 'reg') for (const c of Calendar.camps()) {
     const dl = c.day - LAW.regDeadline[c.type] - Clock.day;
     if (!Election.filing(c) && dl >= 0) out.push([`${c.name}: 후보자 등록 마감까지 ${dl}일. 선거 탭에서 공천하세요.`, 'elec', dl < 14]);
   }
-  const caseCount = game.cases.filter(c => !c.mine).length;
+  const caseCount = GameState.current.cases.filter(c => !c.mine).length;
   if (caseCount) out.push([`수사·재판 중인 사건이 ${caseCount}건 있습니다. 단계마다 대응을 고르게 됩니다.`, 'court', true]);
   const vote = assembly.rivalBills().filter(b => b.stage === 1 && !b.stance).length;
   if (seatTotal('P') && vote) out.push([`본회의 표결을 앞둔 다른 당·정부 법안이 ${vote}건 있습니다. 국회 탭에서 당론을 정하세요.`, 'office']);
@@ -29,12 +29,12 @@ function nextSteps() {
   const newsCount = allNews().filter(x => x.des && region(x).govParty === 'P').length;
   if (govTargets.length) out.push([newsCount ? `우리 당 지사 지역에 지정한 현안이 ${newsCount}건 있습니다. 제대로 짚었다면 맞는 역점사업으로 대응할 때 효과가 큽니다.` : `${govTargets.map(k => region(k).n).join('·')} 행정 역점사업을 펼칠 수 있습니다.`, 'admin']);
   if (activeCamps().length) out.push(['공식 선거운동기간입니다. 거리 유세(조직·지역)와 방송 광고(활동)로 득표력을 올리세요.', 'act']);
-  if (game.phase === 'reg' && subsidyFrac() > 0 && !game.up.inst && difficulty().inst) out.push(['보조금을 받는 정당은 정책연구소를 두어야 합니다. 활동 탭에서 설립하세요.', 'act']);
-  if (!out.length && game.phase === 'reg') {
+  if (GameState.current.phase === 'reg' && subsidyFrac() > 0 && !GameState.current.up.inst && difficulty().inst) out.push(['보조금을 받는 정당은 정책연구소를 두어야 합니다. 활동 탭에서 설립하세요.', 'act']);
+  if (!out.length && GameState.current.phase === 'reg') {
     const ne = nextElection();
     out.push([ne ? `다음 선거는 ${ne.name}(D-${ne.day - Clock.day})입니다. 선거일 ${LAW.nomDays}일 전에 공천이 열리니 그때까지 당원·인지도·인재를 키우세요.` : '당원·인지도·인재를 키우세요.', 'act']);
   }
-  out.push([game.ap ? `이번 턴 행동력이 ${game.ap} 남았습니다. 다 쓰면 '턴 종료'(${endKey()})를 누르세요.` : `행동력을 다 썼습니다. '턴 종료'(${endKey()})를 누르세요.`, '']);
+  out.push([GameState.current.ap ? `이번 턴 행동력이 ${GameState.current.ap} 남았습니다. 다 쓰면 '턴 종료'(${endKey()})를 누르세요.` : `행동력을 다 썼습니다. '턴 종료'(${endKey()})를 누르세요.`, '']);
   return out;
 }
 function pGuide() {
@@ -172,7 +172,7 @@ function pGuide() {
   const pan = sections.map((s, i) => `<section class="gd-pan" id="gp${i}" ${s === cur ? '' : 'hidden'}><div class="gd-ph"><h3>${s.t}</h3>${s.tag ? `<span class="pill blue">${s.tag}</span>` : ''}</div>${s.top || ''}<div class="gd-body">${s.body}</div>${s.go ? `<div class="gd-ft">${s.go.map(k => `<button class="btn" data-go="${k}">${tabNames[k]} 탭으로 이동 →</button>`).join('')}</div>` : ''}</section>`).join('');
   return `<div class="gd">
   <div class="card gd-todo"><h2>지금 할 일 <span class="pill gold">초보자 가이드</span><span class="pill gd-r">현재 상황 맞춤</span></h2><ul class="gd-steps">${steps}</ul></div>
-  <div class="card gd-find"><h2>가이드 빠른 검색${game.tut ? '<button class="btn pri gd-r" data-tutre>튜토리얼 다시 보기</button>' : ''}</h2>
+  <div class="card gd-find"><h2>가이드 빠른 검색${GameState.current.tut ? '<button class="btn pri gd-r" data-tutre>튜토리얼 다시 보기</button>' : ''}</h2>
     <input id="gq" type="search" aria-label="가이드 검색" placeholder="궁금한 용어나 규칙 검색 (예: 결속, 여성추천보조금, 거부권, 신뢰...)" value="${escapeHtml(guideQ)}">
     <div class="small muted">자주 찾는 핵심 규칙</div>
     <div class="gd-tags">${GUIDE_TAGS.map(([l, k]) => `<button class="pill" data-gtag="${k}" ${k === query ? 'aria-pressed="true"' : ''}>#${l}</button>`).join('')}</div></div>

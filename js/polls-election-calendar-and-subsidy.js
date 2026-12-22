@@ -22,11 +22,11 @@ function pollTake() {
     for (let i = Math.max(1, Math.round(POLL_N * r.voters / VSUM)); i > 0; i--) { let x = random() * 100; c[QIDS.find(id => (x -= q[id]) < 0) ?? 'U']++; }
     return [r.k, c];
   }));
-  game.pubs = [...(game.pubs || []), wk].slice(-POLL_POOL);
+  GameState.current.pubs = [...(GameState.current.pubs || []), wk].slice(-POLL_POOL);
   const pct = c => { const n = sum(QIDS.map(id => c[id])); return Object.fromEntries([...QIDS.map(id => [id, c[id] / n * 100]), ['n', n]]); };
   const now = Object.fromEntries(regionList.map(r => [r.k, pct(wk[r.k])]));
-  game.pub = { d: Clock.day, ...Object.fromEntries(QIDS.map(id => [id, vAvg(k => now[k][id])])),
-    reg: Object.fromEntries(regionList.map(r => [r.k, pct(Object.fromEntries(QIDS.map(id => [id, sum(game.pubs.map(w => w[r.k][id]))])))])) };
+  GameState.current.pub = { d: Clock.day, ...Object.fromEntries(QIDS.map(id => [id, vAvg(k => now[k][id])])),
+    reg: Object.fromEntries(regionList.map(r => [r.k, pct(Object.fromEntries(QIDS.map(id => [id, sum(GameState.current.pubs.map(w => w[r.k][id]))])))])) };
   pollTier();
 }
 // 지지층 조사: 같은 표본에게 각 당에 대한 태도(충성~혐오)를 물음. 지지율처럼 전국 = 이번 주 지역 표본을 선거인 비중으로 가중(지역 계층의 합산),
@@ -36,10 +36,10 @@ function pollTier() {
   const draw = t => { let x = random(); const i = t.findIndex(p => (x -= p) < 0); return i < 0 ? 4 : i; };
   const wk = Object.fromEntries(regionList.map(r => { const n = Math.max(1, Math.round(POLL_N * r.voters / VSUM));
     return [r.k, Object.fromEntries(ids.map(id => { const c = [0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) c[draw(party(id).tier[r.k])]++; return [id, c]; }))]; }));
-  game.tpubs = [...(game.tpubs || []), wk].slice(-POLL_POOL);
-  game.pub.tier = {
+  GameState.current.tpubs = [...(GameState.current.tpubs || []), wk].slice(-POLL_POOL);
+  GameState.current.pub.tier = {
     nat: Object.fromEntries(ids.map(id => [id, Logic.TIERS.map((_, i) => vAvg(k => frac(wk[k][id])[i]))])),
-    reg: Object.fromEntries(regionList.map(r => [r.k, Object.fromEntries(ids.map(id => [id, frac(Logic.TIERS.map((_, i) => sum(game.tpubs.map(w => w[r.k][id][i]))))]))])),
+    reg: Object.fromEntries(regionList.map(r => [r.k, Object.fromEntries(ids.map(id => [id, frac(Logic.TIERS.map((_, i) => sum(GameState.current.tpubs.map(w => w[r.k][id][i]))))]))])),
   };
 }
 // 발표 여론조사의 결정층 몫(무당층 뺀 비율). natShares()의 발표판
@@ -47,7 +47,7 @@ const pubShares = () => { const t = sum(PIDS.map(id => party(id).poll)); return 
 // 95% 신뢰수준 표본오차(%p)
 const pubErr = (p, n) => 196 * Math.sqrt(Math.max(p, 1) / 100 * (1 - p / 100) / n);
 function natShares() { const q = poll(), s = sum(PIDS.map(id => q[id])); return Object.fromEntries(PIDS.map(id => [id, q[id] / s])); }
-const snapPoll = () => { const q = game.pub; return { d: Clock.day, P: +q.P.toFixed(1), A: +q.A.toFixed(1), B: +q.B.toFixed(1), C: +q.C.toFixed(1), D: +q.D.toFixed(1), ...Object.fromEntries(TR_IDS.slice(4).filter(id => q[id] != null).map(id => [id, +q[id].toFixed(1)])), pa: presidency.acting ? null : +presidency.appr.toFixed(1), ps: presidency.since }; };
+const snapPoll = () => { const q = GameState.current.pub; return { d: Clock.day, P: +q.P.toFixed(1), A: +q.A.toFixed(1), B: +q.B.toFixed(1), C: +q.C.toFixed(1), D: +q.D.toFixed(1), ...Object.fromEntries(TR_IDS.slice(4).filter(id => q[id] != null).map(id => [id, +q[id].toFixed(1)])), pa: presidency.acting ? null : +presidency.appr.toFixed(1), ps: presidency.since }; };
 const ideoOf = id => party(id).ideo;
 const natSup = id => poll()[id];
 const VSUM = sum(regionList.map(r => r.voters));
@@ -107,14 +107,14 @@ const campStart = c => c.day - (LAW.campaignDays[c.type] - 1);
 const inCampaign = c => Clock.day >= campStart(c) && Clock.day < c.day;
 const pollBanned = () => Calendar.camps().some(c => Clock.day >= c.day - LAW.pollBan);
 const activeCamps = () => Calendar.camps().filter(c => Election.filing(c) && inCampaign(c));
-function nextElection() { return SCHED.find(e => e.day >= Clock.day && !game.done[e.key]); }
+function nextElection() { return SCHED.find(e => e.day >= Clock.day && !GameState.current.done[e.key]); }
 
 function timeline() {
   byeTick();
   for (const e of SCHED) {
     const dd = e.day - Clock.day;
     if (dd > LAW.nomDays || dd < 0) continue;
-    if (!Calendar.camp(e.key) && !game.done[e.key]) {
+    if (!Calendar.camp(e.key) && !GameState.current.done[e.key]) {
       Calendar.open(e);
       addLog(`${e.name}(${fdate(e.day)}) 공천 일정이 시작되었습니다. 후보자 등록 마감: 선거일 ${LAW.regDeadline[e.type]}일 전.`, 'ok');
       ScreenRequests.toast(`${e.name} D-${dd} | 선거 탭에서 공천을 준비하세요.`, '', '공천 시작');
@@ -142,19 +142,19 @@ function regDeadline(c) {
   }
 }
 const resOf = SaveFormat.resKind;
-function addResult(r) { r.id = ++game.seq; game.results.push(r); game.results = SaveFormat.trimResults(game.results); return r; } // 선거 종류마다 최근 RESULTS_MAX건만. 번호(id)로 찾으니 오래된 결과를 지워도 안전
+function addResult(r) { r.id = ++GameState.current.seq; GameState.current.results.push(r); GameState.current.results = SaveFormat.trimResults(GameState.current.results); return r; } // 선거 종류마다 최근 RESULTS_MAX건만. 번호(id)로 찾으니 오래된 결과를 지워도 안전
 function resolveElection(c) {
-  if (c.type === 'nat') game.conv = game.rconv = Clock.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있는 당만 열림, 다른 당도)
+  if (c.type === 'nat') GameState.current.conv = GameState.current.rconv = Clock.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있는 당만 열림, 다른 당도)
   const won0 = seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0);
   const jr = Calendar.byes().filter(b => b.with === c.key).map(b => ByElection.resolve(b)); // 같은 날 치르는 보궐선거도 함께 개표
   const g = COUNT[c.type](c), x = { c, g, out: APPLY[c.type](c, g), won0 };
   for (const f of AFTER) f(x);
-  achToast([...jr.flatMap(r => r.ach), ...x.ach]);
+  ScreenRequests.achToast([...jr.flatMap(r => r.ach), ...x.ach]);
   let html = RESULT_HTML[c.type](x.rec) + RES_TIP(c.type);
-  Sound.sfx('win');
+  ScreenRequests.sfx('win');
   const presWin = c.type === 'pres' && presidency.party === 'P';
   if (jr.length) html += `<h3 style="margin-top:14px">같은 날 치른 보궐선거 <span class="pill">${jr.length}곳</span></h3>${byeSummary(jr)}<p class="small muted">후보별 득표는 '선거' 탭의 지난 선거 결과에서 볼 수 있습니다.</p>`;
-  ScreenRequests.openModal({ title: `${c.name} 개표 결과`, html, wide: true, buttons: [{ t: '확인', pri: true, fn: () => { if (presWin && !game.ended) ending(); } }] });
+  ScreenRequests.openModal({ title: `${c.name} 개표 결과`, html, wide: true, buttons: [{ t: '확인', pri: true, fn: () => { if (presWin && !GameState.current.ended) ending(); } }] });
 }
 
 // ---------- 결과 화면 ----------
@@ -189,21 +189,21 @@ function hemicycle(seats = seatTotal, vac = Math.max(0, assembly.vacancies())) {
 }
 // ---------- 보조금 ----------
 function subsidyFrac() {
-  if (game.phase !== 'reg') return 0;
-  const parties = ['P', ...TR_IDS].map(id => ({ id, seats: seatTotal(id), voteShare: party(id).lastVote || 0, participated: id !== 'P' || game.everNat }));
+  if (GameState.current.phase !== 'reg') return 0;
+  const parties = ['P', ...TR_IDS].map(id => ({ id, seats: seatTotal(id), voteShare: party(id).lastVote || 0, participated: id !== 'P' || GameState.current.everNat }));
   return Logic.subsidyShares(parties).P;
 }
 const fundCap = () => {
   const y = Logic.dayToDate(Clock.day).getUTCFullYear();
   const elecYear = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
-  return LAW.fundCap * (game.phase === 'prep' ? 0.5 : 1) * (elecYear ? 2 : 1) * difficulty().fundCap;
+  return LAW.fundCap * (GameState.current.phase === 'prep' ? 0.5 : 1) * (elecYear ? 2 : 1) * difficulty().fundCap;
 };
 function raiseFunds(n) {
   n *= fxMul('funds');
   const y = Logic.dayToDate(Clock.day).getUTCFullYear();
-  if (game.fund.year !== y) game.fund = { year: y, raised: 0 };
-  const got = Math.max(0, Math.min(n, fundCap() - game.fund.raised));
-  game.fund.raised += got; earn(got, '후원금');
+  if (GameState.current.fund.year !== y) GameState.current.fund = { year: y, raised: 0 };
+  const got = Math.max(0, Math.min(n, fundCap() - GameState.current.fund.raised));
+  GameState.current.fund.raised += got; earn(got, '후원금');
   return got;
 }
 

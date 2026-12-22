@@ -4,7 +4,7 @@ const REL_N = r => r >= 50 ? '동맹' : r >= 20 ? '우호' : r > -20 ? '보통' 
 function relAdd(id, v, t) {
   if (party(id)?.rel === undefined) return;
   party(id).rel = clamp(party(id).rel + v, -100, 100);
-  pushCap(game.relLog, { d: Clock.day, id, t, v }, 80);
+  pushCap(GameState.current.relLog, { d: Clock.day, id, t, v }, 80);
 }
 // 경쟁 정당의 주요 지역구 의원(교섭·영입 대상)
 // 교섭할 수 있는 다른 당 원내 의원 명단. keep(남은 인물)을 두고 당별 정원까지 채움

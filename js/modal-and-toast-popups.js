@@ -45,7 +45,7 @@ document.addEventListener('keydown', e => {
     if (b && !b.disabled) { e.preventDefault(); b.click(); }
     return;
   }
-  if (!game) return;
+  if (!GameState.current) return;
   if (k === K.end && !/BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); endTurn(); }
 });
 // 알림: 굵은 제목(무슨 일인지) + 아랫줄 설명. 제목을 안 주면 '제목: 설명' 꼴에서 떼고, 그것도 없으면 종류 이름

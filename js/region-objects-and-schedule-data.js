@@ -25,14 +25,14 @@ class Region extends Logic.Region {
     return r;
   }
   get distOrder() { return [...this.districts].sort((a, b) => dFac('P', b) - dFac('P', a)); } // 우리 선거구 순서(선거구 객체): 우리 당 배율이 높은 선거구부터. 자동 배치·초안이 n곳 낼 때 앞에서 n곳을 고름
-  pub(id = 'P') { return game.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
+  pub(id = 'P') { return GameState.current.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
   get local() { return GOVS[this.k]; } // 지방 정부 객체(지역마다 하나)
   get memCap() { return Math.round(this.voters * 1e6 * party('P').sup[this.k] / 100 * difficulty().memJoin); } // 난이도마다 지지자 중 입당 상한(배후 세력 30%)
   addMembers(n) { const m = this.members || 0; if (n > 0) n *= difficulty().good; this.members = Math.max(m, Math.min(m + Math.round(n), this.memCap)); return this.members - m; } // 당원 늘리기는 모두 여기로. 실제로 늘어난 수를 돌려줌
 }
 for (const f of REG_FIELDS) Object.defineProperty(Region.prototype, f, { // 정적 인스턴스에서 읽고 쓰면 지금 게임의 지역으로, 게임 인스턴스는 처음 쓸 때 own 필드가 됨
-  get() { const v = regionByKey[this.k] === this ? game?.regions?.[this.k]?.[f] : undefined; return f === 'leanNow' ? v ?? this.lean : v; },
-  set(v) { if (regionByKey[this.k] === this) game.regions[this.k][f] = v; else Object.defineProperty(this, f, { value: v, writable: true, enumerable: true, configurable: true }); },
+  get() { const v = regionByKey[this.k] === this ? GameState.current?.regions?.[this.k]?.[f] : undefined; return f === 'leanNow' ? v ?? this.lean : v; },
+  set(v) { if (regionByKey[this.k] === this) GameState.current.regions[this.k][f] = v; else Object.defineProperty(this, f, { value: v, writable: true, enumerable: true, configurable: true }); },
 });
 const regionList = Logic.REGIONS.map(d => new Region(d));
 const regionByKey = Object.fromEntries(regionList.map(r => [r.k, r]));
@@ -43,7 +43,7 @@ class Nation extends Region {
   constructor() { super({ k: '', n: '전국', title: '전국', seats: 0, voters: LAW.voters / 1e6, lean: 0, c: 0, r: 0, to: LAW.turnout.pres, sw: 0, dists: [] }); }
 }
 const NATION = new Nation();
-const region = x => { const k = x?.k ?? x; return k === '' ? NATION : game?.regions?.[k] ?? regionByKey[k]; }; // 게임 중엔 그 지역의 이번 게임 인스턴스
+const region = x => { const k = x?.k ?? x; return k === '' ? NATION : GameState.current?.regions?.[k] ?? regionByKey[k]; }; // 게임 중엔 그 지역의 이번 게임 인스턴스
 // 지역 키 목록(지역 순서): 우리 당 단체장이 있는 지역 | 다른 당·무소속 단체장이 있는 지역
 const opsKs = () => regionList.filter(r => region(r).govParty === 'P').map(r => r.k), rgovKs = () => regionList.filter(r => region(r).govParty && region(r).govParty !== 'P').map(r => r.k);
 const regSet = (o, f, m) => { for (const k in o.regions) o.regions[k][f] = m[k]; }; // 지역마다 한 칸을 {지역: 값}으로 통째로 바꿈(없는 지역은 비움)

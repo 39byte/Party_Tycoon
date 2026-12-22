@@ -1,5 +1,5 @@
 'use strict';
-const duesM = () => totalMembers() * (game.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
+const duesM = () => totalMembers() * (GameState.current.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
 // 장부 항목: 수입 여부 | 성격 태그. '기타'처럼 양쪽에 다 쓰는 항목은 두 달 합의 부호로 가름
 const FIN_CAT = { '당비': [1, '고정'], '보조금': [1, '정기'], '후원금': [1, '변동'], '보전·반환': [1, '일시'], '운영비': [0, '고정'], '시설': [0, '고정'], '교섭': [0, '변동'], '활동': [0, '변동'], '법률 비용': [0, '변동'], '보조금 용도지정': [0, '일시'], '벌금·추징': [0, '일시'] };
 const sgnWon = n => (n > 0 ? '+' : '') + formatWon(n);
@@ -10,32 +10,32 @@ function nextSubsidy() { // 다음 2·5·8·11월 15일(오늘 지급분은 이�
 }
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function pFin() {
-  const last = game.ledger.last, cur = game.ledger.cur, monthDay = d => { const t = Logic.dayToDate(d); return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; };
+  const last = GameState.current.ledger.last, cur = GameState.current.ledger.cur, monthDay = d => { const t = Logic.dayToDate(d); return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; };
   const subsidyShare = subsidyFrac(), quarterSubsidy = LAW.voters * LAW.subsidyUnit / 4 * subsidyShare, nextDue = nextSubsidy();
-  const year = Logic.dayToDate(Clock.day).getUTCFullYear(), raised = game.fund.year === year ? game.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
-  const office = dCost(officeCost()), fac = sum(UPS.filter(u => game.up[u.k]).map(u => u.m)) * difficulty().upkeep, monthlyOut = office + fac, dues = duesM(), inM = dues + quarterSubsidy / 3;
+  const year = Logic.dayToDate(Clock.day).getUTCFullYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
+  const office = dCost(officeCost()), fac = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep, monthlyOut = office + fac, dues = duesM(), inM = dues + quarterSubsidy / 3;
   const seats = seatTotal('P');
   // 보유 자금
-  const months = monthlyOut > 0 && game.money > 0 ? Math.floor(game.money / monthlyOut) : null;
-  const cash = `<div class="card"><h2>보유 자금 · 재정 건전성${game.money < 0 ? `<span class="pill bad">적자 ${game.negDays}일째</span>` : months != null ? `<span class="pill ok">약 ${months}개월 유지</span>` : ''}</h2>
-    <div class="fhead"><b class="num ${game.money < 0 ? 'neg' : 'gold'}">${bigWon(game.money)}</b><span class="pill ${inM >= monthlyOut ? 'warn' : 'bad'}">${inM >= monthlyOut ? '흑자' : '적자'} 기조</span></div>
-    ${game.money < 0 ? `<p class="small neg" style="margin:0">적자가 ${difficulty().broke}일을 넘기면 해산합니다.</p>` : ''}
+  const months = monthlyOut > 0 && GameState.current.money > 0 ? Math.floor(GameState.current.money / monthlyOut) : null;
+  const cash = `<div class="card"><h2>보유 자금 · 재정 건전성${GameState.current.money < 0 ? `<span class="pill bad">적자 ${GameState.current.negDays}일째</span>` : months != null ? `<span class="pill ok">약 ${months}개월 유지</span>` : ''}</h2>
+    <div class="fhead"><b class="num ${GameState.current.money < 0 ? 'neg' : 'gold'}">${bigWon(GameState.current.money)}</b><span class="pill ${inM >= monthlyOut ? 'warn' : 'bad'}">${inM >= monthlyOut ? '흑자' : '적자'} 기조</span></div>
+    ${GameState.current.money < 0 ? `<p class="small neg" style="margin:0">적자가 ${difficulty().broke}일을 넘기면 해산합니다.</p>` : ''}
     <div class="fpair"><div class="fbox"><span class="small muted">월 고정 지출</span><b class="num neg">${sgnWon(-monthlyOut)}</b><span class="small muted">사무처 ${formatWon(office)} | 시설 ${formatWon(fac)}</span></div>
       <div class="fbox"><span class="small muted">월 고정 수입 (추정)</span><b class="num pos">${sgnWon(inM)}</b><span class="small muted">당비 ${formatWon(dues)} | 국고 월환산 ${formatWon(quarterSubsidy / 3)}</span></div></div>
     <p class="tip">고정 지출은 중앙당 사무처·시설 비용으로 매월 1일 나갑니다. 사무처 비용은 당원·의석 수에 비례해 늘어납니다. 유지 개월 수는 다른 수입 없이 고정 지출만 나갈 때 버티는 기간입니다.</p></div>`;
   // 국고보조금
-  const subPill = game.phase !== 'reg' ? '<span class="pill">등록 전</span>' : !game.everNat ? '<span class="pill">총선 미참여</span>' : seats >= 20 ? '<span class="pill blue">교섭단체 적용</span>' : seats >= 5 ? '<span class="pill blue">5석 이상 적용</span>' : '';
+  const subPill = GameState.current.phase !== 'reg' ? '<span class="pill">등록 전</span>' : !GameState.current.everNat ? '<span class="pill">총선 미참여</span>' : seats >= 20 ? '<span class="pill blue">교섭단체 적용</span>' : seats >= 5 ? '<span class="pill blue">5석 이상 적용</span>' : '';
   const sub = `<div class="card"><h2>국고보조금${subPill}</h2>
     <div class="fhead"><b class="num">${bigWon(quarterSubsidy, '/분기')}</b>${quarterSubsidy > 0 && nextDue ? `<span class="pill warn">다음 지급 D-${nextDue - Clock.day}</span>` : ''}</div>
     <div class="fbox"><div class="pty-row"><span>전체 보조금 배분율</span><b class="num">${formatPercent(subsidyShare, 2)}</b></div>${new Bar(subsidyShare * 100, 'var(--accent)')}
       <div class="pty-row small muted"><span>지급일: 2·5·8·11월 15일</span><span>월 환산 약 ${formatWon(quarterSubsidy / 3)}</span></div></div>
-    <p class="tip">교섭단체(20석) 정당이 50%를 균등 분배하고, 5석 이상 정당 5%, 득표율 2% 이상 정당 2%, 나머지는 의석·득표 비율(정치자금법 제27조). 받은 금액 일부는 정책연구소·여성·청년정치발전 용도로 묶입니다(제28조).${game.phase !== 'reg' ? ' 등록 전 정당은 받을 수 없습니다.' : !game.everNat ? ' 아직 국회의원선거에 참여하지 않아 0입니다.' : ''}</p></div>`;
+    <p class="tip">교섭단체(20석) 정당이 50%를 균등 분배하고, 5석 이상 정당 5%, 득표율 2% 이상 정당 2%, 나머지는 의석·득표 비율(정치자금법 제27조). 받은 금액 일부는 정책연구소·여성·청년정치발전 용도로 묶입니다(제28조).${GameState.current.phase !== 'reg' ? ' 등록 전 정당은 받을 수 없습니다.' : !GameState.current.everNat ? ' 아직 국회의원선거에 참여하지 않아 0입니다.' : ''}</p></div>`;
   // 후원회 모금
-  const fund = `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : game.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
+  const fund = `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : GameState.current.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
     <div class="fhead"><b class="num">${bigWon(raised, ` / ${formatWon(cap)}`)}</b><span class="pill ok">${formatPercent(raised / cap)}</span></div>
     <div class="fbox"><div class="pty-row"><span>올해 남은 모금 여력</span><b class="num pos">+${formatWon(cap - raised)} 가능</b></div>${new Bar(raised / cap * 100, 'var(--ok)')}
       <div class="pty-row small muted"><span>활동 탭 '후원의 밤'으로 모금</span><span>연 ${formatWon(cap)} 상한</span></div></div>
-    <p class="tip">지지자들의 합법적인 소액 후원으로, 활동 탭 '후원의 밤'을 열 때마다 들어옵니다. ${game.phase === 'prep' ? '창당준비위원회 후원회는 중앙당 한도의 절반' : '중앙당후원회 연 50억, 후보를 추천한 선거가 있는 해 2배(제13조)'}(정치자금법 제12조). 개인 1인 연 2천만원 한도(제11조).</p></div>`;
+    <p class="tip">지지자들의 합법적인 소액 후원으로, 활동 탭 '후원의 밤'을 열 때마다 들어옵니다. ${GameState.current.phase === 'prep' ? '창당준비위원회 후원회는 중앙당 한도의 절반' : '중앙당후원회 연 50억, 후보를 추천한 선거가 있는 해 2배(제13조)'}(정치자금법 제12조). 개인 1인 연 2천만원 한도(제11조).</p></div>`;
   // 월별 장부
   const cats = [...new Set([...Object.keys(FIN_CAT), ...Object.keys(last), ...Object.keys(cur)])].filter(k => k in last || k in cur);
   const isIn = k => FIN_CAT[k] ? FIN_CAT[k][0] : (last[k] || 0) + (cur[k] || 0) >= 0;
@@ -57,14 +57,14 @@ function pFin() {
   const item = (chip, t, s, amt, cls = '') => `<li class="${cls}"><span class="fchip${chip.gold ? ' gold' : ''}">${chip.t}</span><div><b>${t}</b><span class="small muted">${s}</span></div><b class="num ${amt == null ? 'muted' : amt < 0 ? 'neg' : 'pos'}">${amt == null ? '—' : sgnWon(amt)}</b></li>`;
   const sched = [quarterSubsidy > 0 && nextDue ? item({ t: monthDay(nextDue), gold: 1 }, `${(Logic.dayToDate(nextDue).getUTCMonth() + 2) / 3}분기 국고보조금 지급`, `정기 배분 (${formatPercent(subsidyShare, 2)})`, quarterSubsidy) : '',
     item({ t: '매월 1일' }, '고정 운영비 정산', `사무처 ${formatWon(office)} + 시설 ${formatWon(fac)}`, -monthlyOut),
-    ...(game.pending.length ? game.pending.map(p => item({ t: monthDay(p.d), gold: 1 }, escapeHtml(p.t), '입금 예정', p.amt)) : [item({ t: '입금 예정' }, '선거 보전·반환금 없음', '추가 입금 대기 항목 0건', null, 'dash')])].join('');
+    ...(GameState.current.pending.length ? GameState.current.pending.map(p => item({ t: monthDay(p.d), gold: 1 }, escapeHtml(p.t), '입금 예정', p.amt)) : [item({ t: '입금 예정' }, '선거 보전·반환금 없음', '추가 입금 대기 항목 0건', null, 'dash')])].join('');
   const left = d => { const m = Math.max(0, Math.round((d - Clock.day) / 30.44)); return `${m >= 12 ? `${Math.floor(m / 12)}년 ` : ''}${m % 12}개월 남음`; };
   const hid = k => { const sharp = 0.95 ** ((Clock.day - k.born) / 30) > 0.5, c = sharp ? 'var(--danger)' : 'var(--warn)';
     return `<div class="fhid" style="--rc:${c}"><div class="pty-row"><b>${escapeHtml(k.label)}</b><span class="pill ${sharp ? 'bad' : 'warn'}">${sharp ? '증거 뚜렷' : '흐려지는 중'}</span></div>
       <div class="pty-row small"><span class="muted">공소시효 ${fdate(k.until)}</span><b class="${sharp ? 'neg' : 'gold'}">${left(k.until)}</b></div>${new Bar((k.until - Clock.day) / Math.max(1, k.until - k.born) * 100, c)}</div>`; };
-  const riskCount = game.risks.length;
+  const riskCount = GameState.current.risks.length;
   const risk = riskCount ? `<div class="frisk" style="--fc:var(--danger)"><div class="pty-row"><b><span class="fico">!</span>숨긴 일 · 적발 위험</b><span class="pill bad">${riskCount}건 잔존</span></div>
-      ${game.risks.map(hid).join('')}<p class="small muted" style="margin:0">시간이 지날수록 증거가 흐려지지만, 당이 커질수록 보는 눈이 많아지며 국정감사·고발·탈당자 제보로 드러날 수 있습니다.</p></div>`
+      ${GameState.current.risks.map(hid).join('')}<p class="small muted" style="margin:0">시간이 지날수록 증거가 흐려지지만, 당이 커질수록 보는 눈이 많아지며 국정감사·고발·탈당자 제보로 드러날 수 있습니다.</p></div>`
     : `<div class="frisk" style="--fc:var(--ok)"><div class="pty-row"><b>숨긴 일 · 회계 투명성</b><span class="pill ok">청렴 (0건)</span></div>
       <div class="fok"><span class="fico">${CHECK_SVG}</span><div><b>적발 위험 없음 · 깨끗합니다</b><p class="small muted" style="margin:4px 0 0">불법 자금이나 비밀 거래 기록이 없습니다. 국정감사·내부 제보로 드러날 일이 없습니다.</p></div></div></div>`;
   const plan = `<div class="card"><h2>예정 일정 · 리스크 감찰${riskCount ? `<span class="pill bad">주의 ${riskCount}건</span>` : ''}</h2>
@@ -76,10 +76,10 @@ let courtF = 'all'; // 종결 내역 필터: all | ok(우리 당 유리) | bad(�
 const CASE_K = { '우리가 고발': '고발', '우리가 고소': '고소', '피고발': '당 수사' }; // 예전 저장의 구분 이름
 const shortDate = d => fdate(d).slice(0, 10);
 function pCourt() {
-  const cases = game.cases, own = cases.filter(c => c.mine).length;
+  const cases = GameState.current.cases, own = cases.filter(c => c.mine).length;
   const acc = `<div class="card"><h2>고발<span class="cpills"><span class="pill">사법 대응</span></span></h2><div class="acts">${actBtn('accuse')}</div>
     <p class="ctip"><b>기소·유죄</b>가 나오면 해당 정당의 신뢰와 지지율이 크게 하락합니다. 반대로 <b>불기소·무죄</b>가 나오면 무리한 고발로 우리 당이 역풍을 맞습니다.</p></div>`;
-  const note = c => { const st = c.steps[c.cur], q = game.later.find(x => x.q.ev === 'case' && x.q.id === c.id), near = q && q.d - Clock.day <= 7;
+  const note = c => { const st = c.steps[c.cur], q = GameState.current.later.find(x => x.q.ev === 'case' && x.q.id === c.id), near = q && q.d - Clock.day <= 7;
     return !q ? '수사 착수 임박' : /재판|판결/.test(st) ? (near ? '선고 임박' : '재판 진행 중') : near ? '처분 임박' : '기소 여부 검토 중'; };
   const side = c => c.acc ? (c.acc.pres ? '대통령 대상' : c.target === 'P' ? '우리 당 대상' : '상대 당 대상') : c.mine ? '우리가 고소' : '우리 당 피수사';
   const card = c => `<li class="ccase${c.mine ? '' : ' probe'}"><div class="pty-row"><b><span class="pill ${c.mine ? 'blue' : 'bad'}">${c.mine ? c.label : '검찰 수사'}</span>${escapeHtml(c.t)}</b><span class="pill ${c.mine ? 'ok' : 'bad'}">${side(c)}</span></div>
@@ -87,7 +87,7 @@ function pCourt() {
     <span class="small muted">${shortDate(c.d)} 접수 | 경과 ${Math.round((Clock.day - c.d) / 7)}주 | ${note(c)}</span></li>`;
   const live = `<div class="card"><h2>진행 중인 수사·재판<span class="pill warn">${cases.length}건</span><span class="cpills"><span class="pill ok">공세 ${own}</span><span class="pill bad">피수사 ${cases.length - own}</span></span></h2>
     ${cases.length ? `${own < cases.length ? `<ul class="ccases">${cases.filter(c => !c.mine).map(card).join('')}</ul>` : ''}${own ? `<ul class="ccases cscroll">${cases.filter(c => c.mine).map(card).join('')}</ul>` : ''}` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>`; // 우리가 수사받는 사건은 스크롤 밖 맨 위에 고정
-  const log = [...(game.caseLog || [])].reverse(), nOk = log.filter(x => !x.bad).length, shown = log.filter(x => courtF === 'all' || (courtF === 'bad') === x.bad);
+  const log = [...(GameState.current.caseLog || [])].reverse(), nOk = log.filter(x => !x.bad).length, shown = log.filter(x => courtF === 'all' || (courtF === 'bad') === x.bad);
   const fb = (k, t) => `<button class="btn sm${courtF === k ? ' pri' : ''}" data-courtf="${k}" aria-pressed="${courtF === k}">${t}</button>`;
   const res = x => { const k = CASE_K[x.k] ?? x.k, core = x.res.replace(/^(판결|검찰 처분): /, '').replace(/^(고발|고소·고발) 사건 /, '');
     return `${escapeHtml(core)} | ${x.bad ? (k === '당 수사' ? '우리 당 타격' : '역풍') : k === '당 수사' ? '방어 성공' : '상대 타격'}`; };
@@ -110,7 +110,7 @@ function pOffice() {
     ${new Meter('<span class="small muted">예상 찬성</span>', new Bar(y / assembly.size() * 100, y >= assembly.passNeed() ? 'var(--ok)' : 'var(--warn)'), `<span class="small num">${Math.round(y)} / ${assembly.passNeed()}표</span>`)}
     ${seats && b.stanceable ? `<div class="btns">${st(1, '찬성') + st(-1, '반대') + st(0, '자유투표')}<span class="push"></span>${lob}</div>` : ''}</li>`; };
   const list = bs => `<ul class="bills">${bs.map(bill).join('')}</ul>`;
-  const mine = assembly.ourBills().reverse(), theirs = assembly.rivalBills().reverse(), fxs = game.fx.filter(f => f.until > Clock.day);
+  const mine = assembly.ourBills().reverse(), theirs = assembly.rivalBills().reverse(), fxs = GameState.current.fx.filter(f => f.until > Clock.day);
   // 맨 위: 법안 한 영역, 왼쪽 우리 법안·다른 당·정부 법안(위아래) / 오른쪽 의회 활동·최근 통과 법안(좁으면 위아래)
   const bills = `<div class="card"><h2>법안 <span class="pill">계류 ${assembly.bills.length}건</span></h2><div class="split billsplit">
     <section><h3>우리 법안</h3>${!seats ? '<p class="empty">국회의원을 배출하면 법안을 발의할 수 있습니다.</p>' : mine.length ? `${list(mine)}
@@ -130,7 +130,7 @@ function pOffice() {
 }
 // 청와대: 대통령 정보·국정 지지율 | 집권 시 거부권 처리 방식
 function pPres() {
-  const P = presidency, me = alive(P.person) && P.person, ne = SCHED.find(e => e.type === 'pres' && e.day >= Clock.day && !game.done[e.key]), days = Clock.day - P.since, col = partyColor(P.party), ruling = P.ruling();
+  const P = presidency, me = alive(P.person) && P.person, ne = SCHED.find(e => e.type === 'pres' && e.day >= Clock.day && !GameState.current.done[e.key]), days = Clock.day - P.since, col = partyColor(P.party), ruling = P.ruling();
   const sk = me ? me.skill : P.skill, ig = me ? me.integ : P.integ, seats = seatTotal(P.party), dl = P.last != null ? P.appr - P.last : null;
   // 국정 지지율 형편: 15% 미만 위기(촛불·탄핵 위험) | 취임 때(a0)보다 낮으면 하락세(여당 지지율도 깎임) | 아니면 안정권
   const [st, sc] = P.appr < 15 ? ['위기권', 'var(--danger)'] : P.appr < (P.a0 ?? 0) ? ['하락세', 'var(--warn)'] : ['안정권', 'var(--ok)'];
@@ -155,7 +155,7 @@ function fitAppr() {
 }
 addEventListener('resize', () => fitAppr());
 function apprChart(W = 400, H = 180) {
-  const h = game.hist.filter(x => x.pa != null && x.ps === presidency.since); // 대통령이 바뀌면(since 다름) 그래프를 끊음
+  const h = GameState.current.hist.filter(x => x.pa != null && x.ps === presidency.since); // 대통령이 바뀌면(since 다름) 그래프를 끊음
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
   const P = presidency, c = partyColor(P.party), pl = 40, pr = 14, pt = 30, pb = 24, pw = W - pl - pr, lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('appr', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b);
   // 세로축은 20%p(낮으면 10%p) 눈금에 맞춰 올림. 취임 때 지지율(a0) 점선도 들어가게

@@ -13,21 +13,21 @@ function newState(form) {
     pending: [], queue: [], ach: {}, ap: START_ACTION_POINTS, issue: 'econ', fund: { year: 2026, raised: 0 }, ledger: { cur: {}, last: {} },
     negDays: 0, grace: null, over: null, ended: false, natv: 1, tempov: 1, tempoFrom: 0, // 새 게임: 총선 앞당김 없음, 처음부터 빠른 선거 일정
   });
-  syncIds(game); freshWorld(game); SaveFormat.hydrate(game); // 이전 게임의 분당 당은 목록에서 비움
-  game.tut = { seq: 'main', i: 0, open: {}, q: [], off: false }; // 튜토리얼·탭 잠금(새 게임만)
-  addTo(game, 'pool', { id: 0, dpost: { p: 'P', k: 'lead' }, name: form.leader, gender: form.gender, age: +form.age, job: '당 대표', fame: 5, skill: 62, integ: 75, rec: [], ban: false, party: 'P', pos: 'pool', home: form.home }); // 대표는 창당 지역 출신
+  syncIds(GameState.current); freshWorld(GameState.current); SaveFormat.hydrate(GameState.current); // 이전 게임의 분당 당은 목록에서 비움
+  GameState.current.tut = { seq: 'main', i: 0, open: {}, q: [], off: false }; // 튜토리얼·탭 잠금(새 게임만)
+  addTo(GameState.current, 'pool', { id: 0, dpost: { p: 'P', k: 'lead' }, name: form.leader, gender: form.gender, age: +form.age, job: '당 대표', fame: 5, skill: 62, integ: 75, rec: [], ban: false, party: 'P', pos: 'pool', home: form.home }); // 대표는 창당 지역 출신
   // 기존 국회·지자체 구성(가상): 플레이어 없이 한 번 시뮬레이션
   const generalResult = simGeneral(null); OFFICES.mp.seatAll(generalResult);
-  setVotes(game, { ...generalResult.pv, P: 0 });
-  regSet(game, 'govParty', simGov(null).win); rgovSync(game);
-  figSync(game); // 현직 의원 300명·광역단체장 전원
+  setVotes(GameState.current, { ...generalResult.pv, P: 0 });
+  regSet(GameState.current, 'govParty', simGov(null).win); rgovSync(GameState.current);
+  figSync(GameState.current); // 현직 의원 300명·광역단체장 전원
   const prePresident = prePres(); poolTake(prePresident.win, prePresident.src[prePresident.win]); // 게임 전 대선 당선자가 현 대통령
   presidency.renew({ party: prePresident.win, name: prePresident.src[prePresident.win].name, since: -200, job: prePresident.src[prePresident.win].job, gender: prePresident.src[prePresident.win].gender, age: prePresident.src[prePresident.win].age, fame: prePresident.src[prePresident.win].fame, skill: prePresident.src[prePresident.win].skill, integ: prePresident.src[prePresident.win].integ, ...aptKeep(prePresident.src[prePresident.win]) }); presidency.appr = presidency.a0 = presidency.apprStart(prePresident.win);
-  rcabSync(game); // 그 당 내각
-  setRoster(game, genMPs(game));
-  for (let i = 0; i < 3; i++) addTo(game, 'pool', genPerson());
+  rcabSync(GameState.current); // 그 당 내각
+  setRoster(GameState.current, genMPs(GameState.current));
+  for (let i = 0; i < 3; i++) addTo(GameState.current, 'pool', genPerson());
   addLog(`${party('P').name} 중앙당창당준비위원회 결성 신고 완료 (발기인 ${LAW.founders}명, 정당법 제6조). 6개월 안에 창당을 마쳐야 합니다.`, 'ok');
-  pollTake(); game.hist.push(snapPoll());
+  pollTake(); GameState.current.hist.push(snapPoll());
   makeNews();
 }
 // 새 게임의 뼈대(newState의 S)에서 처음 값이 필요한 칸을 v3 한 판으로 채움(S === o). 옛 저장을 v3로 바꾸는 일은 legacy.js 몫이고, 여기는 빈 상태에서 시작하는 값만 정함
@@ -115,13 +115,13 @@ const setVotes = (o, m) => { for (const id in o.parties) o.parties[id].lastVote 
 const XNAMES = ['새물결당', '한빛연대', '다온당', '이음당', '바른길당', '미래열린당', '새바람당', '늘푸른당', '한마음연대', '열린내일당'];
 const XCOLORS = ['#9333EA', '#DB2777', '#65A30D', '#EA580C', '#0F766E', '#A21CAF', '#4D7C0F', '#B45309', '#475569'];
 function newParty(from, fame, share) {
-  const id = XIDS.find(x => !game.parties[x]); if (!id) return null;
+  const id = XIDS.find(x => !GameState.current.parties[x]); if (!id) return null;
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), near = (a, b) => sum(rgb(a).map((x, i) => Math.abs(x - rgb(b)[i]))) < 120; // 화면에서 헷갈릴 만큼 비슷한 색
   const rivals = parties(['P', ...TR_IDS]), usedN = rivals.map(p => p.name), usedC = rivals.map(p => p.color);
   const name = pick(XNAMES.filter(n => !usedN.includes(n))) || `${partyName(from)} 신당`, color = pick(XCOLORS.filter(c => !usedC.some(u => near(c, u)))) || pick(XCOLORS);
   const f0 = Math.round(clamp(fame, 30, 80));
-  game.parties[id] = Party.fresh(id, { name, color, ideo: +clamp(ideoOf(from) + (random() < 0.5 ? -0.3 : 0.3), -1, 1).toFixed(1), base: 0, refFame: f0, fame: f0, from });
-  syncIds(game);
+  GameState.current.parties[id] = Party.fresh(id, { name, color, ideo: +clamp(ideoOf(from) + (random() < 0.5 ? -0.3 : 0.3), -1, 1).toFixed(1), base: 0, refFame: f0, fame: f0, from });
+  syncIds(GameState.current);
   party(id).initState(from, share);
   return id;
 }
@@ -140,7 +140,7 @@ const atkMul = id => 2 - gapHit(id); // 우리가 상대를 칠 때 파장
 const gapNote = id => { const g = tGap(id); return Math.abs(g) < 5 ? '' : ` 우리 당 신뢰도(${PlayerStanding.trust.toFixed(0)})가 ${partyName(id)}(${trAvg(id).toFixed(0)})보다 ${g > 0 ? '높아 공세가 덜 먹히고 해명이 통하기 쉽습니다' : '낮아 공세가 더 먹히고 해명이 잘 안 통합니다'}.`; };
 const okImg = u => u == null || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u); // 사진은 업로드로 만든 data URL만
 // 중앙당 사무처 운영비: 당원 관리·의원 지원 인력이 규모에 따라 늘어남
-const officeCost = () => game.phase === 'prep' ? 5e6 : 1.5e7 + totalMembers() * 800 + seatTotal('P') * 1.5e7;
+const officeCost = () => GameState.current.phase === 'prep' ? 5e6 : 1.5e7 + totalMembers() * 800 + seatTotal('P') * 1.5e7;
 const seatTotal = id => sum(Object.values(party(id).seatRec.d)) + party(id).seatRec.pr;
 const totalMembers = () => sum(regionList.map(r => region(r).members));
 const chaptersOk = () => regionList.filter(r => region(r).chapter && region(r).members >= LAW.chapterMembers).length;
@@ -149,10 +149,10 @@ const govCount = id => regionList.filter(r => region(r).govParty === id).length;
 const fameFloor = id => 2 + seatTotal(id) / 4 + govCount(id) * 2 + (presidency.party === id ? 10 : 0);
 const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != null) p.fame = clamp(p.fame + d, 0, 100); }; // 우리 당 인지도는 별도 규칙이라 다른 당만
 
-function addLog(text, type = '') { pushCap(game.log, { d: Clock.day, t: text, c: type }, 400); }
-function earn(n, cat) { game.money += n; game.ledger.cur[cat] = (game.ledger.cur[cat] || 0) + n; }
+function addLog(text, type = '') { pushCap(GameState.current.log, { d: Clock.day, t: text, c: type }, 400); }
+function earn(n, cat) { GameState.current.money += n; GameState.current.ledger.cur[cat] = (GameState.current.ledger.cur[cat] || 0) + n; }
 // 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
-const difficulty = () => Logic.DIFF[game?.diff] || Logic.DIFF.shadow;
+const difficulty = () => Logic.DIFF[GameState.current?.diff] || Logic.DIFF.shadow;
 const SPEND_RAW = new Set(['벌금·추징', '보조금 용도지정']);
 const offOn = () => difficulty().offPlus !== Infinity; // 노선 역풍이 있는 난이도
 // 난이도 카드(창당 창·설정 창): 고른 카드만 설명이 펼쳐짐
@@ -181,5 +181,5 @@ const dCost = n => n * difficulty().cost; // 화면에 보이는 비용(spend가
 const costTxt = t => t.replace(/비용 (\d+)(천만|억)/g, (_, n, u) => '비용 ' + formatWon(dCost(n * (u === '억' ? 1e8 : 1e7)))).replace(/성공 (\d+)%/g, (_, n) => `성공 ${Math.round(Logic.okP(n / 100, difficulty().fail) * 100)}%`); // 이벤트 선택지 문구의 비용·성공률(dOk와 같은 값)
 const succeeds = p => random() < Logic.okP(p, difficulty().fail); // 우리 쪽 성공 판정: 실패 몫만 줄임
 const dHit = p => random() < p * difficulty().fail; // 우리 당에 악재가 터질 확률
-function spend(n, cat, m = SPEND_RAW.has(cat) ? 1 : difficulty().cost) { n *= m; game.money -= n; game.ledger.cur[cat] = (game.ledger.cur[cat] || 0) - n; }
+function spend(n, cat, m = SPEND_RAW.has(cat) ? 1 : difficulty().cost) { n *= m; GameState.current.money -= n; GameState.current.ledger.cur[cat] = (GameState.current.ledger.cur[cat] || 0) - n; }
 

@@ -1,14 +1,14 @@
 'use strict';
 // ---------- 튜토리얼 ----------
 // 새 게임(S.tut 있음)에서만: 조건을 채우기 전엔 탭을 숨기고, 열릴 때 사용법을 짚어 줌. 예전 세이브는 S.tut이 없어 모든 탭이 열려 있음
-const LOCK = { elec: () => game.phase === 'reg', neg: () => game.phase === 'reg', court: () => game.phase === 'reg' || game.cases.length > 0, office: () => seatTotal('P') > 0, pres: () => seatTotal('P') > 0 || presidency.ruling(), admin: () => govCount('P') > 0, cab: () => presidency.ruling() && !presidency.acting, uni: () => unityOn() }; // uni: 계파가 생길 때(20석) 당내 정치 안내 // cab: 탭이 아니라 집권 때 내각 안내만 줄 세움
-const tabOk = k => k === 'pres' || !game?.tut || !LOCK[k] || !!game.tut.open[k]; // 청와대 탭은 처음부터 열람 가능(활동은 버튼마다 조건). LOCK.pres는 활동 안내 시점
+const LOCK = { elec: () => GameState.current.phase === 'reg', neg: () => GameState.current.phase === 'reg', court: () => GameState.current.phase === 'reg' || GameState.current.cases.length > 0, office: () => seatTotal('P') > 0, pres: () => seatTotal('P') > 0 || presidency.ruling(), admin: () => govCount('P') > 0, cab: () => presidency.ruling() && !presidency.acting, uni: () => unityOn() }; // uni: 계파가 생길 때(20석) 당내 정치 안내 // cab: 탭이 아니라 집권 때 내각 안내만 줄 세움
+const tabOk = k => k === 'pres' || !GameState.current?.tut || !LOCK[k] || !!GameState.current.tut.open[k]; // 청와대 탭은 처음부터 열람 가능(활동은 버튼마다 조건). LOCK.pres는 활동 안내 시점
 // 한 번 열린 탭은 계속 열림. 열리면 그 탭 안내를 줄 세움
 function tutUnlock() {
-  if (!game?.tut) return;
-  for (const k in LOCK) if (!game.tut.open[k] && LOCK[k]()) {
-    game.tut.open[k] = 1;
-    game.tut.q.push(k); // 튜토리얼을 건너뛰었어도 새 탭 안내는 첫 단계에서 볼지 고름
+  if (!GameState.current?.tut) return;
+  for (const k in LOCK) if (!GameState.current.tut.open[k] && LOCK[k]()) {
+    GameState.current.tut.open[k] = 1;
+    GameState.current.tut.q.push(k); // 튜토리얼을 건너뛰었어도 새 탭 안내는 첫 단계에서 볼지 고름
   }
 }
 // 단계: at = 비출 요소(선택자나 함수, 없으면 화면 가운데), tab = 이 탭으로 옮겨서 보여 줌, tap = 그 요소를 직접 눌러야 넘어감, until = 이 조건이 되면 넘어감
@@ -48,7 +48,7 @@ const TUT = {
     { at: navTabSelector('guide'), tap: 1, t: '가이드 탭', d: '막힐 땐 여기로 오세요.', do: '가이드 탭을 눌러 보세요.' },
     { tab: 'guide', at: '#main .card', t: '지금 할 일', d: '현재 상황에 맞춰 할 일이 바뀌어 나옵니다. 오른쪽 버튼을 누르면 그 탭으로 바로 갑니다. 아래 \'게임 방법\'엔 자세한 규칙이 있어요.' },
     { at: '#saveBtn', t: '저장', d: '매 턴 자동 저장됩니다. 여기서 파일 내보내기·불러오기를 합니다. 소리·확인 창 같은 설정은 옆의 톱니 버튼에 있어요.' },
-    { at: '#endTurn', tap: 1, until: () => Clock.day > game.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
+    { at: '#endTurn', tap: 1, until: () => Clock.day > GameState.current.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
     { t: '튜토리얼 완료!', d: '이제 매 턴 <b>당원 모집 → 시·도당 창당 → 정당 등록</b>을 목표로 움직이세요. 등록하면 선거·교섭·법원 탭이 열리고, 새 기능이 열릴 때마다 다시 안내해 드립니다. 튜토리얼은 가이드 탭에서 다시 볼 수 있어요.' },
   ],
   tal: [
@@ -115,9 +115,9 @@ const TUT = {
   ],
 };
 // 지금 위치: 팝업 안내(sub)가 있으면 그쪽, 없으면 본 안내(seq). 진행 중인 안내가 없으면 줄 선 새 탭 안내를 꺼냄
-const tutAt = () => game.tut.sub ? ['sub', 'si'] : ['seq', 'i'];
+const tutAt = () => GameState.current.tut.sub ? ['sub', 'si'] : ['seq', 'i'];
 function tutCur() {
-  const s = game?.tut; if (!s) return null;
+  const s = GameState.current?.tut; if (!s) return null;
   if (s.sub) return TUT[s.sub][s.si];
   if (s.off && s.seq === 'main') return null;
   if (s.seq == null && s.q.length) { s.seq = s.q.shift(); s.i = 0; }
@@ -125,20 +125,20 @@ function tutCur() {
 }
 // 팝업을 처음 열 때 한 번(튜토리얼을 건너뛰었으면 안 함)
 function tutOpen(k) {
-  const s = game.tut; if (!s || s.off || s.seen?.[k]) return;
+  const s = GameState.current.tut; if (!s || s.off || s.seen?.[k]) return;
   (s.seen ??= {})[k] = 1; s.sub = k; s.si = 0; save();
 }
 // 화면 갱신은 0.15초 주기에 맡김(누른 버튼의 원래 동작이 먼저 돌게)
 function tutStep(d) {
-  const s = game.tut, [a, b] = tutAt();
+  const s = GameState.current.tut, [a, b] = tutAt();
   s[b] = Math.max(0, s[b] + d);
   if (s[b] >= TUT[s[a]].length) { s[a] = null; if (a === 'seq' && !s.q.length) Sound.sfx('ok'); }
   save();
 }
 function tutSkip() {
-  const s = game.tut, [a] = tutAt();
+  const s = GameState.current.tut, [a] = tutAt();
   if (s.seq === 'main' && a === 'seq') { s.off = true; s.q = [];
-    if (!poolList().some(p => p.name === '한지원')) { const p = Object.assign(genPerson({}), { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 }); addTo(game, 'pool', p); addLog('한지원(연구자) 영입 완료', 'ok'); renderAll(); }
+    if (!poolList().some(p => p.name === '한지원')) { const p = Object.assign(genPerson({}), { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 }); addTo(GameState.current, 'pool', p); addLog('한지원(연구자) 영입 완료', 'ok'); renderAll(); }
     toast(`매 턴(1주) 행동력 ${START_ACTION_POINTS}만큼 활동하고 '턴 종료'(${endKey()})를 누르세요. 막히면 '가이드' 탭을 보세요.`, 'sys', '게임 시작'); }
   s[a] = null; save(); tutTick();
 }
@@ -146,9 +146,9 @@ let tutKey = '', tutTgt = null;
 // ponytail: 0.15초마다 위치를 다시 잼(탭을 다시 그리면 요소가 바뀌어서). 느려지면 ResizeObserver로
 function tutTick() {
   const box = $('#tut'), step = tutCur();
-  if (game?.tut?.sub && !modalOpen) { game.tut.sub = null; save(); return tutTick(); } // 팝업 안내 도중 창을 닫으면 그 안내는 끝
-  if (!step || !!step.modal !== modalOpen || left || turnStart || game.over) { box.hidden = true; tutTgt = null; return; }
-  const tutState = game.tut, [stageKey, indexKey] = tutAt(), name = tutState[stageKey], idx = tutState[indexKey], steps = TUT[name], first = tutKey.split('|')[0] !== name + idx;
+  if (GameState.current?.tut?.sub && !modalOpen) { GameState.current.tut.sub = null; save(); return tutTick(); } // 팝업 안내 도중 창을 닫으면 그 안내는 끝
+  if (!step || !!step.modal !== modalOpen || left || turnStart || GameState.current.over) { box.hidden = true; tutTgt = null; return; }
+  const tutState = GameState.current.tut, [stageKey, indexKey] = tutAt(), name = tutState[stageKey], idx = tutState[indexKey], steps = TUT[name], first = tutKey.split('|')[0] !== name + idx;
   if (first) { tutState.d0 = Clock.day; if (step.tab && currentTab !== step.tab) { currentTab = step.tab; renderAll(); } }
   if (step.until?.()) { tutStep(1); return tutTick(); }
   const target = typeof step.at === 'function' ? step.at() : step.at ? $(step.at) : null, tap = !!(step.tap && target && !target.disabled), key = `${name + idx}|${tap}`;
@@ -175,7 +175,7 @@ function tutTick() {
   bub.style.left = x + 'px'; bub.style.top = y + 'px';
 }
 setInterval(tutTick, 150);
-addEventListener('scroll', () => game && tutTick(), true);
+addEventListener('scroll', () => GameState.current && tutTick(), true);
 // 튜토리얼 중엔 말풍선·팝업·비춘 요소(눌러야 하는 단계만) 말고는 누를 수 없음
 document.addEventListener('click', e => {
   if ($('#tut').hidden) return;
@@ -185,6 +185,6 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
 }, true);
 document.addEventListener('keydown', e => { if ((e.key.length === 1 ? e.key.toLowerCase() : e.key) === Sound.set.keys.end && !$('#tut').hidden && !e.target.closest?.('#tut') && tutCur()?.at !== '#endTurn') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-document.addEventListener('click', e => { if (e.target.closest?.('[data-tutre]') && game?.tut) { Object.assign(game.tut, { off: false, seq: 'main', i: 1, seen: {} }); tutKey = ''; save(); tutTick(); } });
+document.addEventListener('click', e => { if (e.target.closest?.('[data-tutre]') && GameState.current?.tut) { Object.assign(GameState.current.tut, { off: false, seq: 'main', i: 1, seen: {} }); tutKey = ''; save(); tutTick(); } });
 
 document.addEventListener('click', e => e.target.isConnected && document.querySelectorAll('details.dd[open]').forEach(d => d.contains(e.target) || d.removeAttribute('open'))); // 정렬 목록: 밖을 누르면 닫힘

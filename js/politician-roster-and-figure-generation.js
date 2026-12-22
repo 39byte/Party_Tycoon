@@ -3,7 +3,7 @@
 // S.figs: { id, name, gender, age, party, k, pos('d' 지역구·'pr' 비례·'gov' 광역단체장·'cand' 후보), job(출신 직업), fame, skill, integ, rec, ban, hit(최근 의혹 보도일), news(보도된 의혹) }
 // 우리 당 사람은 인재풀(S.pool)에 있어 명부에 없음. 교섭 명단 의원은 명부 인물 그대로(neg), 다른 당 지사는 region.chief가 명부의 그 사람(Person)을 가리킴
 const figOf = (o, id) => { if (id == null) return false; const f = id instanceof Person ? (o.people.get(id.id) === id ? id : undefined) : o.people.get(id); return f?.box === 'figs' ? f : undefined; }; // id는 번호 또는 Person 참조(참조는 아직 명부에 있어야 함)
-const figureById = id => figOf(game, id);
+const figureById = id => figOf(GameState.current, id);
 const govFig = k => { const p = region(k).chief; return p && figureById(p.id) === p ? p : undefined; }; // 다른 당 지사 인물(명부에 아직 있을 때만)
 // 무작위 인물(명부에 넣기 전 능력치만). x에 준 값은 그대로 씀
 function figSpec(pos, x = {}) {
@@ -80,8 +80,8 @@ const figWho = f => f.pos === 'gov' ? `${region(f).title} ${f.name}(${figParty(f
 // 선거 뒤: 이긴 후보는 현직(pos)으로, 진 후보·물러난 현직은 명부에서 뺌. 비례는 새 임기마다 새 명부
 function figElect(c, pos, wins) {
   const won = new Set(wins.map(w => w.person?.id).filter(Boolean)), mine = new Set(rvFids(c));
-  figList().filter(f => (f.pos === pos || (pos === 'd' && f.pos === 'pr') || (f.pos === 'cand' && mine.has(f.id))) && !won.has(f.id)).forEach(f => figDrop(game, f));
+  figList().filter(f => (f.pos === pos || (pos === 'd' && f.pos === 'pr') || (f.pos === 'cand' && mine.has(f.id))) && !won.has(f.id)).forEach(f => figDrop(GameState.current, f));
   for (const w of wins) { const f = figureById(w.person); if (f) { f.pos = pos; f.k = w.k; wonBy(f); } }
-  figSync(game);
+  figSync(GameState.current);
 }
 

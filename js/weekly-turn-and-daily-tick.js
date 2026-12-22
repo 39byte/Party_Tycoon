@@ -4,7 +4,7 @@
 function myTarget() {
   const fm = PlayerStanding.fame / 100 * 40, tr = 0.25 + 0.75 * PlayerStanding.trust / 100, seat = seatTotal('P') / 300 * 8, law = Math.min(3, assembly.lawN * 0.3);
   const pr = presidency.party === 'P' ? (presidency.appr - presidency.apprBase('P')) * 0.1 : 0;
-  return { t: fm * tr + seat + game.buzz + pr + law, fm, tr, seat, buzz: game.buzz, pr, law };
+  return { t: fm * tr + seat + GameState.current.buzz + pr + law, fm, tr, seat, buzz: GameState.current.buzz, pr, law };
 }
 function rivTarget(id) {
   // 신뢰도는 우리 당 지지율 식과 같은 비율(신뢰 50이면 그대로, 0이면 0.4배, 100이면 1.6배), 인지도도 비례(refFame일 때 그대로)
@@ -15,22 +15,22 @@ function rivTarget(id) {
 // 매달 원인 분석 기록을 S.diag.hist에 쌓음(최근 20년). 지지율 변화 = 목표치 쪽으로 끌림 + ev(그달 사건으로 직접 바뀐 몫)
 // sup 여론 | w 진짜 지지 | t 목표치 | fm 인지도 배율 | tr 신뢰 배율 | pr 대통령 효과 | loyal·hate 충성·혐오층 평균(혐오가 두꺼우면 잘 안 오름)
 function diagMonth() {
-  const q = poll(), d = game.diag, r2 = x => Math.round(x * 100) / 100, tier = id => party(id).tier ? { loyal: r2(sum(regionList.map(r => party(id).tier[r.k][0])) / regionList.length), hate: r2(sum(regionList.map(r => party(id).tier[r.k][4])) / regionList.length) } : {};
+  const q = poll(), d = GameState.current.diag, r2 = x => Math.round(x * 100) / 100, tier = id => party(id).tier ? { loyal: r2(sum(regionList.map(r => party(id).tier[r.k][0])) / regionList.length), hate: r2(sum(regionList.map(r => party(id).tier[r.k][4])) / regionList.length) } : {};
   const fix = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, r2(v)]));
   const row = { d: Clock.day, pres: presidency.party, appr: r2(presidency.appr), U: r2(q.U),
-    P: { sup: r2(q.P), w: r2(game.support), ...fix(myTarget()), fame: r2(PlayerStanding.fame), trust: r2(PlayerStanding.trust), seats: seatTotal('P'), ...tier('P') } };
+    P: { sup: r2(q.P), w: r2(GameState.current.support), ...fix(myTarget()), fame: r2(PlayerStanding.fame), trust: r2(PlayerStanding.trust), seats: seatTotal('P'), ...tier('P') } };
   for (const id of RW_IDS) row[id] = { sup: r2(q[id]), w: r2(party(id).rw), ...fix(rivTarget(id)), ev: r2(d.ev[id] || 0), fame: r2(party(id).fame ?? 0), trust: r2(id === 'O' ? 0 : trAvg(id)), seats: seatTotal(id), ...tier(id) };
   pushCap(d.hist, row, 240);
   d.ev = {};
 }
 function daily() {
   swDrift();
-  game.fame0 = Math.max(PlayerStanding.fame - PlayerStanding.fame * 0.003, fameFloor('P'));
+  GameState.current.fame0 = Math.max(PlayerStanding.fame - PlayerStanding.fame * 0.003, fameFloor('P'));
   for (const id of TR_IDS) party(id).fame = clamp(Math.max(party(id).fame * 0.997, fameFloor(id)), 0, 100); // 다른 당도 같은 식
   for (const r of regionList) { party('P').regTrust[r.k] += (50 - party('P').regTrust[r.k]) * 0.002; for (const id of TR_IDS) party(id).regTrust[r.k] += (50 - party(id).regTrust[r.k]) * 0.002; }
   for (const id of tierIds()) for (const r of regionList) party(id).tier[r.k] = Logic.tierAnchor(Logic.tierRelax(party(id).tier[r.k]), party(id).regSup(r.k)); // 지지율에 맞게 계층을 끌어당김
   for (const r of regionList) { const ts = Logic.tierCross(Object.fromEntries(tierIds().map(id => [id, party(id).tier[r.k]])), Object.fromEntries(tierIds().map(id => [id, ideoOf(id)]))); for (const id in ts) party(id).tier[r.k] = ts[id]; } // 지역 안에서 당끼리 계층을 맞춤
-  game.buzz *= 0.97;
+  GameState.current.buzz *= 0.97;
   // 국정 지지율이 취임 때보다 높으면 여당(우리 당)에 보탬, 낮으면 짐
   presidency.drift();
   const target = myTarget().t;
@@ -51,10 +51,10 @@ function daily() {
 function unityMonth() {
   rivUnity();
   poolList().forEach(facInit);
-  const pub = game.pub?.P ?? 0, d = pub - (game.pubM ?? pub); game.pubM = pub;
+  const pub = GameState.current.pub?.P ?? 0, d = pub - (GameState.current.pubM ?? pub); GameState.current.pubM = pub;
   if (!unityOn()) return;
-  if (game.demand && Clock.day > game.demand.until) { uniAdd(-6); addLog('계파에 약속한 정책 발표를 미뤄 "약속을 저버렸다"는 반발이 나왔습니다.', 'bad'); game.demand = null; }
-  const off = [...(game.polOff || []), ...(assembly.billOff || [])].filter(x => Clock.day - x < 30).length;
+  if (GameState.current.demand && Clock.day > GameState.current.demand.until) { uniAdd(-6); addLog('계파에 약속한 정책 발표를 미뤄 "약속을 저버렸다"는 반발이 나왔습니다.', 'bad'); GameState.current.demand = null; }
+  const off = [...(GameState.current.polOff || []), ...(assembly.billOff || [])].filter(x => Clock.day - x < 30).length;
   const baseUnity = party('P').unity, share = POSTS.filter(([k]) => postOf(k)?.fac).length; // 당직을 나눠 받은 비주류·소장파 자리 수
   POSTS.forEach(([k]) => { const p = postOf(k); if (p) p.loy = clamp(p.loy + 1, 0, 100); });
   party('P').unity = clamp(party('P').unity + Logic.unityDrift({ seats: seatTotal('P'), dPub: d, off }, difficulty().uni) + 0.5 * share, 0, 100);
@@ -63,32 +63,32 @@ function unityMonth() {
     const h = facHead(2) || facHead(1);
     if (h && random() < 0.5) addLog(`${h.name} 의원이 "당이 한쪽 목소리만 듣는다"며 지도부를 공개 비판했습니다.`, 'bad');
   }
-  if (game.conv != null && Clock.day >= game.conv && !convWait()) { game.conv = null; game.queue.push({ ev: 'conv' }); }
+  if (GameState.current.conv != null && Clock.day >= GameState.current.conv && !convWait()) { GameState.current.conv = null; GameState.current.queue.push({ ev: 'conv' }); }
   if (difficulty().split && party('P').unity < 15) splitParty();
-  else if (difficulty().split && party('P').unity < 30 && Clock.day - (party('P').splitT ?? -999) > 180 && facHead(2)) { party('P').splitT = Clock.day; game.queue.push({ ev: 'splitThreat' }); }
+  else if (difficulty().split && party('P').unity < 30 && Clock.day - (party('P').splitT ?? -999) > 180 && facHead(2)) { party('P').splitT = Clock.day; GameState.current.queue.push({ ev: 'splitThreat' }); }
   if (baseUnity >= 50 && party('P').unity < 50) ScreenRequests.toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
 }
 function monthly(date) {
   diagMonth();
   // 의혹이 보도된 다른 당 의원은 가끔 책임지고 사퇴함(청렴이 낮을수록 잘)
   for (const f of [...figList()]) if ((f.pos === 'd' || f.pos === 'pr') && Clock.day - (f.hit ?? -999) < 120 && random() < 0.01 * (1 + (60 - f.integ) / 100)) figOut(f, '의혹 책임 사퇴');
-  game.ledger.last = game.ledger.cur; game.ledger.cur = {};
+  GameState.current.ledger.last = GameState.current.ledger.cur; GameState.current.ledger.cur = {};
   for (const r of regionList) {
     let m = region(r).members || 0;
-    m -= m * (game.up.academy ? 0.006 : 0.012);
-    m += r.voters * 1e6 * regSupport(r.k) / 100 * 0.00006 * (game.up.digital ? 2 : 1) * randomBetween(0.6, 1.4);
+    m -= m * (GameState.current.up.academy ? 0.006 : 0.012);
+    m += r.voters * 1e6 * regSupport(r.k) / 100 * 0.00006 * (GameState.current.up.digital ? 2 : 1) * randomBetween(0.6, 1.4);
     const cap = region(r).memCap; if (m > cap) m -= (m - cap) * 0.5; // 지지율이 빠져 상한을 넘은 몫은 달마다 절반씩 탈당
     region(r).members = Math.round(m);
   }
   earn(duesM(), '당비');
   raiseFunds(PlayerStanding.fame * PlayerStanding.fame * 1.5e4);
   spend(officeCost(), '운영비');
-  const upm = sum(UPS.filter(u => game.up[u.k]).map(u => u.m));
+  const upm = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m));
   if (upm) spend(upm, '시설', difficulty().upkeep); // 유지비는 난이도의 시설 유지비 배율(신인 인사는 없음)
   if (date.getUTCMonth() === 0) poolList().forEach(p => p.age++);
   // 숨긴 일: 시간이 지날수록 증거가 흐려지고, 당이 클수록 눈이 많아짐. 평생 적발 확률 대략 20~45%
   const mul = difficulty().fail;
-  game.risks = game.risks.filter(k => {
+  GameState.current.risks = GameState.current.risks.filter(k => {
     if (Clock.day > k.until) { addLog(`'${k.label}' 공소시효가 지났습니다.`); return false; }
     if (random() < k.p * mul * fxMul('probe') * (0.5 + PlayerStanding.fame / 40) * 0.95 ** ((Clock.day - k.born) / 30)) { court.open({ t: k.label, guilty: true, pen: k.pen }); return false; }
     return true;
@@ -102,22 +102,22 @@ function monthly(date) {
   fameDrift();
   // 행정 지지도는 가만두면 그 지역 소속 정당 지지율로 수렴
   for (const k of opsKs()) region(k).ops += (opsBase('P', k) - region(k).ops) * 0.05;
-  rgovSync(game);
+  rgovSync(GameState.current);
   for (const k of rgovKs()) region(k).ops = clamp(region(k).ops + (opsBase(region(k).govParty, k) - region(k).ops) * 0.05, 5, 95);
-  if (rgovKs().length && random() < 0.5) game.queue.push({ ev: 'rgov' }); // 다른 당 지사도 행정을 편다
-  game.fx = game.fx.filter(f => f.until > Clock.day);
+  if (rgovKs().length && random() < 0.5) GameState.current.queue.push({ ev: 'rgov' }); // 다른 당 지사도 행정을 편다
+  GameState.current.fx = GameState.current.fx.filter(f => f.until > Clock.day);
   presidency.monthly();
   // 원외 인사도 조금씩 바뀜(은퇴·새 인물). 영입으로 줄면 새 인물이 채움
   // 국회 일정: 12월 예산안(국정감사는 선거 사이 일정을 따라 tick에서)
-  if (seatTotal('P') > 0 && date.getUTCMonth() === 11) game.queue.push({ ev: 'budget' });
+  if (seatTotal('P') > 0 && date.getUTCMonth() === 11) GameState.current.queue.push({ ev: 'budget' });
   // 다른 당 정치인·정당에 새 사건(보도는 몇 주~몇 달 뒤)
-  for (let i = 0; i < 2; i++) { const f = pick(figList()); if (f && random() < (100 - f.integ) / 100) incNew(game, f, randomBetween(21, 150)); }
-  if (random() < 0.4) incNew(game, null, randomBetween(21, 90), pick([...TR_IDS]));
-  figSync(game);
+  for (let i = 0; i < 2; i++) { const f = pick(figList()); if (f && random() < (100 - f.integ) / 100) incNew(GameState.current, f, randomBetween(21, 150)); }
+  if (random() < 0.4) incNew(GameState.current, null, randomBetween(21, 90), pick([...TR_IDS]));
+  figSync(GameState.current);
   // 인재 스캔들
-  poolList().forEach(p => { if (!p.leader && dHit((100 - p.integ) / 100 * 0.012)) game.queue.push({ ev: 'scandal', person: p }); });
-  if (game.phase === 'reg' && Clock.day - game.lastPart > 3.5 * 365) ScreenRequests.toast(`선거 미참여 경고: ${fdate(game.lastPart + 4 * 365)}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
-  checkAch();
+  poolList().forEach(p => { if (!p.leader && dHit((100 - p.integ) / 100 * 0.012)) GameState.current.queue.push({ ev: 'scandal', person: p }); });
+  if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3.5 * 365) ScreenRequests.toast(`선거 미참여 경고: ${fdate(GameState.current.lastPart + 4 * 365)}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
+  ScreenRequests.checkAch();
 }
 function quarterly() {
   const sh = subsidyFrac();
@@ -129,40 +129,40 @@ function quarterly() {
   spend(amt * (inst ? 0.45 : 0.15), '보조금 용도지정');
   PlayerStanding.trust = clamp(PlayerStanding.trust + 0.5, 0, 100);
   addLog(`경상보조금 ${formatWon(amt)} 수령 (배분율 ${formatPercent(sh, 2)}, 정치자금법 제25조·제27조). ${inst ? '45%는 정책연구소·여성·청년정치발전에' : '15%는 여성·청년정치발전에'} 의무 배정.`, 'ok');
-  if (inst && !game.up.inst && !game.instWarn) { game.instWarn = true; game.queue.push({ ev: 'inst' }); }
+  if (inst && !GameState.current.up.inst && !GameState.current.instWarn) { GameState.current.instWarn = true; GameState.current.queue.push({ ev: 'inst' }); }
 }
 function checkGameOver() {
-  if (game.over) return;
-  if (game.phase === 'prep' && Clock.day > LAW.prepDays) return gameOver('창당준비위원회 소멸', '결성신고일부터 6개월 안에 중앙당 등록을 신청하지 못해 창당준비위원회가 소멸되었습니다. (정당법 제8조)');
-  if (game.phase === 'reg') {
+  if (GameState.current.over) return;
+  if (GameState.current.phase === 'prep' && Clock.day > LAW.prepDays) return gameOver('창당준비위원회 소멸', '결성신고일부터 6개월 안에 중앙당 등록을 신청하지 못해 창당준비위원회가 소멸되었습니다. (정당법 제8조)');
+  if (GameState.current.phase === 'reg') {
     if (chaptersOk() < LAW.minChapters) {
-      if (game.grace == null) { game.grace = Clock.day + 90; game.queue.push({ ev: 'grace' }); }
-      else if (Clock.day > game.grace) return gameOver('정당 등록취소', '법정 시·도당 수(5개) 또는 시·도당별 당원 1,000명 요건을 유예기간 안에 회복하지 못했습니다. (정당법 제17조·제18조·제44조)');
-    } else if (game.grace != null) { game.grace = null; addLog('정당 등록요건을 회복했습니다.', 'ok'); }
-    if (Clock.day - game.lastPart > 4 * 365) return gameOver('정당 등록취소', '최근 4년간 임기만료에 의한 국회의원선거·지방선거에 참여하지 않아 등록이 취소되었습니다. (정당법 제44조 제1항 제2호)');
+      if (GameState.current.grace == null) { GameState.current.grace = Clock.day + 90; GameState.current.queue.push({ ev: 'grace' }); }
+      else if (Clock.day > GameState.current.grace) return gameOver('정당 등록취소', '법정 시·도당 수(5개) 또는 시·도당별 당원 1,000명 요건을 유예기간 안에 회복하지 못했습니다. (정당법 제17조·제18조·제44조)');
+    } else if (GameState.current.grace != null) { GameState.current.grace = null; addLog('정당 등록요건을 회복했습니다.', 'ok'); }
+    if (Clock.day - GameState.current.lastPart > 4 * 365) return gameOver('정당 등록취소', '최근 4년간 임기만료에 의한 국회의원선거·지방선거에 참여하지 않아 등록이 취소되었습니다. (정당법 제44조 제1항 제2호)');
   }
-  game.negDays = game.money < 0 ? game.negDays + 1 : 0;
-  if (game.negDays === 30) ScreenRequests.toast(`${difficulty().broke - 30}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
-  if (game.negDays > difficulty().broke) gameOver('재정 파탄', '부채를 감당하지 못해 당 운영이 중단되었습니다.');
+  GameState.current.negDays = GameState.current.money < 0 ? GameState.current.negDays + 1 : 0;
+  if (GameState.current.negDays === 30) ScreenRequests.toast(`${difficulty().broke - 30}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
+  if (GameState.current.negDays > difficulty().broke) gameOver('재정 파탄', '부채를 감당하지 못해 당 운영이 중단되었습니다.');
 }
 function tick() {
-  if (game.over) return;
+  if (GameState.current.over) return;
   Clock.day++;
   const dt = Logic.dayToDate(Clock.day);
   daily(); incReport();
-  game.pending = game.pending.filter(p => { if (Clock.day >= p.d) { earn(p.amt, '보전·반환'); addLog(`${p.t} ${formatWon(p.amt)} 입금`, 'ok'); Sound.sfx('cash'); return false; } return true; });
-  game.later = game.later.filter(x => Clock.day < x.d || (game.queue.push(x.q), false));
+  GameState.current.pending = GameState.current.pending.filter(p => { if (Clock.day >= p.d) { earn(p.amt, '보전·반환'); addLog(`${p.t} ${formatWon(p.amt)} 입금`, 'ok'); ScreenRequests.sfx('cash'); return false; } return true; });
+  GameState.current.later = GameState.current.later.filter(x => Clock.day < x.d || (GameState.current.queue.push(x.q), false));
   timeline();
   if (dt.getUTCDate() === 1) monthly(dt);
   if ([1, 4, 7, 10].includes(dt.getUTCMonth()) && dt.getUTCDate() === 15) quarterly();
-  checkGameOver(); if (game.over) return; // 끝난 게임 위에서 남은 일과가 돌지 않게
+  checkGameOver(); if (GameState.current.over) return; // 끝난 게임 위에서 남은 일과가 돌지 않게
   const aw = assembly.auditWindow();
-  if (aw && Clock.day === aw[0] && assembly.audW?.[0] !== aw[0]) { assembly.audW = aw; assembly.audQ = []; assembly.audT = []; if (seatTotal('P') > 0) game.queue.push({ ev: 'audit' }); } // 시작한 국감 기간은 고정
+  if (aw && Clock.day === aw[0] && assembly.audW?.[0] !== aw[0]) { assembly.audW = aw; assembly.audQ = []; assembly.audT = []; if (seatTotal('P') > 0) GameState.current.queue.push({ ev: 'audit' }); } // 시작한 국감 기간은 고정
   if (Clock.day % TURN === 0) { rivalWeek(); assembly.auditByRivals(); }
-  if (!modalOpen && !game.queue.length && random() < 1 / 12) randomEvent(); // 평균 12일에 한 번
+  if (!modalOpen && !GameState.current.queue.length && random() < 1 / 12) randomEvent(); // 평균 12일에 한 번
   const nOff = seatTotal('P') + govCount('P') * 3; // 소속 의원·단체장이 스스로 움직임
-  if (nOff && difficulty().selfAct && dHit(Math.min(0.08, 0.01 + nOff * 0.003))) game.queue.push({ ev: 'selfAct' }); // 신인 인사는 돌출 행동 없음
-  while (!modalOpen && game.queue.length) processQueue(); // 창 안 띄우는 이벤트(후속 보도 등)가 하루 한 칸씩 막아 큰 알림이 몇 주씩 밀리지 않게
+  if (nOff && difficulty().selfAct && dHit(Math.min(0.08, 0.01 + nOff * 0.003))) GameState.current.queue.push({ ev: 'selfAct' }); // 신인 인사는 돌출 행동 없음
+  while (!modalOpen && GameState.current.queue.length) processQueue(); // 창 안 띄우는 이벤트(후속 보도 등)가 하루 한 칸씩 막아 큰 알림이 몇 주씩 밀리지 않게
   ScreenRequests.renderTop();
 }
 
@@ -184,7 +184,7 @@ const smart = id => !DUMB.includes(id);
 //   thr {상대 당: 승패 직전 경기에서 가장 센 상대였던 무게}, thrK {지역: {상대 당: 무게}}, play 걸린 몫(0~1쯤), thrP 우리 당 위협 비율 }
 // 공천 전(planned 아님)엔 거대 양당 + 군소 정당 모두 + (정식 등록한) 우리 당이 나온다고 봄. 매주 rivalWeek에서 새로 계산(forecastCache, 저장 안 함)
 const PRES_V = 30, PLAY_REF = { nat: 200, gov: 7, pres: 110 }, forecastCache = {}; // PLAY_REF: 거대 양당이 접전일 때 play ≈ 1
-const fcIds = () => [...TR_IDS, ...(game.phase === 'reg' ? ['P'] : [])];
+const fcIds = () => [...TR_IDS, ...(GameState.current.phase === 'reg' ? ['P'] : [])];
 const pubW = k => Object.fromEntries(['P', ...TR_IDS, 'O'].map(x => [x, Math.max(0.1, region(k).pub(x))]));
 // 한 경기 무게: 지역 발표 지지(총선 지역구 i면 × 선거구 배율) × 배율 + 불출마 당에서 넘어온 몫
 const fcRace = (k, ids, mods, d) => { const b = pubW(k); if (d != null) for (const x in b) b[x] *= dFac(x, d); const add = Logic.absentShift(b, ideoMap(), ids); return Object.fromEntries(ids.map(x => [x, b[x] * (mods[x] || 1) + (add[x] || 0)])); };
@@ -238,7 +238,7 @@ const POST_WIRE = { campaign: '선거 총력 체제 돌입', policy: '민생 정
 const postFx = (id, i) => 1 + RIV_MIX * ((POST_FX[party(id).plan?.k]?.[i] ?? 1) - 1);
 // 다른 당 공세 기억(Logic.bfRate): S.amem[사건 종류] = 우리가 그 사건에서 공세를 얼마나 되받아쳤나(모든 당이 봄). 당별 공세 성적은 당 객체 party(id).amem = [공세 수, 역풍 수], 매주 0.96배로 옅어짐
 const AM_DECAY = 0.96;
-const amem = k => ((game.amem ??= {})[k] ??= [0, 0]);
+const amem = k => ((GameState.current.amem ??= {})[k] ??= [0, 0]);
 const pmem = id => id === 'P' || id === 'O' ? [0, 0] : (party(id).amem ??= [0, 0]); // 우리 당·무소속엔 공세 성적이 없음(읽는 곳도 없어 버리는 배열)
 const amAtk = (ev, id, s) => { amem(ev)[0] += s; pmem(id)[0] += s; };
 const amBf = (ev, id, s) => { amem(ev)[1] += s; pmem(id)[1] += s; };
@@ -253,7 +253,7 @@ function atkWho(ev, ids = TR_IDS, full = false) {
   const [g, b] = ATK_EV[ev];
   // 새 AI: 우리 당이 그 당의 승패 직전 경기에서 위협일수록, 선거가 가까울수록 이득이 큼(×0.68~1.25)
   const gOf = id => { const f = smart(id) && fcOf(id); if (!f) return g; const wk = (nextElection()?.day - Clock.day) / 7 || 52; return g * (0.85 + 0.4 * f.thrP) * (0.8 + 0.2 * (1 - Math.min(wk, 52) / 52)); };
-  const cs = ids.map(id => { const u = Logic.atkU(gOf(id), b, Logic.bfRate(game.amem?.[ev], amP0(id)), tierNat(id), (POST_X[party(id).plan?.k] || 0) - (party(id).rel || 0) / 200);
+  const cs = ids.map(id => { const u = Logic.atkU(gOf(id), b, Logic.bfRate(GameState.current.amem?.[ev], amP0(id)), tierNat(id), (POST_X[party(id).plan?.k] || 0) - (party(id).rel || 0) / 200);
     return { id, u: full ? [u[0], u[2]] : u, z: Math.max(...u) + randomBetween(-0.1, 0.1) }; });
   const c = cs.sort((x, y) => y.z - x.z)[0], i = Logic.softPick(c.u, random(), 0.2), s = full ? i : i / 2;
   return s ? { id: c.id, s } : null;
@@ -264,7 +264,7 @@ const atkBody = (a, hard, soft) => !a ? '다른 당들은 아직 말을 아끼�
 const rivCtx = id => {
   const e = nextElection();
   return { wk: e ? (e.day - Clock.day) / 7 : 52, camp: Calendar.camps().some(inCampaign) ? 1 : 0, seats: seatTotal(id), gap: party(id).poll - Math.max(...['P', ...TR_IDS].filter(x => x !== id).map(x => party(x).poll)),
-    pres: presidency.party === id ? 1 : 0, appr: presidency.appr, hit: (Clock.day - (game.rhit?.[id] ?? -999)) / 7, bf: rivBf(id), tg: tGap(id), t: tierNat(id), ...(smart(id) && fcOf(id) ? { play: fcOf(id).play, thrP: fcOf(id).thrP } : {}) };
+    pres: presidency.party === id ? 1 : 0, appr: presidency.appr, hit: (Clock.day - (GameState.current.rhit?.[id] ?? -999)) / 7, bf: rivBf(id), tg: tGap(id), t: tierNat(id), ...(smart(id) && fcOf(id) ? { play: fcOf(id).play, thrP: fcOf(id).thrP } : {}) };
 };
 function rivPlan(id) {
   const p = Logic.rivalPolicy(rivCtx(id)), P = party(id);
@@ -276,8 +276,8 @@ function rivPlan(id) {
 }
 function rivalWeek() {
   const camps = Calendar.campaigning();
-  for (const k in game.amem || {}) game.amem[k] = game.amem[k].map(x => x * AM_DECAY);
-  for (const id in game.parties) { const P = game.parties[id]; if (P.amem) P.amem = P.amem.map(x => x * AM_DECAY); }
+  for (const k in GameState.current.amem || {}) GameState.current.amem[k] = GameState.current.amem[k].map(x => x * AM_DECAY);
+  for (const id in GameState.current.parties) { const P = GameState.current.parties[id]; if (P.amem) P.amem = P.amem.map(x => x * AM_DECAY); }
   for (const id of TR_IDS) {
     forecastCache[id] = forecast(id); // 이번 주 선거 예측(방침·유세·광고·네거티브·사건 공세가 같이 씀)
     rivPlan(id);
@@ -307,7 +307,7 @@ function rivalWeek() {
       const io = ideoMap(), same = forecastNow && io[id] * io[tg] > 0; // 같은 진영끼리는 표를 나눠 먹는 사이라 공세를 자제(새 식만)
       if (random() >= 0.5 * postFx(id, 2) * (tg === 'P' ? clamp(1.3 - rivBf(id), 0.3, 1.2) * difficulty().fail : 1) * (same ? SAME_CAMP_NEG : 1)) continue; // 공세가 역풍을 맞아 온 당은 우리 당을 덜 침
       if (tg === 'P') {
-        Election.setRegFx(c, 'P', r.k, Math.max(-0.15, Election.regFx(c, 'P', r.k) - 0.04)); game.buzz -= 0.5; // 우리 유세가 없으면 마이너스까지
+        Election.setRegFx(c, 'P', r.k, Math.max(-0.15, Election.regFx(c, 'P', r.k) - 0.04)); GameState.current.buzz -= 0.5; // 우리 유세가 없으면 마이너스까지
         press.report('hall', `${partyName(id)}, ${r.n}서 ${party('P').name} 겨냥 네거티브 공세`, { fx: () => relAdd(id, -1, `${r.n} 네거티브 공세`) });
       } else { // 다른 당끼리: 그 지역 유세 효과 −0.04, 전국 지지 −0.2(다른 당 지지는 하루 1%씩만 회복해, 하루 3%씩 식는 우리 당 화제성 −0.5와 누적 피해가 비슷)
         press.report('hall', `${partyName(id)}, ${r.n}서 ${partyName(tg)} 겨냥 네거티브 공세`, { fx: () => { Election.setRegFx(c, tg, r.k, Math.max(-0.15, Election.regFx(c, tg, r.k) - 0.04)); party(tg).rw = Math.max(1, party(tg).rw - 0.2); } });
@@ -315,7 +315,7 @@ function rivalWeek() {
     }
     const vol = party(id).vol || 1;
     if (random() < 0.3 * postFx(id, 3)) { press.report('hall', `${partyName(id)} ${pick(RIV_GOOD)}`, { fx: () => { trustAll(id, 1.5); rfameAdd(id, 1); party(id).rw += 0.3 * vol; } }); }
-    if (random() < 0.06 * postFx(id, 4)) { const hit = randomBetween(2.5, 5.5); press.report('hall', `${partyName(id)} ${pick(RIV_GAFFE)}`, { fx: () => { party(id).rw = Math.max(1, party(id).rw - hit * 0.5 * vol); trustAll(id, -hit * 0.3); (game.rhit ??= {})[id] = Clock.day; } }); }
+    if (random() < 0.06 * postFx(id, 4)) { const hit = randomBetween(2.5, 5.5); press.report('hall', `${partyName(id)} ${pick(RIV_GAFFE)}`, { fx: () => { party(id).rw = Math.max(1, party(id).rw - hit * 0.5 * vol); trustAll(id, -hit * 0.3); (GameState.current.rhit ??= {})[id] = Clock.day; } }); }
   }
 }
 
@@ -372,17 +372,17 @@ const aapMax = () => { const n = govCount('P'); return n ? 1 + Math.floor(n / 2)
 const turnNo = () => Math.floor(Clock.day / TURN) + 1;
 let left = 0, turnTimer = null, turnStart = null;
 function endTurn(sure) {
-  if (!game || game.over || left || turnStart || modalOpen) return;
+  if (!GameState.current || GameState.current.over || left || turnStart || modalOpen) return;
   // 행동력이 남았으면 한 번 더 묻기. 첫 버튼(계속)에 포커스가 가서 Space 연타로 넘어가지 않음
   // 설정에서 끈 쪽은 남아 있어도 묻지 않음
-  const ap = Sound.set.confAp ? game.ap : 0, aap = Sound.set.confAap && !anyAuto() ? game.aap : 0; // 자동화한 지사가 있으면 남은 행정 행동력은 자동화 몫
+  const ap = Sound.set.confAp ? GameState.current.ap : 0, aap = Sound.set.confAap && !anyAuto() ? GameState.current.aap : 0; // 자동화한 지사가 있으면 남은 행정 행동력은 자동화 몫
   if (sure !== true && (ap > 0 || aap > 0)) return ScreenRequests.openModal({ title: '턴을 종료할까요?',
     html: `<p>${[ap ? `행동력 <b>${ap}</b>` : '', aap ? `행정 행동력 <b>${aap}</b>` : ''].filter(Boolean).join(', ')}이(가) 남아 있습니다. 남은 행동력은 다음 턴으로 넘어가지 않습니다.</p><p class="small muted">이 확인은 설정에서 끌 수 있습니다.</p>`,
     buttons: [{ t: '계속 행동하기', pri: true }, { t: '턴 종료', fn: () => endTurn(true) }] });
-  Sound.sfx('click');
+  ScreenRequests.sfx('click');
   // 권한 요청은 사용자 입력 중에만 됨. 이미 허용됐으면 창 없이 넘어감
   if (saveDir) saveDir.requestPermission({ mode: 'readwrite' }).catch(() => { });
-  turnStart = { day: Clock.day, money: game.money, mem: totalMembers(), sup: game.pub.P };
+  turnStart = { day: Clock.day, money: GameState.current.money, mem: totalMembers(), sup: GameState.current.pub.P };
   for (const x of allNews()) if (x.n && x.d <= Clock.day - TURN) delete x.n; // NEW는 지난 턴 안에 나온 소식까지
   if (anyAuto()) localAdmin.autoRun();
   left = TURN; runTurn();
@@ -390,18 +390,18 @@ function endTurn(sure) {
 // 이벤트 모달이 뜨면 멈추고, 닫히면 closeModal이 다시 이어감. 7일이 끝나면 주간 브리핑
 function runTurn() {
   clearTimeout(turnTimer);
-  if (game.over) return (left = 0, turnStart = null);
+  if (GameState.current.over) return (left = 0, turnStart = null);
   if (modalOpen) return;
   if (left) {
-    tick(); if (game.over) return (left = 0, turnStart = null); // gameOver가 이미 저장·정리함
+    tick(); if (GameState.current.over) return (left = 0, turnStart = null); // gameOver가 이미 저장·정리함
     left--;
     if (!left) {
-      game.ap = apMax(); game.aap = aapMax(); assembly.step();
-      pollTake(); pushCap(game.hist, snapPoll(), 260); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
-      if (turnNo() % 3 === 0) outFill(game, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
-      if (turnNo() % 2 === 0) game.issue = pick(ISSUES.filter(i => i.k !== game.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
-      turnStart.pactEnd = Object.keys(game.pacts).filter(id => game.pacts[id] <= Clock.day); turnStart.pactEnd.forEach(id => delete game.pacts[id]); makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
-      const ready = readyWatched(turnStart.day); addAlerts(ready); save(); saveToDir(); saveToSlots(); ScreenRequests.renderAll();
+      GameState.current.ap = apMax(); GameState.current.aap = aapMax(); assembly.step();
+      pollTake(); pushCap(GameState.current.hist, snapPoll(), 260); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
+      if (turnNo() % 3 === 0) outFill(GameState.current, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
+      if (turnNo() % 2 === 0) GameState.current.issue = pick(ISSUES.filter(i => i.k !== GameState.current.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
+      turnStart.pactEnd = Object.keys(GameState.current.pacts).filter(id => GameState.current.pacts[id] <= Clock.day); turnStart.pactEnd.forEach(id => delete GameState.current.pacts[id]); makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
+      const ready = readyWatched(turnStart.day); addAlerts(ready); ScreenRequests.save(); saveToDir(); saveToSlots(); ScreenRequests.renderAll();
       // 배지는 그 탭을 보고 있으면 바로 사라지므로, 어느 탭에 있든 보이게 토스트로도 알림
       if (ready.length) ScreenRequests.toast(ready.map(k => isNeg(k) ? negLabel(k) : ACT[k].n).join(', '), '', '턴 회복');
     }
@@ -423,25 +423,25 @@ const noteList = ns => `<ul class="log">${ns.map(x => `<li>${escapeHtml(x)}</li>
 // 교섭 알림 키: neg:A(정당) | neg:12(원내 의원·원외 인사의 인물 번호). 상대가 사라졌으면 null
 function negLabel(k) {
   const x = k.slice(4);
-  if (game.parties[x]) return `${party(x).name}`;
+  if (GameState.current.parties[x]) return `${party(x).name}`;
   if (!/^\d+$/.test(x)) return null;
   const mp = liveMPs().find(y => y.id === +x); if (mp) return `${mp.name} 의원`;
   const m = outList().find(y => y.id === +x); return m ? `${m.name} ${m.title}` : null;
 }
 const isNeg = k => k.startsWith('neg:');
-const canNow = k => isNeg(k) ? negLabel(k) && !negWhy(k) && game.phase === 'reg' : ACT[k] && !blockReason(k);
+const canNow = k => isNeg(k) ? negLabel(k) && !negWhy(k) && GameState.current.phase === 'reg' : ACT[k] && !blockReason(k);
 const readyWatched = d0 => {
-  for (const k in game.watch) if (isNeg(k) && !negLabel(k)) delete game.watch[k]; // 떠난 상대의 알림은 정리
-  return Object.keys(game.watch).filter(k => game.watch[k] && (game.cd[k] || 0) > d0 && game.cd[k] <= Clock.day && canNow(k));
+  for (const k in GameState.current.watch) if (isNeg(k) && !negLabel(k)) delete GameState.current.watch[k]; // 떠난 상대의 알림은 정리
+  return Object.keys(GameState.current.watch).filter(k => GameState.current.watch[k] && (GameState.current.cd[k] || 0) > d0 && GameState.current.cd[k] <= Clock.day && canNow(k));
 };
 // 다시 할 수 있게 된 알림은 탭 이름 옆 숫자로: 활동(act) | 교섭(neg). 그 탭에 들어가면 사라짐
 const negParty = k => TR_IDS.includes(/^neg:(\w+)$/.exec(k)?.[1]); // 정당 교섭 알림 키(neg:당 id). 분당으로 생긴 당도 포함
-const addAlerts = ks => { for (const k of ks) { const a = game.alerts[negParty(k) ? 'party' : isNeg(k) ? 'neg' : k === 'talent' ? 'people' : k === 'bill' || k === 'question' || k === 'audit' ? 'office' : 'act']; if (!a.includes(k)) a.push(k); } };
+const addAlerts = ks => { for (const k of ks) { const a = GameState.current.alerts[negParty(k) ? 'party' : isNeg(k) ? 'neg' : k === 'talent' ? 'people' : k === 'bill' || k === 'question' || k === 'audit' ? 'office' : 'act']; if (!a.includes(k)) a.push(k); } };
 let shownTab = null, fresh = []; // 이번에 들어온 탭에서 방금 확인한 알림(카드에 '다시 가능' 표시)
 // 브리핑은 언론 탭에서 다시 볼 수 있게 남겨 둠(최근 2년)
 function brief(t) {
-  const r = { d: Clock.day, dm: game.money - t.money, dmem: totalMembers() - t.mem, dsup: game.pub.P - t.sup }; // 헤드라인·법안 소식은 언론사 객체가 가짐
-  pushCap(game.briefs, r, 104); save();
+  const r = { d: Clock.day, dm: GameState.current.money - t.money, dmem: totalMembers() - t.mem, dsup: GameState.current.pub.P - t.sup }; // 헤드라인·법안 소식은 언론사 객체가 가짐
+  pushCap(GameState.current.briefs, r, 104); ScreenRequests.save();
   const wk = press.items().filter(x => x.d > Clock.day - TURN);
   // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건(국회는 이번 주 법안 진행이 먼저). 지방 정부·지역과 나머지는 언론 탭에서
   let more = 0;

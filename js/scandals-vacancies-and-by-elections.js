@@ -27,14 +27,14 @@ function incNew(o, f, days, party) {
 // inc.person: 사건의 주인공(명부 Person, 영입하면 같은 인스턴스가 인재풀로 옮겨 오니 참조는 그대로. 파티 루머엔 없음)
 const incWho = x => { const me = alive(x.person) && x.person, f = figureById(x.person); return me ? `${party('P').name} ${me.name}` : f ? figWho(f) : x.k === 'party' ? partyName(x.party) : null; };
 function incReport() {
-  game.inc = game.inc.filter(x => {
+  GameState.current.inc = GameState.current.inc.filter(x => {
     if (Clock.day < x.at) return true;
     const me = alive(x.person) && x.person, f = figureById(x.person), w = incWho(x);
     if (!w) return false; // 그 사이 명부에서 빠짐(낙선·은퇴)
     const h = x.k === 'party' ? `[단독] ${w}, ${x.d}는 의혹 보도… 당은 "사실무근"` : incT(x).h(w);
     press.report('scandal', h, { fx: () => {
-      if (me) { PlayerStanding.trust -= 2; game.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); ScreenRequests.toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
-      else { party(x.party).rw -= incT(x).pen; trustAll(x.party, -incT(x).pen * 0.5); (game.rhit ??= {})[x.party] = Clock.day; if (f) { f.hit = Clock.day; (f.news ??= []).push({ d: Clock.day, t: h, k: x.k }); } } } });
+      if (me) { PlayerStanding.trust -= 2; GameState.current.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); ScreenRequests.toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
+      else { party(x.party).rw -= incT(x).pen; trustAll(x.party, -incT(x).pen * 0.5); (GameState.current.rhit ??= {})[x.party] = Clock.day; if (f) { f.hit = Clock.day; (f.news ??= []).push({ d: Clock.day, t: h, k: x.k }); } } } });
     const told = talkers().flatMap(p => (p.talk || []).filter(y => y.iid === x.id).map(y => (y.hit = 1, p)));
     if (told.length) { const msg = `${told[0].name}에게 들었던 얘기가 현실이 됐습니다. ${h}`; addLog(msg); ScreenRequests.toast(msg); }
     return false;
@@ -54,10 +54,10 @@ const presMP = (f, fame) => { if (f.pos === 'gov') figRun(f, f.k, '대선 출마
 const withRoParticle = w => { const x = w.replace(/\([^)]*\)$/, '').trim(), c = x.charCodeAt(x.length - 1) - 0xAC00; return w + (c >= 0 && c <= 11171 && (c % 28 === 0 || c % 28 === 8) ? '로' : '으로'); };
 // 우리 비례 의원이 물러나면 명부(S.prList: Person 참조 순서)의 다음 순번이 승계. 선거범죄 당선무효(noSucc)는 승계 불가(제200조 제2항 단서, 조문 원문은 확인하지 못함)
 function prSucceed(p, why, noSucc) {
-  const n = noSucc ? null : (game.prList || []).find(q => alive(q) && q !== p && !q.ban && !isMP(q) && !presLike(q));
+  const n = noSucc ? null : (GameState.current.prList || []).find(q => alive(q) && q !== p && !q.ban && !isMP(q) && !presLike(q));
   setPos(p, 'pool');
   if (n) { setPos(n, 'pr'); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위 ${n.name}이(가) 의원직을 승계했습니다.`, 'ok'); return n; }
-  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; game.vacant.push({ id: ++game.seq, pr: 1, from: 'P', why, d0: Clock.day }); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. ${noSucc ? '당선무효라 승계할 수 없어' : '승계할 후순위 후보가 없어'} 비례 의석이 비었습니다.`, 'bad'); }
+  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; GameState.current.vacant.push({ id: ++GameState.current.seq, pr: 1, from: 'P', why, d0: Clock.day }); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. ${noSucc ? '당선무효라 승계할 수 없어' : '승계할 후순위 후보가 없어'} 비례 의석이 비었습니다.`, 'bad'); }
   return null;
 }
 // 우리 인재 의원이 의원직을 잃음
@@ -72,18 +72,18 @@ function seatVoid(why, noSucc) {
   if (p) { mpOut(p, why, noSucc); return true; }
   const ks = Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0);
   if (ks.length) { ByElection.create(pick(ks), 'P', why); return true; }
-  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; game.vacant.push({ id: ++game.seq, pr: 1, from: 'P', why, d0: Clock.day }); return true; }
+  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; GameState.current.vacant.push({ id: ++GameState.current.seq, pr: 1, from: 'P', why, d0: Clock.day }); return true; }
   return false;
 }
 // 우리 당 의원 사퇴 후 당선: 대통령에 당선된 현직 의원은 의원직을 잃음 — 헌법 제83조·국회법 제29조(의원은 국무총리·국무위원 외의 직을 겸할 수 없음). 낙선하면 의원직 그대로
 const presSeatLost = p => mpOut(p, '대통령 당선(겸직 금지)');
 // 다른 당 현직 의원이 의원직을 떠남(명부·교섭 명단에서 뺌)
-function figLeave(f) { figDrop(game, f); keepIn(game, 'gone', m => m.id !== f.id); }
+function figLeave(f) { figDrop(GameState.current, f); keepIn(GameState.current, 'gone', m => m.id !== f.id); }
 function figOut(f, why) {
   const d = f.pos === 'd', k = f.k, id = f.party, nm = `${figParty(f)} ${f.name} 의원`;
   figLeave(f);
   if (d) ByElection.create(k, id, why, nm);
-  else { addLog(`${nm}이(가) ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(game); }
+  else { addLog(`${nm}이(가) ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(GameState.current); }
 }
 const figPresSeat = f => figOut(f, '대통령 당선(겸직 금지)');
 // 현직이 다른 선거의 후보가 되어 직을 내려놓음. 의원이 지선(단체장)에 나가거나 단체장이 총선·대선에 나가면 선거일 30일·90일 전까지 사직해야 함(2026년 선관위 안내·공직선거법 제53조 — 조문 원문은 확인하지 못함)
@@ -93,7 +93,7 @@ function figRun(f, k, why) {
   f.home ??= f.k; f.pos = 'cand'; f.k = k;
   if (pos === 'd') ByElection.create(hk, id, why, `${nm} 의원`);
   else if (pos === 'gov') govVacate(hk, id, why, nm);
-  else { addLog(`${nm} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(game); }
+  else { addLog(`${nm} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위가 승계합니다.`); figSync(GameState.current); }
 }
 // 단체장이 물러남: 그 자리는 권한대행 체제가 되고(region.gact) 단체장 보궐선거를 치름(임기 6개월 미만이면 다음 지선까지 권한대행)
 function govVacate(k, id, why, who) {
@@ -106,15 +106,15 @@ function govOutP(p, why, kk) {
   const k = kk ?? (isGovP(p) ? p.k : undefined);
   if (!k || region(k).govParty !== 'P') return;
   if (p) setPos(p, 'pool');
-  pgovSync(game); // 이름 없는 권한대행
+  pgovSync(GameState.current); // 이름 없는 권한대행
   govVacate(k, 'P', why, p ? p.name : '');
 }
 // ---------- 재·보궐선거 ----------
 // 국회의원(지역구)·광역단체장 자리가 비면 그 자리만 따로 선거를 함. 일정은 Logic.byeDay(4월 첫 수요일, 사유가 일찍 확정되면 다른 선거와 같은 날: 의원 보궐은 지선·대선, 단체장 보궐은 총선·대선).
 // 사유가 확정되고 임기 만료까지 6개월 미만이면 하지 않음(공직선거법 제201조): 의원은 다음 총선까지 공석, 단체장은 다음 지선까지 권한대행. 총선·지선이 열리면 남은 보궐·공석은 정리됨
 const slotScore = p => Logic.candScore(p);
-const poolBest = (id, kind, k, need, o = game) => (fpoolRows(id, o) || []).reduce((b, p) => p.ban || p.age < LAW.age[kind] || (need && p.gender !== need) || (b && slotScore(b, k) >= slotScore(p, k)) ? b : p, null);
-function poolTake(id, b, o = game) { fpoolRemove(o, id, b); return b; }
+const poolBest = (id, kind, k, need, o = GameState.current) => (fpoolRows(id, o) || []).reduce((b, p) => p.ban || p.age < LAW.age[kind] || (need && p.gender !== need) || (b && slotScore(b, k) >= slotScore(p, k)) ? b : p, null);
+function poolTake(id, b, o = GameState.current) { fpoolRemove(o, id, b); return b; }
 // 다른 당 총선 지역구 공천에서 현역을 빼는 값: 결속 −3이 다음 선거까지 막아 줄 지지율(후보 점수로 0.1배). 계파가 없는 당은 0
 const rCutCost = (c, id, pr) => c.type === 'nat' && !pr && isMajorRival(id) && party(id).unity != null ? Math.max(0.01, rUnityVal(id, 3) * 0.1) : 0;
 function rivCut(c, id, k, f) {
@@ -143,7 +143,7 @@ function negOdds(kind, id, mp) {
     if (kind === 'mpBill' && rivFac(mp)) p += add('비주류라 당내 설득력 약함', -0.08);
     if (kind === 'mpJoin' && rivFac(mp)) p += add('비주류라 이적에 열려 있음', 0.1);
     if (join && id && (party(id).unity ?? 70) < 50) p += add('그 당 내분', (50 - party(id).unity) / 200);
-    if (join && id) { p += add('당 충성도', -(mp.loyalty - 50) / 200); p += add('지지율 격차', clamp((game.pub.P - party(id).poll) / 100, -0.2, 0.2)); }
+    if (join && id) { p += add('당 충성도', -(mp.loyalty - 50) / 200); p += add('지지율 격차', clamp((GameState.current.pub.P - party(id).poll) / 100, -0.2, 0.2)); }
     if (kind === 'outBack' || kind === 'outJoin') p += add('상대 체급', -(mp.fame - 25) / 250);
   } else {
     p += add('체급 차이', clamp((seatTotal('P') - seatTotal(id)) / 300, -0.25, 0.1));
@@ -153,41 +153,41 @@ function negOdds(kind, id, mp) {
 }
 const oddsHTML = o => `성공 가능성 <b>${o.p >= 0.7 ? '높음' : o.p >= 0.45 ? '보통' : o.p >= 0.2 ? '낮음' : '희박'}</b>${o.f.length ? ` | ${o.f.map(([n, v]) => `${n} ${v > 0 ? '▲' : '▼'}`).join(' ')}` : ''}`;
 function negWhy(cdk) {
-  if (game.over) return '게임 종료';
+  if (GameState.current.over) return '게임 종료';
   if (left) return '턴 진행 중';
-  if (game.ap < 1) return '행동력 소진';
-  if ((game.cd[cdk] || 0) > Clock.day) return `${Math.ceil((game.cd[cdk] - Clock.day) / TURN)}턴 후 다시 가능`;
+  if (GameState.current.ap < 1) return '행동력 소진';
+  if ((GameState.current.cd[cdk] || 0) > Clock.day) return `${Math.ceil((GameState.current.cd[cdk] - Clock.day) / TURN)}턴 후 다시 가능`;
   return '';
 }
 // 교섭 실행: 비용·행동력 차감 → 판정 → 성공 시 대표 역량 성장
 function negotiate(cdk, cost, odds, win, lose, who) {
-  if (negWhy(cdk) || game.money < dCost(cost)) return;
+  if (negWhy(cdk) || GameState.current.money < dCost(cost)) return;
   if (who) who.met = 1; // 교섭한 사람: 이후 친분·대화 내역을 지우지 않음
-  spend(cost, '교섭'); game.ap--; game.cd[cdk] = Clock.day + 14;
+  spend(cost, '교섭'); GameState.current.ap--; GameState.current.cd[cdk] = Clock.day + 14;
   const ok = random() < odds.p, L_ = player();
   if (ok && L_.skill < 95 && random() < 0.15) L_.skill++; // 협상 경험
   leadFame(ok ? 1 : 0.3);
   ScreenRequests.closeModal(); info(ok ? '교섭 성공' : '교섭 결렬', ok ? win() : lose(), !ok);
 }
-const ctxHTML = id => { const l = game.relLog.filter(x => x.id === id).slice(-5).reverse(); return l.length ? `<ul class="log">${l.map(x => `<li><time>${fdate(x.d)}</time><span>${escapeHtml(x.t)} <b class="${x.v >= 0 ? 'ok' : 'bad'} num">${x.v > 0 ? '+' : ''}${x.v}</b></span></li>`).join('')}</ul>` : '<p class="small muted">아직 주고받은 일이 없습니다.</p>'; };
+const ctxHTML = id => { const l = GameState.current.relLog.filter(x => x.id === id).slice(-5).reverse(); return l.length ? `<ul class="log">${l.map(x => `<li><time>${fdate(x.d)}</time><span>${escapeHtml(x.t)} <b class="${x.v >= 0 ? 'ok' : 'bad'} num">${x.v > 0 ? '+' : ''}${x.v}</b></span></li>`).join('')}</ul>` : '<p class="small muted">아직 주고받은 일이 없습니다.</p>'; };
 function negModal(id) {
   const n = party(id).name;
   const deals = [
     { k: 'meet', t: '대표 회동', d: '관계를 다집니다.', c: 5e6,
       win: () => { relAdd(id, 8, '대표 회동'); PlayerStanding.fame += 0.5; return `${n} 대표와 회동했습니다. 분위기가 좋았습니다.`; },
       lose: () => { relAdd(id, -3, '회동 결렬'); return `${n} 대표와의 회동이 냉랭하게 끝났습니다.`; } },
-    ...(seatTotal('P') && !(game.pacts[id] > Clock.day) ? [{ k: 'pact', t: '법안 공조 협약 (6개월)', d: `${n} 의원들이 우리 법안에 훨씬 우호적이 됩니다.`, c: 1e7,
-      win: () => { game.pacts[id] = Clock.day + 182; relAdd(id, 5, '법안 공조 협약'); return `${n}과(와) 법안 공조 협약을 맺었습니다. ${fdate(game.pacts[id])}까지 유효합니다.`; },
+    ...(seatTotal('P') && !(GameState.current.pacts[id] > Clock.day) ? [{ k: 'pact', t: '법안 공조 협약 (6개월)', d: `${n} 의원들이 우리 법안에 훨씬 우호적이 됩니다.`, c: 1e7,
+      win: () => { GameState.current.pacts[id] = Clock.day + 182; relAdd(id, 5, '법안 공조 협약'); return `${n}과(와) 법안 공조 협약을 맺었습니다. ${fdate(GameState.current.pacts[id])}까지 유효합니다.`; },
       lose: () => { relAdd(id, -3, '공조 협상 결렬'); return `${n}이(가) 공조 제안을 거절했습니다.`; } }] : []),
   ];
   const w = negWhy('neg:' + id);
   ScreenRequests.openModal({
     title: `${n}과(와) 교섭`, wide: true,
-    html: `<p class="small">${n} | ${seatTotal(id)}석 | ${IDEO[Math.round(party(id).ideo)]} | 관계 <b>${REL_N(party(id).rel)} (${Math.round(party(id).rel)})</b>${game.pacts[id] > Clock.day ? ` | <b class="ok">공조 협약 중 (~${fdate(game.pacts[id])})</b>` : ''}</p>
+    html: `<p class="small">${n} | ${seatTotal(id)}석 | ${IDEO[Math.round(party(id).ideo)]} | 관계 <b>${REL_N(party(id).rel)} (${Math.round(party(id).rel)})</b>${GameState.current.pacts[id] > Clock.day ? ` | <b class="ok">공조 협약 중 (~${fdate(GameState.current.pacts[id])})</b>` : ''}</p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
       <h3 style="margin-top:10px">그동안의 일</h3>${ctxHTML(id)}
       ${w ? `<p class="warn small">${w}</p>` : ''}
-      <div class="choices">${deals.map((x, i) => { const o = negOdds(x.k, id); return `<button class="btn" data-deal="${i}" ${w || game.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(o)}</small></button>`; }).join('')}</div>`,
+      <div class="choices">${deals.map((x, i) => { const o = negOdds(x.k, id); return `<button class="btn" data-deal="${i}" ${w || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(o)}</small></button>`; }).join('')}</div>`,
     buttons: [{ t: '닫기' }],
     onOpen: m => m.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x.c, negOdds(x.k, id), x.win, x.lose); }),
   });
@@ -213,7 +213,7 @@ const SRC = { law: '검찰 쪽 아는 사람 말로는', press: '기자들 말�
 const TAG = { law: '수사 정보', press: '취재 정보', bcast: '루머', biz: '업계 소문', admin: '관가 소식', civic: '현장 얘기', mil: '군 소식', pol: '의혹' };
 // 사건 귀띔: 아직 보도 안 된 사건 하나. 그 사건을 알 만한 직업이면 더 자주·정확히 들음. 틀리면 엉뚱한 사람 얘기(현실이 되지 않음)
 function incSay(m, cat, tp) {
-  const xs = game.inc.filter(x => x.person !== (figOfTalk(m) ?? m) && incWho(x)), wt = x => incT(x).cats.includes(cat) ? 3 : cat === 'press' ? 1.5 : 0.4;
+  const xs = GameState.current.inc.filter(x => x.person !== (figOfTalk(m) ?? m) && incWho(x)), wt = x => incT(x).cats.includes(cat) ? 3 : cat === 'press' ? 1.5 : 0.4;
   if (!xs.length) return null;
   let r = random() * sum(xs.map(wt)), x = xs[0];
   for (const y of xs) if ((r -= wt(y)) < 0) { x = y; break; }
@@ -253,12 +253,12 @@ function aptSay(m, tp) {
   return aptOf(p) && ['인물평', aptLine(p, who, random() < tp), null, 'apt', null, null, figList().includes(p) ? p : null]; // 끝: 누구 얘기인지(명부 Person 참조, 입장 고르는 창에 모아 봄. 대통령은 직 키 문자열)
 }
 // 우리 당 인물과 대화(행동력 1, 같은 사람은 4턴에 한 번): 본인이 말하는 자기 강점·성향. 청렴이 낮을수록 약한 분야를 강하다고 자랑함(맞을 확률 청렴 0 → 30%, 100 → 90%)
-const ptalkWhy = p => game.ap < 1 ? '행동력이 부족합니다.' : (p.tcd || 0) > Clock.day ? `${Math.ceil((p.tcd - Clock.day) / TURN)}턴 후 다시 대화할 수 있습니다.` : '';
+const ptalkWhy = p => GameState.current.ap < 1 ? '행동력이 부족합니다.' : (p.tcd || 0) > Clock.day ? `${Math.ceil((p.tcd - Clock.day) / TURN)}턴 후 다시 대화할 수 있습니다.` : '';
 function poolTalk(id) {
   const p = aptOf(person(id)); if (!p || p.leader || ptalkWhy(p)) return;
-  game.ap--; p.tcd = Clock.day + 4 * TURN;
+  GameState.current.ap--; p.tcd = Clock.day + 4 * TURN;
   const t = aptLine(p, null, random() < 0.3 + (p.integ ?? 60) * 0.006);
-  pushCap(p.talk ??= [], { id: ++game.seq, d: Clock.day, k: '인물평', t }, TALK_N);
+  pushCap(p.talk ??= [], { id: ++GameState.current.seq, d: Clock.day, k: '인물평', t }, TALK_N);
   ScreenRequests.closeModal(); info(`${p.name}와(과) 대화`, `"${t}"`);
 }
 // 친분 쌓기 자리에서 듣는 얘기. 게임 상태(숨은 사건·계류 법안·선거 일정·지역 민심)에서 뽑으니 귀띔은 대체로 맞음
@@ -274,7 +274,7 @@ function gossip(member) {
   const says = [
     inner && ['당내 분위기', INNER[random() < truth ? unityLevel : pick([0, 1, 2, 3].filter(j => j !== unityLevel))], null, 'inner'],
     inner && rivalExtra.dem && ['당내 분위기', `저희 당에서 '${rivalExtra.dem.t}' 요구가 나와서 지도부가 고민이 많아요.`, null, 'inner'],
-    near && game.risks.length && ['의혹', `${SRC[cat]} ${party('P').name} '${pick(game.risks).label}' 얘기가 돈대요. 조심하시는 게 좋겠어요.`, null, 'warn'],
+    near && GameState.current.risks.length && ['의혹', `${SRC[cat]} ${party('P').name} '${pick(GameState.current.risks).label}' 얘기가 돈대요. 조심하시는 게 좋겠어요.`, null, 'warn'],
     incSay(member, cat, truth), incSay(member, cat, truth),
     nomSay(own, truth),
     aptSay(member, truth),
@@ -283,13 +283,13 @@ function gossip(member) {
     news.length && ['사건 의견', `'${pick(news).t}' 보셨어요? ${pick(['여의도는 온통 그 얘기예요.', '오래 갈 것 같아요.', '일주일이면 잊힐 거예요.', '다들 표정 관리 중이에요.'])}`, null, 'opinion'],
     upcoming && (id => (r => ['예정 활동', `${upcoming.name}(D-${upcoming.day - Clock.day}) 앞두고 ${own ? '저희 당은' : `${partyName(id)} 쪽은`} ${r.n}에 공을 많이 들일 거래요.`, { kind: 'camp', id, k: r.k, ek: upcoming.key }, 'camp'])(pick(regionList)))(own || pick(others)),
     // 지역 민심: 그 지역 우리 지지가 전국보다 높은지(친분만큼 맞게 말함)
-    (r => { const up = (regSupport(r.k) >= game.support) === (random() < truth); return ['지역 민심', `요즘 ${r.n} 민심이 ${party('P').name}에 ${up ? '나쁘지 않대요. 해볼 만하다고들 해요' : '싸늘하대요. 공을 더 들이셔야겠어요'}.`, null, 'mood']; })(pick(regionList)),
+    (r => { const up = (regSupport(r.k) >= GameState.current.support) === (random() < truth); return ['지역 민심', `요즘 ${r.n} 민심이 ${party('P').name}에 ${up ? '나쁘지 않대요. 해볼 만하다고들 해요' : '싸늘하대요. 공을 더 들이셔야겠어요'}.`, null, 'mood']; })(pick(regionList)),
   ].filter(Boolean);
   const seen = (member.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), candidates = pool.length ? pool : says; // 최근 3번 한 얘기는 되풀이하지 않음
   const weightOf = x => x[3] === 'inner' ? 3 : CAT_W[cat]?.[x[3]] ?? 1; // 당내 사정은 맡은 자리가 있으면 자주 꺼냄
   let roll = random() * sum(candidates.map(weightOf)), pickd = candidates[0];
   for (const x of candidates) if ((roll -= weightOf(x)) < 0) { pickd = x; break; }
-  const [k, text, quality, , iid, ref, ability] = pickd, talkId = ++game.seq;
+  const [k, text, quality, , iid, ref, ability] = pickd, talkId = ++GameState.current.seq;
   const who = ref?.person ? (ref.person.box === 'pool' ? 'p' : 'f') + ref.person.id : typeof ability === 'string' ? 'pres' : ability ? 'f' + ability.id : null;
   infoWho = who && who !== 'f' + figOfTalk(member)?.id ? who : null; // 대화 상대 본인 얘기면 안 띄움
   member.talkN = (member.talkN ?? member.talk?.length ?? 0) + 1; pushCap(member.talk ??= [], { id: talkId, d: Clock.day, k, t: text, ...(iid ? { iid } : {}), ...(ref ? { ref } : {}), ...(ability != null ? { ab: ability } : {}) }, TALK_N);
@@ -312,7 +312,7 @@ function poolInfo(id) {
   const w = !p.leader && ptalkWhy(p);
   ScreenRequests.openModal({ title: p.name, wide: !p.leader, html: `${p.leader ? '' : `<div class="pi2"><div class="pi2t">${talkHTML(p, 1)}</div><div>`}${poolCard(p)}
       ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${escapeHtml(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${p.fac && facHead(p.fac) === p ? ', 계파 수장이라 결속↑' : ''}${meetWhy(p) ? `<br><span class="warn">${escapeHtml(meetWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
-    buttons: [{ t: '닫기', pri: true }], onOpen: m => { m.querySelector('[data-pchat]')?.addEventListener('click', () => { Sound.sfx('click'); poolTalk(p.id); }); m.querySelector('[data-pmeet]')?.addEventListener('click', () => { Sound.sfx('click'); poolMeet(p.id); }); } });
+    buttons: [{ t: '닫기', pri: true }], onOpen: m => { m.querySelector('[data-pchat]')?.addEventListener('click', () => { ScreenRequests.sfx('click'); poolTalk(p.id); }); m.querySelector('[data-pmeet]')?.addEventListener('click', () => { ScreenRequests.sfx('click'); poolMeet(p.id); }); } });
 }
 const figPos = f => ({ d: `${region(f).n} 지역구 국회의원`, pr: '비례대표 국회의원', gov: region(f).title, min: cabN(f), cand: `${region(f).n} 후보` })[f.pos];
 function figInfo(id) {
@@ -322,7 +322,7 @@ function figInfo(id) {
       <p class="tip">공직선거 후보와 당선인은 전과 기록이 공개됩니다(공직선거법 제49조).</p>
       ${f.news?.length ? `<h3 style="margin-top:14px">보도된 의혹</h3><ul class="log">${[...f.news].reverse().map(x => `<li><time>${fdate(x.d)}</time><span>${escapeHtml(x.t)}</span></li>`).join('')}</ul>` : ''}
       ${f.pos === 'd' ? '' : '<p class="tip">교섭 명단에는 지역구 국회의원만 넣을 수 있습니다.</p>'}`,
-    buttons: [...(f.pos === 'd' ? [{ t: '교섭 명단에 추가', fn: () => { mpOf(game, f); ScreenRequests.toast(`${f.name} 의원(${figParty(f)} | ${region(f).n}) | 교섭 탭에서 만날 수 있습니다.`, '', '교섭 명단 추가'); ScreenRequests.renderAll(); } }] : []), { t: '닫기', pri: true }] });
+    buttons: [...(f.pos === 'd' ? [{ t: '교섭 명단에 추가', fn: () => { mpOf(GameState.current, f); ScreenRequests.toast(`${f.name} 의원(${figParty(f)} | ${region(f).n}) | 교섭 탭에서 만날 수 있습니다.`, '', '교섭 명단 추가'); ScreenRequests.renderAll(); } }] : []), { t: '닫기', pri: true }] });
 }
 function personInfo(key) {
   if (key[0] === 'f') return figInfo(+key.slice(1));
@@ -333,7 +333,7 @@ function personInfo(key) {
   ScreenRequests.openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [escapeHtml(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(figureById(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(figureById(figOfTalk(m))) : {}) })}
       ${open ? `<p class="tip">${mp ? '현직 국회의원이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)' : m.kind === 'exMin' ? '장관 인사청문 때 범죄경력이 제출돼 공개돼 있습니다(인사청문회법)' : '선거에 나갔던 인물이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)'}.</p>`
         : '<p class="tip" style="margin-top:10px">청렴도와 전과는 영입한 뒤에 알 수 있습니다.</p>'}</div></div>`,
-    buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (figureById(m.id)) delete m.neg; else removeFrom(game, 'gone', m); ScreenRequests.toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); ScreenRequests.renderAll(); } }]
+    buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (figureById(m.id)) delete m.neg; else removeFrom(GameState.current, 'gone', m); ScreenRequests.toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); ScreenRequests.renderAll(); } }]
       : [{ t: m.neg ? '교섭 명단에서 빼기' : '교섭 명단에 추가', fn: () => { m.neg = m.neg ? 0 : 1; ScreenRequests.toast(m.neg ? `${m.name} ${m.title} | 교섭 탭에서 만날 수 있습니다.` : `${m.name} ${m.title} | ${talked(m) ? '교섭한 적이 있어 명부에 계속 남고 친분·대화 내역도 그대로입니다.' : '명단에 없으면 3턴마다 명부에서 새 인물로 바뀝니다.'}`, '', m.neg ? '교섭 명단 추가' : '교섭 명단 제외'); ScreenRequests.renderAll(); } }]), { t: '닫기', pri: true }] });
 }
 function negMpModal(mid) {
@@ -351,17 +351,17 @@ function negMpModal(mid) {
         party(member.party).seatRec.d[member.k]--; party('P').seatRec.d[member.k] = (party('P').seatRec.d[member.k] || 0) + 1;
         const fg = figureById(member.id); delete member.neg; relAdd(member.party, -Math.round(15 * swMul(fg)), `${member.name} 의원 빼가기`);
         joinPool(member, { job: `전 ${pn_} 의원`, mov: 1, pos: 'd', k: member.k, home: member.k, ...talkKeep(member), ...aptKeep(fg || member) }, undefined, { ...member, age: fg?.age || member.age, wins: fg?.wins }); // 같은 인물이 인재풀로(사건·참조는 그대로)
-        checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
+        ScreenRequests.checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
       },
       lose: () => { member.rel -= 8; if (random() < 0.5) { relAdd(member.party, -Math.round(6 * swMul(figureById(member.id))), `${member.name} 의원 영입 시도`); return `${who}이(가) 거절했고, 영입 시도가 언론에 새어 나갔습니다.`; } return `${who}이(가) 정중히 거절했습니다.`; } },
   ];
   const reason = negWhy('neg:' + member.id), titles = rTitles(member);
   ScreenRequests.openModal({
     title: `${member.name} 의원과 교섭`, wide: true,
-    html: `<p class="small">${pn_} | ${region(member).n} 지역구 | 역량 ${member.skill} | 당 충성도 ${member.loyalty >= 70 ? '높음' : member.loyalty >= 45 ? '보통' : '낮음'}${titles.map(t => ` | <b>${t}</b>`).join('')}${rivFac(member) && !titles.some(t => t.endsWith('수장')) ? ' | 비주류' : ''} | 개인 친분 <b>${REL_N(member.rel)} (${Math.round(member.rel)})</b>${member.party in game.parties ?` | ${pn_}과의 관계 ${REL_N(party(member.party).rel)}` : ''}</p>
+    html: `<p class="small">${pn_} | ${region(member).n} 지역구 | 역량 ${member.skill} | 당 충성도 ${member.loyalty >= 70 ? '높음' : member.loyalty >= 45 ? '보통' : '낮음'}${titles.map(t => ` | <b>${t}</b>`).join('')}${rivFac(member) && !titles.some(t => t.endsWith('수장')) ? ' | 비주류' : ''} | 개인 친분 <b>${REL_N(member.rel)} (${Math.round(member.rel)})</b>${member.party in GameState.current.parties ?` | ${pn_}과의 관계 ${REL_N(party(member.party).rel)}` : ''}</p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
-      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || game.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, member.party, member))}</small></button>`).join('')}</div>`,
+      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, member.party, member))}</small></button>`).join('')}</div>`,
     buttons: [{ t: '닫기' }],
     onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + member.id, x.c, negOdds(x.k, member.party, member), x.win, x.lose, member); }),
   });
@@ -379,7 +379,7 @@ function negOutModal(oid) {
       lose: () => { outsider.rel -= 3; return `${who}이(가) "아직은 때가 아니다"라며 거절했습니다.`; } },
     { k: 'outJoin', t: '영입 제안', d: '성공하면 인재로 합류합니다. 다음 선거 후보로 쓸 수 있습니다.', c: 2e7,
       win: () => {
-        keepIn(game, 'outs', x => x !== outsider); addTo(game, 'outs', genOut(game)); if (outsider.party) relAdd(outsider.party, -Math.round(8 * swMul({ ...outsider, id: -1 })), `${outsider.name} ${outsider.title} 영입`); // 원외 인사도 그 당 영향력만큼(당직은 없다고 봄) S.fame += 1; // 영입한 만큼 새 인사로 채움
+        keepIn(GameState.current, 'outs', x => x !== outsider); addTo(GameState.current, 'outs', genOut(GameState.current)); if (outsider.party) relAdd(outsider.party, -Math.round(8 * swMul({ ...outsider, id: -1 })), `${outsider.name} ${outsider.title} 영입`); // 원외 인사도 그 당 영향력만큼(당직은 없다고 봄) S.fame += 1; // 영입한 만큼 새 인사로 채움
         const tt = outsider.title, kd = outsider.kind; joinPool(outsider, { job: tt, ...(outsider.party && { mov: 1 }), home: outsider.k, ...talkKeep(outsider), ...aptKeep(outsider) }, [40, 68]);
         lateRec(outsider, tt, kd);
         return `${who}이(가) 우리 당에 합류했습니다! 인재 탭에서 볼 수 있습니다.`;
@@ -392,7 +392,7 @@ function negOutModal(oid) {
     html: `<p class="small">${aff} | ${region(outsider).n} 기반 | 인지도 ${Math.round(outsider.fame)} | 역량 ${outsider.skill} | 개인 친분 <b>${REL_N(outsider.rel)} (${Math.round(outsider.rel)})</b></p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
-      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || game.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, outsider.party, outsider))}</small></button>`).join('')}</div>`,
+      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, outsider.party, outsider))}</small></button>`).join('')}</div>`,
     buttons: [{ t: '닫기' }],
     onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + outsider.id, x.c, negOdds(x.k, outsider.party, outsider), x.win, x.lose, outsider); }),
   });
@@ -400,7 +400,7 @@ function negOutModal(oid) {
 // 지지층 띠: 충성(파랑) | 우호(옅은 파랑) | 중립 | 적대(옅은 빨강) | 혐오(빨강). 당과 상관없이 같은 색
 const TIER_C = ['var(--loyal)', 'var(--friend)', 'transparent', 'color-mix(in srgb,var(--danger) 40%,transparent)', 'var(--danger)'];
 // t: 발표된 계층 비중(생략하면 그 당 전국 조사)
-const tierBar = (id, t = game.pub.tier.nat[id]) => { const txt = Logic.TIERS.map((n, i) => `${n} ${Math.round(t[i] * 100)}`).join(' | ');
+const tierBar = (id, t = GameState.current.pub.tier.nat[id]) => { const txt = Logic.TIERS.map((n, i) => `${n} ${Math.round(t[i] * 100)}`).join(' | ');
   return `<div class="tierw"><div class="tierbar" role="img" tabindex="0" aria-label="지지층 ${txt}">${t.map((x, i) => `<i style="width:${x * 100}%;background:${TIER_C[i]}"></i>`).join('')}</div><span class="tipbox" aria-hidden="true">${txt}</span></div>`; };
 const relBar = r => new Meter(Bar.rel(r), `<span class="small">${REL_N(r)}</span>`);
 let negF = 'all', outF = 'all', mpPage = 0, outPage = 0;
@@ -410,7 +410,7 @@ const negPage = (xs, p) => { const n = Math.max(1, Math.ceil(xs.length / NEG_PER
 // 교섭 버튼: 턴 진행 중·행동력 소진·재교섭 대기면 비활성. 대기 중이면 남은 턴을 버튼에 표시
 // 별: 목록 맨 앞으로 올리고, 이 상대와 다시 교섭할 수 있게 되면 주간 브리핑에서 알림
 const freshPill = cdk => fresh.includes(cdk) ? ' <span class="pill ok">다시 가능</span>' : '';
-const favBtn = (cdk, who) => { const on = !!game.watch[cdk]; return `<button class="ib fav" data-watch="${cdk}" aria-pressed="${on}" aria-label="${escapeHtml(who)} 관심 목록" title="${on ? '관심 목록에서 빼기' : '관심 목록에 담기(교섭 재개 알림)'}">${icon('i-star')}</button>`; };
+const favBtn = (cdk, who) => { const on = !!GameState.current.watch[cdk]; return `<button class="ib fav" data-watch="${cdk}" aria-pressed="${on}" aria-label="${escapeHtml(who)} 관심 목록" title="${on ? '관심 목록에서 빼기' : '관심 목록에 담기(교섭 재개 알림)'}">${icon('i-star')}</button>`; };
 // noFav: 별(관심 목록)은 따로 둠(정당 탭은 당 이름 옆)
 const negBtn = (attr, cdk, who, pillOut, noFav) => { const w = negWhy(cdk);
   return `<div class="negcell">${pillOut ? '' : freshPill(cdk).trim()}<button class="btn" ${attr} ${w ? `disabled title="${w}"` : ''}>${/턴 후/.test(w) ? w.replace(' 다시 가능', '') : '교섭'}</button>${noFav ? '' : favBtn(cdk, who)}</div>`; };
@@ -420,9 +420,9 @@ const mpRow = m => `<tr><td>${new PersonHeader(faceBtn('m' + m.id, m, partyColor
 const outRow = m => `<tr><td><div class="who">${faceBtn('o' + m.id, m, m.party ? partyColor(m.party) : '#64748B')}<div><b>${escapeHtml(m.name)}</b>${talkCnt(m)}${freshPill('neg:' + m.id)}<div class="small muted" title="인지도 ${Math.round(m.fame)}">${m.party ? escapeHtml(party(m.party).name) : '무당적'} | ${escapeHtml(m.title)} | ${region(m).n}</div></div></div></td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negout="${m.id}"`, 'neg:' + m.id, m.name + ' ' + m.title, true)}</td></tr>`;
 const personTbl = (rows, empty) => rows.length ? `<div class="tblwrap ppl"><table><thead><tr><th>인물</th><th>개인 친분</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
 function negCard() {
-  if (game.phase !== 'reg') return `<div class="card"><h2>교섭</h2><p class="small muted">정식 정당으로 등록하면 다른 정당·의원·원외 인사와 교섭할 수 있습니다.</p></div>`;
+  if (GameState.current.phase !== 'reg') return `<div class="card"><h2>교섭</h2><p class="small muted">정식 정당으로 등록하면 다른 정당·의원·원외 인사와 교섭할 수 있습니다.</p></div>`;
   // 별(관심)을 켠 정당은 맨 왼쪽, 인물은 맨 위로. 같은 묶음 안에선 원래 순서
-  const live = liveMPs(), star = k => game.watch[k] ? 0 : 1, byStar = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)));
+  const live = liveMPs(), star = k => GameState.current.watch[k] ? 0 : 1, byStar = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)));
   // 인물: 별 켠 사람 먼저(원래 순서), 나머지는 친분 높은 순 → 대화 많은 순
   const tn = m => m.talkN ?? m.talk?.length ?? 0, byStarP = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)) || y.rel - x.rel || tn(y) - tn(x));
   const mps = byStarP(live.filter(m => negF === 'all' || m.party === negF).sort((a, b) => a.party.localeCompare(b.party)), m => 'neg:' + m.id), outs = byStarP(outList().filter(m => m.neg && (outF === 'all' || (m.party || 'O') === outF)), m => 'neg:' + m.id);
@@ -430,7 +430,7 @@ function negCard() {
   // 맨 위: (i) 설명 | 교섭 불가 사유 한 줄(별도 카드 없이 그림 띠 바로 아래)
   const head = `<div class="negbar"><span class="small muted">교섭 안내</span>
     ${infoTip(`<p class="tip">협상가: ${escapeHtml(player().name)} 대표(역량 ${player().skill})</p><p class="tip">결과는 대표 역량, 상대와의 노선 차이, 그동안의 관계에 따라 달라집니다. 별 버튼을 켠 인물은 맨 위로 올라오고, 다시 교섭할 수 있게 되면 메뉴의 '교섭' 옆에 숫자로 알려 줍니다. 다른 정당과의 교섭은 '정당' 탭에 있습니다.</p>`)}
-    ${left || game.ap < 1 ? `<span class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</span>` : ''}</div>`;
+    ${left || GameState.current.ap < 1 ? `<span class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</span>` : ''}</div>`;
   const [mpShow, mq, mn] = negPage(mps, mpPage), [outShow, oq, on] = negPage(outs, outPage); mpPage = mq; outPage = oq;
   const chips = (at, cur, xs, mgr) => `<div class="filters chips" role="group" aria-label="소속 필터">${xs.map(([k, n]) => `<button class="btn${cur === k ? ' pri' : ''}" data-${at}="${k}" aria-pressed="${cur === k}">${escapeHtml(n)}</button>`).join('')}<button class="btn" data-dirmgr="${mgr}" style="margin-left:auto">교섭 인물 추가·제거</button></div>`;
   // 좌: 원내 의원 / 우: 원외 인사. 폭이 좁으면 위아래로 쌓임. 같은 틀(필터·5줄 표·쪽 넘김)이라 인원과 상관없이 높이가 같음

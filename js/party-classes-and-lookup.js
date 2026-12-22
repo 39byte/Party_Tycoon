@@ -35,7 +35,7 @@ class Party {
   get isParty() { return true; } // 무소속(Independent)만 false
   get faceColor() { return this.color; } get label() { return this.name; } // 인물 얼굴 테두리색·소속 표기
   get seats() { return seatTotal(this.id); } // 지역구 + 비례 의석
-  get poll() { return game.pub[this.id]; } set poll(v) { game.pub[this.id] = v; } // 발표된 여론조사 지지율
+  get poll() { return GameState.current.pub[this.id]; } set poll(v) { GameState.current.pub[this.id] = v; } // 발표된 여론조사 지지율
   regSup(k) { return this.sup[k]; } scaleSup(k, f) { this.sup[k] *= f; }
   // 인재풀·대표·당직(슬롯 → 인물 id)·당직 이름: 저장 위치가 당마다 달라서 정당 객체가 숨김
   get pool() { return []; } get leader() { return null; }
@@ -52,7 +52,7 @@ class RivalParty extends Party { // 다른 당(A~D·분당 신당)
   get trustAvg() { return sum(regionList.map(r => this.regTrust[r.k])) / regionList.length; }
   // 전국 지지 무게(창구·저장 안 함). 값을 바꾸면(전국 사건) 모든 지역이 같은 비율로 움직임. 바뀐 몫은 diag.ev에 쌓음
   get rw() { return vAvg(k => this.sup[k]); }
-  set rw(v) { const was = this.rw, m = Math.max(0.5, v) / was; for (const r of regionList) this.sup[r.k] *= m; if (game.diag) game.diag.ev[this.id] = (game.diag.ev[this.id] || 0) + this.rw - was; }
+  set rw(v) { const was = this.rw, m = Math.max(0.5, v) / was; for (const r of regionList) this.sup[r.k] *= m; if (GameState.current.diag) GameState.current.diag.ev[this.id] = (GameState.current.diag.ev[this.id] || 0) + this.rw - was; }
   // 분당: from 당 지지층의 share만큼을 떼어 이 당의 상태를 만듦(S.parties[id]는 호출 전에 만들어져 있고 syncIds도 끝나 있어야 함)
   initState(from, share) {
     const id = this.id, src = party(from);
@@ -60,11 +60,11 @@ class RivalParty extends Party { // 다른 당(A~D·분당 신당)
     this.regTrust = Object.fromEntries(regionList.map(r => [r.k, 50])); this.tier = structuredClone(src.tier);
     this.sup = Object.fromEntries(regionList.map(r => [r.k, src.regSup(r.k) * share]));
     for (const r of regionList) src.scaleSup(r.k, 1 - share);
-    for (const w of game.pubs || []) for (const k in w) w[k][id] ??= 0;
-    for (const w of game.tpubs || []) for (const k in w) w[k][id] ??= [...(w[k][from] || [0, 0, 1, 0, 0])]; // 지지층 조사 기록도 출신 당 값으로 채움
-    if (game.pub?.tier) { game.pub.tier.nat[id] = [...game.pub.tier.nat[from]]; for (const k in game.pub.tier.reg) game.pub.tier.reg[k][id] = [...game.pub.tier.reg[k][from]]; }
-    defSup(game); this.base = +party(id).rw.toFixed(1);
-    this.poll = 0; for (const k in game.pub.reg || {}) game.pub.reg[k][id] ??= 0;
+    for (const w of GameState.current.pubs || []) for (const k in w) w[k][id] ??= 0;
+    for (const w of GameState.current.tpubs || []) for (const k in w) w[k][id] ??= [...(w[k][from] || [0, 0, 1, 0, 0])]; // 지지층 조사 기록도 출신 당 값으로 채움
+    if (GameState.current.pub?.tier) { GameState.current.pub.tier.nat[id] = [...GameState.current.pub.tier.nat[from]]; for (const k in GameState.current.pub.tier.reg) GameState.current.pub.tier.reg[k][id] = [...GameState.current.pub.tier.reg[k][from]]; }
+    defSup(GameState.current); this.base = +party(id).rw.toFixed(1);
+    this.poll = 0; for (const k in GameState.current.pub.reg || {}) GameState.current.pub.reg[k][id] ??= 0;
   }
 }
 class Independent extends RivalParty { // 무소속·기타 'O': 정당이 아니라 신뢰도·인지도·계층이 없음
@@ -73,7 +73,7 @@ class Independent extends RivalParty { // 무소속·기타 'O': 정당이 아�
   get faceColor() { return '#64748B'; } get label() { return '무소속'; }
 }
 const PSTATIC = {}; // 게임 밖(S가 없을 때)에서 보는 기본 정의 인스턴스
-const party = id => game?.parties?.[id] ?? (id === 'P' || PARTY_DEF[id] ? PSTATIC[id] ??= Party.fresh(id) : PSTATIC.O ??= Party.fresh('O')); // 모르는 id(null 등)는 빈 무소속 객체: 값이 없어 ?? 로 거름
+const party = id => GameState.current?.parties?.[id] ?? (id === 'P' || PARTY_DEF[id] ? PSTATIC[id] ??= Party.fresh(id) : PSTATIC.O ??= Party.fresh('O')); // 모르는 id(null 등)는 빈 무소속 객체: 값이 없어 ?? 로 거름
 const parties = (ids = PIDS) => ids.map(party);
 const partyName = id => party(id).name;
 const partyColor = id => party(id).color;

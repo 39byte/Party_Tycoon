@@ -929,19 +929,19 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
     assert(code.length > 300 && !/\bgame\b|\bdocument\b|\bwindow\b/.test(code), `${f}.js가 game·document를 읽음`); }
   console.log('순수 도우미 ok'); }
 
-// 게임 규칙 파일은 화면 함수(toast·openModal·closeModal·renderAll·renderTop·renderPanel)를 직접 부르지 않고 ScreenRequests로만 부탁함
+// 게임 규칙 파일은 화면 함수(toast·openModal·closeModal·renderAll·renderTop·renderPanel·checkAch·achToast·save·$·Sound.sfx·document)를 직접 부르지 않고 ScreenRequests로만 부탁함
 { const fs = require('fs'), path = require('path');
   const RULES = 'scandals-vacancies-and-by-elections national-assembly-bills-and-cabinet player-actions-and-questioning nomination-random-events-and-opinion-swings weekly-turn-and-daily-tick regional-issues-and-local-news press-news-and-prosecution-trials person-generation-and-people-store polls-election-calendar-and-subsidy provincial-governor-administration presidency-and-approval-rating rival-party-internal-politics'.split(' ');
   for (const f of RULES) {
     const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
-    const bad = code.match(/(?<![\w.$])(toast|openModal|closeModal|renderAll|renderTop|renderPanel)\(/);
+    const bad = code.match(/(?<![\w.$])(?<!function )(toast|openModal|closeModal|renderAll|renderTop|renderPanel|checkAch|achToast|save|\$)\(/) || code.match(/(Sound)\.sfx\(/) || code.match(/(document)\./);
     assert(!bad, `${f}.js가 화면 함수 ${bad && bad[1]}()를 직접 부름(ScreenRequests로 부탁할 것)`); }
   console.log(`규칙 파일 화면 호출 ok (${RULES.length}개)`); }
 
-// game(지금 판)은 GameState.replace()로만 바꿈: 다른 파일에서 game = …로 대입하는 줄이 없고, 대입하면 오류
+// game이라는 전역 이름은 없음: 게임 코드는 GameState.current로 읽고 GameState.replace()로만 판을 바꿈
 { const fs = require('fs'), path = require('path'), G_ = require('./game_src.js');
-  for (const f of G_.SCRIPTS) { if (!f.startsWith('js/')) continue; const code = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\/.*$/gm, '');
-    assert(!/(?<![\w.$])game\s*=(?!=)/.test(code.replace(/let game\b/, '')), `${f}에서 game을 직접 대입함(GameState.replace 사용)`); }
+  for (const f of G_.SCRIPTS) { if (!f.startsWith('js/') || f.endsWith('qrcode.min.js')) continue; const code = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\/.*$/gm, '');
+    assert(!/(?<![\w.$])game(?!\w)/.test(code.replace(/\bgame:/g, '')), `${f}에 game 이름이 남음(GameState.current 사용)`); }
   const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(__dirname, 'js', 'current-game-and-screen-state.js'), 'utf8'), ctx);
-  assert.strictEqual(vm.runInContext('game', ctx), null); vm.runInContext('GameState.replace({ v: 1 })', ctx); assert.strictEqual(vm.runInContext('game.v', ctx), 1);
-  assert.throws(() => vm.runInContext('game = {}', ctx), /GameState\.replace/); console.log('GameState ok'); }
+  assert.strictEqual(vm.runInContext('GameState.current', ctx), null); vm.runInContext('GameState.replace({ v: 1 })', ctx); assert.strictEqual(vm.runInContext('GameState.current.v', ctx), 1);
+  assert.strictEqual(vm.runInContext('typeof game', ctx), 'undefined'); console.log('GameState ok'); }

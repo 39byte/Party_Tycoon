@@ -1,8 +1,8 @@
 'use strict';
 function pAct() {
-  const n = UPS.filter(u => game.up[u.k]).length, upk = sum(UPS.filter(u => game.up[u.k]).map(u => u.m)) * difficulty().upkeep;
+  const n = UPS.filter(u => GameState.current.up[u.k]).length, upk = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep;
   const camp = activeCamps().length, ks = ['online', 'policy', 'media', 'fund', ...(camp ? ['tvad'] : [])], ok = ks.filter(k => !blockReason(k)).length;
-  return `<div class="card"><h2>전국 활동<span class="pill gold">행동력 ${game.ap} / ${apMax()}</span><span class="pill">보유 자금 <b class="num">${formatWon(game.money)}</b></span><span class="hq-hr"><span class="pill ok">실행 가능 ${ok}건</span></span></h2><div class="acts wide fbg${camp ? ' camp' : ''}">${ks.map(k => actBtn(k, undefined, true)).join('')}</div>
+  return `<div class="card"><h2>전국 활동<span class="pill gold">행동력 ${GameState.current.ap} / ${apMax()}</span><span class="pill">보유 자금 <b class="num">${formatWon(GameState.current.money)}</b></span><span class="hq-hr"><span class="pill ok">실행 가능 ${ok}건</span></span></h2><div class="acts wide fbg${camp ? ' camp' : ''}">${ks.map(k => actBtn(k, undefined, true)).join('')}</div>
     <p class="tip">종 버튼으로 재사용 알림을 켜 둔 활동은 재사용 대기가 끝나면 메뉴의 '활동' 옆에 숫자로 알려 줍니다. 지역별 활동(당원 모집·봉사·유세)은 '조직·지역' 탭에 있습니다.</p></div>
     <div class="card upcard" style="margin-top:14px"><h2>당 시설·조직<span class="pill ok">${n} / ${UPS.length} 운영 중</span><span class="hq-hr"><span class="pill">총 월 유지비 <b class="num">${upk ? formatWon(upk) : '0'}</b></span><span class="pill gold">영구 패시브 효과</span></span></h2><div class="acts ups">${UPS.map(upCard).join('')}</div></div>`;
 }
@@ -94,7 +94,7 @@ function pPeople() {
   const cnt = f => all.filter(f).length, chip = (attr, k, n, on, c) => `<button class="btn${on ? ' pri' : ''}" data-${attr}="${k}" aria-pressed="${on}">${n}${c != null ? ` <b class="num">${c}</b>` : ''}</button>`;
   const blockedReason = blockReason('talent'), recruit = `<button class="btn pri" data-act="talent" ${blockedReason ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
   return `<div class="card ptab"><div class="phead"><h2>인재풀</h2><span class="pcap"><b class="num">${all.length} / ${POOL_MAX}</b>${new Bar(all.length / POOL_MAX * 100)}</span>${warnN ? `<span class="pill bad">충성 주의 ${warnN}명</span>` : ''}
-      <div class="pact">${blockedReason ? `<p class="small warn">${escapeHtml(blockedReason)}</p>` : ''}<div class="pview" role="group" aria-label="보기 방식">${[['card', '카드 3열'], ['list', '리스트 표']].map(([k, n]) => `<button type="button" data-pview="${k}" aria-pressed="${pView === k}">${n}</button>`).join('')}</div>${talOpen() ? `<span class="pill">${Math.max(1, Math.ceil((game.tal.until - Clock.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!game.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${game.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div></div>
+      <div class="pact">${blockedReason ? `<p class="small warn">${escapeHtml(blockedReason)}</p>` : ''}<div class="pview" role="group" aria-label="보기 방식">${[['card', '카드 3열'], ['list', '리스트 표']].map(([k, n]) => `<button type="button" data-pview="${k}" aria-pressed="${pView === k}">${n}</button>`).join('')}</div>${talOpen() ? `<span class="pill">${Math.max(1, Math.ceil((GameState.current.tal.until - Clock.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!GameState.current.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${GameState.current.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div></div>
     <div class="pfbar"><div class="pfrow"><span class="pfl">직책</span><div class="filters psort chips" role="group" aria-label="직책 분류">${chip('pinc', '', '전체', !P_INC.some(([x]) => talentRoleFilter[x]), all.length)}${P_INC.map(([k, n, f]) => chip('pinc', k, n, !!talentRoleFilter[k], cnt(f))).join('')}</div>
         <div class="pfr"><details class="dd"${talentSortOpen ? ' open' : ''}><summary class="btn" aria-label="인재 정렬">정렬: ${P_SORT.find(([k]) => k === pSort)[1]}${pSort === 'def' ? '' : pDir > 0 ? ' ▲' : ' ▼'}</summary><div class="ddm" role="group" aria-label="정렬 기준">${P_SORT.filter(([k]) => k !== 'loy' || uni).map(([k, n]) => `<button class="btn${pSort === k ? ' pri' : ''}" data-psort="${k}" aria-pressed="${pSort === k}">${n}${pSort === k && k !== 'def' ? (pDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div></details>
         <label class="psearch"><input type="search" aria-label="이름·지역 검색" data-psearch value="${escapeHtml(talentSearch)}" placeholder="🔍 이름 · 지역 검색" autocomplete="off"></label></div></div>
@@ -111,24 +111,24 @@ function pPeople() {
 function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표는 퇴직·승계). 제명·출당은 직 유지. to: 옮겨 갈 당(분당이면 새 당)
   const dk = p.pos === 'd' ? p.k : undefined, pr = isPR(p), gk = isGovP(p) ? p.k : undefined;
   const x = { ...statBlock(p), ...aptKeep(p) }, tk = talkKeep(p), home = p.home || party('P').home, wasTalk = talked(p);
-  game.inc = game.inc.filter(i => i.person !== p); // 우리 당 때 일은 떠나면 보도되지 않음(같은 Person이 명부·원외로 옮겨 가므로 미리 뺌)
+  GameState.current.inc = GameState.current.inc.filter(i => i.person !== p); // 우리 당 때 일은 떠나면 보도되지 않음(같은 Person이 명부·원외로 옮겨 가므로 미리 뺌)
   let f = null;
-  if (dk && party('P').seatRec.d[dk] > 0) { party('P').seatRec.d[dk]--; party(to).seatRec.d[dk] = (party(to).seatRec.d[dk] || 0) + 1; f = genFig(game, to, dk, 'd', x, p); }
+  if (dk && party('P').seatRec.d[dk] > 0) { party('P').seatRec.d[dk]--; party(to).seatRec.d[dk] = (party(to).seatRec.d[dk] || 0) + 1; f = genFig(GameState.current, to, dk, 'd', x, p); }
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
-  else if (pr && party('P').seatRec.pr > 0) { party('P').seatRec.pr--; party('O').seatRec.pr++; f = genFig(game, 'O', p.home || figHome('O'), 'pr', x, p); }
+  else if (pr && party('P').seatRec.pr > 0) { party('P').seatRec.pr--; party('O').seatRec.pr++; f = genFig(GameState.current, 'O', p.home || figHome('O'), 'pr', x, p); }
   else if (dk || pr) loseSeat(false);
-  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(game, 'O', gk, 'gov', x, p); region(gk).chief = f; game.aap = Math.min(game.aap, aapMax()); }
-  keepIn(game, 'pool', q => q !== p); pgovSync(game);
+  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(GameState.current, 'O', gk, 'gov', x, p); region(gk).chief = f; GameState.current.aap = Math.min(GameState.current.aap, aapMax()); }
+  keepIn(GameState.current, 'pool', q => q !== p); pgovSync(GameState.current);
   if (!wasTalk) return;
-  if (f) { Object.assign(mpOf(game, f), tk); if (f.pos !== 'd') delete f.neg; }
-  else recast(game, p, 'outs', { ...x, pos: 'out', kind: 'exOurs', title: `전 ${party('P').name} 인사`, party: null, ideo: party('P').ideo, k: home, loyalty: 50, neg: 1, act: Clock.day, ...tk }); // 같은 인스턴스가 원외 인사로
+  if (f) { Object.assign(mpOf(GameState.current, f), tk); if (f.pos !== 'd') delete f.neg; }
+  else recast(GameState.current, p, 'outs', { ...x, pos: 'out', kind: 'exOurs', title: `전 ${party('P').name} 인사`, party: null, ideo: party('P').ideo, k: home, loyalty: 50, neg: 1, act: Clock.day, ...tk }); // 같은 인스턴스가 원외 인사로
 }
 // 제명에 대한 계파 반발: 역량이 인재풀 평균보다 한참 낮으면 다들 수긍. 아니면 결속↓·같은 계파 충성↓. 1년 안에 한 계파만 세 번 이상 내치면 무능해도 '표적 숙청' 반발
 function fireFac(p) {
   if (!unityOn() || p.fac == null) return;
   const xs = poolList().filter(q => !q.leader && q !== p), avg = xs.length ? sum(xs.map(q => q.skill)) / xs.length : 50;
-  game.fired = [...(game.fired || []).filter(x => Clock.day - x.d < 365), { d: Clock.day, f: p.fac }];
-  const same = game.fired.filter(x => x.f === p.fac).length, purge = same >= 3;
+  GameState.current.fired = [...(GameState.current.fired || []).filter(x => Clock.day - x.d < 365), { d: Clock.day, f: p.fac }];
+  const same = GameState.current.fired.filter(x => x.f === p.fac).length, purge = same >= 3;
   if (p.skill < avg - 12 && !purge) return addLog(`${p.name}은(는) 역량이 모자란다는 평이 많아 당내 반발 없이 제명이 받아들여졌습니다.`);
   uniAdd(-(p.fac ? 5 : 2) - (purge ? 5 : 0));
   poolList().forEach(q => { if (q.fac === p.fac && q !== p) q.loy = clamp(q.loy - 6, 0, 100); });

@@ -29,6 +29,6 @@ const Sound = {
 document.addEventListener('pointerdown', () => { if (Sound.set.bgm) Sound.bgm(true); }, { once: true });
 document.addEventListener('visibilitychange', () => {
   if (Sound.el) document.hidden ? Sound.el.pause() : Sound.set.bgm && Sound.el.play().catch(() => { }); // 창을 숨기면 멈춤
-  if (document.hidden && game) save();
+  if (document.hidden && GameState.current) save();
 });
 

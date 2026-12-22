@@ -54,9 +54,9 @@ function rivAct(id) {
 }
 const convWait = () => assembly.auditOpen() || Calendar.camps().some(inCampaign); // 선거운동기간·국감 중이면 전당대회는 다음 정산으로
 function rivUnity() {
-  game.rpubM ??= {};
+  GameState.current.rpubM ??= {};
   for (const id of TR_IDS) {
-    const n = seatTotal(id), pub = game.pub?.[id] ?? 0, d = pub - (game.rpubM[id] ?? pub); game.rpubM[id] = pub;
+    const n = seatTotal(id), pub = GameState.current.pub?.[id] ?? 0, d = pub - (GameState.current.rpubM[id] ?? pub); GameState.current.rpubM[id] = pub;
     if (n < 20) { party(id).unity = 70; continue; }
     const x = rxOf(id), share = ['sup', 'sec', 'flr'].filter(k => holderOf(id, k)?.fac).length;
     ['sup', 'sec', 'flr'].forEach(k => { const f = holderOf(id, k); if (f) f.loy = clamp(f.loy + 1, 0, 100); });
@@ -64,10 +64,10 @@ function rivUnity() {
     if (party(id).unity < 50) { party(id).rw -= (50 - party(id).unity) / 50 * 0.3; const h = rHead(id, 2) || rHead(id, 1); if (h && random() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
     if (!x.dem && random() < 0.25) { const h = rHead(id, 2) || rHead(id, 1), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(party(id).ideo) + 1] < 1, until: Clock.day + 60 }; }
     rivAct(id);
-    if (party(id).unity < 15) { party(id).unity = 60; game.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
+    if (party(id).unity < 15) { party(id).unity = 60; GameState.current.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
     else if (party(id).unity < 30 && Clock.day - (party(id).splitT ?? -999) > 180 && rHead(id, 2)) { party(id).splitT = Clock.day; rivThreat(id); }
   }
-  if (game.rconv != null && Clock.day >= game.rconv && !convWait()) { game.rconv = null; TR_IDS.filter(isMajorRival).forEach(rivConv); }
+  if (GameState.current.rconv != null && Clock.day >= GameState.current.rconv && !convWait()) { GameState.current.rconv = null; TR_IDS.filter(isMajorRival).forEach(rivConv); }
 }
 // 집단 탈당 위협(결속 30 아래): 우리와 같은 세 갈래를 AI가 득표 기준으로 고름. 놓아주면 의석·지지층 일부를 잃고 결속은 60으로
 function rivThreat(id) {
@@ -77,7 +77,7 @@ function rivThreat(id) {
     { u: holderOf(id, 'sup') === h ? -1 : rUnityVal(id, 10), go: () => { const cur = holderOf(id, 'sup'); if (cur) cur.loy = clamp(cur.loy - 10, 0, 100); unseat(cur); seat(h, id, 'sup'); h.loy = clamp(h.loy + 15, 0, 100); party(id).unity += 10; rNews(id, `${h.name} 의원 최고위원 기용으로 탈당 사태 봉합`); } },
     { u: rUnityVal(id, 12) - 0.3, go: () => { party(id).rw -= 0.3; party(id).unity += 12; rNews(id, '지역 사업비·활동비 약속으로 비주류 달래기… 탈당 보류'); } },
     { u: rUnityVal(id, 8) - 0.15, go: () => { h.pledge = 1; party(id).unity += 8; rNews(id, `지도부, ${h.name} 의원에게 다음 총선 공천 약속… 탈당 보류`); } },
-    { u: rUnityVal(id, 60 - u) - party(id).rw * 0.15 - nw * 0.05, go: () => { party(id).unity = 60; game.queue.push({ ev: 'rivSplit', id }); } },
+    { u: rUnityVal(id, 60 - u) - party(id).rw * 0.15 - nw * 0.05, go: () => { party(id).unity = 60; GameState.current.queue.push({ ev: 'rivSplit', id }); } },
   ];
   opts.sort((a, b) => b.u - a.u)[0].go();
   party(id).unity = clamp(party(id).unity, 0, 100);
@@ -145,8 +145,8 @@ function facCard() {
     <div class="hq-sh"><b>주요 당직 (${posts.length} / ${POSTS.length} 임명)</b><span class="small muted">비주류·소장파와 당직을 나누면 매달 결속이 오릅니다</span></div>
     <div class="hq-posts fac-posts">${POSTS.map(post).join('')}</div>
     ${watchCard()}
-    ${(game.pledges || []).filter(alive).map(p => promise(`계파와 약속 | 다음 총선에서 ${escapeHtml(p.name)} 공천 보장`)).join('')}
-    ${game.demand ? promise(`계파와 약속 | ${fdate(game.demand.until)}까지 ${ISSUES.find(i => i.k === game.demand.i).n} 정책 발표`) : ''}</div>`;
+    ${(GameState.current.pledges || []).filter(alive).map(p => promise(`계파와 약속 | 다음 총선에서 ${escapeHtml(p.name)} 공천 보장`)).join('')}
+    ${GameState.current.demand ? promise(`계파와 약속 | ${fdate(GameState.current.demand.until)}까지 ${ISSUES.find(i => i.k === GameState.current.demand.i).n} 정책 발표`) : ''}</div>`;
 }
 // 본부 '요주의 인물': 계파 수장은 늘(당이 흔들릴 때 판을 쥔 사람), 그 밖엔 지금 손보지 않으면 탈이 날 의원. 위험한 순으로 최대 6명
 function watchCard() {
@@ -155,7 +155,7 @@ function watchCard() {
   const xs = mps.map(p => {
     const head = p.fac && facHead(p.fac) === p, why = [];
     if (head) why.push(`${FACS[p.fac]} 수장`);
-    if (p === ch && game.conv != null) why.push('전당대회 도전 예상');
+    if (p === ch && GameState.current.conv != null) why.push('전당대회 도전 예상');
     if (p.loy < 35) why.push('이탈표·탈당 위험');
     else if (p.fac && p.loy < 50 && big && sway(p) >= sway(big)) why.push('영향력 큰 불만 세력');
     if (posts.includes(p) && p.loy < 45) why.push('당직자 불만');
