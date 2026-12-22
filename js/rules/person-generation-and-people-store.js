@@ -90,7 +90,7 @@ const mpList = (o = GameState.current) => [...(figList(o) || []), ...(listOf(o, 
 function addTo(o, kind, p) {
   const c = boxes(o); Person.of(p);
   const old = o.people.get(p.id); if (old && old !== p) { console.warn('인물 번호 겹침', p.id); p.id = ++o.seq; }
-  p.box = kind; o.people.set(p.id, p); c[kind].push(p);
+  p.box = kind; o.people.set(p.id, p); (c[kind] ??= []).push(p); // govs는 처음엔 상자가 없음
 }
 function setList(o, kind, list) {
   const c = boxes(o); c[kind] = list;

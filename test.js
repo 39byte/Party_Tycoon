@@ -648,6 +648,8 @@ console.log('ok');
     mid.v = 3; mid.president = president; delete mid.presidency; mid.bills = mid.assembly.bills; delete mid.assembly.bills;
     const h = JSON.parse(VSF.stringify(restore(mid))); assert.strictEqual(h.presidency.party, president.party); assert.deepStrictEqual(h.assembly.bills, JSON.parse(j).assembly.bills); assert(!('president' in h) && !('bills' in h));
     console.log('개발 중간 v3 ok'); }
+  // 지사 상자(govs)가 아직 없는 판에서 첫 인재풀 밖 지사를 만들어도 됨
+  assert.strictEqual(vm.runInContext("(() => { const o = { people: new Map(), seq: 0 }; addTo(o, 'govs', { id: 1 }); return listOf(o, 'govs').length; })()", ctx), 1);
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
   { const R = c => vm.runInContext(c, ctx), src = html, TV = ctx.Legacy.toV3;
     assert(!/\bS\.(president|bills|rdone|billOff|billSide|voteOff|billNew|blun|audW|audQ|audT|vetoAuto)\b|\bET\.vote\b|\bo\.president\b/.test(src), '국회·청와대 상태는 assembly·presidency 필드(옛 game.* 전역·eventScratch 임시값이 남음)');
