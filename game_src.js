@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같게
 const SCRIPTS = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 const BOOT = 'js/game-startup.js'; // 화면을 그리고 타이머를 켜는 시작 코드: DOM 가짜 위에선 올리지 않음
-const LIBS = ['logic', 'data', 'savefmt', 'legacy', 'art', 'election', 'election-ui'].map(n => `js/${n}.js`); // 게임 상태 없이 node에서도 읽히는 파일(게임 전역 검사 대상 아님)
+const LIBS = ['logic', 'data', 'savefmt', 'legacy', 'art', 'election', 'election-ui'].map(n => `js/lib/${n}.js`); // 게임 상태 없이 node에서도 읽히는 파일(게임 전역 검사 대상 아님)
 const GAME = SCRIPTS.filter(f => f.startsWith('js/') && f !== BOOT && !LIBS.includes(f));
 const src = GAME.map(f => read(f).replace(/^'use strict';\n/, '')).join('');
 if (!SCRIPTS.includes(BOOT) || GAME.length < 20 || src.length < 200000) throw new Error('index.html 스크립트 목록을 못 읽음');

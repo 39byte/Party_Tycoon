@@ -15,13 +15,19 @@
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 화면 뼈대와 스크립트·스타일 목록(불러오는 순서가 곧 실행 순서) |
-| `js/` | 게임 코드 전부(전역 스크립트, `index.html`의 `<script src>` 순서가 곧 실행 순서). 파일 이름이 내용을 말함: `region-objects-and-schedule-data.js`(지역·일정) → 난수·서식·HTML 템플릿·정당 클래스 → `current-game-and-screen-state.js`(`GameState`: 지금 판을 `GameState.current`로 읽고 `GameState.replace()`로만 바꿈) → `game-clock-and-player-standing-accessors.js`(`Clock`·`PlayerStanding` 창구) → `screen-requests-from-game-rules.js`(규칙 코드가 화면에 부탁하는 창구) → 인물·정당·의회·선거·턴·이벤트 같은 규칙 파일 → `save-*.js` → 화면(`screen-shell-*`, `*-tab-screens.js`) → `game-startup.js`(시작). 순수 규칙·데이터·저장 형식은 `logic.js`·`data.js`·`savefmt.js`·`legacy.js`·`art.js`·`election.js`·`election-ui.js`(node에서도 읽힘), `qrcode.min.js`는 외부 라이브러리. 최상위에서 곧바로 실행되는 줄은 그 함수가 정의된 뒤(앞쪽 파일)에 둘 것: 파일을 넘어선 함수 선언 끌어올림이 없음 |
+| `js/foundation/` | 모든 게임 코드가 기대는 바닥: 난수·서식·HTML 템플릿·정당 클래스, 지금 판을 쥐는 `GameState`, `Clock`·`PlayerStanding` 창구, 규칙이 화면에 부탁하는 `ScreenRequests`, 지역·일정 데이터, 사운드 |
+| `js/rules/` | 게임 규칙·시뮬레이션: 인물·정당·턴·여론·의회·선거·언론·재판·이벤트 등(화면 함수를 직접 부르지 않고 `ScreenRequests`로 부탁함) |
+| `js/save/` | 저장 형식 칸 등록과 저장·불러오기·내보내기·QR |
+| `js/screens/` | 화면: 팝업·토스트, 상단바·내비·지도, 탭별 화면, 설정, 가이드, 튜토리얼 |
+| `js/lib/` | `logic.js`·`data.js`·`savefmt.js`·`legacy.js`·`art.js`·`election.js`·`election-ui.js`: 순수 규칙·데이터·저장 형식·그래픽·선거 모델(node에서도 읽힘, 아래 표 참고) |
+| `js/vendor/` | 외부 라이브러리(`qrcode.min.js`) |
+| `js/game-startup.js` | 시작(맨 마지막에 불러옴). 모든 `js/` 파일은 전역 스크립트이고 `index.html`의 `<script src>` 순서가 곧 실행 순서임: 최상위에서 곧바로 실행되는 줄은 그 함수가 정의된 뒤(앞쪽 파일)에 둘 것(파일을 넘어선 함수 선언 끌어올림이 없음) |
 | `style.css` | 화면 스타일 |
-| `js/logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
-| `js/data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
-| `js/art.js` | SVG 그래픽: 시·도 지도, 인물 초상, 탭별 장면 |
-| `js/savefmt.js` | 저장 파일 형식(v3): 형식 감지·칸 모양·직렬화/복원(hydrate). 순수 JSON 함수라 `test.js`로 점검 |
-| `js/legacy.js` | 옛 저장 형식(v1·v2) → v3 변환. 옛 형식을 감지했을 때만 불러옴(index.html 없이 node에서 require만으로 돌아감: `data.js`·`logic.js`만 읽음) |
+| `js/lib/logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
+| `js/lib/data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
+| `js/lib/art.js` | SVG 그래픽: 시·도 지도, 인물 초상, 탭별 장면 |
+| `js/lib/savefmt.js` | 저장 파일 형식(v3): 형식 감지·칸 모양·직렬화/복원(hydrate). 순수 JSON 함수라 `test.js`로 점검 |
+| `js/lib/legacy.js` | 옛 저장 형식(v1·v2) → v3 변환. 옛 형식을 감지했을 때만 불러옴(index.html 없이 node에서 require만으로 돌아감: `data.js`·`logic.js`만 읽음) |
 | `test.js` | `logic.js`·`savefmt.js`·`legacy.js`·게임 코드(`js/`) 점검. `game_src.js`가 `index.html`의 `<script src>` 순서로 게임 코드를 불러옴 |
 | `tools/jeff/` | 개발용(게임엔 안 쓰임): 다른 당 지사와 자동화한 우리 지사의 행정 분야 고르기를 Jeff 결정 모델로 라벨링해 `logic.js`의 `ADM_W`로 학습. 순서 `collect_adm.py` → `label_adm.py` → `fit_adm.py` |
 | `manifest.webmanifest`, `sw.js` | 웹앱 설치 정보, 오프라인 캐시 |

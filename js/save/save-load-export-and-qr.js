@@ -66,7 +66,7 @@ async function qrSend() {
     const id = (await res.json()).attachment.url.split('/file/')[1];
     const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://39byte.github.io/Party_Tycoon/';
     const link = `${base}#qr=${id}.${b64u(raw)}`;
-    if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
     const q = qrcode(0, 'M'); q.addData(link); q.make();
     openModal({ title: 'QR로 보내기', html: `<p>받을 기기의 카메라로 QR을 찍어 링크를 여세요. 컴퓨터나 홈 화면 앱으로 받을 때는 아래 링크를 그 기기의 설정 → '링크로 받기'에 붙여 넣으세요.</p>
       <div style="background:#fff;padding:12px;border-radius:8px;width:min(260px,100%);margin:12px auto">${q.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>

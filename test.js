@@ -1,6 +1,6 @@
 // node test.js — 핵심 규칙 자체 점검
 const assert = require('assert');
-const L = require('./js/logic.js');
+const L = require('./js/lib/logic.js');
 // 옛 저장 입력: save/(git에 없는 실제 옛 저장 162개) + test_saves/(git에 있는 v2 저장, 게임 v2 마지막 커밋을 브라우저로 플레이해 만듦). 폴더마다 하위 폴더 안의 .json
 const saveFiles = () => ['save', 'test_saves'].flatMap(r => { const dir = require('path').join(__dirname, r), fs = require('fs'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter(d => fs.statSync(require('path').join(dir, d)).isDirectory()).flatMap(d => fs.readdirSync(require('path').join(dir, d)).filter(f => f.endsWith('.json')).map(f => [dir, d, f])) : []; });
 
@@ -259,7 +259,7 @@ console.log('ok');
   assert.deepStrictEqual(L.cadence(0, 'nat', 3, ['nat', 'pres', 'gov']).map(e => e.type), ['pres', 'gov', 'nat']); }
 
 // 저장 파일 형식(savefmt.js 감지·칸 모양, legacy.js 옛 형식 1 → 2). 국회 기록은 o.assembly로, 선거 결과엔 id, 두 번 변환해도 같음
-{ const SF = require('./js/savefmt.js'), Legacy = require('./js/legacy.js'), fs = require('fs'), path = require('path');
+{ const SF = require('./js/lib/savefmt.js'), Legacy = require('./js/lib/legacy.js'), fs = require('fs'), path = require('path');
   const v1 = () => ({ v: 1, party: { name: 'x' }, seq: 10, passed2: 1,
     laws: [{ t: 'a', d: 1 }, { t: 'b', d: 2 }, { t: 'c', d: 3 }],
     votes: [{ id: 5, t: 'A법', d: 4, by: 'P', res: '가결' }, { t: 'B법', d: 6, by: 'A', res: '부결' }, { t: 'C법', d: 5, by: 'P', res: '가결' }],
@@ -306,13 +306,13 @@ console.log('ok');
 
 // 객체화 리팩터 안전망: index.html 스크립트를 DOM 가짜(아무 속성·호출이나 받는 Proxy) 위의 vm에 올려 legacy.js(옛 저장 변환)·uidMigrate·packPeople·인물 저장소(Person·S.people Map·poolList·who 등)를 직접 점검.
 // 시작(boot) 이후 코드는 자르고 상태(S)는 비워 둠. save/ 옛 저장 전부를 v3로 변환해 불변식을 보고, v3 저장→재로딩(변환 없이) 왕복이 같은 JSON인지 본다. 새 게임도 곧바로 v3인지.
-{ const vm = require('vm'), fs = require('fs'), path = require('path'), SF = require('./js/savefmt.js');
+{ const vm = require('vm'), fs = require('fs'), path = require('path'), SF = require('./js/lib/savefmt.js');
   const G_ = require('./game_src.js'), html = G_.src; // 게임 코드(js/*.js)를 index.html의 <script src> 순서대로 이어 붙임
   assert(html.length > 200000, '게임 스크립트 구간');
   { const src = html, i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SaveFormat.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
-    const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'js', 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
+    const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'js', 'lib', 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀');
-    const model = fs.readFileSync(path.join(__dirname, 'js', 'election.js'), 'utf8').replace(/\/\/.*$/gm, '');
+    const model = fs.readFileSync(path.join(__dirname, 'js', 'lib', 'election.js'), 'utf8').replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])(toast|openModal|checkAch)\(|document\./.test(model), '선거 모델은 화면을 모름(알릴 것은 돌려줌)'); }
   assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
@@ -347,12 +347,12 @@ console.log('ok');
     setList(o, 'outs', [{ id: 11, name: 'x' }, o.people.get(5)]); eq(outList(o).map(p => p.id), [11, 5]); assert([...o.people.values()].filter(p => p.box === 'outs').length === 2);
     eq([...o.people.values()].filter(p => p.box === 'outs').map(p => p.id), [11, 5]); // 목록 안 순서는 저장소 순서와 같음
     // legacy.js의 인물 채움(genFig·figSync·outFill·genMPs·setRoster·pgovSync)은 게임 함수 없이 legacy.js가 직접 함: 변환기에 넘기는 묶음엔 없고, 게임(index.html) 없이 require한 legacy.js만으로 돌아감
-    { const lsrc = fs.readFileSync(path.join(__dirname, 'js', 'legacy.js'), 'utf8'); // 변환기는 게임 쪽에서 아무것도 받지 않음: 데이터는 data.js, 순수 규칙은 logic.js에서 직접 읽음. 옛 저장 변환은 게임 안 쪽 값이 바뀌어도 따라가는 일이 없도록 자체 사본을 씀
+    { const lsrc = fs.readFileSync(path.join(__dirname, 'js', 'lib', 'legacy.js'), 'utf8'); // 변환기는 게임 쪽에서 아무것도 받지 않음: 데이터는 data.js, 순수 규칙은 logic.js에서 직접 읽음. 옛 저장 변환은 게임 안 쪽 값이 바뀌어도 따라가는 일이 없도록 자체 사본을 씀
       assert(!/\bg\.(withS|sched)\b|TR_IDS|RW_IDS|\bsyncIds\b|\bviaGame\b|\bdef(Sup|Trust|Fame)\b|legacyCtx|SF.REG/.test(lsrc), 'legacy.js가 게임 함수·창구를 부르지 않음');
       assert(!/\bS\b\s*[.?[]/.test(lsrc.replace(/\/\/.*$/gm, '')), 'legacy.js가 게임 상태 S를 읽지 않음');
-      assert(!/legacyCtx|Legacy\.(toV3\([^)]*,|make\([^)])/.test(html), 'index.html은 legacy.js에 게임 함수·상수를 주입하지 않음'); assert.strictEqual(require('./js/legacy.js').make.length, 0); assert.strictEqual(require('./js/legacy.js').toV3.length, 1); }
-    { const Lg = require('./js/logic.js'), kinds = ['exMP', 'localOpp', 'exMin', 'exGov', 'civil', 'minorParty', 'labor', 'tuber'];
-      const M = require('./js/legacy.js').make(), seat = d => ({ seatRec: { d, pr: 2 }, ideo: 0.5, rel: 0 });
+      assert(!/legacyCtx|Legacy\.(toV3\([^)]*,|make\([^)])/.test(html), 'index.html은 legacy.js에 게임 함수·상수를 주입하지 않음'); assert.strictEqual(require('./js/lib/legacy.js').make.length, 0); assert.strictEqual(require('./js/lib/legacy.js').toV3.length, 1); }
+    { const Lg = require('./js/lib/logic.js'), kinds = ['exMP', 'localOpp', 'exMin', 'exGov', 'civil', 'minorParty', 'labor', 'tuber'];
+      const M = require('./js/lib/legacy.js').make(), seat = d => ({ seatRec: { d, pr: 2 }, ideo: 0.5, rel: 0 });
       const o = { day: 100, seq: 10, parties: { A: seat({ seoul: 3 }), B: seat({ busan: 2 }), C: seat({}), D: seat({}), O: seat({}), P: {} }, regions: Object.fromEntries(Lg.REGIONS.map(r => [r.k, { k: r.k, lean: 0 }])), president: { party: 'A' }, pool: [], figs: [], inc: [] };
       o.regions.seoul.govParty = 'B'; o.regions.busan.govParty = 'P';
       const cnt = (b, p, pos) => o[b].filter(f => f.party === p && f.pos === pos).length;
@@ -612,7 +612,7 @@ console.log('ok');
         // 게임(index.html) 없이 node에서 require한 legacy.js만으로 바꾼 v3 == 게임 불러오기 경로(restore)가 바꾼 v3. 난수는 같은 순서로 나오게 하나로 맞춤
         { let q = 99; const rng = () => (q = (q * 1664525 + 1013904223) % 4294967296) / 4294967296, M0 = Math.random; ctx.__rng = rng;
           try { q = 99; vm.runInContext('Math.random = __rng', ctx); const g1 = VSF.stringify(restore(clone(raw))); // 게임 경로
-            q = 99; Math.random = rng; const solo = require('./js/legacy.js').toV3(clone(raw)); assert.strictEqual(solo.v, 4, `${f} 단독 변환`); const g2 = VSF.stringify(restore(solo)); // 단독 변환 뒤 게임이 v3로 읽음
+            q = 99; Math.random = rng; const solo = require('./js/lib/legacy.js').toV3(clone(raw)); assert.strictEqual(solo.v, 4, `${f} 단독 변환`); const g2 = VSF.stringify(restore(solo)); // 단독 변환 뒤 게임이 v3로 읽음
             assert.strictEqual(g2, g1, `${f} 단독 변환 == 게임 경로`); solo0++; } finally { Math.random = M0; } }
         m++; }
       // 새 게임: 곧바로 v3(옛 형식 변환 흔적 없음). 저장 → 재로딩이 같음
@@ -883,7 +883,7 @@ console.log('ok');
   console.log(`객체화 안전망 ok (save/·test_saves/ ${n}개, v3 왕복 ${extra}개)`); }
 
 // ---- 다른 당의 공세 성적[공세 수, 역풍 수]·이번 주 방침은 당 기록이 가짐. 옛 최상위 rplan·amem의 당 키를 옮기고, 사건 키(self·smear·accuse)는 최상위 amem에 남김 ----
-{ const SF = require('./js/savefmt.js');
+{ const SF = require('./js/lib/savefmt.js');
   const o = SF.shape({ v: 3, parties: { A: { name: 'a' }, E: {}, P: {} }, rplan: { A: { k: 'attack', d: 5 }, Z: { k: 'policy', d: 1 } }, amem: { A: [2, 1], self: [3, 0], E: [1, 1], Z: [9, 9] } });
   assert.deepStrictEqual(o.parties.A.amem, [2, 1], '당 키 공세 성적은 당 기록으로');
   assert.deepStrictEqual(o.parties.A.plan, { k: 'attack', d: 5 }, '방침은 당 기록으로');
@@ -895,7 +895,7 @@ console.log('ok');
   assert.deepStrictEqual(m.amem, { A: [5, 5], P: [7, 7] }, '옮기지 못한 옛 값은 최상위에 남음(데이터 잃지 않음). P는 당 기록을 안 씀');
   console.log('당별 공세 성적·방침 이동 ok'); }
 // 지역 소식 이관: 옛 최상위 rnews·rcur·rdes → regions[k].news. 옛 칸은 지워지고, 현안·지정이 소식 객체에 붙음. 여러 번 shape해도 같음
-{ const SF = require('./js/savefmt.js'); const o = { v: 3, seq: 50, parties: {}, regions: {},
+{ const SF = require('./js/lib/savefmt.js'); const o = { v: 3, seq: 50, parties: {}, regions: {},
     rnews: [{ id: 10, d: 1, k: 'seoul', t: 'a', r: 7 }, { id: 11, d: 2, k: 'seoul', t: 'b', v: 1 }, { id: 12, d: 3, k: 'busan', t: 'c' }],
     rcur: [{ id: 7, k: 'seoul', pj: 'care', t: 'a', d: 1, until: 36 }, { id: 8, k: 'busan', bad: 'x', t: 'z', d: 2, until: 37 }],
     rdes: [{ nid: 11, k: 'seoul', t: 'b', d: 2, rid: 0 }, { nid: 99, k: 'busan', t: 'q', d: 4, rid: 8 }] };
@@ -918,14 +918,14 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
   assert(used.length >= 8 && used.includes('style.css'), '스크립트·스타일 목록을 읽음');
   const sw = new Function(fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8').match(/const FILES = (\[.*?\]);/)[1].replace(/^/, 'return '))();
   const filt = JSON.parse(fs.readFileSync(path.join(__dirname, 'desktop', 'package.json'), 'utf8')).build.files.find(f => f.from).filter;
-  const inFilter = f => filt.some(g => g === f || (g.includes('*') && new RegExp('^' + g.replace(/[.]/g, '\\.').replace('*', '[^/]*') + '$').test(f)));
+  const inFilter = f => filt.some(g => g === f || (g.includes('*') && new RegExp('^' + g.replace(/[.]/g, '\\.').replace('**/', '\u0000').replace('*', '[^/]*').replace('\u0000', '(.*/)?') + '$').test(f)));
   for (const f of used) { assert(sw.includes(f), `sw.js FILES에 ${f} 없음`); assert(inFilter(f), `desktop/package.json files에 ${f} 없음`); assert(fs.existsSync(path.join(__dirname, f)), `${f} 파일 없음`); }
   console.log(`배포 목록 ok (${used.length}개)`); }
 
 // 순수 도우미 파일은 게임 상태(game)와 화면(document)을 몰라야 함(공용 바닥이 상태에 묶이지 않게)
 { const fs = require('fs'), path = require('path');
   for (const f of ['random-and-math-helpers', 'text-number-and-date-formatting']) {
-    const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
+    const code = fs.readFileSync(path.join(__dirname, 'js', 'foundation', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
     assert(code.length > 300 && !/\bgame\b|\bdocument\b|\bwindow\b/.test(code), `${f}.js가 game·document를 읽음`); }
   console.log('순수 도우미 ok'); }
 
@@ -933,7 +933,7 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
 { const fs = require('fs'), path = require('path');
   const RULES = 'scandals-vacancies-and-by-elections national-assembly-bills-and-cabinet player-actions-and-questioning nomination-random-events-and-opinion-swings weekly-turn-and-daily-tick regional-issues-and-local-news press-news-and-prosecution-trials person-generation-and-people-store polls-election-calendar-and-subsidy provincial-governor-administration presidency-and-approval-rating rival-party-internal-politics'.split(' ');
   for (const f of RULES) {
-    const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
+    const code = fs.readFileSync(path.join(__dirname, 'js', 'rules', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
     const bad = code.match(/(?<![\w.$])(?<!function )(toast|openModal|closeModal|renderAll|renderTop|renderPanel|checkAch|achToast|save|\$)\(/) || code.match(/(Sound)\.sfx\(/) || code.match(/(document)\./);
     assert(!bad, `${f}.js가 화면 함수 ${bad && bad[1]}()를 직접 부름(ScreenRequests로 부탁할 것)`); }
   console.log(`규칙 파일 화면 호출 ok (${RULES.length}개)`); }
@@ -942,6 +942,6 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
 { const fs = require('fs'), path = require('path'), G_ = require('./game_src.js');
   for (const f of G_.SCRIPTS) { if (!f.startsWith('js/') || f.endsWith('qrcode.min.js')) continue; const code = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.$])game(?!\w)/.test(code.replace(/\bgame:/g, '')), `${f}에 game 이름이 남음(GameState.current 사용)`); }
-  const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(__dirname, 'js', 'current-game-and-screen-state.js'), 'utf8'), ctx);
+  const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(__dirname, 'js', 'foundation', 'current-game-and-screen-state.js'), 'utf8'), ctx);
   assert.strictEqual(vm.runInContext('GameState.current', ctx), null); vm.runInContext('GameState.replace({ v: 1 })', ctx); assert.strictEqual(vm.runInContext('GameState.current.v', ctx), 1);
   assert.strictEqual(vm.runInContext('typeof game', ctx), 'undefined'); console.log('GameState ok'); }
