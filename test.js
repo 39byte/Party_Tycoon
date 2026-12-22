@@ -653,6 +653,11 @@ console.log('ok');
     globalThis.localStorage = { getItem: k => m.get(k) ?? null, removeItem: k => { m.delete(k); }, setItem: (k, v) => { if ([...m].reduce((n, [q, x]) => n + (q === k ? 0 : x.length), v.length) > 25) throw new Error('quota'); m.set(k, v); } };
     SaveFormat.stringify = () => 'y'.repeat(20); GameState.replace({});
     try { save(); return [...m.keys()].join() === SAVE_KEY; } finally { globalThis.localStorage = real; SaveFormat.stringify = str; GameState.replace(cur); } })()`, ctx), true);
+  // 옛 키를 다 지워도 못 쓰면 옛 저장을 되돌려 둠
+  assert.strictEqual(vm.runInContext(`(() => { const real = localStorage, m = new Map(OLD_SAVE_KEYS.map(k => [k, k])), cur = GameState.current, str = SaveFormat.stringify, t = globalThis.toast;
+    globalThis.localStorage = { getItem: k => m.get(k) ?? null, removeItem: k => { m.delete(k); }, setItem: (k, v) => { if (k === SAVE_KEY) throw new Error('quota'); m.set(k, v); } };
+    SaveFormat.stringify = () => 'y'; globalThis.toast = () => {}; GameState.replace({});
+    try { save(); return OLD_SAVE_KEYS.every(k => m.get(k) === k); } finally { globalThis.localStorage = real; SaveFormat.stringify = str; globalThis.toast = t; GameState.replace(cur); } })()`, ctx), true);
   // 지사 상자(govs)가 아직 없는 판에서 첫 인재풀 밖 지사를 만들어도 됨
   assert.strictEqual(vm.runInContext("(() => { const o = { people: new Map(), seq: 0 }; addTo(o, 'govs', { id: 1 }); return listOf(o, 'govs').length; })()", ctx), 1);
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
