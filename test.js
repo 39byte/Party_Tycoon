@@ -648,6 +648,11 @@ console.log('ok');
     mid.v = 3; mid.president = president; delete mid.presidency; mid.bills = mid.assembly.bills; delete mid.assembly.bills;
     const h = JSON.parse(VSF.stringify(restore(mid))); assert.strictEqual(h.presidency.party, president.party); assert.deepStrictEqual(h.assembly.bills, JSON.parse(j).assembly.bills); assert(!('president' in h) && !('bills' in h));
     console.log('개발 중간 v3 ok'); }
+  // 저장 공간이 모자라면 옛 키를 지우고 새 키에 씀(안 그러면 다음에 옛 저장으로 되돌아감)
+  assert.strictEqual(vm.runInContext(`(() => { const real = localStorage, m = new Map([[OLD_SAVE_KEYS[0], 'x'.repeat(10)], [OLD_SAVE_KEYS.at(-1), 'x'.repeat(10)]]), cur = GameState.current, str = SaveFormat.stringify;
+    globalThis.localStorage = { getItem: k => m.get(k) ?? null, removeItem: k => { m.delete(k); }, setItem: (k, v) => { if ([...m].reduce((n, [q, x]) => n + (q === k ? 0 : x.length), v.length) > 25) throw new Error('quota'); m.set(k, v); } };
+    SaveFormat.stringify = () => 'y'.repeat(20); GameState.replace({});
+    try { save(); return [...m.keys()].join() === SAVE_KEY; } finally { globalThis.localStorage = real; SaveFormat.stringify = str; GameState.replace(cur); } })()`, ctx), true);
   // 지사 상자(govs)가 아직 없는 판에서 첫 인재풀 밖 지사를 만들어도 됨
   assert.strictEqual(vm.runInContext("(() => { const o = { people: new Map(), seq: 0 }; addTo(o, 'govs', { id: 1 }); return listOf(o, 'govs').length; })()", ctx), 1);
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
