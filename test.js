@@ -307,15 +307,14 @@ console.log('ok');
 // 객체화 리팩터 안전망: index.html 스크립트를 DOM 가짜(아무 속성·호출이나 받는 Proxy) 위의 vm에 올려 legacy.js(옛 저장 변환)·uidMigrate·packPeople·인물 저장소(Person·S.people Map·poolList·who 등)를 직접 점검.
 // 시작(boot) 이후 코드는 자르고 상태(S)는 비워 둠. save/ 옛 저장 전부를 v3로 변환해 불변식을 보고, v3 저장→재로딩(변환 없이) 왕복이 같은 JSON인지 본다. 새 게임도 곧바로 v3인지.
 { const vm = require('vm'), fs = require('fs'), path = require('path'), SF = require('./savefmt.js');
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // 윈도우 체크아웃(CRLF)에서도 같은 구간을 찾도록
-  const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
-  assert(a > 0 && b > a, 'index.html 스크립트 구간');
-  { const src = html.slice(a, b), i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SaveFormat.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
+  const G_ = require('./game_src.js'), html = G_.src; // 게임 코드(js/*.js)를 index.html의 <script src> 순서대로 이어 붙임
+  assert(html.length > 200000, '게임 스크립트 구간');
+  { const src = html, i = src.indexOf('// 선거 저장 ↔ 메모리'), j = src.indexOf("SaveFormat.register('stand'"); assert(i > 0 && j > i, '저장 등록 블록');
     const code = (src.slice(0, i) + src.slice(j) + fs.readFileSync(path.join(__dirname, 'election-ui.js'), 'utf8')).replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])c\??\.(slates|lists|filings|fx|reg|rv|rvp|rivals|boost|rn|rb|db)\b/.test(code), '선거 안의 값은 election.js의 Election 창구로만 읽고 씀');
     const model = fs.readFileSync(path.join(__dirname, 'election.js'), 'utf8').replace(/\/\/.*$/gm, '');
     assert(!/(?<![\w.])(toast|openModal|checkAch)\(|document\./.test(model), '선거 모델은 화면을 모름(알릴 것은 돌려줌)'); }
-  assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html.slice(a, b)), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
+  assert(!/!o\.people|o\.people \?|\.fpoolb/.test(html), '일반 게임 코드(index.html)에 o.people 유무 분기·옛 fpool이 남음'); // 옛 형식 지식은 legacy.js 한 곳
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
   const ctx = { console, setInterval() { }, setTimeout() { }, clearInterval() { }, clearTimeout() { }, addEventListener() { }, requestAnimationFrame() { },
     localStorage: { getItem: () => null, setItem() { }, removeItem() { } }, location: { hash: '', protocol: 'file:', pathname: '', search: '' },
@@ -324,8 +323,7 @@ console.log('ok');
     URL: { createObjectURL() { } }, performance: { now: () => 0 }, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1 };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext('{ let s = 12345; Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }', ctx); // 시드 고정(옛 저장 변환·새 게임이 빈 칸을 무작위로 채우는 곳이 있음)
-  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js', 'election-ui.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
-  vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
+  G_.loadAll(vm, ctx);
   const G = name => vm.runInContext(name, ctx); // 스크립트의 const·let·function은 전역 객체 속성이 아니라 이 식으로만 보임
   const { uidMigrate, refsToPool, packPeople, unpackPeople } = ctx.Legacy.make(), toV3 = raw => ctx.Legacy.toV3(raw), restore = G('restore');
   const { poolList, figList, outList, mpList, addTo, setList, keepIn, removeFrom, lookup, personOfUid, people } =
@@ -646,7 +644,7 @@ console.log('ok');
     } finally { ctx.Legacy.toV3 = T0; } }
   console.log(`사건·법안 ok (사건 ${JSON.stringify(cov.cases)} 고발 대상 ${cov.accP}, 법안 ${JSON.stringify(cov.bills)} 발의 의원 ${cov.sp}, 거부권 대기 ${cov.veto}, 표결→법안 ${cov.vb}, 공천 자리 ${cov.rv}건 인물 참조 ${cov.slot || 0}건(사건 ${cov.inc || 0}·대화 출처 ${cov.tref || 0}·원외 was ${cov.was || 0}) 지역구 후보 ${cov.dist}명, 초안 자리 ${cov.slots || 0}곳(비례 명부 ${cov.draftPr || 0}명), 등록 후보 인물 참조 ${cov.regP || 0}건, 인물평 대상 ${cov.ab || 0}·입장 대기 발표자 ${cov.st || 0}, 고발 대상 원외 ${cov.accO}·정당 ${cov.accY}·인재풀 밖 지사 ${cov.accG})`);
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
-  { const R = c => vm.runInContext(c, ctx), src = html.slice(a, b), TV = ctx.Legacy.toV3;
+  { const R = c => vm.runInContext(c, ctx), src = html, TV = ctx.Legacy.toV3;
     assert(!/\bS\.(president|bills|rdone|billOff|billSide|voteOff|billNew|blun|audW|audQ|audT|vetoAuto)\b|\bET\.vote\b|\bo\.president\b/.test(src), '국회·청와대 상태는 assembly·presidency 필드(옛 game.* 전역·eventScratch 임시값이 남음)');
     // 옛 → v3: 최상위에 흩어진 칸이 국회·청와대 안으로. 거부권 대기는 청와대로, 큐에는 번호만. 진행 중 탄핵 심판은 trial로
     { const o = { assembly: { votes: [], passed: [], lawN: 2 }, bills: [{ id: 5 }], rdone: [{ t: 'x', d: 1 }], blun: [{ id: 9 }], audW: [10, 38], audQ: [3], audT: ['seoul'], billOff: [4], billNew: 1, vetoAuto: true, president: { party: 'A', cab: {} },

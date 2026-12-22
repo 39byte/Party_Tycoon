@@ -4,8 +4,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), vm
 const DIR = path.join(__dirname, 'test_saves', 'v3'), EXP = path.join(__dirname, 'test_saves', 'elec_expected.json');
 
 function game(seed) {
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
-  const a = html.indexOf("<script>\n'use strict'"), b = html.indexOf('// ---------- 시작 ----------');
+  const G_ = require('./game_src.js');
   const fake = () => { const f = function () { }; const p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : p, apply: () => p, construct: () => p, set: () => true }); return p; };
   const ctx = { console, setInterval() { }, setTimeout() { }, clearInterval() { }, clearTimeout() { }, addEventListener() { }, requestAnimationFrame() { },
     localStorage: { getItem: () => null, setItem() { }, removeItem() { } }, location: { hash: '', protocol: 'file:', pathname: '', search: '' },
@@ -14,8 +13,7 @@ function game(seed) {
     URL: { createObjectURL() { } }, performance: { now: () => 0 }, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1 };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }`, ctx);
-  for (const f of ['logic.js', 'data.js', 'savefmt.js', 'legacy.js', 'art.js', 'election.js', 'election-ui.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
-  vm.runInContext(html.slice(a + 8, b), ctx, { filename: 'index.html' });
+  G_.loadAll(vm, ctx);
   return c => vm.runInContext(c, ctx);
 }
 
