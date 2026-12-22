@@ -1,9 +1,11 @@
 'use strict';
 // ---------- 저장 ----------
 // 불러오기 공통 끝단(localStorage·옛 키·파일·QR·슬롯 모두 loadSave/loadText를 거쳐 여기로 옴): 형식 감지 → (옛 형식(v1·v2)일 때만 legacy.js가 v3로 변환) → shape → hydrate → wire. v3는 변환 없이 곧바로 shape → hydrate → wire(doc/save-v3.md)
-function restore(o) {
-  if (SaveFormat.detect(o) < 3) o = Legacy.toV3(o);
-  return wireUp(SaveFormat.hydrate(SaveFormat.shape(SaveFormat.up4(o))));
+function restore(o) { return wireUp(SaveFormat.hydrate(SaveFormat.shape(upgrade(o)))); }
+// 어느 형식이든 현재 형식(v4)으로 올림. 버전별 변환 순서를 아는 곳은 여기뿐: 새 형식이 나오면 끝에 한 줄 추가, 옛 형식 지원을 끊으면 첫 줄과 legacy.js를 지움
+function upgrade(o) {
+  if (SaveFormat.detect(o) < 3) o = Legacy.toV3(o); // v1·v2 → v3
+  return SaveFormat.up4(o); // v3 → v4(이미 v4면 그대로)
 }
 // 불러온 v3(변환을 거쳤든 아니든)를 게임이 쓰는 모양으로 잇기: 저장 안 하는 것(당 목록 TR_IDS 등·값 창구·선거 일정)을 다시 세우고, 남이 만든 저장 파일을 막음
 function wireUp(o) {
