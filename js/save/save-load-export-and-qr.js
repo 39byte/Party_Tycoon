@@ -156,7 +156,7 @@ async function slotsModal() {
   try { list = (await kvStore('readonly', s => s.getAll(SLOTS))).reverse(); } catch (e) { }
   openModal({
     title: '자동 저장 목록', wide: true,
-    html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${[...new Set(list.map(slotParty))].sort((a, b) => (b === GameState.current?.party.name) - (a === GameState.current?.party.name)).map((pty, gi) => {
+    html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${[...new Set(list.map(slotParty))].sort((a, b) => GameState.current ? (b === party('P').name) - (a === party('P').name) : 0).map((pty, gi) => {
       const xs = list.map((x, i) => [x, i]).filter(([x]) => slotParty(x) === pty);
       return `<details class="slotg" ${gi ? '' : 'open'}><summary><b>${escapeHtml(pty || '이름 없음')}</b> <span class="pill">${xs.length}개</span></summary>${xs.map(([x, i]) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span class="small" style="word-break:break-all">${escapeHtml(x.name.replace(/^정당키우기_|\.json$/g, '').replace(fsSafe(pty) + '_', ''))}</span><span class="btns"><button class="btn" data-ld="${i}">불러오기</button><button class="btn" data-sh="${i}">내보내기</button></span></div>`).join('')}</details>`;
     }).join('')}` : '<p>아직 자동 저장된 세이브가 없습니다. 턴을 종료하면 저장됩니다.</p>',
