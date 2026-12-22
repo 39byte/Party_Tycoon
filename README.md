@@ -26,8 +26,8 @@
 | `js/lib/logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
 | `js/lib/data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
 | `js/lib/art.js` | SVG 그래픽: 시·도 지도, 인물 초상, 탭별 장면 |
-| `js/lib/savefmt.js` | 저장 파일 형식(v3): 형식 감지·칸 모양·직렬화/복원(hydrate). 순수 JSON 함수라 `test.js`로 점검 |
-| `js/lib/legacy.js` | 옛 저장 형식(v1·v2) → v3 변환. 옛 형식을 감지했을 때만 불러옴(index.html 없이 node에서 require만으로 돌아감: `data.js`·`logic.js`만 읽음) |
+| `js/lib/savefmt.js` | 저장 파일 형식(v4): 형식 감지·칸 모양·직렬화/복원(hydrate). 순수 JSON 함수라 `test.js`로 점검 |
+| `js/lib/legacy.js` | 옛 저장 형식(v1·v2) → v3 변환(v3 → v4는 `savefmt.js`). 옛 형식을 감지했을 때만 불러옴(index.html 없이 node에서 require만으로 돌아감: `data.js`·`logic.js`만 읽음) |
 | `test.js` | `logic.js`·`savefmt.js`·`legacy.js`·게임 코드(`js/`) 점검. `game_src.js`가 `index.html`의 `<script src>` 순서로 게임 코드를 불러옴 |
 | `tools/jeff/` | 개발용(게임엔 안 쓰임): 다른 당 지사와 자동화한 우리 지사의 행정 분야 고르기를 Jeff 결정 모델로 라벨링해 `logic.js`의 `ADM_W`로 학습. 순서 `collect_adm.py` → `label_adm.py` → `fit_adm.py` |
 | `manifest.webmanifest`, `sw.js` | 웹앱 설치 정보, 오프라인 캐시 |
