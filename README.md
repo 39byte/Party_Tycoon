@@ -15,7 +15,7 @@
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 화면 뼈대와 스크립트·스타일 목록(불러오는 순서가 곧 실행 순서) |
-| `js/` | 게임 본체(전역 스크립트, `index.html`의 `<script src>` 순서가 곧 실행 순서): `core.js`(지역 객체·공용 도우미·`game` 선언) → `people.js`·`state.js` → 시간 흐름(`turn.js`)·의회(`assembly.js`)·선거(`byelection.js`)·활동·이벤트 → `save-register.js`·`save.js` → 화면(`render-shell.js`, `tabs-*.js`, `admin.js`) → `main.js`(시작). 최상위에서 곧바로 실행되는 줄은 그 함수가 정의된 뒤에 둘 것(파일을 넘어선 함수 선언 끌어올림은 없음) |
+| `js/` | 게임 코드 전부(전역 스크립트, `index.html`의 `<script src>` 순서가 곧 실행 순서). 파일 이름이 내용을 말함: `region-objects-and-schedule-data.js`(지역·일정) → 난수·서식·HTML 템플릿·정당 클래스 → `current-game-and-screen-state.js`(`game` 선언) → `game-clock-and-player-standing-accessors.js`(`Clock`·`PlayerStanding` 창구) → `screen-requests-from-game-rules.js`(규칙 코드가 화면에 부탁하는 창구) → 인물·정당·의회·선거·턴·이벤트 같은 규칙 파일 → `save-*.js` → 화면(`screen-shell-*`, `*-tab-screens.js`) → `game-startup.js`(시작). 순수 규칙·데이터·저장 형식은 `logic.js`·`data.js`·`savefmt.js`·`legacy.js`·`art.js`·`election.js`·`election-ui.js`(node에서도 읽힘), `qrcode.min.js`는 외부 라이브러리. 최상위에서 곧바로 실행되는 줄은 그 함수가 정의된 뒤(앞쪽 파일)에 둘 것: 파일을 넘어선 함수 선언 끌어올림이 없음 |
 | `style.css` | 화면 스타일 |
 | `js/logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
 | `js/data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
