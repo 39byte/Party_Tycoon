@@ -23,7 +23,7 @@ const CASES = [['1_draft'], ['8_draft_file', '1_draft', 40, 1], ['2_filed'], ['3
 const hash = t => require('crypto').createHash('sha1').update(t).digest('hex');
 const load = file => {
   const R = game(4242), raw = fs.readFileSync(path.join(DIR, file + '.json'), 'utf8');
-  R(`globalThis.__raw = ${JSON.stringify(raw)}; game = restore(JSON.parse(__raw)); game.money = Math.max(game.money, 1e12);`);
+  R(`globalThis.__raw = ${JSON.stringify(raw)}; GameState.replace(restore(JSON.parse(__raw))); game.money = Math.max(game.money, 1e12);`);
   return R;
 };
 // 선거 화면 문자열. 화면을 그리면 초안 채우기·난수가 돌아갈 수 있어 결과 계산과 다른 게임에서 부름

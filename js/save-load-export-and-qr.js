@@ -34,7 +34,7 @@ $('#importFile').onchange = ev => {
   rd.readAsText(f); ev.target.value = '';
 };
 function loadText(t) {
-  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; game = restore(o); left = 0; turnStart = null; save(); closeModal(); renderAll(); toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
+  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; GameState.replace(restore(o)); left = 0; turnStart = null; save(); closeModal(); renderAll(); toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
   catch (e) { toast('올바른 저장 파일이 아닙니다.', 'sys', '불러오기 실패'); }
 }
 // 난이도 바꾸기(설정 창·불러오기 확인): 바로 적용하고 기록에 남김
@@ -126,7 +126,7 @@ async function saveToDir() {
 }
 // 이 브라우저의 게임 데이터(진행 중 세이브·설정·자동 저장 목록·저장 폴더 지정)만 지우고 새로고침. 오프라인용 게임 파일 캐시, 같은 주소의 다른 사이트 데이터, 폴더에 저장된 파일은 그대로
 function wipeData() {
-  game = null; // 새로고침·창 내림 때 다시 저장되지 않게
+  GameState.replace(null); // 새로고침·창 내림 때 다시 저장되지 않게
   [SAVE_KEY, ...OLD_SAVE_KEYS, SET_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
   if (!window.indexedDB) return location.reload();
   const r = indexedDB.deleteDatabase('party-tycoon'); r.onsuccess = r.onerror = r.onblocked = () => location.reload();

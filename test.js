@@ -328,7 +328,7 @@ console.log('ok');
   const { uidMigrate, refsToPool, packPeople, unpackPeople } = ctx.Legacy.make(), toV3 = raw => ctx.Legacy.toV3(raw), restore = G('restore');
   const { poolList, figList, outList, mpList, addTo, setList, keepIn, removeFrom, lookup, personOfUid, people } =
     Object.fromEntries('poolList figList outList mpList addTo setList keepIn removeFrom lookup personOfUid people'.split(' ').map(n => [n, G(n)]));
-  const withS = (o, f) => { ctx.__o = o; const prev = G('game'); vm.runInContext('game = __o', ctx); try { return f(); } finally { ctx.__p = prev; vm.runInContext('game = __p', ctx); } };
+  const withS = (o, f) => { ctx.__o = o; const prev = G('game'); vm.runInContext('GameState.replace(__o)', ctx); try { return f(); } finally { ctx.__p = prev; vm.runInContext('GameState.replace(__p)', ctx); } };
   const clone = o => JSON.parse(JSON.stringify(o)), eq = (x, y, m) => assert.strictEqual(JSON.stringify(x), JSON.stringify(y), m); // vm 안 배열은 prototype이 달라 deepStrictEqual이 거절함
 
   const Person = G('Person'), VSF = ctx.SaveFormat; // vm 안의 SF(인물 등록이 들어 있음). 위쪽 SF는 등록 없는 순수 층
@@ -617,7 +617,7 @@ console.log('ok');
         m++; }
       // 새 게임: 곧바로 v3(옛 형식 변환 흔적 없음). 저장 → 재로딩이 같음
       ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
-      vm.runInContext('newState(__f)', ctx); const ns = VSF.stringify(G('game')), nj = JSON.parse(ns); vm.runInContext('game = null', ctx);
+      vm.runInContext('newState(__f)', ctx); const ns = VSF.stringify(G('game')), nj = JSON.parse(ns); vm.runInContext('GameState.replace(null)', ctx);
       assert(nj.v === 4 && SF.detect(nj) === 4 && Array.isArray(nj.people) && nj.people.every(p => p.uid != null && p.box) && !nj.pool && !nj.figs && !nj.outs && nj.uidv === 1 && nj.rosterv === 1, '새 게임 v3');
       ctx.Legacy.toV3 = noLegacy; assert.strictEqual(VSF.stringify(restore(JSON.parse(ns))), ns, '새 게임 재로딩'); ctx.Legacy.toV3 = T;
       assert.strictEqual(solo0, m); console.log(`직렬화·복원 층 ok (save/·test_saves/ ${m}개 + 새 게임, 게임 없이 단독 변환 ${solo0}개 같음)`);
@@ -678,7 +678,7 @@ console.log('ok');
     R('XEV.veto({ id: presidency.vetoWait[0].b.id })'); assert.strictEqual(R('presidency.vetoWait.length'), 0); R('XEV.veto({ id: -1 })');
     // 헌재 탄핵 심판: 심판 상태를 청와대가 비움
     R('presidency.trial = { yes: false, day: game.day }; presidency.ruleImpeach()'); assert(!R('"trial" in presidency'));
-    vm.runInContext('game = null', ctx); }
+    vm.runInContext('GameState.replace(null)', ctx); }
   // 번호 칸 → Person 참조(대표 rx.lead·사건 inc·보궐 byes·공천 자리 rv/rvp/rivals·대화 출처 talk.ref·원외 was): 진행 중 상태를 채워 저장 → 변환 없이 재로딩 → 같은 JSON, 참조는 같은 객체. 인물이 명부에서 빠지면 칸이 사라지고 낡은 Person은 fig()·alive()를 통과 못 함
   { const R = c => vm.runInContext(c, ctx), TV = ctx.Legacy.toV3;
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
@@ -712,7 +712,7 @@ console.log('ok');
       { const j3 = JSON.parse(VSF.stringify(h)); assert(j3.people.find(r => r.uid === gid).box === 'pool'); }
       const j2 = JSON.parse(VSF.stringify(h)); assert(!JSON.stringify(j2.elections.t).includes('"person"') && !('person' in Object.entries(j2.elections).find(([k]) => k.startsWith('bye'))[1].slates.seoul.A) && j2.inc.every(x => x.person !== fid), '낡은 참조는 저장에서 빠짐');
       { let l; withS(h, () => { l = G('holderOf')('A', 'lead'); G('figDrop')(h, l); }); { const rec = JSON.parse(VSF.stringify(h)).people.find(r => r.uid === l.id); assert(!rec || !('dpost' in rec), '빠진 대표는 저장에서 자리가 사라짐'); } } }
-    finally { ctx.Legacy.toV3 = TV; vm.runInContext('game = null', ctx); } }
+    finally { ctx.Legacy.toV3 = TV; vm.runInContext('GameState.replace(null)', ctx); } }
   // 상자 이동은 같은 Person 인스턴스: 명부 → 원외(figDrop)·원외 → 인재풀(영입)·다른 당 인재풀 → 명부(genFig)에서 객체·번호·그 사람을 가리키던 참조가 그대로
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
@@ -734,7 +734,7 @@ console.log('ok');
     assert(R('game.people.get(__pid) === __p && __p.id === __pid && __p.box === "figs" && __p.party === "O" && __p.pos === "d" && __p.k === "seoul" && figList().includes(__p) && !poolList().includes(__p) && __p.fame === 33 && __p.rel === 7 && __p.talk.length === 1 && __p.neg > 0'), '탈당해도 같은 인스턴스(지역구 의원)');
     assert(R('__g.talk[__g.talk.length - 1].ref.person === __p && game.elections.t.lists.P[0].person === __p && game.inc.every(x => x.person !== __p) && party("P").seatRec.d.seoul === __sd - 1'), '가리키던 참조는 같은 객체, 우리 당 사건은 사라짐');
     assert(R('(() => { const o = __o; o.met = 1; o.rel = 3; o.talk = []; o.talkN = 0; leaveParty(o); return game.people.get(__oid) === o && o.box === "outs" && o.pos === "out" && o.kind === "exOurs" && o.rel === 3 && outList().includes(o) && !poolList().includes(o); })()'), '직 없는 교섭 상대는 같은 인스턴스가 원외로');
-    vm.runInContext('game = null', ctx); }
+    vm.runInContext('GameState.replace(null)', ctx); }
   // 선거 초안: 후보 자리가 순번이 아니라 선거구(District)에 묶임. 자리 맞바꿈·출마 수 조정·왕복·등록·총선 개표 결과 화면(natResultHTML)까지
   { const R = c => vm.runInContext(c, ctx), TV = ctx.Legacy.toV3;
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
@@ -787,7 +787,7 @@ console.log('ok');
     const html2 = R("natResultHTML({ psum: partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, __g.pv[id] || 0]), view: natView(__g, __c) })"); assert(typeof html2 === 'string' && html2.includes('지역구 ' + g.pDist.length + '곳 출마'), '총선 결과 화면');
     for (const d of [...g.pDist].sort((a, b) => b.share - a.share).slice(0, 8)) assert(html2.includes(d.n) && html2.includes(d.name), `결과 화면에 ${d.n} ${d.name}`);
     assert(!/undefined|NaN/.test(html2), '결과 화면에 undefined·NaN');
-    vm.runInContext('game = null', ctx); }
+    vm.runInContext('GameState.replace(null)', ctx); }
   // 등록 전 초안은 개표·후보 번호·우리 후보 목록에 안 섞임
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
@@ -799,7 +799,7 @@ console.log('ok');
       assert(R(type === 'gov' ? 'simGov(__c).mine.length === 0' : '!simPres(__c).ids.includes("P")'), `${type} 초안은 개표에 안 나감`);
       R('Calendar.close(__c.key)');
     }
-    vm.runInContext('game = null', ctx); }
+    vm.runInContext('GameState.replace(null)', ctx); }
   // 상대 당 결속(rivUnity): 의석 20 이상인 상대가 있는 판에서 ReferenceError 없이 돈다(새 게임 + save/·test_saves/ 중 의석 20 이상 상대가 있는 저장)
   { const R = c => vm.runInContext(c, ctx);
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
@@ -807,7 +807,7 @@ console.log('ok');
     assert(G('__n') >= 1, '의석 20 이상 상대 당이 있음(검사 전제)'); assert(R('TR_IDS.every(id => party(id).unity >= 0 && party(id).unity <= 100)'), 'rivUnity 결속 범위');
     let big = 0; for (const [dir, d, f] of saveFiles()) { const h = restore(clone(JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8'))));
       withS(h, () => { if (!R('TR_IDS.some(isMajorRival)')) return; big++; for (let i = 0; i < 3; i++) R('rivUnity()'); }); }
-    assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('game = null', ctx);
+    assert(big >= 1, '의석 20 이상 상대가 있는 저장이 있음'); vm.runInContext('GameState.replace(null)', ctx);
     console.log(`상대 당 결속 ok (새 게임 + 저장 ${big}개)`); }
   // 옛 저장(형식 1·2)의 최상위 결속(unity)은 변환 뒤에도 우리 당의 결속으로 남음(변환 중 70으로 돌아가지 않음)
   { let n = 0; for (const [dir, d, f] of saveFiles()) { const raw = JSON.parse(require('fs').readFileSync(require('path').join(dir, d, f), 'utf8')); if (!Number.isFinite(raw.unity)) continue;
@@ -818,7 +818,7 @@ console.log('ok');
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
     R('newState(__f)'); R(`(() => { const h = genPerson(); addTo(game, 'pool', h); setPos(h, 'd', 'seoul'); h.fac = 2; h.loy = 90; globalThis.__h = h.id; leaderSwap(h); })()`);
     assert.strictEqual(R('player().id'), G('__h'), '대표가 바뀐 뒤 player()는 새 대표'); assert.strictEqual(R('leader().id'), G('__h'));
-    assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('game = null', ctx);
+    assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('GameState.replace(null)', ctx);
     console.log('대표 교체 player() ok'); }
   // 언론 객체화: 언론사 객체(S.outlets)가 분류별 소식을 직접 들고, press가 소식을 내고 모아 봄. 뉴스 객체는 효과를 한 번만 적용하고 저장→불러오기에서 하위 클래스가 유지됨
   { const R = c => vm.runInContext(c, ctx), CATS = ['hall', 'pres', 'gov', 'reg', 'scandal'];
@@ -862,7 +862,7 @@ console.log('ok');
     // 법안 소식: 법안 번호(ref)를 달아 국회 소식으로. 법안이 끝나 사라져도 소식은 남음
     R(`(() => { const b = Object.assign(new OurBill(), { id: ++game.seq, t: '시험법', issue: 'econ', stage: 0, tries: 0, next: game.day, appeal: 0 }); globalThis.__bid = b.id; assembly.news(b, "'시험법' 본회의 부결"); })()`);
     assert(R('press.list("hall").some(x => x.ref === __bid && x.t.includes("부결"))'), '법안 소식에 법안 번호 ref');
-    vm.runInContext('game = null', ctx);
+    vm.runInContext('GameState.replace(null)', ctx);
     console.log('언론 객체화(언론사 객체·press·뉴스 효과·저장 왕복) ok'); }
   // 옛 저장(wire·news·briefs[].news·notes) → 언론사 객체. 번호는 번호표에서, 옛 칸은 지워지고, 여러 번 shape해도 같음
   { const o = { v: 3, seq: 100, day: 21, parties: {}, briefs: [{ d: 7, dm: 1, news: [{ s: '한빛일보', h: 'A', i: 'econ', a: ['region'] }, { s: '없는신문', h: 'B' }], notes: ["'법안' 상임위원회 통과"] }, { d: 14, news: [{ s: 'KBC 뉴스', h: 'C' }], notes: [] }],
@@ -937,3 +937,11 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
     const bad = code.match(/(?<![\w.$])(toast|openModal|closeModal|renderAll|renderTop|renderPanel)\(/);
     assert(!bad, `${f}.js가 화면 함수 ${bad && bad[1]}()를 직접 부름(ScreenRequests로 부탁할 것)`); }
   console.log(`규칙 파일 화면 호출 ok (${RULES.length}개)`); }
+
+// game(지금 판)은 GameState.replace()로만 바꿈: 다른 파일에서 game = …로 대입하는 줄이 없고, 대입하면 오류
+{ const fs = require('fs'), path = require('path'), G_ = require('./game_src.js');
+  for (const f of G_.SCRIPTS) { if (!f.startsWith('js/')) continue; const code = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\/.*$/gm, '');
+    assert(!/(?<![\w.$])game\s*=(?!=)/.test(code.replace(/let game\b/, '')), `${f}에서 game을 직접 대입함(GameState.replace 사용)`); }
+  const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(__dirname, 'js', 'current-game-and-screen-state.js'), 'utf8'), ctx);
+  assert.strictEqual(vm.runInContext('game', ctx), null); vm.runInContext('GameState.replace({ v: 1 })', ctx); assert.strictEqual(vm.runInContext('game.v', ctx), 1);
+  assert.throws(() => vm.runInContext('game = {}', ctx), /GameState\.replace/); console.log('GameState ok'); }

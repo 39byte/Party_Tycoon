@@ -1,7 +1,7 @@
 'use strict';
 // ---------- state ----------
 function newState(form) {
-  game = {
+  GameState.replace({
     v: SaveFormat.VERSION, day: 0, diff: form.diff,
     parties: Object.fromEntries(['P', ...CORE_IDS, 'O'].map(id => [id, Party.fresh(id, { ...(id === 'P' ? { name: form.name, color: form.color, ideo: +form.ideo, slogan: form.slogan, home: form.home, fame: 2, unity: 70 } : id === 'O' ? {} : { rel: 0 }), seats: { d: {}, pr: 0 }, lastVote: { A: 0.36, B: 0.37, C: 0.12, D: 0.1, P: 0 }[id] })])),
     phase: 'prep', regDay: null, money: Logic.DIFF[form.diff].money,
@@ -12,7 +12,7 @@ function newState(form) {
     everNat: false, lastPart: null, people: new Map(), elections: {}, done: {}, results: [], assembly: new Assembly(), hist: [], log: [], risks: [],
     pending: [], queue: [], ach: {}, ap: START_ACTION_POINTS, issue: 'econ', fund: { year: 2026, raised: 0 }, ledger: { cur: {}, last: {} },
     negDays: 0, grace: null, over: null, ended: false, natv: 1, tempov: 1, tempoFrom: 0, // 새 게임: 총선 앞당김 없음, 처음부터 빠른 선거 일정
-  };
+  });
   syncIds(game); freshWorld(game); SaveFormat.hydrate(game); // 이전 게임의 분당 당은 목록에서 비움
   game.tut = { seq: 'main', i: 0, open: {}, q: [], off: false }; // 튜토리얼·탭 잠금(새 게임만)
   addTo(game, 'pool', { id: 0, dpost: { p: 'P', k: 'lead' }, name: form.leader, gender: form.gender, age: +form.age, job: '당 대표', fame: 5, skill: 62, integ: 75, rec: [], ban: false, party: 'P', pos: 'pool', home: form.home }); // 대표는 창당 지역 출신

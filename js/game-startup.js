@@ -4,7 +4,7 @@
   // 상단바(배너 포함) 높이를 따라오는 칸의 기준으로
   new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', $('#top').offsetHeight + 'px')).observe($('#top'));
   new ResizeObserver(markLead).observe($('#main'));
-  game = loadSave();
+  GameState.replace(loadSave());
   if (game) { renderAll(); openModal({ title: '정당 키우기', html: `<p><b>${escapeHtml(party('P').name)}</b> | ${fdate(Clock.day)} 저장 기록이 있습니다.</p><p class="small muted">난이도: <b>${escapeHtml(difficulty().n)}</b> (설정에서 바꿀 수 있습니다)</p>`, dismiss: false, buttons: [{ t: '새 게임', fn: newGameModal }, { t: '이어하기', pri: true }], onOpen: m => { const f = document.createElement('button'); f.className = 'btn'; f.type = 'button'; f.textContent = '불러오기'; f.onclick = () => $('#importFile').click(); m.querySelector('[data-b="0"]').after(f); m.querySelector('.btns').style.justifyContent = 'flex-start'; const go = m.querySelector('[data-b="1"]'); go.style.marginLeft = 'auto'; go.setAttribute('autofocus', ''); } /* 새로 고침하면 Enter로 바로 이어하기 */ }); if (game.over) gameOver(game.over.title, game.over.text); }
   else newGameModal();
   if (location.hash.includes('qr=')) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); qrRecv(h); } // QR로 연 링크면 세이브 받기
