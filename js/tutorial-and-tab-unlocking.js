@@ -48,7 +48,7 @@ const TUT = {
     { at: navTabSelector('guide'), tap: 1, t: '가이드 탭', d: '막힐 땐 여기로 오세요.', do: '가이드 탭을 눌러 보세요.' },
     { tab: 'guide', at: '#main .card', t: '지금 할 일', d: '현재 상황에 맞춰 할 일이 바뀌어 나옵니다. 오른쪽 버튼을 누르면 그 탭으로 바로 갑니다. 아래 \'게임 방법\'엔 자세한 규칙이 있어요.' },
     { at: '#saveBtn', t: '저장', d: '매 턴 자동 저장됩니다. 여기서 파일 내보내기·불러오기를 합니다. 소리·확인 창 같은 설정은 옆의 톱니 버튼에 있어요.' },
-    { at: '#endTurn', tap: 1, until: () => game.day > game.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
+    { at: '#endTurn', tap: 1, until: () => Clock.day > game.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
     { t: '튜토리얼 완료!', d: '이제 매 턴 <b>당원 모집 → 시·도당 창당 → 정당 등록</b>을 목표로 움직이세요. 등록하면 선거·교섭·법원 탭이 열리고, 새 기능이 열릴 때마다 다시 안내해 드립니다. 튜토리얼은 가이드 탭에서 다시 볼 수 있어요.' },
   ],
   tal: [
@@ -149,7 +149,7 @@ function tutTick() {
   if (game?.tut?.sub && !modalOpen) { game.tut.sub = null; save(); return tutTick(); } // 팝업 안내 도중 창을 닫으면 그 안내는 끝
   if (!step || !!step.modal !== modalOpen || left || turnStart || game.over) { box.hidden = true; tutTgt = null; return; }
   const tutState = game.tut, [stageKey, indexKey] = tutAt(), name = tutState[stageKey], idx = tutState[indexKey], steps = TUT[name], first = tutKey.split('|')[0] !== name + idx;
-  if (first) { tutState.d0 = game.day; if (step.tab && currentTab !== step.tab) { currentTab = step.tab; renderAll(); } }
+  if (first) { tutState.d0 = Clock.day; if (step.tab && currentTab !== step.tab) { currentTab = step.tab; renderAll(); } }
   if (step.until?.()) { tutStep(1); return tutTick(); }
   const target = typeof step.at === 'function' ? step.at() : step.at ? $(step.at) : null, tap = !!(step.tap && target && !target.disabled), key = `${name + idx}|${tap}`;
   tutTgt = target; box.hidden = false;

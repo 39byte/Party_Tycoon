@@ -133,11 +133,11 @@ const trustAt = (k, d, id = 'P') => { const m = trMap(id); m[k] = clamp(m[k] + t
 // 전국 사건(우리 당의 S.trust += d와 같음). 무소속은 무시
 const trustAll = (id, d) => { if (id === 'P' || TR_IDS.includes(id)) for (const r of regionList) trustAt(r.k, d, id); };
 // 신뢰도 차이(우리 − 상대): 해명·반박이 먹힐 확률과 공세 파장에 반영. 우리가 20 높으면 확률 +10%p, 공세 파장 ×0.8
-const tGap = id => TR_IDS.includes(id) ? game.trust - trAvg(id) : 0;
+const tGap = id => TR_IDS.includes(id) ? PlayerStanding.trust - trAvg(id) : 0;
 const vsLuck = (p, id) => luck(p + clamp(tGap(id) / 200, -0.15, 0.15));
 const gapHit = id => clamp(1 - tGap(id) / 100, 0.7, 1.3); // 상대가 우리를 칠 때 파장
 const atkMul = id => 2 - gapHit(id); // 우리가 상대를 칠 때 파장
-const gapNote = id => { const g = tGap(id); return Math.abs(g) < 5 ? '' : ` 우리 당 신뢰도(${game.trust.toFixed(0)})가 ${partyName(id)}(${trAvg(id).toFixed(0)})보다 ${g > 0 ? '높아 공세가 덜 먹히고 해명이 통하기 쉽습니다' : '낮아 공세가 더 먹히고 해명이 잘 안 통합니다'}.`; };
+const gapNote = id => { const g = tGap(id); return Math.abs(g) < 5 ? '' : ` 우리 당 신뢰도(${PlayerStanding.trust.toFixed(0)})가 ${partyName(id)}(${trAvg(id).toFixed(0)})보다 ${g > 0 ? '높아 공세가 덜 먹히고 해명이 통하기 쉽습니다' : '낮아 공세가 더 먹히고 해명이 잘 안 통합니다'}.`; };
 const okImg = u => u == null || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u); // 사진은 업로드로 만든 data URL만
 // 중앙당 사무처 운영비: 당원 관리·의원 지원 인력이 규모에 따라 늘어남
 const officeCost = () => game.phase === 'prep' ? 5e6 : 1.5e7 + totalMembers() * 800 + seatTotal('P') * 1.5e7;
@@ -149,7 +149,7 @@ const govCount = id => regionList.filter(r => region(r).govParty === id).length;
 const fameFloor = id => 2 + seatTotal(id) / 4 + govCount(id) * 2 + (presidency.party === id ? 10 : 0);
 const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != null) p.fame = clamp(p.fame + d, 0, 100); }; // 우리 당 인지도는 별도 규칙이라 다른 당만
 
-function addLog(text, type = '') { pushCap(game.log, { d: game.day, t: text, c: type }, 400); }
+function addLog(text, type = '') { pushCap(game.log, { d: Clock.day, t: text, c: type }, 400); }
 function earn(n, cat) { game.money += n; game.ledger.cur[cat] = (game.ledger.cur[cat] || 0) + n; }
 // 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
 const difficulty = () => Logic.DIFF[game?.diff] || Logic.DIFF.shadow;

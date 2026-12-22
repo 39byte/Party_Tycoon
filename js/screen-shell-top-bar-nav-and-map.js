@@ -48,20 +48,20 @@ function renderTop() {
   }
   $('#pname').textContent = party('P').name;
   $('#stats').innerHTML = [ // 순서는 시안(상단바): 날짜 | 자금 | 지지율 | 행동력, 그 뒤 나머지
-    statHtml('date', 'cal', `${turnNo()}턴 | ${game.phase === 'prep' ? `창준위 D-${Math.max(0, LAW.prepDays - game.day)}` : '정식 정당'}`, fdate(game.day)),
+    statHtml('date', 'cal', `${turnNo()}턴 | ${game.phase === 'prep' ? `창준위 D-${Math.max(0, LAW.prepDays - Clock.day)}` : '정식 정당'}`, fdate(Clock.day)),
     statHtml('money', 'coin', '자금', formatWon(game.money), game.money < 0 ? 'bad' : ''),
     statHtml('poll', trend, ban ? '지지율(내부조사)' : '지지율', support.P.toFixed(1) + '%', '', trend === 'flat' ? '지난 조사와 같음' : `지난 조사보다 ${diff > 0 ? '+' : ''}${diff}%p`),
     statHtml('ap', 'stamp', '행동력', `${game.ap}/${apMax()}`, game.ap ? '' : 'bad'),
     aapMax() ? statHtml('aap', 'city', '행정 행동력', `${game.aap}/${aapMax()}`, game.aap ? '' : 'bad') : '',
     statHtml('mem', 'users', '당원', totalMembers().toLocaleString()),
     statHtml('seat', 'gov', '국회 의석', seatTotal('P')),
-    upcoming ? statHtml('next', 'vote', upcoming.name.replace(/^제\d+(대|회) /, ''), 'D-' + (upcoming.day - game.day)) : ''].join('');
+    upcoming ? statHtml('next', 'vote', upcoming.name.replace(/^제\d+(대|회) /, ''), 'D-' + (upcoming.day - Clock.day)) : ''].join('');
   renderBanner();
   const endButton = $('#endTurn'); endButton.disabled = !!left || !!turnStart || !!game.over; endButton.textContent = left ? `진행 중 ${TURN - left}/${TURN}일` : '턴 종료';
 }
 function renderNav() {
   const nav = $('#nav'), vis = (tutUnlock(), TABS.filter(([k]) => tabOk(k)));
-  const pend = Calendar.camps().filter(c => !Election.filing(c) && game.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(ByElection.openForMe).length;
+  const pend = Calendar.camps().filter(c => !Election.filing(c) && Clock.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(ByElection.openForMe).length;
   const cases = game.cases.filter(c => !c.mine).length;
   const unread = regionList.filter(r => !autoOn(r.k) && rUnread(r.k)).length; // 행정 자동화 중이면 지방 정부 탭 새 소식 알림 끔
   const badge = { elec: game.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: game.stand.length, act: game.alerts.act.length, neg: game.alerts.neg.length, party: game.alerts.party.length, people: game.alerts.people.length, office: game.alerts.office.length }, badgeSr = { log: '입장 대기 ', elec: '공천·후보 등록이 필요한 선거 ', people: '다시 영입할 수 있음 ', office: '다시 할 수 있는 의회 활동 ', admin: '새 소식 지역 ', act: '다시 할 수 있는 활동 ', party: '다시 교섭할 수 있는 정당 ', neg: '다시 교섭할 수 있는 상대 ' };
@@ -88,9 +88,9 @@ function renderPanel() {
 }
 // 탭 맨 위 장면 그림 + 제목
 const SCENE_SUB = {
-  home: () => game.phase === 'prep' ? `창당준비위원회 | 등록 기한 D-${Math.max(0, LAW.prepDays - game.day)}` : `${IDEO[party('P').ideo]} 정당 | 대표 ${player().name}`,
+  home: () => game.phase === 'prep' ? `창당준비위원회 | 등록 기한 D-${Math.max(0, LAW.prepDays - Clock.day)}` : `${IDEO[party('P').ideo]} 정당 | 대표 ${player().name}`,
   org: () => `시·도당 ${chaptersOk()}곳 | 당원 ${totalMembers().toLocaleString()}명`, act: () => `행동력 ${game.ap}/${apMax()} | 활동으로 인지도와 신뢰를 쌓으세요`,
-  people: () => `인재풀 ${poolList().length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? `${ne.name} D-${ne.day - game.day}` : '선거 일정'; },
+  people: () => `인재풀 ${poolList().length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? `${ne.name} D-${ne.day - Clock.day}` : '선거 일정'; },
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${game.cases.length}건`, party: () => `지지율 ${game.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
   pres: () => presidency.title(), fin: () => `보유 자금 ${formatWon(game.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출', ach: () => `${ACHS.filter(([k]) => game.ach[k] != null).length}/${ACHS.length} 달성`,
 };
@@ -290,14 +290,14 @@ function bindPanel(panel) {
 // watch: 재사용 알림 토글을 붙임(활동 탭의 전국 활동)
 function actBtn(key, k, watch) {
   const a = ACT[key], w = blockReason(key, k), cost = dCost(a.c()), on = !!game.watch[key], cdk = key + (k ? ':' + k : '');
-  const cdT = (game.cd[cdk] || 0) > game.day ? Math.ceil((game.cd[cdk] - game.day) / TURN) : 0, offCamp = a.camp && !activeCamps().length;
+  const cdT = (game.cd[cdk] || 0) > Clock.day ? Math.ceil((game.cd[cdk] - Clock.day) / TURN) : 0, offCamp = a.camp && !activeCamps().length;
   const bell = watch && a.cd ? `<button class="ib bell" data-watch="${key}" aria-pressed="${on}" aria-label="재사용 알림" title="재사용 알림 ${on ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button>` : '';
   const tags = [fresh.includes(cdk) && ['ok', '다시 가능'], cdT && ['wait', `대기 ${cdT}턴`], key === 'online' && game.up.digital && ['ok', '플랫폼 +30%'], key === 'policy' && game.up.inst && ['ok', '연구소 +50%'],
     key === 'recruit' && game.up.academy && ['ok', '교육원 +30%'], key === 'fund' && unityOn() && postOf('sec') && ['ok', '사무총장 보정'], a.camp && ['bad', '선거운동 전용']].filter(Boolean).map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('');
   const short = { '행동력 소진': '행동력 없음', '행정 행동력 소진': '행동력 없음', '자금 부족': '자금 부족', '턴 진행 중': '진행 중', '게임 종료': '종료' }[w] || (cdT ? `${cdT}턴 뒤 가능` : offCamp ? '기간 외' : '불가');
   const label = w ? short : key === 'talent' && talOpen() ? '이어서 영입' : key === 'policy' ? '분야 선택' : '실행';
   let box = '';
-  if (key === 'fund') { const y = Logic.dayToDate(game.day).getUTCFullYear(), got = game.fund.year === y ? game.fund.raised : 0, cap = fundCap(), ey = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
+  if (key === 'fund') { const y = Logic.dayToDate(Clock.day).getUTCFullYear(), got = game.fund.year === y ? game.fund.raised : 0, cap = fundCap(), ey = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
     box = `<div class="fb-box"><div><span>${y}년 모금${ey ? ' (선거 해 2배)' : ''}</span><b class="g num">${formatWon(got)} / ${formatWon(cap)}</b></div><div class="fb-bar"><i style="width:${Math.min(100, got / cap * 100).toFixed(1)}%"></i></div></div>`; }
   if (key === 'tvad' && !offCamp) box = `<div class="fb-box"><div><span>이번 선거기간 방송 광고</span><b class="num">${Math.max(...activeCamps().map(c => c.tv || 0))} / ${difficulty().tv}회</b></div></div>`;
   return `<div class="act fb" data-k="${key}"><div class="fb-art" aria-hidden="true">${ART.act(key)}</div>
@@ -416,11 +416,11 @@ const ACH_CAT = [['성장', ['found', 'm10k', 'm100k', 'face', 'logfull']], ['�
 let achCat = 0, achFilt = 'all';
 // 미달성 업적 진행도 [현재, 목표, 단위]. 수치로 셀 수 없는 업적은 없음
 const ACH_PROG = {
-  m10k: () => [totalMembers(), 1e4, '명'], m100k: () => [totalMembers(), 1e5, '명'], face: () => [Math.round(game.fame), 95, ''], logfull: () => [game.log.length, 400, '건'],
+  m10k: () => [totalMembers(), 1e4, '명'], m100k: () => [totalMembers(), 1e5, '명'], face: () => [Math.round(PlayerStanding.fame), 95, ''], logfull: () => [game.log.length, 400, '건'],
   caucus: () => [seatTotal('P'), 20, '석'], major: () => [seatTotal('P'), assembly.passNeed(), '석'], seat200: () => [seatTotal('P'), 200, '석'], laws10: () => [assembly.lawN, 10, '건'],
   govall: () => { const t = regionList.filter(r => region(r).govParty).length; return t ? [govCount('P'), t, '곳'] : null; },
   debt60: () => [game.negDays || 0, 60, '일'], rich: () => [Math.max(0, game.money), 1e11, '원'],
-  one: () => unityOn() ? [Math.round(party('P').unity), 98, ''] : null, rec3: () => [people({ kind: 'pool' }).filter(p => p.rec?.length).length, 3, '명'], hero: () => [Math.round(game.trust), 100, ''],
+  one: () => unityOn() ? [Math.round(party('P').unity), 98, ''] : null, rec3: () => [people({ kind: 'pool' }).filter(p => p.rec?.length).length, 3, '명'], hero: () => [Math.round(PlayerStanding.trust), 100, ''],
 };
 const achImg = k => `asset/ach_art/ach_${k}.webp`;
 function pAch() {

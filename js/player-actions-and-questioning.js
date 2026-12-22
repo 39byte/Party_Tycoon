@@ -36,7 +36,7 @@ function blockReason(key, k) {
   if (key === 'tvad' && activeCamps().every(c => (c.tv || 0) >= difficulty().tv)) return `이번 선거기간 방송 광고 ${difficulty().tv}회를 모두 썼습니다`;
   if (a.seat && !seatTotal('P')) return '국회 의석이 있어야 합니다';
   if (key === 'question' && (presidency.acting || !CAB.some(c => presidency.minister(c.k)))) return '질문할 국무위원이 없습니다';
-  if (key === 'audit' && !assembly.auditOpen()) return (w => w && w[0] > game.day ? `국정감사 기간(${fdate(w[0])}부터 4주)에만 가능` : '국정감사 기간에만 가능')(assembly.auditWindow());
+  if (key === 'audit' && !assembly.auditOpen()) return (w => w && w[0] > Clock.day ? `국정감사 기간(${fdate(w[0])}부터 4주)에만 가능` : '국정감사 기간에만 가능')(assembly.auditWindow());
   if (key === 'audit' && !assembly.auditGroups().length) return '따질 행정 실책이 없습니다';
   if (key === 'audit' && !assembly.auditAskers().length) return '이번 국정감사에서 모든 의원이 질의를 마쳤습니다';
   if (key === 'accuse' && game.phase !== 'reg') return '정식 정당으로 등록한 뒤 가능';
@@ -45,8 +45,8 @@ function blockReason(key, k) {
   if (key === 'recruit' && region(k).members >= region(k).memCap) return '이 지역 지지층은 이미 거의 다 입당했습니다. 지지율을 올려야 더 모을 수 있습니다';
   if (key === 'chapter') { if (region(k).chapter) return '이미 등록된 시·도당'; if (region(k).members < LAW.chapterMembers) return `당원 ${region(k).members.toLocaleString()} / 1,000명 필요 (정당법 제18조)`; }
   if (key === 'talent' && poolList().length >= POOL_MAX) return `인재풀이 가득 찼습니다 (최대 ${POOL_MAX}명)`;
-  if (key === 'fund') { const y = Logic.dayToDate(game.day).getUTCFullYear(); if (game.fund.year === y && game.fund.raised >= fundCap()) return '연간 모금한도 도달 (정치자금법 제12조)'; }
-  if ((game.cd[cdk] || 0) > game.day) return `${Math.ceil((game.cd[cdk] - game.day) / TURN)}턴 후 다시 가능`;
+  if (key === 'fund') { const y = Logic.dayToDate(Clock.day).getUTCFullYear(); if (game.fund.year === y && game.fund.raised >= fundCap()) return '연간 모금한도 도달 (정치자금법 제12조)'; }
+  if ((game.cd[cdk] || 0) > Clock.day) return `${Math.ceil((game.cd[cdk] - Clock.day) / TURN)}턴 후 다시 가능`;
   if (a.c() > 0 && game.money < dCost(a.c())) return '자금 부족';
   return '';
 }
@@ -60,17 +60,17 @@ function doAct(key, k) {
   if (key === 'audit') return auditModal();
   if (key === 'govern') return govModal(k);
   if (key === 'talent') {
-    if (!talOpen()) { spend(action.c(), '활동'); game.cd.talent = game.day + action.cd; game.ap--; game.tal = { until: game.cd.talent, got: [], cands: talentBatch() }; }
+    if (!talOpen()) { spend(action.c(), '활동'); game.cd.talent = Clock.day + action.cd; game.ap--; game.tal = { until: game.cd.talent, got: [], cands: talentBatch() }; }
     return talentModal();
   }
   spend(action.c(), '활동'); game.ap--;
-  game.cd[key + (k ? ':' + k : '')] = game.day + action.cd;
+  game.cd[key + (k ? ':' + k : '')] = Clock.day + action.cd;
   let msg = '', allowed = true;
   if (key === 'recruit') {
     const n = Math.round((200 + 150 * random()) * popMul(k) * (1 + regSupport(k) / 5) * (game.up.academy ? 1.3 : 1) * (k === party('P').home ? 1.2 : 1));
     const got = region(k).addMembers(n); msg = `${region(k).n}에서 당원 ${got.toLocaleString()}명이 입당했습니다.${got < n ? ' 이 지역 지지층은 이제 거의 다 입당했습니다. 더 모으려면 지지율을 올려야 합니다.' : ''}`;
   } else if (key === 'volunteer') {
-    const n = region(k).addMembers(randomBetween(40, 140) * popMul(k)); trustAt(k, 0.8); game.fame += 0.3;
+    const n = region(k).addMembers(randomBetween(40, 140) * popMul(k)); trustAt(k, 0.8); PlayerStanding.fame += 0.3;
     msg = `${region(k).n} 봉사활동: 신뢰 상승, 당원 ${n}명 입당.`;
   } else if (key === 'chapter') {
     region(k).chapter = true; msg = `${region(k).n}도당(시당) 창당대회 개최, 선관위 등록 완료. (${regionList.filter(r => region(r).chapter).length}/5)`;
@@ -78,16 +78,16 @@ function doAct(key, k) {
     // 지역 신뢰도에 따라 효과 ×0.5(신뢰 0) ~ ×1(50) ~ ×1.5(100)
     const m = 0.5 + party('P').regTrust[k] / 100;
     const cap = 0.12 * difficulty().good; activeCamps().forEach(c => { const b = Election.regFx(c, 'P', k); Election.setRegFx(c, 'P', k, Math.max(b, Math.min(cap, b + 0.035 * difficulty().good * m * Math.max(0, 1 - b / cap) + 0.001))); }); // 난이도를 올려 상한이 낮아져도 이미 쌓인 값은 안 깎음 // 밸런스: 지역당 최대 +12%(난이도 좋은 효과 배율)
-    game.fame += 0.3; msg = `${region(k).n} 거리 유세: 지역 득표력 상승 (지역 신뢰도 ${Math.round(party('P').regTrust[k])}, 효과 ×${m.toFixed(2)}).`;
+    PlayerStanding.fame += 0.3; msg = `${region(k).n} 거리 유세: 지역 득표력 상승 (지역 신뢰도 ${Math.round(party('P').regTrust[k])}, 효과 ×${m.toFixed(2)}).`;
   } else if (key === 'online') {
-    const g = 2.5 * (1 - game.fame / 100) ** 2 * randomBetween(0.7, 1.3) * (game.up.digital ? 1.3 : 1), f0 = game.fame; game.fame += g;
-    msg = `온라인 홍보: 인지도 +${(game.fame - f0).toFixed(1)}`;
+    const g = 2.5 * (1 - PlayerStanding.fame / 100) ** 2 * randomBetween(0.7, 1.3) * (game.up.digital ? 1.3 : 1), f0 = PlayerStanding.fame; PlayerStanding.fame += g;
+    msg = `온라인 홍보: 인지도 +${(PlayerStanding.fame - f0).toFixed(1)}`;
   } else if (key === 'media') {
     const L_ = player();
-    if (succeeds(L_.skill / 100 * 0.6 + 0.3)) { game.fame += 3 * (1 - game.fame / 100); game.trust = clamp(game.trust + 1, 0, 100); leadFame(3); msg = '인터뷰 호평! 인지도·신뢰 상승.'; }
-    else { game.trust = clamp(game.trust - 2.5, 0, 100); game.fame += 1; leadFame(1); msg = '인터뷰 중 말실수가 화제가 되었습니다. 신뢰 하락.'; allowed = false; }
+    if (succeeds(L_.skill / 100 * 0.6 + 0.3)) { PlayerStanding.fame += 3 * (1 - PlayerStanding.fame / 100); PlayerStanding.trust = clamp(PlayerStanding.trust + 1, 0, 100); leadFame(3); msg = '인터뷰 호평! 인지도·신뢰 상승.'; }
+    else { PlayerStanding.trust = clamp(PlayerStanding.trust - 2.5, 0, 100); PlayerStanding.fame += 1; leadFame(1); msg = '인터뷰 중 말실수가 화제가 되었습니다. 신뢰 하락.'; allowed = false; }
   } else if (key === 'fund') {
-    const got = raiseFunds((3e7 + totalMembers() * 2000 + game.fame * game.fame * 3e5) * randomBetween(0.7, 1.3) * difficulty().good * postMul('sec', 400)); // 사무총장 역량 60이면 그대로
+    const got = raiseFunds((3e7 + totalMembers() * 2000 + PlayerStanding.fame * PlayerStanding.fame * 3e5) * randomBetween(0.7, 1.3) * difficulty().good * postMul('sec', 400)); // 사무총장 역량 60이면 그대로
     msg = `후원의 밤: ${formatWon(got)} 모금 (올해 ${formatWon(game.fund.raised)} / 한도 ${formatWon(fundCap())})`;
   } else if (key === 'tvad') {
     const cap = 0.09 * difficulty().good; activeCamps().forEach(c => { c.tv = (c.tv || 0) + 1; const n = Election.natFx(c, 'P'); Election.setNatFx(c, 'P', Math.max(n, Math.min(cap, n + 0.025 * difficulty().good * Math.max(0, 1 - n / cap) + 0.001))); }); msg = '방송 광고 송출: 전국 득표력 상승.'; // 밸런스: 전국 최대 +9%
@@ -143,16 +143,16 @@ function policyModal() {
     buttons: [{ t: '취소' }],
     onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
       const i = ISSUES.find(x => x.k === b.dataset.issue), mult = fit(i) * (i.k === game.issue ? 1 : 0.5) * (game.up.inst ? 1.5 : 1); // 밸런스: 쟁점을 맞혀야 궁합만큼(최대 1.3), 못 맞히면 절반
-      spend(ACT.policy.c(), '활동'); game.cd.policy = game.day + ACT.policy.cd; game.ap--;
+      spend(ACT.policy.c(), '활동'); game.cd.policy = Clock.day + ACT.policy.cd; game.ap--;
       // 역풍: 노선 밖 분야를 45일 안에 거듭 발표, 이번 주 헤드라인에 없는 분야
-      game.polOff = (game.polOff || []).filter(d => game.day - d < POL_OFF_DAYS);
-      if (fit(i) < 1) game.polOff.push(game.day);
+      game.polOff = (game.polOff || []).filter(d => Clock.day - d < POL_OFF_DAYS);
+      if (fit(i) < 1) game.polOff.push(Clock.day);
       if (game.demand?.i === i.k) { uniAdd(6); addLog(`계파 요구대로 ${i.n} 정책을 발표해 당내 결속이 올랐습니다.`, 'ok'); game.demand = null; }
       const nOff = fit(i) < 1 ? game.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
       const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
-      if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); game.trust = clamp(game.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
-      if (stray && difficulty().stray) { game.trust = clamp(game.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
-      if (!bad.length) { game.trust = clamp(game.trust + 1.5 * mult, 0, 100); game.fame = clamp(game.fame + 1 * mult, 0, 100); game.buzz += 0.4 * mult; leadFame(1 * mult); }
+      if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); PlayerStanding.trust = clamp(PlayerStanding.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
+      if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
+      if (!bad.length) { PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); game.buzz += 0.4 * mult; leadFame(1 * mult); }
       const re = bad.length ? bad.join(' ') : i.k === game.issue ? '언론과 여론의 반응이 뜨겁습니다!' : fit(i) >= 1.05 ? '지지층에서 무난한 반응이 나왔습니다.' : '반응이 미지근합니다.';
       closeModal(); const msg = `${i.n} 정책 발표: ${re}`; toast(msg, bad.length ? 'bad' : i.k === game.issue ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); Sound.sfx(bad.length ? 'bad' : 'ok'); renderAll();
     }),
@@ -161,7 +161,7 @@ function policyModal() {
 // 인재 영입 후보 S.tal = { until 재사용 대기 끝, cands 후보, got 영입한 번호 }. 대기가 끝나기 전엔 창을 닫아도 남은 후보를 이어서 영입
 // 후보 25명: 당 등급(L.talentCap)의 역량 상한으로 자르고, 점수 Logic.TAL_HI 이상 고능력자는 정확히 n명(기대값 cap.hi를 무작위 반올림)
 function talentBatch() {
-  const cap = Logic.talentCap(game.fame, game.trust, player()?.skill ?? 60, difficulty().tal), n = Math.floor(cap.hi + random()), hi = p => Logic.candScore(p) >= Logic.TAL_HI;
+  const cap = Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal), n = Math.floor(cap.hi + random()), hi = p => Logic.candScore(p) >= Logic.TAL_HI;
   const cs = Array.from({ length: 25 }, () => genPerson({ fameAdd: random() < 0.2 ? 25 : 0 }));
   for (const p of cs) p.skill = Math.min(p.skill, cap.skill);
   const his = cs.filter(hi).sort((a, b) => Logic.candScore(b) - Logic.candScore(a));
@@ -174,7 +174,7 @@ function talentBatch() {
   }
   return cs;
 }
-const talOpen = () =>game.tal && game.tal.until > game.day && game.tal.got.length < game.tal.cands.length;
+const talOpen = () =>game.tal && game.tal.until > Clock.day && game.tal.got.length < game.tal.cands.length;
 let tSort = 'def', tDir = 1;
 function talentModal() {
   const { cands } = game.tal, got = { has: i => game.tal.got.includes(i), add: i => game.tal.got.push(i) };
@@ -184,7 +184,7 @@ function talentModal() {
   const fee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candScore(p) - Logic.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
   openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
-    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(game.fame, game.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(game.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${game.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
+    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(game.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${game.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
     // 닫기는 '모두 영입'과 같은 줄에
     // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김
@@ -202,7 +202,7 @@ function talentModal() {
         if (!is.length || !can(is)) return;
         for (const i of is) {
           const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(game, 'pool', p); lateRec(p, p.job);
-          game.fame = clamp(game.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
+          PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
         }
         toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); Sound.sfx('ok'); sync(); renderAll();
       };
@@ -228,7 +228,7 @@ function buyUp(k) {
 }
 function registerParty() {
   if (game.over || game.phase !== 'prep' || chaptersOk() < LAW.minChapters) return;
-  game.phase = 'reg'; game.regDay = game.day; game.lastPart = game.day; game.fame += 3;
+  game.phase = 'reg'; game.regDay = Clock.day; game.lastPart = Clock.day; PlayerStanding.fame += 3;
   addLog(`중앙선거관리위원회에 정당 등록 완료! ${party('P').name}이(가) 정식 정당이 되었습니다. (정당법 제4조·제17조)`, 'ok');
   Sound.sfx('win'); checkAch();
   openModal({ title: '정당 등록 완료', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 중앙선거관리위원회에 등록되었습니다.</p><div class="lawnote">이제 공직선거 후보를 추천할 수 있고, 국회의원선거에서 득표율 2% 이상을 얻거나 의석을 확보하면 국고보조금을 받습니다. 최근 4년간 국회의원선거·지방선거에 한 번도 참여하지 않으면 등록이 취소됩니다(정당법 제44조).</div>`, buttons: [{ t: '확인', pri: true }] });

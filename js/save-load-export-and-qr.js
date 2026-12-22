@@ -24,7 +24,7 @@ function exportSave() {
   save();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([SaveFormat.stringify(game)], { type: 'application/json' }));
-  a.download = `정당키우기_${party('P').name}_${fdate(game.day).slice(0, 10)}.json`;
+  a.download = `정당키우기_${party('P').name}_${fdate(Clock.day).slice(0, 10)}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('#importFile').onchange = ev => {
@@ -132,7 +132,7 @@ function wipeData() {
   const r = indexedDB.deleteDatabase('party-tycoon'); r.onsuccess = r.onerror = r.onblocked = () => location.reload();
 }
 const fsSafe = n => n.replace(/[\\/:*?"<>|]/g, '_');
-const saveName = iso => fsSafe(`정당키우기_${party('P').name}_${fdate(game.day).slice(0, 10)}_${iso.replace(/[:.]/g, '-')}.json`);
+const saveName = iso => fsSafe(`정당키우기_${party('P').name}_${fdate(Clock.day).slice(0, 10)}_${iso.replace(/[:.]/g, '-')}.json`);
 // 자동 저장 세이브의 정당 이름(옛 세이브는 파일 이름에서 읽음)
 const slotParty = x => x.party ?? /^정당키우기_(.*)_\d{4}\.\d\d\.\d\d_/.exec(x.name)?.[1] ?? '';
 // 사파리 등 폴더를 고를 수 없는 브라우저: 같은 방식(매 턴 새 세이브, 정당마다 최근 SAVE_MAX개)으로 브라우저 안(IndexedDB 'slot:시각' 키)에 저장

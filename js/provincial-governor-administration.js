@@ -2,7 +2,7 @@
 // ---------- 행정: 우리 당 광역단체장 ----------
 // 역점사업 재사용 대기: 지역마다 분야(대분류)별로 — 한 분야에서 한 사업을 하면 그 분야 사업은 모두 대기
 const govCdEnd = (k, pj) => Math.max(0, ...GOV_PROJ.filter(p => p.c === PJC[pj]).map(p => game.cd[`govern:${k}:${p.k}`] || 0));
-const govCd = (k, pj) => govCdEnd(k, pj) > game.day;
+const govCd = (k, pj) => govCdEnd(k, pj) > Clock.day;
 function govModal(k) {
   if (game.over) return;
   openModal({
@@ -11,7 +11,7 @@ function govModal(k) {
     html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${region(k).local.skill}</b> | 남은 행정 행동력 <b class="num">${game.aap}</b></p>
       ${desOf(k).length ? `<h3>지정한 ${region(k).n} 현안</h3><ul class="log">${desOf(k).map(x => `<li><span>${escapeHtml(shortT(x))}</span></li>`).join('')}</ul>` : `<p class="small muted">이 지역에 지정한 현안이 없습니다. 지방 정부 탭 지역 소식에서 '현안 지정'을 눌러 담을 수 있습니다.</p>`}
       <div class="pjgrid" style="--n:${2 + Math.max(...Object.keys(PJ_D).map(c => GOV_PROJ.filter(p => p.c === c).length))}">${Object.keys(PJ_D).map(cat => `<div><h3>${PJ_N[cat]} <span class="pill dsc ds${dsLv(k, cat)}">공급 ${Logic.DS_LV[dsLv(k, cat)]}</span></h3><p class="small muted">${PJ_D[cat]}</p><div class="choices">${GOV_PROJ.filter(p => p.c === cat).map(p => { const c = govCd(k, p.k);
-        return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - game.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
+        return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - Clock.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
     buttons: [{ t: '취소' }],
     onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
       const pj = b.dataset.pj;
@@ -30,7 +30,7 @@ const GOV_FLOP = [
   k => `${region(k).n} 사업이 업체 선정 잡음으로 첫 삽도 못 뜨고 멈췄습니다.`,
 ];
 // 행정 실책 장부 assembly.blun [{ id, k, p, t, d, used }]: 국정감사에서 추궁할 거리. 1년·40건까지
-const blunAdd = (k, p, t) => { assembly.blun = assembly.blun.filter(x => game.day - x.d < 365).slice(-39); assembly.blun.push({ id: ++game.seq, k, p, t, d: game.day }); };
+const blunAdd = (k, p, t) => { assembly.blun = assembly.blun.filter(x => Clock.day - x.d < 365).slice(-39); assembly.blun.push({ id: ++game.seq, k, p, t, d: Clock.day }); };
 // ---------- 지방 정부 객체 ----------
 // 지역마다 객체 하나(GOVS, region(k).local). 지역 상태(단체장 당·행정 지지도·지사 기록·권한대행)는 region(k)가 들고, 여기선 값을 담지 않은 채 그때그때 읽음(지역 소식·현안은 region(k).news 안에 있음)
 // 단체장 당(govParty)이 우리 당이면(mine) 우리 규칙, 아니면(다른 당·무소속·공석) 다른 당 규칙. 집권당이 바뀌어도 객체는 그대로
@@ -51,7 +51,7 @@ class LocalGov {
   get designated() { return desOf(this.k); } // 지정한 현안
   get who() { const g = this.person; return g ? `${this.title}${region(this).gact ? ' 권한대행' : ''} ${g.name}(${party(region(this).govParty).label})` : this.title; } // 소식용 단체장 표기
   get news() { return region(this.k).news; } // 지역 소식 배열은 지역 객체 안에 있음(소식 객체들)
-  recentNews() { return this.news.filter(x => game.day - x.d < 35); } // 최근 5주
+  recentNews() { return this.news.filter(x => Clock.day - x.d < 35); } // 최근 5주
   get issues() { return this.news.filter(isIssue); } // 지금 진행 중인 실제 지역 문제(화면엔 안 보임)
   get skill() { return this.person?.skill ?? 50; }
   area(c) { return Logic.areaSkill(this.skill, this.apt?.apt, c); } // 분야 역량(역량 + 숨은 특기)
@@ -72,7 +72,7 @@ class LocalGov {
   run(pj, auto) {
     if (!this.mine) return;
     const k = this.k, n = this.name;
-    game.cd[`govern:${k}:${pj}`] = game.day + ACT.govern.cd; game.aap--;
+    game.cd[`govern:${k}:${pj}`] = Clock.day + ACT.govern.cd; game.aap--;
     const pj_ = this.pjAdj(pj), pr = x => clamp(x + pj_, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
     const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
     const pB = pr(p0), pOk = Logic.okP(c === 'care' || c === 'safe' ? clamp(pB + (player().skill - 55) / 200, 0.1, 0.92) : pB, difficulty().fail); // 돌봄·안전은 대표 역량 운(luck)을 탐
@@ -80,7 +80,7 @@ class LocalGov {
     let msg;
     if (ok) {
       msg = say(P.ok) + (dm >= 1.1 ? ' 주민들이 기다리던 사업이라 반응이 뜨겁습니다.' : dm < 0 ? ' 그런데 비슷한 사업이 넘쳐 예산 낭비라는 비판이 쏟아졌습니다.' : dm <= 0.6 ? ' 이미 비슷한 사업이 많아 주민 반응은 미지근합니다.' : '');
-      if (!auto) { if (c === 'dev') region(k).addMembers(randomBetween(200, 600)); else if (c === 'care') game.trust += 0.5; else if (c === 'biz') game.fame += 1; else game.trust += 1; }
+      if (!auto) { if (c === 'dev') region(k).addMembers(randomBetween(200, 600)); else if (c === 'care') PlayerStanding.trust += 0.5; else if (c === 'biz') PlayerStanding.fame += 1; else PlayerStanding.trust += 1; }
     } else msg = say(P.no) + flopSay(ak, c);
     // 현안은 해결(성공했을 때)
     if (ok && need.length) { msg += ` 지정한 현안(${need.map(shortT).join(', ')})을 제대로 짚어 호평이 더 컸습니다.`;

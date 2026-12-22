@@ -1,7 +1,7 @@
 'use strict';
 // ---------- people ----------
 function genName(g, age) { // 나이 필수. 성과 이름 첫 글자는 같지 않게(김김민 같은 연속 방지)
-  const born = (game ? Logic.dayToDate(game.day).getUTCFullYear() : 2026) - age, n = NAMES.find(x => born >= x.y), giv = pick(g === 'F' ? n.f : n.m);
+  const born = (game ? Logic.dayToDate(Clock.day).getUTCFullYear() : 2026) - age, n = NAMES.find(x => born >= x.y), giv = pick(g === 'F' ? n.f : n.m);
   return pick(SUR.filter(c => c !== giv[0])) + giv;
 }
 // 전과: 청렴이 낮을수록 생기기 쉬움. noBan: 선거에 나갔던 사람이라 피선거권을 잃는 전과는 없음
@@ -162,9 +162,9 @@ function postPts(p) { // 자리의 주인이 이 사람일 때만(당직은 인�
 }
 function swPhase(id) {
   const ne = nextElection();
-  if (ne && ne.type !== 'gov' && ne.day - game.day <= 90) return 'elec';
+  if (ne && ne.type !== 'gov' && ne.day - Clock.day <= 90) return 'elec';
   const u = id === 'P' ? (unityOn() ? party('P').unity : 50) : isMajorRival(id) ? party(id).unity ?? 50 : 50;
-  if (u < 30 || game.day < (game.crisis?.[id] ?? -1)) return 'crisis'; // 분당 위기거나 총선 참패(의석 20% 넘게 잃음) 뒤 전당대회까지: 비대위 국면
+  if (u < 30 || Clock.day < (game.crisis?.[id] ?? -1)) return 'crisis'; // 분당 위기거나 총선 참패(의석 20% 넘게 잃음) 뒤 전당대회까지: 비대위 국면
   return (id === 'P' ? game.conv : game.rconv) != null ? 'conv' : 'calm';
 }
 const swAim = (p, ph) => Logic.swayAim(p, postPts(p), ph);
@@ -228,23 +228,23 @@ const postMul = (k, w) => { const p = unityOn() && postOf(k); return p ? 1 + (p.
 // 비주류 징계: 결속은 당장 오르지만 당원이 줄고 비주류 충성이 떨어지며, 숨긴 일이 제보될 수 있음
 function discipline() {
   for (const r of regionList) region(r).members = Math.round(region(r).members * 0.92);
-  game.trust -= 2; uniAdd(8); poolList().forEach(p => { if (p.fac === 2) p.loy = clamp(p.loy - 12, 0, 100); });
+  PlayerStanding.trust -= 2; uniAdd(8); poolList().forEach(p => { if (p.fac === 2) p.loy = clamp(p.loy - 12, 0, 100); });
   if (game.risks.length && random() < 0.5) { court.exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; }
   return '비주류 일부가 탈당했습니다.';
 }
 const DISC_CD = 90;
-const discWhy = () => !poolList().some(p => p.fac === 2 && !p.leader) ? '징계할 비주류가 없습니다.' : (game.dcd || 0) > game.day ? `${Math.ceil((game.dcd - game.day) / TURN)}턴 후 다시 할 수 있습니다.` : game.ap < 1 ? '행동력이 부족합니다.' : '';
+const discWhy = () => !poolList().some(p => p.fac === 2 && !p.leader) ? '징계할 비주류가 없습니다.' : (game.dcd || 0) > Clock.day ? `${Math.ceil((game.dcd - Clock.day) / TURN)}턴 후 다시 할 수 있습니다.` : game.ap < 1 ? '행동력이 부족합니다.' : '';
 function discModal() {
   if (game.over || left || !unityOn() || discWhy()) return;
   openModal({ title: '비주류 징계', html: '<p>해당 행위를 이유로 비주류를 징계할까요? 결속은 바로 오르지만 당원 8%가 빠지고 신뢰와 비주류 충성도가 떨어집니다. 당이 숨긴 일이 제보될 수도 있습니다.</p>', buttons: [{ t: '취소' }, { t: '징계', pri: true, fn: () => {
-    game.ap--; game.dcd = game.day + DISC_CD; const t = discipline(); addLog(`비주류 징계: ${t}`, 'bad'); toast(t, 'bad', '비주류 징계'); renderAll(); } }] });
+    game.ap--; game.dcd = Clock.day + DISC_CD; const t = discipline(); addLog(`비주류 징계: ${t}`, 'bad'); toast(t, 'bad', '비주류 징계'); renderAll(); } }] });
 }
 // 당내 면담(행동력 1, 같은 사람은 14일에 한 번): 충성도가 오르고, 계파 수장이면 결속도 오름. 대표 역량이 높을수록 잘 먹힘
 // 결속이 바닥(15 미만)이거나 충성이 아주 낮은 비주류 수장은 면담을 거절하기도 함
-const meetWhy = p => !unityOn() || p.leader ? '당내 면담은 계파가 생긴 뒤(의석 20석 이상)에 할 수 있습니다.' : game.ap < 1 ? '행동력이 부족합니다.' : (p.mcd || 0) > game.day ? `${Math.ceil((p.mcd - game.day) / TURN)}턴 후 다시 면담할 수 있습니다.` : '';
+const meetWhy = p => !unityOn() || p.leader ? '당내 면담은 계파가 생긴 뒤(의석 20석 이상)에 할 수 있습니다.' : game.ap < 1 ? '행동력이 부족합니다.' : (p.mcd || 0) > Clock.day ? `${Math.ceil((p.mcd - Clock.day) / TURN)}턴 후 다시 면담할 수 있습니다.` : '';
 function poolMeet(id) {
   const p = person(id); if (!p || meetWhy(p) || game.over || left) return;
-  game.ap--; p.mcd = game.day + 14;
+  game.ap--; p.mcd = Clock.day + 14;
   const head = p.fac && facHead(p.fac) === p, sk = player().skill / 100;
   if (head && (party('P').unity < 15 || p.loy < 20) && random() < 0.6) { closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
@@ -267,7 +267,7 @@ function meetSay(p) {
   ].filter(Boolean);
   const seen = (p.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), [k, t, w] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
   infoWho = w ? 'p' + w.id : null;
-  pushCap(p.talk ??= [], { id: ++game.seq, d: game.day, k, t }, TALK_N);
+  pushCap(p.talk ??= [], { id: ++game.seq, d: Clock.day, k, t }, TALK_N);
   return `\n\n면담 중에 이런 얘기를 들었습니다.\n\n"${t}"`;
 }
 // ---------- 인물 조회 창구 ----------

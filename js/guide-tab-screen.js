@@ -5,19 +5,19 @@ function nextSteps() {
   if (game.over) return [['게임이 끝났습니다. 저장 창에서 새 게임을 시작하세요.', '', true]];
   const out = [];
   if (game.money < 0) out.push([`자금이 바닥났습니다(${game.negDays}일째). ${Math.max(0, difficulty().broke - game.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
-  if (game.money >= 0 && !blockReason('fund') && fundCap() > (game.fund.year === Logic.dayToDate(game.day).getUTCFullYear() ? game.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
+  if (game.money >= 0 && !blockReason('fund') && fundCap() > (game.fund.year === Logic.dayToDate(Clock.day).getUTCFullYear() ? game.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
   if (game.grace != null) out.push([`정당 등록요건 미달: ${fdate(game.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
-  if (game.phase === 'reg' && game.day - game.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(game.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
+  if (game.phase === 'reg' && Clock.day - game.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(game.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
   if (game.phase === 'prep') {
     const ok = chaptersOk(), ready = regionList.filter(r => !region(r).chapter && region(r).members >= LAW.chapterMembers);
     if (ok >= LAW.minChapters) out.push(['시·도당 요건을 채웠습니다. 본부 탭에서 정당 등록을 신청하세요.', 'home']);
     else {
       if (ready.length) out.push([`${ready.map(r => r.n).join('·')}: 당원 1,000명을 넘었습니다. 시·도당 창당대회를 여세요.`, 'org']);
-      out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${LAW.prepDays - game.day}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', LAW.prepDays - game.day < 45]);
+      out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${LAW.prepDays - Clock.day}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', LAW.prepDays - Clock.day < 45]);
     }
   }
   if (game.phase === 'reg') for (const c of Calendar.camps()) {
-    const dl = c.day - LAW.regDeadline[c.type] - game.day;
+    const dl = c.day - LAW.regDeadline[c.type] - Clock.day;
     if (!Election.filing(c) && dl >= 0) out.push([`${c.name}: 후보자 등록 마감까지 ${dl}일. 선거 탭에서 공천하세요.`, 'elec', dl < 14]);
   }
   const caseCount = game.cases.filter(c => !c.mine).length;
@@ -32,7 +32,7 @@ function nextSteps() {
   if (game.phase === 'reg' && subsidyFrac() > 0 && !game.up.inst && difficulty().inst) out.push(['보조금을 받는 정당은 정책연구소를 두어야 합니다. 활동 탭에서 설립하세요.', 'act']);
   if (!out.length && game.phase === 'reg') {
     const ne = nextElection();
-    out.push([ne ? `다음 선거는 ${ne.name}(D-${ne.day - game.day})입니다. 선거일 ${LAW.nomDays}일 전에 공천이 열리니 그때까지 당원·인지도·인재를 키우세요.` : '당원·인지도·인재를 키우세요.', 'act']);
+    out.push([ne ? `다음 선거는 ${ne.name}(D-${ne.day - Clock.day})입니다. 선거일 ${LAW.nomDays}일 전에 공천이 열리니 그때까지 당원·인지도·인재를 키우세요.` : '당원·인지도·인재를 키우세요.', 'act']);
   }
   out.push([game.ap ? `이번 턴 행동력이 ${game.ap} 남았습니다. 다 쓰면 '턴 종료'(${endKey()})를 누르세요.` : `행동력을 다 썼습니다. '턴 종료'(${endKey()})를 누르세요.`, '']);
   return out;

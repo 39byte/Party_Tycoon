@@ -43,9 +43,9 @@ class Party {
 }
 class PlayerParty extends Party { // 우리 당 'P'
   get isPlayer() { return true; }
-  get fame() { return this.fameRaw; } set fame(v) { game.fame = v; } // S.fame이 난이도의 좋은·나쁜 효과 배율을 곱해 fameRaw에 씀
+  get fame() { return this.fameRaw; } set fame(v) { PlayerStanding.fame = v; } // S.fame이 난이도의 좋은·나쁜 효과 배율을 곱해 fameRaw에 씀
   get pool() { return poolList(); } get leader() { return leader(); }
-  get trustAvg() { return game.trust; } // 전국 평균
+  get trustAvg() { return PlayerStanding.trust; } // 전국 평균
 }
 class RivalParty extends Party { // 다른 당(A~D·분당 신당)
   get pool() { return fpoolRows(this.id) ?? []; } get leader() { return rLead(this.id); } // 인재풀은 능력치만 있는 후보 목록

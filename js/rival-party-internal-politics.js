@@ -30,7 +30,7 @@ const rivFac = m => isMajorRival(m?.party) && (figureById(figOfTalk(m)) ? ffac(f
 // AI 판단: 다음 선거까지 남은 달 동안 결속이 막아 주는 지지율(%p). 결속 50 아래 공개 비판, 30 아래 분당 위험을 손실로 봄
 const rLoss = u => Math.max(0, 50 - u) / 50 * 0.3 + (u < 30 ? 0.6 : 0);
 function rUnityVal(id, du) {
-  const ne = nextElection(), T = clamp(Math.round(((ne?.day ?? game.day + 365) - game.day) / 30), 1, 24), u = party(id).unity, drift = Logic.unityDrift({ seats: seatTotal(id) }, 1);
+  const ne = nextElection(), T = clamp(Math.round(((ne?.day ?? Clock.day + 365) - Clock.day) / 30), 1, 24), u = party(id).unity, drift = Logic.unityDrift({ seats: seatTotal(id) }, 1);
   let v = 0; for (let m = 1; m <= T; m++) v += rLoss(clamp(u + drift * m, 0, 100)) - rLoss(clamp(u + du + drift * m, 0, 100));
   return v;
 }
@@ -39,7 +39,7 @@ const rNews = (id, t) => wire(`[${partyName(id)}] ${t}`);
 // 영향력(swMul)도 따짐: 영향력 큰 수장일수록 면담·당직으로 달랠 가치가 크고, 징계는 그만큼 부담
 function rivAct(id) {
   const x = rxOf(id), L_ = rLead(id), sk = (L_?.skill ?? 60) / 100, opts = [];
-  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= game.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { h.mcd = game.day + 14; h.loy = clamp(h.loy + Math.round(4 + 8 * sk), 0, 100); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
+  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= Clock.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { h.mcd = Clock.day + 14; h.loy = clamp(h.loy + Math.round(4 + 8 * sk), 0, 100); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
   const h2 = rHead(id, 2) || rHead(id, 1), slot = ['sup', 'sec', 'flr'].find(k => { const f = holderOf(id, k); return !f || !f.fac; });
   if (h2 && slot && !['sup', 'sec', 'flr'].includes(h2.dpost?.k) && (slot !== 'flr' || h2.pos === 'd' || h2.pos === 'pr')) {
     const cur = holderOf(id, slot), cost = cur ? Math.max(0, cur.skill - h2.skill) / 100 : 0; // 유능한 주류 당직자를 내보내는 손해
@@ -49,7 +49,7 @@ function rivAct(id) {
   if (x.dem) { const d = x.dem; opts.push({ u: rUnityVal(id, 6) - (d.off ? 0.4 : 0), go: () => { party(id).unity += 6; if (d.off) party(id).rw -= 0.4; rNews(id, `지도부, 비주류 요구 수용… ${d.t}`); x.dem = null; } }); }
   const best = opts.sort((a, b) => b.u - a.u)[0];
   if (best && best.u > 0.05) best.go();
-  if (x.dem && game.day > x.dem.until) { party(id).unity -= 4; x.dem = null; } // 받아 주지 않은 요구
+  if (x.dem && Clock.day > x.dem.until) { party(id).unity -= 4; x.dem = null; } // 받아 주지 않은 요구
   party(id).unity = clamp(party(id).unity, 0, 100);
 }
 const convWait = () => assembly.auditOpen() || Calendar.camps().some(inCampaign); // 선거운동기간·국감 중이면 전당대회는 다음 정산으로
@@ -62,12 +62,12 @@ function rivUnity() {
     ['sup', 'sec', 'flr'].forEach(k => { const f = holderOf(id, k); if (f) f.loy = clamp(f.loy + 1, 0, 100); });
     party(id).unity = clamp((party(id).unity ?? 70) + Logic.unityDrift({ seats: n, dPub: d }, 1) + 0.5 * share, 0, 100);
     if (party(id).unity < 50) { party(id).rw -= (50 - party(id).unity) / 50 * 0.3; const h = rHead(id, 2) || rHead(id, 1); if (h && random() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
-    if (!x.dem && random() < 0.25) { const h = rHead(id, 2) || rHead(id, 1), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(party(id).ideo) + 1] < 1, until: game.day + 60 }; }
+    if (!x.dem && random() < 0.25) { const h = rHead(id, 2) || rHead(id, 1), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(party(id).ideo) + 1] < 1, until: Clock.day + 60 }; }
     rivAct(id);
     if (party(id).unity < 15) { party(id).unity = 60; game.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
-    else if (party(id).unity < 30 && game.day - (party(id).splitT ?? -999) > 180 && rHead(id, 2)) { party(id).splitT = game.day; rivThreat(id); }
+    else if (party(id).unity < 30 && Clock.day - (party(id).splitT ?? -999) > 180 && rHead(id, 2)) { party(id).splitT = Clock.day; rivThreat(id); }
   }
-  if (game.rconv != null && game.day >= game.rconv && !convWait()) { game.rconv = null; TR_IDS.filter(isMajorRival).forEach(rivConv); }
+  if (game.rconv != null && Clock.day >= game.rconv && !convWait()) { game.rconv = null; TR_IDS.filter(isMajorRival).forEach(rivConv); }
 }
 // 집단 탈당 위협(결속 30 아래): 우리와 같은 세 갈래를 AI가 득표 기준으로 고름. 놓아주면 의석·지지층 일부를 잃고 결속은 60으로
 function rivThreat(id) {
@@ -110,9 +110,9 @@ function splitParty() {
   let to = TR_IDS.find(id => party(id).from === 'P' && seatTotal(id) > 0) || null; const fresh = !to;
   if (fresh) to = newParty('P', h.fame, 0.3);
   xs.forEach(p => { p.met = 1; leaveParty(p, true, to || 'O'); });
-  party('P').unity = 60; party('P').splitT = game.day;
+  party('P').unity = 60; party('P').splitT = Clock.day;
   const t = `분당: ${h.name} 의원 등 비주류 ${xs.length}명이 탈당해 ${!to ? '무소속이 됐습니다' : fresh ? `새 당 ${party(to).name}을(를) 만들었습니다` : `${party(to).name}에 합류했습니다`}.`;
-  addLog(t, 'bad'); toast(t, 'bad', '분당'); game.trust -= 3; game.fame += 2;
+  addLog(t, 'bad'); toast(t, 'bad', '분당'); PlayerStanding.trust -= 3; PlayerStanding.fame += 2;
 }
 // 대표 교체: 이긴 수장이 대표, 그 계파가 주류가 되고 옛 주류는 비주류로. 옛 대표는 상임고문으로 인재풀에 남음. 당직은 새로 정함
 function leaderSwap(h) {
@@ -168,7 +168,7 @@ function watchCard() {
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림
 const luck = p => random() < Logic.okP(clamp(p + (player().skill - 55) / 200, 0.1, 0.92), difficulty().fail);
 // 정계 활동으로 개인 인지도가 오름(높을수록 덜 오름). act = 마지막 활동일(반년 넘게 없으면 fameDrift가 깎음)
-const pFame = (p, g) => { p.fame = clamp(p.fame + g * (1 - p.fame / 100), 0, 100); p.act = game.day; };
+const pFame = (p, g) => { p.fame = clamp(p.fame + g * (1 - p.fame / 100), 0, 100); p.act = Clock.day; };
 // 당 대표가 직접 나선 활동: 대표 개인 인지도도 오름
 const leadFame = g => pFame(player(), g);
 // 매달: 직책·출마 중인 사람은 g만큼 오르고, 활동 없이 180일이 지나면 매달 3%씩 잊힘(최저 1)
@@ -177,7 +177,7 @@ const roleG = p => p.pos === 'pres' ? 4 : p.pos === 'gov' ? 1.5 : isMP(p) ? 1 : 
 const candIds = () => new Set(Calendar.camps().flatMap(c => Election.mine(c)).concat(Calendar.byes().map(b => ByElection.mine(b)).filter(Boolean)).filter(Boolean).map(x => x.person?.id).filter(id => id != null));
 function fameDrift() {
   const cand = candIds();
-  const step = (p, g) => { if (g) pFame(p, g); else if (game.day - (p.act ??= game.day) > 180) p.fame = Math.max(1, p.fame * 0.97); };
+  const step = (p, g) => { if (g) pFame(p, g); else if (Clock.day - (p.act ??= Clock.day) > 180) p.fame = Math.max(1, p.fame * 0.97); };
   for (const p of poolList()) step(p, Math.max(roleG(p), p.leader ? 1 : 0, cand.has(p.id) || presidency.postOf(p) ? 2 : 0));
   for (const f of figList()) step(f, FAME_POS[f.pos] || 0);
   for (const m of outList()) if (outK(m).ret || outK(m).g) step(m, outK(m).ret ? 0 : outK(m).g); // '전 ○○'은 물러난 사람. 시민사회·노동계·유튜버는 정계 밖 이름값이라 그대로

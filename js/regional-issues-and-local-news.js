@@ -10,7 +10,7 @@ function addIssue(k, it, t) {
   if (region(k).news.some(x => isIssue(x) && x.t === t)) return rnews(k, t);
   const here = region(k).local.issues;
   if (here.length >= 3) endIssue(here[0]); // 지역당 3건까지, 오래된 것부터 해결 없이 끝냄
-  rnews(k, t, { pj: it.pj, bad: it.bad, until: game.day + 35 }, viral(k, t, -1));
+  rnews(k, t, { pj: it.pj, bad: it.bad, until: Clock.day + 35 }, viral(k, t, -1));
 }
 const pjHit = (r, pj) => !!r && (r.pj === pj || r.pj === PJC[pj]);
 // 잘한다던 분야에서 실패했을 때 따라붙는 말(특기 10 이상)
@@ -35,7 +35,7 @@ class RegionNews {
   // 행정 사업으로 성공한 현안: 실제 문제가 풀리고 지정에서 빠지며, 그 소식은 다시 지정할 수 없음
   resolve() { const n = this.item; if (!n) return; n.done = 1; endIssue(n); delete n.des; }
   button() { // 지역 소식의 '현안 지정' 버튼(최근 5주 소식만)
-    const x = this.id && this.item; if (!x || game.day - x.d >= 35 || this.personnel) return '';
+    const x = this.id && this.item; if (!x || Clock.day - x.d >= 35 || this.personnel) return '';
     if (x.done) return '<button class="btn desbtn" disabled title="행정 사업으로 이미 성공한 현안입니다">해결됨</button>';
     if (!region(x).local.mine && !this.des) return ''; // 다른 당 지역은 지정 불가. 남아 있는 지정은 해제할 수 있게 버튼을 둠
     const on = !!this.des, full = !on && desOf(x.k).length >= desMax;
@@ -48,12 +48,12 @@ function regionNews() {
   for (const r of regionList) for (const x of region(r.k).news.filter(isIssue)) { // 진행 중인 실제 문제: 대응되면 끝, 만료되면 방치 책임론
     const gov = region(x).local;
     if (x.pj && gov.tackle(x)) { endIssue(x); continue; } // 다른 당 지사도 실제 문제에 대응함
-    if (x.until > game.day) continue;
+    if (x.until > Clock.day) continue;
     if (x.pj) gov.neglect(x);
     endIssue(x);
   }
   // 지정은 5주가 지나거나, 이어진 실제 문제가 끝났으면(옛 연결이 끊긴 지정) 정리
-  for (const x of allNews()) if (x.des && (game.day - x.d >= 35 || (x.r && !isIssue(x)))) delete x.des;
+  for (const x of allNews()) if (x.des && (Clock.day - x.d >= 35 || (x.r && !isIssue(x)))) delete x.des;
   for (let i = 0; i < 7; i++) {
     const r = pick(regionList), k = r.k, x = random();
     if (x < 0.45) { const it = pick(RISSUE); if (!r.allows(it.t)) continue; const t = fillR(it.t, k); if (random() < 0.65) addIssue(k, it, t); else rnews(k, t, 0, viral(k, t, -1)); }
@@ -93,7 +93,7 @@ function showEvent(e) {
     html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
     onOpen: m => m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
-      game.trust = clamp(game.trust, 0, 100); game.fame = clamp(game.fame, 0, 100);
+      PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
       addLog(`[${e.title}] ${msg}`); Sound.sfx('click');
       openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
       renderAll();
@@ -107,9 +107,9 @@ function scandalEv(p) {
     side: () => `<h3>의혹 당사자</h3><div class="pcard">${new PersonHeader(face(p, party('P').color, 56), escapeHtml(p.name) + (roleLabel(p) ? ` <span class="pill ok">${escapeHtml(roleLabel(p))}</span>` : '') + (presidency.postOf(p) ? ` <span class="pill ok">${presidency.postOf(p).n}</span>` : ''), [`${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${escapeHtml(p.job)} | ${escapeHtml(homeTxt(p))}`])}
       ${statBars(p)}<div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? escapeHtml(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div></div>`, // 제명할지 판단하도록 그 사람 프로필
     note: isPR(p) ? '비례대표 의원을 제명하면 무소속으로 의원직을 유지해 당은 의석을 잃습니다.' : '',
-    ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { fireFac(p); leaveParty(p); game.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
-      { t: '사과하고 당직 정지', s: '신뢰 소폭 하락', run: () => { game.trust -= 2; p.integ = clamp(p.integ + 15, 0, 100); return '공개 사과했습니다.'; } },
-      { t: '감싼다', s: '신뢰 크게 하락', run: () => { game.trust -= 6; return '"정치 공작"이라며 감쌌지만 여론이 싸늘합니다.'; } }] });
+    ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { fireFac(p); leaveParty(p); PlayerStanding.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
+      { t: '사과하고 당직 정지', s: '신뢰 소폭 하락', run: () => { PlayerStanding.trust -= 2; p.integ = clamp(p.integ + 15, 0, 100); return '공개 사과했습니다.'; } },
+      { t: '감싼다', s: '신뢰 크게 하락', run: () => { PlayerStanding.trust -= 6; return '"정치 공작"이라며 감쌌지만 여론이 싸늘합니다.'; } }] });
 }
 function processQueue() {
   const q = game.queue.shift();
@@ -119,11 +119,11 @@ function processQueue() {
 function gameOver(title, text) {
   game.over = { title, text }; left = 0; turnStart = null; save(); Sound.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
-  openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(game.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; renderAll(); } }] });
+  openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; renderAll(); } }] });
 }
 function ending() {
   game.ended = true; save();
-  openModal({ title: '집권 성공!', img: 'ending_victory', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 창당 ${Math.floor(game.day / 365)}년 ${Math.floor(game.day % 365 / 30)}개월 만에 대통령을 배출했습니다.</p><p>국회 ${seatTotal('P')}석 | 광역단체장 ${govCount('P')}곳 | 당원 ${totalMembers().toLocaleString()}명</p><p class="muted">계속 플레이하며 과반 의석과 재집권에 도전할 수 있습니다.</p>`, buttons: [{ t: '계속하기', pri: true }] });
+  openModal({ title: '집권 성공!', img: 'ending_victory', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 창당 ${Math.floor(Clock.day / 365)}년 ${Math.floor(Clock.day % 365 / 30)}개월 만에 대통령을 배출했습니다.</p><p>국회 ${seatTotal('P')}석 | 광역단체장 ${govCount('P')}곳 | 당원 ${totalMembers().toLocaleString()}명</p><p class="muted">계속 플레이하며 과반 의석과 재집권에 도전할 수 있습니다.</p>`, buttons: [{ t: '계속하기', pri: true }] });
 }
 const ACHS = [
   ['found', '간판 달았다', () => game.phase === 'reg', '창당준비위원회를 마치고 선관위에 정당으로 등록하세요.'], ['m10k', '동네 한 바퀴', () => totalMembers() >= 1e4, '전국 당원 수를 1만 명 넘게 늘리세요.'],
@@ -134,14 +134,14 @@ const ACHS = [
   // 기상천외 업적: 새 저장 필드 없이 기존 상태만 봄
   ['debt', '외상이오', () => game.money < 0, '당 자금을 0원 아래로 떨어뜨려 보세요.'], ['debt60', '배 째라', () => game.negDays >= 60, '자금이 마이너스인 채로 60일을 버티세요.'], ['rich', '돈이 썩어난다', () => game.money >= 1e11, '보유 자금을 1,000억 원 넘게 모으세요.'],
   ['chaos', '가족회의 폭발', () => unityOn() && party('P').unity <= 10, '당내 결속을 10 이하까지 무너뜨려 보세요.'], ['one', '원 팀', () => unityOn() && party('P').unity >= 98, '당내 결속을 98 이상으로 끌어올리세요.'],
-  ['rec3', '화려한 이력서', () => people({ kind: 'pool' }).filter(p => p.rec?.length).length >= 3, '전과 기록이 있는 인재를 3명 이상 데리고 계세요.'], ['zero', '믿고 거르는 당', () => game.trust <= 0, '국민 신뢰를 바닥까지 떨어뜨려 보세요.'], ['hero', '국민 짝사랑', () => game.trust >= 100, '국민 신뢰를 100까지 끌어올리세요.'],
-  ['face', '전국구 얼굴', () => game.fame >= 95, '당 인지도를 95 이상으로 올리세요.'], ['nobody', '누구세요?', () => presidency.party === 'P' && game.fame < 30, '인지도 30 미만인 채로 대통령을 배출하세요.'], ['nozero', '맨손의 기적', () => presidency.party === 'P' && seatTotal('P') === 0, '국회 의석이 하나도 없는 채로 대통령을 배출하세요.'],
-  ['fast', '벼락출세', () => presidency.party === 'P' && game.day < 365 * 5, '창당 5년 안에 대통령을 배출하세요.'], ['seat200', '못 바꾸는 게 없다', () => seatTotal('P') >= 200, '의석 200석(3분의 2) 이상을 차지하세요.'],
+  ['rec3', '화려한 이력서', () => people({ kind: 'pool' }).filter(p => p.rec?.length).length >= 3, '전과 기록이 있는 인재를 3명 이상 데리고 계세요.'], ['zero', '믿고 거르는 당', () => PlayerStanding.trust <= 0, '국민 신뢰를 바닥까지 떨어뜨려 보세요.'], ['hero', '국민 짝사랑', () => PlayerStanding.trust >= 100, '국민 신뢰를 100까지 끌어올리세요.'],
+  ['face', '전국구 얼굴', () => PlayerStanding.fame >= 95, '당 인지도를 95 이상으로 올리세요.'], ['nobody', '누구세요?', () => presidency.party === 'P' && PlayerStanding.fame < 30, '인지도 30 미만인 채로 대통령을 배출하세요.'], ['nozero', '맨손의 기적', () => presidency.party === 'P' && seatTotal('P') === 0, '국회 의석이 하나도 없는 채로 대통령을 배출하세요.'],
+  ['fast', '벼락출세', () => presidency.party === 'P' && Clock.day < 365 * 5, '창당 5년 안에 대통령을 배출하세요.'], ['seat200', '못 바꾸는 게 없다', () => seatTotal('P') >= 200, '의석 200석(3분의 2) 이상을 차지하세요.'],
   ['laws10', '도장 공장', () => assembly.lawN >= 10, '법률을 10건 통과시키세요.'], ['govall', '전국 지도 염색', () => govCount('P') > 0 && govCount('P') === regionList.filter(r => region(r).govParty).length, '모든 시·도지사 자리를 우리 당이 차지하세요.'],
   ['logfull', '기록광', () => game.log.length >= 400, '소식 기록을 400건까지 쌓으세요.'],
 ];
 // achNew: 새로 달성한 업적을 기록하고 이름을 돌려줌(화면 없음, 선거 모델이 씀) | checkAch: 기록하고 바로 알림
-function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!game.ach[k] && f()) { game.ach[k] = game.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
+function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!game.ach[k] && f()) { game.ach[k] = Clock.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
 const achToast = names => names.forEach(n => toast(`업적 달성: ${n}`, 'ok'));
 function checkAch() { achToast(achNew()); }
 

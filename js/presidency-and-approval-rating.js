@@ -31,7 +31,7 @@ class Presidency {
   apprStart(id) { return clamp(this.apprBase(id), 5, 90); }
   apprTarget() {
     const P = presidency, me = alive(P.person) && P.person;
-    return this.apprBase(P.party) - 5 * Math.min(1, (game.day - P.since) / (Logic.CYCLE * 5 / 3)) + (trAvg(P.party) - 50) * 0.1 + (me ? (me.skill - 60) * 0.1 + (me.integ - 60) * 0.05 : 0)
+    return this.apprBase(P.party) - 5 * Math.min(1, (Clock.day - P.since) / (Logic.CYCLE * 5 / 3)) + (trAvg(P.party) - 50) * 0.1 + (me ? (me.skill - 60) * 0.1 + (me.integ - 60) * 0.05 : 0)
       + (sum(CAB.map(c => this.skillOf(c.k))) / CAB.length - 60) * 0.15; // 내각 평균 역량
   }
   apprAdd(n) { presidency.appr = clamp(presidency.appr + n, 5, 90); }
@@ -82,7 +82,7 @@ class Presidency {
   // 총리 표결. 부결이면 정권 타격. { ok: 가결 여부, t: 결과 문구 }
   pmVote(p, cp = 'P') {
     const flaw = random() < cabFlawP(p), yes = sum(PIDS.map(id => ayes(seatTotal(id), this.cabYes(id, p, flaw, cp))));
-    if (yes < assembly.passNeed()) { this.apprAdd(-3); game.trust -= 1; wire(`${p.name} 국무총리 임명동의안 부결`, 'pres'); return { ok: false, t: `${p.name} 총리 후보자 임명동의안이 찬성 ${yes}표로 부결됐습니다(필요 ${assembly.passNeed()}표). 정권에 타격입니다.` }; }
+    if (yes < assembly.passNeed()) { this.apprAdd(-3); PlayerStanding.trust -= 1; wire(`${p.name} 국무총리 임명동의안 부결`, 'pres'); return { ok: false, t: `${p.name} 총리 후보자 임명동의안이 찬성 ${yes}표로 부결됐습니다(필요 ${assembly.passNeed()}표). 정권에 타격입니다.` }; }
     if (cp === 'P') this.appoint('pm', p);
     else {
       delete presidency.cab?.pm; this.dropCoalition(); poolTake(cp, p);
@@ -97,7 +97,7 @@ class Presidency {
     if (k === 'pm') { const r = this.pmVote(p, cp); info(r.ok ? '임명동의안 가결' : '임명동의안 부결', r.t, !r.ok); return renderAll(); }
     if (random() >= cabFlawP(p)) { this.appoint(k, p); info('인사청문회 통과', `${p.name} ${c.n} 후보자가 큰 흠 없이 청문회를 넘었습니다. 임명장을 줬습니다.`, false); return renderAll(); }
     showEvent({ title: '인사청문회 난항', body: () => `<b>${escapeHtml(p.name)}</b> ${c.n} 후보자의 ${p.rec.length ? `전과(${escapeHtml(p.rec.join(', '))})` : '도덕성 의혹'}이 도마에 올라 청문보고서 채택이 불발됐습니다. 대통령은 그래도 임명할 수 있습니다.`,
-      ch: [{ t: '임명을 강행한다', s: '국정 지지율↓ 신뢰↓', run: () => { this.appoint(k, p); this.apprAdd(-3.5); game.trust -= 1; return `${p.name} ${c.n} 임명을 강행했습니다. "불통 인사"라는 비판이 나옵니다.`; } },
+      ch: [{ t: '임명을 강행한다', s: '국정 지지율↓ 신뢰↓', run: () => { this.appoint(k, p); this.apprAdd(-3.5); PlayerStanding.trust -= 1; return `${p.name} ${c.n} 임명을 강행했습니다. "불통 인사"라는 비판이 나옵니다.`; } },
         { t: '지명을 철회한다', s: '국정 지지율 조금↓', run: () => { this.apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); return '지명을 철회했습니다. 인사 검증 부실이라는 지적을 받았습니다.'; } }] });
     renderAll();
   }
@@ -146,9 +146,9 @@ class Presidency {
   // 우리 대통령의 거부권: 여론이 원하는 법안일수록 지지율이 깎임. 국회가 3분의 2로 재의결하면 법률이 되고 타격이 더 큼(헌법 제53조④)
   veto(b) {
     const again = assembly.countYes(b), v = assembly.voteOf(b.vid), pop = b.pop - 0.5;
-    this.apprAdd(-0.5 - pop * 8); game.trust -= pop * 3; relAdd(b.by, -6, `'${b.t}' 거부권 행사`);
+    this.apprAdd(-0.5 - pop * 8); PlayerStanding.trust -= pop * 3; relAdd(b.by, -6, `'${b.t}' 거부권 행사`);
     if (again >= assembly.twoThirds()) {
-      this.apprAdd(-5); game.trust -= 2; if (v) v.res = '재의결 가결';
+      this.apprAdd(-5); PlayerStanding.trust -= 2; if (v) v.res = '재의결 가결';
       assembly.enact(b, again); assembly.passed.at(-1).res = '재의결 가결';
       return `'${b.t}' 거부권을 행사했지만 국회가 찬성 ${again}표로 재의결했습니다. 정권에 큰 타격입니다.`;
     }
@@ -160,7 +160,7 @@ class Presidency {
   demandReview(b) { const m = this.veto(b); wire(`${this.title()}, '${b.t}' 재의요구`, 'pres'); return m; }
   // 우리 대통령의 공포: 발의 당과 가까워지고 여론에 따라 지지율이 오르내림
   promulgate(b, y, opp) {
-    const m = assembly.enact(b, y); relAdd(b.by, 3, `'${b.t}' 공포`); this.apprAdd((b.pop - 0.5) * 4); if (opp) game.trust -= 1; wire(`${this.title()}, '${b.t}' 공포`, 'pres'); return m;
+    const m = assembly.enact(b, y); relAdd(b.by, 3, `'${b.t}' 공포`); this.apprAdd((b.pop - 0.5) * 4); if (opp) PlayerStanding.trust -= 1; wire(`${this.title()}, '${b.t}' 공포`, 'pres'); return m;
   }
   // --- 탄핵 ---
   impeachVote(yes) {
@@ -169,9 +169,9 @@ class Presidency {
     const v = others + (yes ? mine : 0);
     if (yes) { relAdd(pr, -25, '대통령 탄핵소추 찬성'); [...TR_IDS].filter(id => id !== pr).forEach(id => relAdd(id, 4, '탄핵 공조')); }
     else if (yes === false) relAdd(pr, 12, '대통령 탄핵소추 반대');
-    if (yes) { game.fame += 2; game.trust += 1; } else if (yes === false) { game.fame += 1; game.trust -= 2; }
+    if (yes) { PlayerStanding.fame += 2; PlayerStanding.trust += 1; } else if (yes === false) { PlayerStanding.fame += 1; PlayerStanding.trust -= 2; }
     if (v < assembly.twoThirds()) return `탄핵소추안이 찬성 ${v}표로 부결됐습니다(필요 ${assembly.twoThirds()}표).`;
-    const wait = Math.round(randomBetween(60, 100)); this.trial = { yes, day: game.day + wait }; later(wait, { ev: 'court' }); // 심판 상태는 청와대가 듦, 예약은 때만 알림
+    const wait = Math.round(randomBetween(60, 100)); this.trial = { yes, day: Clock.day + wait }; later(wait, { ev: 'court' }); // 심판 상태는 청와대가 듦, 예약은 때만 알림
     this.hit(3);
     return `탄핵소추안이 찬성 ${v}표로 가결됐습니다. 대통령 직무가 정지되고 헌법재판소 심판이 시작됩니다.`;
   }
@@ -180,11 +180,11 @@ class Presidency {
     const yes = this.trial?.yes; delete this.trial;
     const ok = random() < 0.65;
     if (ok) this.hit(8); else if (!this.ruling()) party(presidency.party).rw += 3;
-    if (yes != null) game.trust += (ok === yes ? 2 : -2);
+    if (yes != null) PlayerStanding.trust += (ok === yes ? 2 : -2);
     if (!ok) return info('헌법재판소: 탄핵 기각', `헌법재판소가 탄핵소추를 기각했습니다. ${this.title()}이 직무에 복귀합니다.`, false);
     const fallen = this.title();
     this.end(true);
-    let day = game.day + 53; while (Logic.dayToDate(day).getUTCDay() !== 3) day++; // 60일 안의 수요일
+    let day = Clock.day + 53; while (Logic.dayToDate(day).getUTCDay() !== 3) day++; // 60일 안의 수요일
     game.presEarly.push(day); rebuildSched(game);
     for (const c of Calendar.camps()) if (!SCHED.some(e => e.key === c.key)) Calendar.close(c.key); // 밀려난 정기 대선 공천은 취소
     const pm = this.minister('pm'), vg = random() < 0.3 ? 'F' : 'M', va = Math.round(randomBetween(55, 70)); // 권한대행은 내각 총리(없으면 가상 인물 vg·va). 능력치·특기도 총리 것
@@ -195,7 +195,7 @@ class Presidency {
   // --- 영수회담 ---
   // 수락: 관계가 좋을수록, 국정 지지율이 낮을수록, 우리 의석이 많을수록, 대표 역량이 높을수록. 재신청은 90일 뒤
   talkOdds() { return clamp(0.3 + (party(presidency.party).rel || 0) / 150 + (presidency.a0 - presidency.appr) / 100 + seatTotal('P') / 300 * 0.6 + (player().skill - 60) / 200, 0.05, 0.9); }
-  talkWhy() { return !seatTotal('P') ? '원내 의석이 있어야 제안할 수 있습니다' : game.ap < 1 ? '행동력이 없습니다' : (game.cd.yeongsu || 0) > game.day ? `${game.cd.yeongsu - game.day}일 뒤에 다시 제안할 수 있습니다` : ''; }
+  talkWhy() { return !seatTotal('P') ? '원내 의석이 있어야 제안할 수 있습니다' : game.ap < 1 ? '행동력이 없습니다' : (game.cd.yeongsu || 0) > Clock.day ? `${game.cd.yeongsu - Clock.day}일 뒤에 다시 제안할 수 있습니다` : ''; }
   // 영수회담 의제(데이터만): t·d 창에 보일 글 | off: 고를 수 없음. 회담 결과는 agendaFx(키, 합의 여부)가 문구를 돌려줌
   agendas() {
     const mine = assembly.ourBills();
@@ -208,23 +208,23 @@ class Presidency {
   agendaFx(key, win) {
     const pr = presidency.party;
     if (key === 'bill') {
-      if (win) { const b = assembly.ourBills().at(-1); (b.plob ??= {})[pr] = (b.plob[pr] || 0) + 0.25; relAdd(pr, 4, '영수회담 법안 합의'); game.trust += 1; return `대통령이 '${b.t}' 협조를 약속했습니다. 여당 표가 늘어납니다.`; }
+      if (win) { const b = assembly.ourBills().at(-1); (b.plob ??= {})[pr] = (b.plob[pr] || 0) + 0.25; relAdd(pr, 4, '영수회담 법안 합의'); PlayerStanding.trust += 1; return `대통령이 '${b.t}' 협조를 약속했습니다. 여당 표가 늘어납니다.`; }
       relAdd(pr, -3, '영수회담 법안 결렬'); return '법안 합의에 실패했습니다. 서로 책임을 떠넘깁니다.';
     }
     if (key === 'coop') {
-      if (win) { relAdd(pr, 10, '영수회담 협치 합의'); game.trust += 1.5; game.fame += 1; this.apprAdd(1); return '민생 협의체를 만들기로 합의했습니다. 환영 여론이 큽니다.'; }
-      relAdd(pr, -3, '영수회담 협치 결렬'); game.trust -= 0.5; return '합의문 없이 헤어졌습니다. "빈손 회담"이라는 평이 나옵니다.';
+      if (win) { relAdd(pr, 10, '영수회담 협치 합의'); PlayerStanding.trust += 1.5; PlayerStanding.fame += 1; this.apprAdd(1); return '민생 협의체를 만들기로 합의했습니다. 환영 여론이 큽니다.'; }
+      relAdd(pr, -3, '영수회담 협치 결렬'); PlayerStanding.trust -= 0.5; return '합의문 없이 헤어졌습니다. "빈손 회담"이라는 평이 나옵니다.';
     }
-    relAdd(pr, -6, '영수회담 쇄신 요구'); game.fame += 2;
-    if (win) { game.buzz += 0.5; game.trust += 2; this.hit(2.5); return '대통령이 일부 요구를 받아들였습니다. 야당 대표의 존재감이 커졌습니다.'; }
-    game.trust -= 1; this.hit(1); return '설전만 벌이다 끝났습니다. 화제는 됐지만 "보여 주기"라는 비판도 있습니다.';
+    relAdd(pr, -6, '영수회담 쇄신 요구'); PlayerStanding.fame += 2;
+    if (win) { game.buzz += 0.5; PlayerStanding.trust += 2; this.hit(2.5); return '대통령이 일부 요구를 받아들였습니다. 야당 대표의 존재감이 커졌습니다.'; }
+    PlayerStanding.trust -= 1; this.hit(1); return '설전만 벌이다 끝났습니다. 화제는 됐지만 "보여 주기"라는 비판도 있습니다.';
   }
   // 영수회담 제안: 행동력·재신청 대기 → 수락 여부 → 합의 여부
   talk(key) {
     const pr = presidency.party;
     if (!this.agendas()[key] || this.agendas()[key].off) return;
-    game.ap--; game.cd.yeongsu = game.day + 90; closeModal();
-    if (random() >= this.talkOdds()) { relAdd(pr, -2, '영수회담 거부'); game.trust += 0.5; game.fame += 0.5; wire(`${this.title()}, ${party('P').name} 영수회담 제안 거부`, 'pres'); info('영수회담 거부', `${this.title()}이 회담을 거절했습니다. "불통"이라는 비판이 나와 우리 당이 손해 볼 일은 아닙니다.`, false); return renderAll(); }
+    game.ap--; game.cd.yeongsu = Clock.day + 90; closeModal();
+    if (random() >= this.talkOdds()) { relAdd(pr, -2, '영수회담 거부'); PlayerStanding.trust += 0.5; PlayerStanding.fame += 0.5; wire(`${this.title()}, ${party('P').name} 영수회담 제안 거부`, 'pres'); info('영수회담 거부', `${this.title()}이 회담을 거절했습니다. "불통"이라는 비판이 나와 우리 당이 손해 볼 일은 아닙니다.`, false); return renderAll(); }
     const ok = random() < clamp(0.4 + (player().skill - 60) / 100 + (party(pr).rel || 0) / 200, 0.1, 0.9);
     leadFame(ok ? 2 : 1); wire(`${this.title()}, ${player().name} ${party('P').name} 대표와 영수회담`, 'pres');
     info(ok ? '영수회담 합의' : '영수회담 결렬', this.agendaFx(key, ok), !ok); renderAll();

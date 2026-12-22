@@ -36,7 +36,7 @@ const localAdmin = {
       if (!c) break;
       out.push(region(c[0]).local.run(c[1], true));
     }
-    game.trust = clamp(game.trust, 0, 100); game.fame = clamp(game.fame, 0, 100);
+    PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
     out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
     if (out.length) toast(`${out.length}건 중 ${out.filter(r => r.ok).length}건 성공`, out.every(r => r.ok) ? 'ok' : out.some(r => r.ok) ? '' : 'bad', "행정 사업 자동 진행 결과");
   },
@@ -74,9 +74,9 @@ const localAdmin = {
     const issBtns = x => `${mineK ? `<button class="btn" data-act="govern" data-k="${x.k}" title="역점사업 | 행정 행동력 1" ${blockedReason ? 'disabled' : ''}>행정 사업</button>` : ''}<button class="btn" data-des="${x.id}">해제</button>`;
     const center = `<div class="card admcity"><h2>${region(sel).n} <span class="small muted">${region(sel).title}</span></h2>${info}${demandSupplyHtml}
       <h3 style="margin-top:18px">지역 현안 <span class="pill">${iss.length}/${desMax}건</span></h3>
-      <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${escapeHtml(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - game.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. ${mineK ? `지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).` : '현안 지정은 우리 당 단체장이 있는 지역에서만 할 수 있습니다.'}</p>`}</div></div>`;
+      <div class="isswrap">${iss.length ? `<ul class="log">${iss.map(x => `<li><span style="flex:1">${escapeHtml(shortT(x))}<div class="small muted">${fdate(x.d)} 보도 | ${Math.max(1, Math.ceil((x.d + 35 - Clock.day) / TURN))}턴 남음</div></span><span class="negcell">${issBtns(x)}</span></li>`).join('')}</ul>` : `<p class="small muted">지정한 현안이 없습니다. ${mineK ? `지역 소식에서 '현안 지정'을 눌러 담으세요(지역당 ${desMax}건).` : '현안 지정은 우리 당 단체장이 있는 지역에서만 할 수 있습니다.'}</p>`}</div></div>`;
     if (rOpen?.k !== sel) { if (rOpen) region(rOpen.k).news.forEach(x => delete x.n); rOpen = { k: sel }; } // 다른 지역으로 옮기면 앞 지역의 NEW를 끔(열어 둔 동안은 유지)
-    region(sel).seen = game.day; // 지역 소식을 열면 읽음
+    region(sel).seen = Clock.day; // 지역 소식을 열면 읽음
     const items = region(sel).local.news.slice(-20).reverse();
     // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
     return `${this.map()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${region(sel).n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
@@ -89,22 +89,22 @@ let gmapOpen = false; // 광역단체장 지도를 펼쳤는지
 // 큰 일정은 화면 맨 위 띠로: [꼬리표, 내용, 이동할 탭, 강조]
 function bannerItems() {
   const out = [], ne = nextElection(), camps = Calendar.camps();
-  for (const c of camps) if (inCampaign(c)) out.push(['선거', `${c.name} 공식 선거운동기간 | 투표일 D-${c.day - game.day}`, 'elec', 'hot']);
-  if (ne && !out.length && ne.day - game.day <= 30) out.push(['선거', `${ne.name} D-${ne.day - game.day}`, 'elec', 'hot']);
+  for (const c of camps) if (inCampaign(c)) out.push(['선거', `${c.name} 공식 선거운동기간 | 투표일 D-${c.day - Clock.day}`, 'elec', 'hot']);
+  if (ne && !out.length && ne.day - Clock.day <= 30) out.push(['선거', `${ne.name} D-${ne.day - Clock.day}`, 'elec', 'hot']);
   if (game.phase === 'reg') {
-    for (const c of camps) { const dl = c.day - LAW.regDeadline[c.type] - game.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
-    for (const e of SCHED) { const st = e.day - LAW.nomDays - game.day; if (st > 0 && st <= 14 && !game.done[e.key]) out.push(['공천', `${e.name} 공천 시작 D-${st}`, 'elec', '']); }
+    for (const c of camps) { const dl = c.day - LAW.regDeadline[c.type] - Clock.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
+    for (const e of SCHED) { const st = e.day - LAW.nomDays - Clock.day; if (st > 0 && st <= 14 && !game.done[e.key]) out.push(['공천', `${e.name} 공천 시작 D-${st}`, 'elec', '']); }
   }
-  const regs = Calendar.byes().filter(ByElection.openForMe), soon = Calendar.byes().filter(b => !b.on && b.day - ByElection.nomDays(b) - game.day <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && game.day > ByElection.regDay(b) && b.day - game.day <= 30);
+  const regs = Calendar.byes().filter(ByElection.openForMe), soon = Calendar.byes().filter(b => !b.on && b.day - ByElection.nomDays(b) - Clock.day <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && Clock.day > ByElection.regDay(b) && b.day - Clock.day <= 30);
   const bn = xs => xs.length === 1 ? ByElection.label(xs[0]).replace(' 보궐선거', '') + ' ' : '', cnt = xs => xs.length > 1 ? `${xs.length}곳 ` : '';
-  if (regs.length) { const dl = Math.min(...regs.map(b => ByElection.regDay(b) - game.day)); out.push(['보궐', `${bn(regs)}보궐선거 ${cnt(regs)}후보 등록 마감 D-${dl}${regs.length > 1 ? '(가장 빠른 곳)' : ''}`, 'elec', dl <= 14 ? 'warn' : '']); }
-  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => b.day - ByElection.nomDays(b) - game.day))}`, 'elec', '']);
-  if (vote.length) out.push(['보궐', `${bn(vote)}보궐선거 ${cnt(vote)}투표일 D-${Math.min(...vote.map(b => b.day - game.day))}`, 'elec', '']);
+  if (regs.length) { const dl = Math.min(...regs.map(b => ByElection.regDay(b) - Clock.day)); out.push(['보궐', `${bn(regs)}보궐선거 ${cnt(regs)}후보 등록 마감 D-${dl}${regs.length > 1 ? '(가장 빠른 곳)' : ''}`, 'elec', dl <= 14 ? 'warn' : '']); }
+  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => b.day - ByElection.nomDays(b) - Clock.day))}`, 'elec', '']);
+  if (vote.length) out.push(['보궐', `${bn(vote)}보궐선거 ${cnt(vote)}투표일 D-${Math.min(...vote.map(b => b.day - Clock.day))}`, 'elec', '']);
   if (presidency.ruling() && !presidency.acting && CAB.some(c => !presidency.member(c.k))) out.push(['내각', `내각 공석 ${CAB.filter(c => !presidency.member(c.k)).length}자리 | 청와대 탭에서 지명하세요`, 'pres', 'warn']);
   if (presidency.trial) out.push(['탄핵', '헌법재판소 대통령 탄핵심판 진행 중', 'office', 'warn']);
   else if (presidency.acting) out.push(['정국', `${presidency.title()} 체제 | 조기 대선 국면`, 'elec', 'warn']);
   if (seatTotal('P') && assembly.auditOpen()) out.push(['국회', `국정감사 기간 | ${fdate(assembly.auditWindow()[1] - 1)}까지`, 'office', '']);
-  if (game.phase === 'prep' && LAW.prepDays - game.day <= 45) out.push(['창당', `창당 기한 D-${Math.max(0, LAW.prepDays - game.day)}`, 'home', 'warn']);
+  if (game.phase === 'prep' && LAW.prepDays - Clock.day <= 45) out.push(['창당', `창당 기한 D-${Math.max(0, LAW.prepDays - Clock.day)}`, 'home', 'warn']);
   return out;
 }
 let lastBn = null;
@@ -198,7 +198,7 @@ function pLog() {
   const cnt = { news: game.outlets.reduce((a, o) => a + o.head.length, 0), local: allNews().length, mine: game.log.length, ...Object.fromEntries(Object.keys(WIRE_C).map(c => [c, press.list(c).length])) }; // 분류 칩의 개수 배지(언론사에 남아 있는 소식 수)
   return `<div class="card"><h2>소식</h2><p class="tip">턴마다 브리핑, 헤드라인, 국회·청와대·지방 정부·지역·논란·의혹 소식, 우리 당 기록을 모았습니다. 지방 정부에는 직접·자동화로 펼친 행정 사업과 후속 보도, 단체장 직무 평가가, 지역 소식에는 지역에서 터진 사고·의혹과 화제가 된 소식이 모입니다. 지난 헤드라인을 이어 보면 민심의 흐름이 보입니다.</p>
     <div class="filters chips" role="group" aria-label="언론 분류">${FEED_F.map(([k, n]) => `<button class="btn${feedF === k ? ' pri' : ''}" data-feed="${k}" aria-pressed="${feedF === k}">${n}${cnt[k] != null ? ` <b class="num">${cnt[k]}</b>` : ''}</button>`).join('')}</div></div>
-    ${game.stand.length ? `<section class="card" style="margin-top:14px"><h2>입장 대기 <span class="small muted">${game.stand.length}건</span></h2><p class="tip">미뤄 둔 발표입니다. 기한 턴이 끝날 때까지 입장을 안 내면 '입장 없음'으로 처리됩니다.</p><ul class="log">${game.stand.map((x, i) => `<li><time>${fdate(x.turn ? (x.turn - 1) * TURN : game.day)}</time><span>${x.kind === 'pol' ? '대통령 정책 발표' : `${region(x).n} 지사 역점사업`}: <b>${escapeHtml(x.t)}</b> <span class="small muted">${x.turn + STAND_TURNS - 1}턴까지</span></span> <button class="btn pri" data-stand="${i}">입장 정하기</button></li>`).join('')}</ul></section>` : ''}
+    ${game.stand.length ? `<section class="card" style="margin-top:14px"><h2>입장 대기 <span class="small muted">${game.stand.length}건</span></h2><p class="tip">미뤄 둔 발표입니다. 기한 턴이 끝날 때까지 입장을 안 내면 '입장 없음'으로 처리됩니다.</p><ul class="log">${game.stand.map((x, i) => `<li><time>${fdate(x.turn ? (x.turn - 1) * TURN : Clock.day)}</time><span>${x.kind === 'pol' ? '대통령 정책 발표' : `${region(x).n} 지사 역점사업`}: <b>${escapeHtml(x.t)}</b> <span class="small muted">${x.turn + STAND_TURNS - 1}턴까지</span></span> <button class="btn pri" data-stand="${i}">입장 정하기</button></li>`).join('')}</ul></section>` : ''}
     ${feedF === 'local' ? localNewsFeed() : cards.slice(0, feedN).join('') || '<div class="card" style="margin-top:14px"><p class="empty">아직 소식이 없습니다.</p></div>'}
     ${feedF !== 'local' && cards.length > feedN ?`<button class="btn" data-feedmore="1" style="margin-top:14px;width:100%">이전 소식 더 보기 (${cards.length - feedN}턴 남음)</button>` : ''}`;
 }
