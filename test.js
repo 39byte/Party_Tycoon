@@ -913,3 +913,13 @@ console.log('ok');
   console.log('지역 소식 이관 ok'); }
 
 require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선거일까지 돌려 비교)
+
+// 배포 목록 일치: index.html이 부르는 스크립트·스타일은 오프라인(sw.js FILES)과 exe(desktop/package.json files)에 모두 있어야 함(빠지면 오프라인·exe만 조용히 깨짐)
+{ const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const used = [...html.matchAll(/<script src="([^"]+)"|<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1] || m[2]);
+  assert(used.length >= 8 && used.includes('style.css'), '스크립트·스타일 목록을 읽음');
+  const sw = new Function(fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8').match(/const FILES = (\[.*?\]);/)[1].replace(/^/, 'return '))();
+  const filt = JSON.parse(fs.readFileSync(path.join(__dirname, 'desktop', 'package.json'), 'utf8')).build.files.find(f => f.from).filter;
+  const inFilter = f => filt.some(g => g === f || (g.includes('*') && new RegExp('^' + g.replace(/[.]/g, '\\.').replace('*', '[^/]*') + '$').test(f)));
+  for (const f of used) { assert(sw.includes(f), `sw.js FILES에 ${f} 없음`); assert(inFilter(f), `desktop/package.json files에 ${f} 없음`); assert(fs.existsSync(path.join(__dirname, f)), `${f} 파일 없음`); }
+  console.log(`배포 목록 ok (${used.length}개)`); }
