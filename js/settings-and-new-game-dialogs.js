@@ -7,7 +7,7 @@ function applyView() {
   h.dataset.theme = s.theme === 'light' ? 'light' : 'dark';
   if (s.ratio === 'full') { delete h.dataset.ratio; h.style.removeProperty('--ratio'); } else { h.dataset.ratio = s.ratio; h.style.setProperty('--ratio', s.ratio); }
 }
-applyView(); // 첫 화면 전에 테마 적용(스크립트를 나누기 전엔 core.js의 Sound 바로 뒤에서 불렀음)
+applyView(); // 첫 화면 전에 테마 적용(스크립트를 나누기 전엔 region-objects-and-schedule-data.js의 Sound 바로 뒤에서 불렀음)
 const SET_TABS = [['gfx', '그래픽'], ['snd', '사운드'], ['play', '게임플레이'], ['key', '단축키']];
 const KEY_ROWS = [['end', '턴 종료', '행동력을 다 쓴 뒤 다음 주로 넘깁니다.'], ['c1', '선택지 1', '팝업의 첫 번째 선택지'], ['c2', '선택지 2', '두 번째 선택지'], ['c3', '선택지 3', '세 번째 선택지'], ['c4', '선택지 4', '네 번째 선택지']];
 const KEY_BAD = ['F11', 'Escape', 'Tab', 'Enter', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Process', 'Dead', 'Unidentified', 'HangulMode', 'HanjaMode'];
