@@ -626,6 +626,8 @@
     return { migrate, genFig, figSync, genMPs, setRoster, outFill, genOuts, pgovSync, govAnon, foldPowers, inflateCases, inflateBills, inflateCamps, inflateRefs, inflateRegions, inflateGov, inflateParties, uidMigrate, refsToPool, posMigrate, packPeople, unpackPeople, foldRoster, mergeGJ };
   }
   const toV3 = o => { const r = make().migrate(o); r.v = SaveFormat.VERSION; return SaveFormat.shape(r); }; // 옛 칸(leader·posts·rx.posts 등)을 현재 칸 모양으로(게임 불러오기와 같은 shape)
-  const Legacy = { up, passedFromLog, make, toV3 };
+  // 개발 중간에 잠깐 쓰인 v3(국회·청와대 상태가 아직 최상위). 배포한 적은 없지만 그때 만든 저장 파일이 남아 있음. 다른 v3는 그대로
+  const midV3 = o => { if (o.president && !o.presidency) { const r = make(); r.inflateBills(o); r.foldPowers(o); } return o; };
+  const Legacy = { up, passedFromLog, make, toV3, midV3 };
   if (typeof module !== 'undefined') module.exports = Legacy; else globalScope.Legacy = Legacy;
 })(this);

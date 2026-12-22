@@ -643,6 +643,11 @@ console.log('ok');
       h.presidency.vetoWait = []; assert(!('bill' in JSON.parse(VSF.stringify(h)).assembly.votes.at(-1)), '끝난 법안의 표결 기록은 법안 참조를 뗌');
     } finally { ctx.Legacy.toV3 = T0; } }
   console.log(`사건·법안 ok (사건 ${JSON.stringify(cov.cases)} 고발 대상 ${cov.accP}, 법안 ${JSON.stringify(cov.bills)} 발의 의원 ${cov.sp}, 거부권 대기 ${cov.veto}, 표결→법안 ${cov.vb}, 공천 자리 ${cov.rv}건 인물 참조 ${cov.slot || 0}건(사건 ${cov.inc || 0}·대화 출처 ${cov.tref || 0}·원외 was ${cov.was || 0}) 지역구 후보 ${cov.dist}명, 초안 자리 ${cov.slots || 0}곳(비례 명부 ${cov.draftPr || 0}명), 등록 후보 인물 참조 ${cov.regP || 0}건, 인물평 대상 ${cov.ab || 0}·입장 대기 발표자 ${cov.st || 0}, 고발 대상 원외 ${cov.accO}·정당 ${cov.accY}·인재풀 밖 지사 ${cov.accG})`);
+  // 개발 중간 v3(president·bills가 최상위)도 불러와짐
+  { const j = VSF.stringify(restore(JSON.parse(fs.readFileSync(path.join(__dirname, 'test_saves', 'v3', '1_draft.json'), 'utf8')))), mid = JSON.parse(j), { vetoWait, ...president } = mid.presidency;
+    mid.v = 3; mid.president = president; delete mid.presidency; mid.bills = mid.assembly.bills; delete mid.assembly.bills;
+    const h = JSON.parse(VSF.stringify(restore(mid))); assert.strictEqual(h.presidency.party, president.party); assert.deepStrictEqual(h.assembly.bills, JSON.parse(j).assembly.bills); assert(!('president' in h) && !('bills' in h));
+    console.log('개발 중간 v3 ok'); }
   // ---- 국회·청와대 상태 소유: S.assembly·S.presidency 인스턴스가 국감·법안·거부권 대기·내각·탄핵 심판을 직접 듦 ----
   { const R = c => vm.runInContext(c, ctx), src = html, TV = ctx.Legacy.toV3;
     assert(!/\bS\.(president|bills|rdone|billOff|billSide|voteOff|billNew|blun|audW|audQ|audT|vetoAuto)\b|\bET\.vote\b|\bo\.president\b/.test(src), '국회·청와대 상태는 assembly·presidency 필드(옛 game.* 전역·eventScratch 임시값이 남음)');
