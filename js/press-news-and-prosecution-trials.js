@@ -271,7 +271,7 @@ class Court {
     if (pres) c.ev *= 0.7; // 살아 있는 권력 수사는 더 조심스러움
     press.report('scandal', `${party('P').name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`, { fx: () => { if (party(t.party)?.rel !== undefined) relAdd(t.party, -10, `${t.name} 고발`); } });
     const msg = `${t.grp === 'pty' ? t.name : (!t.party || party(t.party).label + ' 소속') + ` ${t.role} ${t.name}`}을(를) '${ch.n}' 혐의로 고발했습니다. 검찰 처분은 몇 주 뒤 나옵니다.`;
-    addLog(msg); toast(msg); Sound.sfx('ok'); renderAll();
+    addLog(msg); ScreenRequests.toast(msg); Sound.sfx('ok'); ScreenRequests.renderAll();
   }
   // 숨긴 일 하나를 수사로 넘김(국정감사·내부 제보·고발)
   exposeRisk(k = pick(game.risks)) { if (!k) return null; game.risks = game.risks.filter(x => x !== k); return this.open({ t: k.label, guilty: true, pen: k.pen }); }
@@ -291,7 +291,7 @@ function info(title, text, bad) {
   PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); Sound.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
-  openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
+  ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
     onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
 }
 
@@ -316,7 +316,7 @@ let accSt = null; // 발언자 정보를 보고 돌아와도 고르던 대상·�
 const accKey = m => outList().includes(m) ? 'o' + m.id : poolList().includes(m) ? 'p' + m.id : (m.neg ? 'm' : 'f') + m.id;
 function accuseModal(keep) {
   const targets = court.targets(), GROUP_LABELS = [['mp', '국회의원'], ['gov', '광역단체장'], ['pres', '대통령'], ['out', '원외 인사'], ['pty', '정당'], ['cand', '등록 후보']], viewState = keep && accSt ? accSt : { g: 'mp', key: '', ch: null }; accSt = viewState;
-  openModal({ title: '고발장 제출', wide: 'x', html: '<div data-acc></div>',
+  ScreenRequests.openModal({ title: '고발장 제출', wide: 'x', html: '<div data-acc></div>',
     onOpen: modal => {
       modal.querySelector('h2').insertAdjacentHTML('beforeend', '<span class="pill">형사소송법 제234조</span>');
       const box = modal.querySelector('[data-acc]');
@@ -344,12 +344,12 @@ function accuseModal(keep) {
           <div class="accf"><div><div class="acctags"><span class="pill gold">비용 ${formatWon(dCost(ACT.accuse.c()))}</span><span class="pill ok">행동력 1</span><span class="pill">재사용 ${Math.ceil(ACT.accuse.cd / TURN)}턴</span></div>
             <p class="small ${warn ? 'warnt' : 'muted'}">${escapeHtml(warn || `불기소·무죄 시 역풍 | 근거 없는 고발 시 무고 맞고소(형법 제156조) 위험 | 상대 당보다 신뢰가 높을수록 기소·유죄의 파장이 큼${viewState.g === 'pres' ? ' | 대통령은 재직 중 기소되지 않아(헌법 제84조) 수사 결과 발표로 끝남' : ''}`)}</p></div>
             <div class="btns"><button class="btn" data-cancel>취소</button><button class="btn pri" data-go ${!entry || busy || !viewState.ch.length || blockReason('accuse') ? 'disabled' : ''}>고발장 제출</button></div></div></div>`;
-        box.querySelector('[data-cancel]').onclick = () => { Sound.sfx('click'); closeModal(); };
+        box.querySelector('[data-cancel]').onclick = () => { Sound.sfx('click'); ScreenRequests.closeModal(); };
         box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
         box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
         box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
         box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = $('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
-        box.querySelector('[data-go]').onclick = () => { closeModal(); court.accuse(entry, viewState.ch); };
+        box.querySelector('[data-go]').onclick = () => { ScreenRequests.closeModal(); court.accuse(entry, viewState.ch); };
       };
       draw();
     } });

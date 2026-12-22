@@ -202,9 +202,9 @@ class Assembly {
     if (b.pledge && s !== -1) { // 계파에 약속한 반대 당론을 뒤집음
       delete b.pledge; uniAdd(-10);
       const h = facHead(2) || facHead(1); if (h) h.loy = clamp(h.loy - 10, 0, 100);
-      toast('계파에 약속한 반대 당론을 뒤집어 당내 결속이 떨어졌습니다.', 'bad', '약속 파기');
+      ScreenRequests.toast('계파에 약속한 반대 당론을 뒤집어 당내 결속이 떨어졌습니다.', 'bad', '약속 파기');
     }
-    b.stance = s; renderAll();
+    b.stance = s; ScreenRequests.renderAll();
   }
   // 표 단속(다른 당 법안): 당론을 정한 뒤 법안마다 한 번, 우리 의원의 당론 이탈을 줄임(따르는 비율 90% → 98%)
   whip(b, id) { b.whip ??= {}; b.whip[id] = (b.whip[id] || 0) + 0.08; }
@@ -214,13 +214,13 @@ class Assembly {
     if (!b || !this.canLobby(b)) return;
     spend(1e7, '활동'); game.ap--; b.lobbied++; this.whip(b, 'P');
     const msg = `'${b.t}' 표 단속: 우리 당 의원들에게 ${b.stance > 0 ? '찬성' : '반대'} 당론을 지키라고 단속했습니다. (예상 찬성 ${Math.round(this.expectedYes(b))}표)`;
-    toast(msg); addLog(msg); Sound.sfx('ok'); renderAll();
+    ScreenRequests.toast(msg); addLog(msg); Sound.sfx('ok'); ScreenRequests.renderAll();
   }
   vacancies() { return LAW.totalSeats - sum(['P', ...TR_IDS, 'O'].map(seatTotal)); } // 국회 공석(보궐 대기 포함)
   question(k, mp) {
     const c = CAB.find(x => x.k === k), m = presidency.minister(k), opp = !presidency.ruling(), mul = c.is.includes(game.issue) ? 1.5 : 1, pp = presidency.party;
     if (!m) return;
-    closeModal(); game.ap--; game.cd.question = Clock.day + ACT.question.cd;
+    ScreenRequests.closeModal(); game.ap--; game.cd.question = Clock.day + ACT.question.cd;
     const who = `${c.n} ${m.name}`;
     let msg, ok = random() < qOdds(mp, m);
     if (ok) {
@@ -235,8 +235,8 @@ class Assembly {
       if (opp) { presidency.apprAdd(0.5); msg = `${mp.name} 의원이 준비 부족으로 ${who}에게 역공을 당했습니다.`; }
       else { presidency.apprAdd(-0.5); msg = `${mp.name} 의원과 ${who}이(가) 엇박자를 냈습니다. "여당 내 혼선"이라는 지적이 나옵니다.`; }
     }
-    Sound.sfx(ok ? 'ok' : 'bad'); toast(msg, ok ? 'ok' : 'bad'); addLog(msg, ok ? '' : 'bad');
-    checkAch(); renderAll();
+    Sound.sfx(ok ? 'ok' : 'bad'); ScreenRequests.toast(msg, ok ? 'ok' : 'bad'); addLog(msg, ok ? '' : 'bad');
+    checkAch(); ScreenRequests.renderAll();
   }
   auditWindow() {
     const prev = SCHED.filter(e => e.day <= Clock.day).at(-1)?.day ?? 0, next = SCHED.find(e => e.day > Clock.day)?.day;
@@ -269,7 +269,7 @@ class Assembly {
   audit(k, mp) {
     const g = this.auditGroups().find(x => x.k === k); if (!g) return;
     const b = g.bs[0], def = g.def, d = audDp(b);
-    closeModal(); game.ap--; game.cd.audit = Clock.day + ACT.audit.cd; (assembly.audQ ||= []).push(mp); (assembly.audT ||= []).push(k);
+    ScreenRequests.closeModal(); game.ap--; game.cd.audit = Clock.day + ACT.audit.cd; (assembly.audQ ||= []).push(mp); (assembly.audT ||= []).push(k);
     const odds = audOdds(mp.skill, def), who = `${region(k).title} ${govName(k)}(${partyName(b.p)})`;
     const r = this.resolveAudit(b, 'P', mp.skill, def, random() < audPick(odds));
     g.bs.forEach(x => x.used = 1); // 그 단체장의 실책은 한꺼번에 따짐
@@ -279,8 +279,8 @@ class Assembly {
     else if (r === 'back') { if (d) pFame(d, 2); msg = `${who}이(가) 조목조목 반박하며 ${mp.name} 의원의 준비 부족을 꼬집었습니다. 역공을 당해 우리 당 신뢰도가 떨어졌습니다.`; }
     else msg = `${who}이(가) 차분히 반박해 ${mp.name} 의원의 질의가 힘을 잃었습니다.`;
     const good = r === 'sorry' || r === 'fail';
-    wire(`[국정감사] ${msg}`, 'hall'); Sound.sfx(good ? 'ok' : 'bad'); toast(msg, good ? 'ok' : 'bad'); addLog(msg, good ? '' : 'bad');
-    checkAch(); renderAll();
+    wire(`[국정감사] ${msg}`, 'hall'); Sound.sfx(good ? 'ok' : 'bad'); ScreenRequests.toast(msg, good ? 'ok' : 'bad'); addLog(msg, good ? '' : 'bad');
+    checkAch(); ScreenRequests.renderAll();
   }
   // 국감 질의자: 그 당 의원 중 역량 상위 15명 중 무작위(의원이 없으면 null)
   pickAuditor(id) { const top = figList().filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr')).sort((a, b) => b.skill - a.skill).slice(0, 15); return top.length ? pick(top) : null; }
@@ -318,7 +318,7 @@ const byPill = (by, gp) => { const c = partyColor(by === 'G' ? gp || presidency.
 // ---------- 영수회담: 야당 대표가 대통령에게 제안 ----------
 function talkModal() {
   const T = presidency.agendas();
-  openModal({ title: '영수회담 제안', img: '', html: `<p>${presidency.titleHtml()}에게 회담을 제안합니다. 행동력 1을 쓰고, 수락 가능성은 <b class="num">${Math.round(presidency.talkOdds() * 100)}%</b>입니다. 어떤 의제로 만날까요?</p><div class="choices">${Object.keys(T).map(k => `<button class="btn" data-talk="${k}" ${T[k].off ? 'disabled' : ''}>${T[k].t}<small>${escapeHtml(T[k].d)}</small></button>`).join('')}</div>`,
+  ScreenRequests.openModal({ title: '영수회담 제안', img: '', html: `<p>${presidency.titleHtml()}에게 회담을 제안합니다. 행동력 1을 쓰고, 수락 가능성은 <b class="num">${Math.round(presidency.talkOdds() * 100)}%</b>입니다. 어떤 의제로 만날까요?</p><div class="choices">${Object.keys(T).map(k => `<button class="btn" data-talk="${k}" ${T[k].off ? 'disabled' : ''}>${T[k].t}<small>${escapeHtml(T[k].d)}</small></button>`).join('')}</div>`,
     buttons: [{ t: '취소' }], onOpen: m => m.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => presidency.talk(b.dataset.talk)) });
 }
 // ---------- 내각 ----------
@@ -337,12 +337,12 @@ function cabAuto() {
   const plan = presidency.autoPlan();
   if (!plan.length) return info('내각 자동 임명', '빈자리가 없습니다.', false);
   const card = ({ c, p, cp }) => `<div class="dpi"><h3>${c.n}</h3>${!p ? '<p class="empty">지명할 수 있는 인재가 없습니다.</p>' : (cp === 'P' ? poolCard(p) : otherCard(p, cp)) + (c.k === 'pm' ? expT(p, cp) : hearT(p))}</div>`;
-  openModal({ title: '내각 자동 임명', wide: true, html: `<p>아래 사람들을 지명합니다. 총리는 국회 임명동의를, 장관은 인사청문회를 거치고, 청문회가 난항이면 지명을 철회합니다. 바꾸고 싶은 자리는 취소하고 그 자리의 '지명'으로 직접 고르세요.</p><div class="dplist">${plan.map(card).join('')}</div>`,
+  ScreenRequests.openModal({ title: '내각 자동 임명', wide: true, html: `<p>아래 사람들을 지명합니다. 총리는 국회 임명동의를, 장관은 인사청문회를 거치고, 청문회가 난항이면 지명을 철회합니다. 바꾸고 싶은 자리는 취소하고 그 자리의 '지명'으로 직접 고르세요.</p><div class="dplist">${plan.map(card).join('')}</div>`,
     buttons: [{ t: '취소' }, { t: '지명', pri: true, fn: () => presidency.appointPlan(plan) }] });
 }
 function cabPick(k) {
   const c = CAB.find(x => x.k === k), xs = poolList().filter(p => presidency.canJoin(p)).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? presidency.coalitionPicks() : [];
-  openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
+  ScreenRequests.openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
     ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="dplist">${xc.map(({ id, p }) => `<div class="dpi">${otherCard(p, id, `<button type="button" class="talk" data-xpm="${id}">지명</button>`)}${expT(p, id)}</div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
     ${xs.length ? `<div class="dplist">${xs.map(p => `<div class="dpi">${poolCard(p, { foot: `<button type="button" class="talk" data-cabnom="${p.id}">지명</button>` })}${pm ? expT(p, 'P') : hearT(p)}</div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
     buttons: [{ t: '취소' }], onOpen: m => { m.querySelectorAll('[data-cabnom]').forEach(b => b.onclick = () => presidency.nominate(k, +b.dataset.cabnom)); m.querySelectorAll('[data-xpm]').forEach(b => b.onclick = () => presidency.nominate(k, null, b.dataset.xpm)); } });
@@ -367,7 +367,7 @@ function cabCard() {
 }
 function cabFire(k) {
   const c = CAB.find(x => x.k === k), p = presidency.minister(k); if (!p) return;
-  openModal({ title: `${c.n} 해임`, html: `<p>${escapeHtml(p.name)} ${c.n}을(를) 해임할까요? 국정 지지율이 조금 떨어집니다.</p>`, buttons: [{ t: '취소' }, { t: '해임', pri: true, fn: () => presidency.dismiss(k) }] });
+  ScreenRequests.openModal({ title: `${c.n} 해임`, html: `<p>${escapeHtml(p.name)} ${c.n}을(를) 해임할까요? 국정 지지율이 조금 떨어집니다.</p>`, buttons: [{ t: '취소' }, { t: '해임', pri: true, fn: () => presidency.dismiss(k) }] });
 }
 const voteSum = v => `찬성 ${tally(v.roll, 1)} | 반대 ${tally(v.roll, 0)} | 기권 ${tally(v.roll, -1)}`;
 // 국회 탭 법안 목록 한 줄: [{t, d, by}, 표결 기록(없으면 옛 기록이라 상세 보기 없음)]
@@ -380,7 +380,7 @@ function rollModal(vid) {
     return `<tr><th style="color:${partyColor(id)}">${escapeHtml(partyName(id))}</th><td>${LINE_N(l)}</td>${[1, 0, -1].map(s => `<td class="num r">${tally(xs, s)}</td>`).join('')}<td class="num r">${l == null ? '-' : xs.filter(x => off(x, l)).length}</td></tr>`; }).join('');
   const names = ids.map(id => { const xs = of(id), l = v.lines[id], grp = s => { const g = xs.filter(x => x[3] === s); return g.length ? `<p class="small"><b>${VOTE_N[s]} ${g.length}</b><br>${g.map(x => off(x, l) ? `<b class="bad">${nm(x)}</b>` : nm(x)).join(', ')}</p>` : ''; };
     return `<h3 style="margin-top:14px;color:${partyColor(id)}">${escapeHtml(partyName(id))} <span class="pill">${xs.length}명</span></h3>${grp(1)}${grp(0)}${grp(-1)}`; }).join('');
-  openModal({ title: `본회의 표결: ${v.t}`, html: `<div class="tblwrap" style="margin-bottom:12px"><table style="table-layout:fixed"><tbody>${[
+  ScreenRequests.openModal({ title: `본회의 표결: ${v.t}`, html: `<div class="tblwrap" style="margin-bottom:12px"><table style="table-layout:fixed"><tbody>${[
       [['결과', `<b class="${/가결/.test(v.res) ? 'ok' : 'bad'}">${v.res}</b>`], ['재적 인원', `<span class="num">${v.roll.length}명</span>`]],
       [['날짜', fdate(v.d)], ['필요 표', `<span class="num">${v.need}표</span>`]],
       [['발의한 당', byPill(v.by, v.gp)], null]
@@ -395,13 +395,13 @@ const billFit = k => ISSUES.find(x => x.k === k).fit[party('P').ideo + 1];
 const issueSide = k => { const f = ISSUES.find(x => x.k === k).fit, d = f[2] - f[0]; return d >= 0.15 ? 1 : d <= -0.15 ? -1 : 0; };
 function billModal() {
   const fit = i => billFit(i.k);
-  openModal({
+  ScreenRequests.openModal({
     title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${assembly.size()}명의 과반인 찬성 ${assembly.passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${difficulty().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${party('P').ideo === 0 && difficulty().side ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && difficulty().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
       <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${escapeHtml(t)}" ${assembly.bills.some(x => x.t === t) ? 'disabled' : ''}>${escapeHtml(t)}${assembly.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
     buttons: [{ t: '취소' }],
     onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-bill]').forEach(b => b.onclick = () => {
       const [issue, t] = b.dataset.bill.split('|');
-      closeModal(); assembly.propose(issue, t);
+      ScreenRequests.closeModal(); assembly.propose(issue, t);
     }),
   });
 }

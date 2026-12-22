@@ -19,7 +19,7 @@ function lateRec(p, src, kind) { // kind: 원외 인사 종류(없으면 직업 
   if (!(kind ? outK({ kind }).expol : EXPOL_RX.test(src)) || random() >= 0.03) return;
   const r = pick(RECORDS); p.rec.push(r.t); if (r.ban) p.ban = true;
   const t = `${p.name}: 마지막 선거 이후 생긴 전과가 드러났습니다 — ${r.t}${r.ban ? ' (피선거권 없음)' : ''}`;
-  addLog(t, 'bad'); toast(t, 'bad');
+  addLog(t, 'bad'); ScreenRequests.toast(t, 'bad');
 }
 function genPerson(o = {}) {
   const gender = o.gender || (random() < (game && game.up.youth ? 0.5 : 0.36) ? 'F' : 'M');
@@ -222,7 +222,7 @@ function postSet(k, id) {
     if (p.fac) uniAdd(3);
     addLog(`${p.name}을(를) ${POSTS.find(x => x[0] === k)[1]}에 임명했습니다.`, 'ok');
   }
-  renderAll();
+  ScreenRequests.renderAll();
 }
 const postMul = (k, w) => { const p = unityOn() && postOf(k); return p ? 1 + (p.skill - 60) / w : 1; };
 // 비주류 징계: 결속은 당장 오르지만 당원이 줄고 비주류 충성이 떨어지며, 숨긴 일이 제보될 수 있음
@@ -236,8 +236,8 @@ const DISC_CD = 90;
 const discWhy = () => !poolList().some(p => p.fac === 2 && !p.leader) ? '징계할 비주류가 없습니다.' : (game.dcd || 0) > Clock.day ? `${Math.ceil((game.dcd - Clock.day) / TURN)}턴 후 다시 할 수 있습니다.` : game.ap < 1 ? '행동력이 부족합니다.' : '';
 function discModal() {
   if (game.over || left || !unityOn() || discWhy()) return;
-  openModal({ title: '비주류 징계', html: '<p>해당 행위를 이유로 비주류를 징계할까요? 결속은 바로 오르지만 당원 8%가 빠지고 신뢰와 비주류 충성도가 떨어집니다. 당이 숨긴 일이 제보될 수도 있습니다.</p>', buttons: [{ t: '취소' }, { t: '징계', pri: true, fn: () => {
-    game.ap--; game.dcd = Clock.day + DISC_CD; const t = discipline(); addLog(`비주류 징계: ${t}`, 'bad'); toast(t, 'bad', '비주류 징계'); renderAll(); } }] });
+  ScreenRequests.openModal({ title: '비주류 징계', html: '<p>해당 행위를 이유로 비주류를 징계할까요? 결속은 바로 오르지만 당원 8%가 빠지고 신뢰와 비주류 충성도가 떨어집니다. 당이 숨긴 일이 제보될 수도 있습니다.</p>', buttons: [{ t: '취소' }, { t: '징계', pri: true, fn: () => {
+    game.ap--; game.dcd = Clock.day + DISC_CD; const t = discipline(); addLog(`비주류 징계: ${t}`, 'bad'); ScreenRequests.toast(t, 'bad', '비주류 징계'); ScreenRequests.renderAll(); } }] });
 }
 // 당내 면담(행동력 1, 같은 사람은 14일에 한 번): 충성도가 오르고, 계파 수장이면 결속도 오름. 대표 역량이 높을수록 잘 먹힘
 // 결속이 바닥(15 미만)이거나 충성이 아주 낮은 비주류 수장은 면담을 거절하기도 함
@@ -246,11 +246,11 @@ function poolMeet(id) {
   const p = person(id); if (!p || meetWhy(p) || game.over || left) return;
   game.ap--; p.mcd = Clock.day + 14;
   const head = p.fac && facHead(p.fac) === p, sk = player().skill / 100;
-  if (head && (party('P').unity < 15 || p.loy < 20) && random() < 0.6) { closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
+  if (head && (party('P').unity < 15 || p.loy < 20) && random() < 0.6) { ScreenRequests.closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
   p.loy = clamp(p.loy + g, 0, 100);
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
-  closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${meetSay(p)}`);
+  ScreenRequests.closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${meetSay(p)}`);
 }
 // 면담에서 듣는 당내 분위기·소문·주요 인물 얘기. 게임 상태에서 뽑고, 충성이 높을수록 사실대로 말함(충성 0 → 40%, 100 → 100%)
 function meetSay(p) {

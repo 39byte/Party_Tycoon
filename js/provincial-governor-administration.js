@@ -5,7 +5,7 @@ const govCdEnd = (k, pj) => Math.max(0, ...GOV_PROJ.filter(p => p.c === PJC[pj])
 const govCd = (k, pj) => govCdEnd(k, pj) > Clock.day;
 function govModal(k) {
   if (game.over) return;
-  openModal({
+  ScreenRequests.openModal({
     title: `${region(k).area} 행정 사업`, wide: true,
     tip: '<p class="tip">행정 지지도가 높으면 이 지역 지지율과 다음 지방선거 재선 가능성이 오릅니다.</p><p class="tip">단체장 역량이 높을수록 모든 사업의 성공률이 오릅니다. 단체장마다 출신에 따라 잘하는 분야와 서툰 분야가 있지만 겉으로 드러나지 않습니다. 같은 지역에서 여러 사업을 펼칠 수 있지만, 한 분야에서는 한 턴에 사업 하나만 할 수 있습니다. 지정한 현안이 진짜 지역 문제이고 세부 사업이 맞으면 성공률과 효과가 오르고 문제가 풀립니다. 같은 분야라도 세부 사업이 다르면 보탬이 없습니다. 헛짚으면 보탬이 없습니다. 드러나지 않은 악재가 성공률을 깎기도 합니다.</p>',
     html: `<p class="small muted">행정 지지도 <b class="num">${Math.round(region(k).ops)}</b> | 단체장 역량 <b class="num">${region(k).local.skill}</b> | 남은 행정 행동력 <b class="num">${game.aap}</b></p>
@@ -16,7 +16,7 @@ function govModal(k) {
     onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
       const pj = b.dataset.pj;
       if (game.aap < 1 || govCd(k, pj)) return;
-      const r = region(k).local.run(pj); closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);
+      const r = region(k).local.run(pj); ScreenRequests.closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);
     }),
   });
 }

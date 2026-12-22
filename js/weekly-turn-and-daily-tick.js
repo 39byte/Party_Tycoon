@@ -66,7 +66,7 @@ function unityMonth() {
   if (game.conv != null && Clock.day >= game.conv && !convWait()) { game.conv = null; game.queue.push({ ev: 'conv' }); }
   if (difficulty().split && party('P').unity < 15) splitParty();
   else if (difficulty().split && party('P').unity < 30 && Clock.day - (party('P').splitT ?? -999) > 180 && facHead(2)) { party('P').splitT = Clock.day; game.queue.push({ ev: 'splitThreat' }); }
-  if (baseUnity >= 50 && party('P').unity < 50) toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
+  if (baseUnity >= 50 && party('P').unity < 50) ScreenRequests.toast('당내 결속이 50 아래로 떨어졌습니다. 우리 법안 표결에서 이탈표가 나올 수 있습니다.', 'bad', '당내 결속');
 }
 function monthly(date) {
   diagMonth();
@@ -116,7 +116,7 @@ function monthly(date) {
   figSync(game);
   // 인재 스캔들
   poolList().forEach(p => { if (!p.leader && dHit((100 - p.integ) / 100 * 0.012)) game.queue.push({ ev: 'scandal', person: p }); });
-  if (game.phase === 'reg' && Clock.day - game.lastPart > 3.5 * 365) toast(`선거 미참여 경고: ${fdate(game.lastPart + 4 * 365)}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
+  if (game.phase === 'reg' && Clock.day - game.lastPart > 3.5 * 365) ScreenRequests.toast(`선거 미참여 경고: ${fdate(game.lastPart + 4 * 365)}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
   checkAch();
 }
 function quarterly() {
@@ -142,7 +142,7 @@ function checkGameOver() {
     if (Clock.day - game.lastPart > 4 * 365) return gameOver('정당 등록취소', '최근 4년간 임기만료에 의한 국회의원선거·지방선거에 참여하지 않아 등록이 취소되었습니다. (정당법 제44조 제1항 제2호)');
   }
   game.negDays = game.money < 0 ? game.negDays + 1 : 0;
-  if (game.negDays === 30) toast(`${difficulty().broke - 30}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
+  if (game.negDays === 30) ScreenRequests.toast(`${difficulty().broke - 30}일 안에 회복하지 못하면 당이 해산합니다.`, 'bad', '자금 고갈');
   if (game.negDays > difficulty().broke) gameOver('재정 파탄', '부채를 감당하지 못해 당 운영이 중단되었습니다.');
 }
 function tick() {
@@ -163,7 +163,7 @@ function tick() {
   const nOff = seatTotal('P') + govCount('P') * 3; // 소속 의원·단체장이 스스로 움직임
   if (nOff && difficulty().selfAct && dHit(Math.min(0.08, 0.01 + nOff * 0.003))) game.queue.push({ ev: 'selfAct' }); // 신인 인사는 돌출 행동 없음
   while (!modalOpen && game.queue.length) processQueue(); // 창 안 띄우는 이벤트(후속 보도 등)가 하루 한 칸씩 막아 큰 알림이 몇 주씩 밀리지 않게
-  renderTop();
+  ScreenRequests.renderTop();
 }
 
 // ---------- 다른 당의 한 주 ----------
@@ -376,7 +376,7 @@ function endTurn(sure) {
   // 행동력이 남았으면 한 번 더 묻기. 첫 버튼(계속)에 포커스가 가서 Space 연타로 넘어가지 않음
   // 설정에서 끈 쪽은 남아 있어도 묻지 않음
   const ap = Sound.set.confAp ? game.ap : 0, aap = Sound.set.confAap && !anyAuto() ? game.aap : 0; // 자동화한 지사가 있으면 남은 행정 행동력은 자동화 몫
-  if (sure !== true && (ap > 0 || aap > 0)) return openModal({ title: '턴을 종료할까요?',
+  if (sure !== true && (ap > 0 || aap > 0)) return ScreenRequests.openModal({ title: '턴을 종료할까요?',
     html: `<p>${[ap ? `행동력 <b>${ap}</b>` : '', aap ? `행정 행동력 <b>${aap}</b>` : ''].filter(Boolean).join(', ')}이(가) 남아 있습니다. 남은 행동력은 다음 턴으로 넘어가지 않습니다.</p><p class="small muted">이 확인은 설정에서 끌 수 있습니다.</p>`,
     buttons: [{ t: '계속 행동하기', pri: true }, { t: '턴 종료', fn: () => endTurn(true) }] });
   Sound.sfx('click');
@@ -401,9 +401,9 @@ function runTurn() {
       if (turnNo() % 3 === 0) outFill(game, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
       if (turnNo() % 2 === 0) game.issue = pick(ISSUES.filter(i => i.k !== game.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
       turnStart.pactEnd = Object.keys(game.pacts).filter(id => game.pacts[id] <= Clock.day); turnStart.pactEnd.forEach(id => delete game.pacts[id]); makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
-      const ready = readyWatched(turnStart.day); addAlerts(ready); save(); saveToDir(); saveToSlots(); renderAll();
+      const ready = readyWatched(turnStart.day); addAlerts(ready); save(); saveToDir(); saveToSlots(); ScreenRequests.renderAll();
       // 배지는 그 탭을 보고 있으면 바로 사라지므로, 어느 탭에 있든 보이게 토스트로도 알림
-      if (ready.length) toast(ready.map(k => isNeg(k) ? negLabel(k) : ACT[k].n).join(', '), '', '턴 회복');
+      if (ready.length) ScreenRequests.toast(ready.map(k => isNeg(k) ? negLabel(k) : ACT[k].n).join(', '), '', '턴 회복');
     }
     return (turnTimer = setTimeout(runTurn, 90));
   }
@@ -413,7 +413,7 @@ function runTurn() {
     if (t.pactEnd?.length) { const ns = t.pactEnd.map(partyName).join('·'); addLog(`${ns}과(와)의 법안 공조 협약이 끝났습니다.`);
       pops.push({ title: '법안 공조 협약 종료', html: `<p>${escapeHtml(ns)}과(와)의 법안 공조 협약 기간이 끝났습니다. 이제 그 당 의원들은 우리 법안에 예전처럼 판단합니다. 정당 탭에서 협약을 다시 맺을 수 있습니다.</p>` }); }
     // 턴 시작 팝업을 차례로 띄우고, 마지막 확인 뒤 주간 브리핑
-    const next = () => { const x = pops.shift(); if (!x) return brief(t); openModal({ ...x, dismiss: false, buttons: [{ t: '확인', pri: true, fn: next }] }); };
+    const next = () => { const x = pops.shift(); if (!x) return brief(t); ScreenRequests.openModal({ ...x, dismiss: false, buttons: [{ t: '확인', pri: true, fn: next }] }); };
     next();
   }
 }
@@ -449,10 +449,10 @@ function brief(t) {
     more += Math.max(0, ls.length - 4);
     return ls.length ? `<div><h4>${WIRE_C[c]}</h4>${noteList(ls.slice(0, 4))}</div>` : ''; }).join('');
   more += wk.filter(x => x.c === 'gov' || x.c === 'reg').length;
-  openModal({
+  ScreenRequests.openModal({
     title: `${turnNo()}턴 | 주간 브리핑`, wide: true,
     html: `<p class="small muted" style="margin-top:-6px">${fdate(Clock.day)}</p>${briefPills(r)}
       <div class="bsplit"><section><h3>헤드라인 뉴스</h3>${newsList()}</section><section><h3>정치 뉴스</h3>${pol ? `<div class="bpol">${pol}</div>` : '<p class="empty">이번 주 주요 정치 소식이 없습니다.</p>'}${more ? `<p class="small muted">지방 정부·지역 등 소식 ${more}건 더 — 언론 탭에서 볼 수 있습니다.</p>` : ''}</section></div>`,
-    buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { currentTab = 'log'; renderAll(); } }],
+    buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }],
   });
 }

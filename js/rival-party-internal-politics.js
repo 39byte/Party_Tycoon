@@ -112,7 +112,7 @@ function splitParty() {
   xs.forEach(p => { p.met = 1; leaveParty(p, true, to || 'O'); });
   party('P').unity = 60; party('P').splitT = Clock.day;
   const t = `분당: ${h.name} 의원 등 비주류 ${xs.length}명이 탈당해 ${!to ? '무소속이 됐습니다' : fresh ? `새 당 ${party(to).name}을(를) 만들었습니다` : `${party(to).name}에 합류했습니다`}.`;
-  addLog(t, 'bad'); toast(t, 'bad', '분당'); PlayerStanding.trust -= 3; PlayerStanding.fame += 2;
+  addLog(t, 'bad'); ScreenRequests.toast(t, 'bad', '분당'); PlayerStanding.trust -= 3; PlayerStanding.fame += 2;
 }
 // 대표 교체: 이긴 수장이 대표, 그 계파가 주류가 되고 옛 주류는 비주류로. 옛 대표는 상임고문으로 인재풀에 남음. 당직은 새로 정함
 function leaderSwap(h) {

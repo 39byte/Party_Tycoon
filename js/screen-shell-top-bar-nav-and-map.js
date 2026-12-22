@@ -437,3 +437,5 @@ function pAch() {
     <div class="ach-main"><div class="ach-cats">${cats.map(([c, l], i) => `<button class="ach-cat${i === ci ? ' on' : ''}" data-acat="${i}" aria-pressed="${i === ci}"><span>${c}<i>${cnt(l)} / ${l.length}</i></span><div class="bar"><i style="width:${pct(l)}%"></i></div></button>`).join('')}</div>
     <div class="ach-list">${list.map(([k, t, , d]) => `<div class="achc${done(k) ? ' on' : ''}"><img src="${achImg(k)}" alt="" loading="lazy"><div><h3>${t}<span class="pill">${done(k) ? '달성 ✓' : '미달성'}</span></h3><p>${d}</p>${done(k) ? `<span class="achc-d">${day(game.ach[k])} 달성</span>` : prog(k)}</div></div>`).join('') || '<p class="muted">해당하는 업적이 없습니다.</p>'}</div></div></div>`;
 }
+// 규칙 코드가 부탁하는 화면 일을 실제 함수에 이음(부를 때마다 이름으로 찾음: 테스트가 openModal을 바꿔 끼워 팝업을 모으는 것도 따라감)
+ScreenRequests.connect({ toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), renderAll: () => renderAll(), renderTop: () => renderTop(), renderPanel: () => renderPanel() });

@@ -92,8 +92,8 @@ function doAct(key, k) {
   } else if (key === 'tvad') {
     const cap = 0.09 * difficulty().good; activeCamps().forEach(c => { c.tv = (c.tv || 0) + 1; const n = Election.natFx(c, 'P'); Election.setNatFx(c, 'P', Math.max(n, Math.min(cap, n + 0.025 * difficulty().good * Math.max(0, 1 - n / cap) + 0.001))); }); msg = '방송 광고 송출: 전국 득표력 상승.'; // 밸런스: 전국 최대 +9%
   }
-  Sound.sfx(allowed ? 'ok' : 'bad'); toast(msg, allowed ? 'ok' : 'bad'); addLog(msg, allowed ? '' : 'bad');
-  checkAch(); renderAll();
+  Sound.sfx(allowed ? 'ok' : 'bad'); ScreenRequests.toast(msg, allowed ? 'ok' : 'bad'); addLog(msg, allowed ? '' : 'bad');
+  checkAch(); ScreenRequests.renderAll();
 }
 // 대정부 질문: 질문자는 우리 당 의원 중에서 고름(기본 최고 역량, 의원이 없으면 대표). 성공률은 질문자와 장관의 역량 차이. 핵심 쟁점 담당 장관이면 효과 1.5배
 const qAskers = () => { const xs = poolList().filter(isMP).sort((a, b) => b.skill - a.skill); return xs.length ? xs : [leader()]; };
@@ -102,7 +102,7 @@ const atkCap = () => 1 - 0.2 * difficulty().fail;
 const qOdds = (mp, m) => Math.min(atkCap(), Logic.okP(clamp(0.55 + (mp.skill - m.skill) / 80, 0.15, 0.8), difficulty().fail)); // 우리 당만 씀: 난이도 성공 판정(화면 확률도 같은 값)
 function questionModal() {
   const xs = qAskers(), opp = !presidency.ruling(), hot = CAB.find(c => c.is.includes(game.issue));
-  openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === game.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
+  ScreenRequests.openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === game.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
     <div class="dplist">${CAB.map(c => { const m = presidency.minister(c.k), col = m && (m.party ? partyColor(m.party) : party('P').color);
       return `<div class="dpi"><h3>${c.n}${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</h3>${m ? dosCard(m, { c: col, bd: 'blue', info: basicInfo(m), roles: [c.n], rec: m.rec, hide: true, extra: `<div class="extra">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-qk="${c.k}">질문</button>` }) : '<div class="pcard"><p class="empty">공석</p></div>'}</div>`; }).join('')}</div>`,
     buttons: [{ t: '취소' }], onOpen: el => {
@@ -124,7 +124,7 @@ const audAtkP = (att, def) => { const o = audOdds(att, def); return 1 - audPick(
 const audDp = b => govFig(b);
 function auditModal() {
   const xs = assembly.auditAskers(), gs = assembly.auditGroups();
-  openModal({ title: '국정감사', wide: true, html: `<p><label>질의자 <select data-amp aria-label="질의할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>
+  ScreenRequests.openModal({ title: '국정감사', wide: true, html: `<p><label>질의자 <select data-amp aria-label="질의할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>
     <p>다른 당 단체장의 행정 실책을 추궁합니다. 상대가 사과하면 그 당 신뢰도가 조금 깎이고, 반박에 실패하면 크게 깎입니다. 반박은 우리 질의자 역량과 상대 단체장의 역량·청렴(65:35)으로 겨루고, 상대가 훨씬 뛰어나면 오히려 역공을 당할 수 있습니다.</p>
     <p class="small muted">단체장마다 한 번만 추궁할 수 있고, 행정 실책이 많을수록(1건 늘 때마다 방어력 −5) 몰아붙이기 쉽습니다.</p>
     <div class="dplist">${gs.map(({ k, bs, def }) => { const d = audDp(bs[0]), p = bs[0].p;
@@ -138,7 +138,7 @@ function auditModal() {
 const POL_OFF_DAYS = 45;
 function policyModal() {
   const fit = i => i.fit[party('P').ideo + 1];
-  openModal({
+  ScreenRequests.openModal({
     title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
     buttons: [{ t: '취소' }],
     onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
@@ -154,7 +154,7 @@ function policyModal() {
       if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
       if (!bad.length) { PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); game.buzz += 0.4 * mult; leadFame(1 * mult); }
       const re = bad.length ? bad.join(' ') : i.k === game.issue ? '언론과 여론의 반응이 뜨겁습니다!' : fit(i) >= 1.05 ? '지지층에서 무난한 반응이 나왔습니다.' : '반응이 미지근합니다.';
-      closeModal(); const msg = `${i.n} 정책 발표: ${re}`; toast(msg, bad.length ? 'bad' : i.k === game.issue ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); Sound.sfx(bad.length ? 'bad' : 'ok'); renderAll();
+      ScreenRequests.closeModal(); const msg = `${i.n} 정책 발표: ${re}`; ScreenRequests.toast(msg, bad.length ? 'bad' : i.k === game.issue ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); Sound.sfx(bad.length ? 'bad' : 'ok'); ScreenRequests.renderAll();
     }),
   });
 }
@@ -182,7 +182,7 @@ function talentModal() {
   // 인재 영입 안내를 처음 볼 때 맨 앞 후보를 튜토리얼용 인재(무료)로 바꿈
   if (game.tut && !game.tut.off && !game.tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 });
   const fee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candScore(p) - Logic.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
-  openModal({
+  ScreenRequests.openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
     html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(game.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${game.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
@@ -190,7 +190,7 @@ function talentModal() {
     // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김
     onOpen: modal => {
       const buttons = [...modal.querySelectorAll('[data-i]')], all = modal.querySelectorAll('[data-all]')[0];
-      modal.querySelector('[data-close]').onclick = () => { Sound.sfx('click'); closeModal(); };
+      modal.querySelector('[data-close]').onclick = () => { Sound.sfx('click'); ScreenRequests.closeModal(); };
       const rest = () => cands.map((p, i) => i).filter(i => !got.has(i));
       const can = is => poolList().length + is.length <= POOL_MAX && game.money >= sum(is.map(i => fee(cands[i])));
       const sync = () => {
@@ -204,7 +204,7 @@ function talentModal() {
           const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(game, 'pool', p); lateRec(p, p.job);
           PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
         }
-        toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); Sound.sfx('ok'); sync(); renderAll();
+        ScreenRequests.toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); Sound.sfx('ok'); sync(); ScreenRequests.renderAll();
       };
       buttons.forEach(b => b.onclick = () => hire([+b.dataset.i]));
       // 정렬: 인재 탭과 같은 기준(기본 = 뽑힌 순서). 같은 버튼을 다시 누르면 방향이 바뀜
@@ -224,13 +224,13 @@ function talentModal() {
 function buyUp(k) {
   const u = UPS.find(x => x.k === k);
   if (game.over || left || turnStart || game.up[k] || game.money < dCost(u.c)) return;
-  spend(u.c, '시설'); game.up[k] = true; addLog(`${u.n} 설립`, 'ok'); toast(u.n, 'ok', '시설 설립'); Sound.sfx('ok'); renderAll();
+  spend(u.c, '시설'); game.up[k] = true; addLog(`${u.n} 설립`, 'ok'); ScreenRequests.toast(u.n, 'ok', '시설 설립'); Sound.sfx('ok'); ScreenRequests.renderAll();
 }
 function registerParty() {
   if (game.over || game.phase !== 'prep' || chaptersOk() < LAW.minChapters) return;
   game.phase = 'reg'; game.regDay = Clock.day; game.lastPart = Clock.day; PlayerStanding.fame += 3;
   addLog(`중앙선거관리위원회에 정당 등록 완료! ${party('P').name}이(가) 정식 정당이 되었습니다. (정당법 제4조·제17조)`, 'ok');
   Sound.sfx('win'); checkAch();
-  openModal({ title: '정당 등록 완료', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 중앙선거관리위원회에 등록되었습니다.</p><div class="lawnote">이제 공직선거 후보를 추천할 수 있고, 국회의원선거에서 득표율 2% 이상을 얻거나 의석을 확보하면 국고보조금을 받습니다. 최근 4년간 국회의원선거·지방선거에 한 번도 참여하지 않으면 등록이 취소됩니다(정당법 제44조).</div>`, buttons: [{ t: '확인', pri: true }] });
+  ScreenRequests.openModal({ title: '정당 등록 완료', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 중앙선거관리위원회에 등록되었습니다.</p><div class="lawnote">이제 공직선거 후보를 추천할 수 있고, 국회의원선거에서 득표율 2% 이상을 얻거나 의석을 확보하면 국고보조금을 받습니다. 최근 4년간 국회의원선거·지방선거에 한 번도 참여하지 않으면 등록이 취소됩니다(정당법 제44조).</div>`, buttons: [{ t: '확인', pri: true }] });
 }
 

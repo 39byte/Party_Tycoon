@@ -33,10 +33,10 @@ function incReport() {
     if (!w) return false; // 그 사이 명부에서 빠짐(낙선·은퇴)
     const h = x.k === 'party' ? `[단독] ${w}, ${x.d}는 의혹 보도… 당은 "사실무근"` : incT(x).h(w);
     press.report('scandal', h, { fx: () => {
-      if (me) { PlayerStanding.trust -= 2; game.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
+      if (me) { PlayerStanding.trust -= 2; game.buzz -= 1; addLog(`[보도] ${h}`, 'bad'); ScreenRequests.toast(`영입하기 전 일이 터졌습니다: ${h}`, 'bad'); }
       else { party(x.party).rw -= incT(x).pen; trustAll(x.party, -incT(x).pen * 0.5); (game.rhit ??= {})[x.party] = Clock.day; if (f) { f.hit = Clock.day; (f.news ??= []).push({ d: Clock.day, t: h, k: x.k }); } } } });
     const told = talkers().flatMap(p => (p.talk || []).filter(y => y.iid === x.id).map(y => (y.hit = 1, p)));
-    if (told.length) { const msg = `${told[0].name}에게 들었던 얘기가 현실이 됐습니다. ${h}`; addLog(msg); toast(msg); }
+    if (told.length) { const msg = `${told[0].name}에게 들었던 얘기가 현실이 됐습니다. ${h}`; addLog(msg); ScreenRequests.toast(msg); }
     return false;
   });
 }
@@ -167,7 +167,7 @@ function negotiate(cdk, cost, odds, win, lose, who) {
   const ok = random() < odds.p, L_ = player();
   if (ok && L_.skill < 95 && random() < 0.15) L_.skill++; // 협상 경험
   leadFame(ok ? 1 : 0.3);
-  closeModal(); info(ok ? '교섭 성공' : '교섭 결렬', ok ? win() : lose(), !ok);
+  ScreenRequests.closeModal(); info(ok ? '교섭 성공' : '교섭 결렬', ok ? win() : lose(), !ok);
 }
 const ctxHTML = id => { const l = game.relLog.filter(x => x.id === id).slice(-5).reverse(); return l.length ? `<ul class="log">${l.map(x => `<li><time>${fdate(x.d)}</time><span>${escapeHtml(x.t)} <b class="${x.v >= 0 ? 'ok' : 'bad'} num">${x.v > 0 ? '+' : ''}${x.v}</b></span></li>`).join('')}</ul>` : '<p class="small muted">아직 주고받은 일이 없습니다.</p>'; };
 function negModal(id) {
@@ -181,7 +181,7 @@ function negModal(id) {
       lose: () => { relAdd(id, -3, '공조 협상 결렬'); return `${n}이(가) 공조 제안을 거절했습니다.`; } }] : []),
   ];
   const w = negWhy('neg:' + id);
-  openModal({
+  ScreenRequests.openModal({
     title: `${n}과(와) 교섭`, wide: true,
     html: `<p class="small">${n} | ${seatTotal(id)}석 | ${IDEO[Math.round(party(id).ideo)]} | 관계 <b>${REL_N(party(id).rel)} (${Math.round(party(id).rel)})</b>${game.pacts[id] > Clock.day ? ` | <b class="ok">공조 협약 중 (~${fdate(game.pacts[id])})</b>` : ''}</p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
@@ -259,7 +259,7 @@ function poolTalk(id) {
   game.ap--; p.tcd = Clock.day + 4 * TURN;
   const t = aptLine(p, null, random() < 0.3 + (p.integ ?? 60) * 0.006);
   pushCap(p.talk ??= [], { id: ++game.seq, d: Clock.day, k: '인물평', t }, TALK_N);
-  closeModal(); info(`${p.name}와(과) 대화`, `"${t}"`);
+  ScreenRequests.closeModal(); info(`${p.name}와(과) 대화`, `"${t}"`);
 }
 // 친분 쌓기 자리에서 듣는 얘기. 게임 상태(숨은 사건·계류 법안·선거 일정·지역 민심)에서 뽑으니 귀띔은 대체로 맞음
 function gossip(member) {
@@ -303,14 +303,14 @@ const talkHTML = (m, own) => `<h3 style="margin-top:14px">${own ? '들은 말' :
 function govInfo(k) {
   const p = region(k).chief; if (!p) return;
   const q = { ...p, fame: p.fame ?? 0, skill: p.skill ?? 50, home: p.home };
-  openModal({ title: p.name, html: p.id != null && person(p.id) ? poolCard(person(p.id), { extra: `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>` })
+  ScreenRequests.openModal({ title: p.name, html: p.id != null && person(p.id) ? poolCard(person(p.id), { extra: `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>` })
     : dosCard(q, { c: party('P').color, bd: 'city', info: [escapeHtml(party('P').name), ...basicInfo(p)], roles: [region(k).title], rec: p.rec, hide: p.integ == null, extra: `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>` }), buttons: [{ t: '닫기' }] });
 }
 // 우리 당 인재 프로필
 function poolInfo(id) {
   const p = poolList().find(x => x.id === id); if (!p) return;
   const w = !p.leader && ptalkWhy(p);
-  openModal({ title: p.name, wide: !p.leader, html: `${p.leader ? '' : `<div class="pi2"><div class="pi2t">${talkHTML(p, 1)}</div><div>`}${poolCard(p)}
+  ScreenRequests.openModal({ title: p.name, wide: !p.leader, html: `${p.leader ? '' : `<div class="pi2"><div class="pi2t">${talkHTML(p, 1)}</div><div>`}${poolCard(p)}
       ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${escapeHtml(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${p.fac && facHead(p.fac) === p ? ', 계파 수장이라 결속↑' : ''}${meetWhy(p) ? `<br><span class="warn">${escapeHtml(meetWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
     buttons: [{ t: '닫기', pri: true }], onOpen: m => { m.querySelector('[data-pchat]')?.addEventListener('click', () => { Sound.sfx('click'); poolTalk(p.id); }); m.querySelector('[data-pmeet]')?.addEventListener('click', () => { Sound.sfx('click'); poolMeet(p.id); }); } });
 }
@@ -318,11 +318,11 @@ const figPos = f => ({ d: `${region(f).n} 지역구 국회의원`, pr: '비례�
 function figInfo(id) {
   const f = figureById(id); if (!f) return;
   const pos = figPos(f);
-  openModal({ title: f.name, html: `${dosCard(f, { c: party(f.party).faceColor, info: [escapeHtml(figParty(f)), ...basicInfo(f)], roles: [pos], rec: f.rec, sw: rivSw(f), ...figTags(f) })}
+  ScreenRequests.openModal({ title: f.name, html: `${dosCard(f, { c: party(f.party).faceColor, info: [escapeHtml(figParty(f)), ...basicInfo(f)], roles: [pos], rec: f.rec, sw: rivSw(f), ...figTags(f) })}
       <p class="tip">공직선거 후보와 당선인은 전과 기록이 공개됩니다(공직선거법 제49조).</p>
       ${f.news?.length ? `<h3 style="margin-top:14px">보도된 의혹</h3><ul class="log">${[...f.news].reverse().map(x => `<li><time>${fdate(x.d)}</time><span>${escapeHtml(x.t)}</span></li>`).join('')}</ul>` : ''}
       ${f.pos === 'd' ? '' : '<p class="tip">교섭 명단에는 지역구 국회의원만 넣을 수 있습니다.</p>'}`,
-    buttons: [...(f.pos === 'd' ? [{ t: '교섭 명단에 추가', fn: () => { mpOf(game, f); toast(`${f.name} 의원(${figParty(f)} | ${region(f).n}) | 교섭 탭에서 만날 수 있습니다.`, '', '교섭 명단 추가'); renderAll(); } }] : []), { t: '닫기', pri: true }] });
+    buttons: [...(f.pos === 'd' ? [{ t: '교섭 명단에 추가', fn: () => { mpOf(game, f); ScreenRequests.toast(`${f.name} 의원(${figParty(f)} | ${region(f).n}) | 교섭 탭에서 만날 수 있습니다.`, '', '교섭 명단 추가'); ScreenRequests.renderAll(); } }] : []), { t: '닫기', pri: true }] });
 }
 function personInfo(key) {
   if (key[0] === 'f') return figInfo(+key.slice(1));
@@ -330,11 +330,11 @@ function personInfo(key) {
   if (key[0] === 'g') return govInfo(key.slice(1));
   const mp = key[0] === 'm', m = (mp ? mpList() : outList()).find(x => x.id === +key.slice(1)); if (!m) return;
   const c = mp ? partyColor(m.party) : m.party ? partyColor(m.party) : '#64748B', open = recOpen(m, mp);
-  openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [escapeHtml(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(figureById(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(figureById(figOfTalk(m))) : {}) })}
+  ScreenRequests.openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [escapeHtml(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(figureById(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(figureById(figOfTalk(m))) : {}) })}
       ${open ? `<p class="tip">${mp ? '현직 국회의원이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)' : m.kind === 'exMin' ? '장관 인사청문 때 범죄경력이 제출돼 공개돼 있습니다(인사청문회법)' : '선거에 나갔던 인물이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)'}.</p>`
         : '<p class="tip" style="margin-top:10px">청렴도와 전과는 영입한 뒤에 알 수 있습니다.</p>'}</div></div>`,
-    buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (figureById(m.id)) delete m.neg; else removeFrom(game, 'gone', m); toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); renderAll(); } }]
-      : [{ t: m.neg ? '교섭 명단에서 빼기' : '교섭 명단에 추가', fn: () => { m.neg = m.neg ? 0 : 1; toast(m.neg ? `${m.name} ${m.title} | 교섭 탭에서 만날 수 있습니다.` : `${m.name} ${m.title} | ${talked(m) ? '교섭한 적이 있어 명부에 계속 남고 친분·대화 내역도 그대로입니다.' : '명단에 없으면 3턴마다 명부에서 새 인물로 바뀝니다.'}`, '', m.neg ? '교섭 명단 추가' : '교섭 명단 제외'); renderAll(); } }]), { t: '닫기', pri: true }] });
+    buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (figureById(m.id)) delete m.neg; else removeFrom(game, 'gone', m); ScreenRequests.toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); ScreenRequests.renderAll(); } }]
+      : [{ t: m.neg ? '교섭 명단에서 빼기' : '교섭 명단에 추가', fn: () => { m.neg = m.neg ? 0 : 1; ScreenRequests.toast(m.neg ? `${m.name} ${m.title} | 교섭 탭에서 만날 수 있습니다.` : `${m.name} ${m.title} | ${talked(m) ? '교섭한 적이 있어 명부에 계속 남고 친분·대화 내역도 그대로입니다.' : '명단에 없으면 3턴마다 명부에서 새 인물로 바뀝니다.'}`, '', m.neg ? '교섭 명단 추가' : '교섭 명단 제외'); ScreenRequests.renderAll(); } }]), { t: '닫기', pri: true }] });
 }
 function negMpModal(mid) {
   const member = mpList().find(x => x.id === mid); if (!member) return;
@@ -356,7 +356,7 @@ function negMpModal(mid) {
       lose: () => { member.rel -= 8; if (random() < 0.5) { relAdd(member.party, -Math.round(6 * swMul(figureById(member.id))), `${member.name} 의원 영입 시도`); return `${who}이(가) 거절했고, 영입 시도가 언론에 새어 나갔습니다.`; } return `${who}이(가) 정중히 거절했습니다.`; } },
   ];
   const reason = negWhy('neg:' + member.id), titles = rTitles(member);
-  openModal({
+  ScreenRequests.openModal({
     title: `${member.name} 의원과 교섭`, wide: true,
     html: `<p class="small">${pn_} | ${region(member).n} 지역구 | 역량 ${member.skill} | 당 충성도 ${member.loyalty >= 70 ? '높음' : member.loyalty >= 45 ? '보통' : '낮음'}${titles.map(t => ` | <b>${t}</b>`).join('')}${rivFac(member) && !titles.some(t => t.endsWith('수장')) ? ' | 비주류' : ''} | 개인 친분 <b>${REL_N(member.rel)} (${Math.round(member.rel)})</b>${member.party in game.parties ?` | ${pn_}과의 관계 ${REL_N(party(member.party).rel)}` : ''}</p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
@@ -387,7 +387,7 @@ function negOutModal(oid) {
       lose: () => { outsider.rel -= 6; return `${who}이(가) 영입 제안을 거절했습니다.`; } },
   ];
   const reason = negWhy('neg:' + outsider.id);
-  openModal({
+  ScreenRequests.openModal({
     title: `${outsider.name} ${outsider.title}과(와) 교섭`, wide: true,
     html: `<p class="small">${aff} | ${region(outsider).n} 기반 | 인지도 ${Math.round(outsider.fame)} | 역량 ${outsider.skill} | 개인 친분 <b>${REL_N(outsider.rel)} (${Math.round(outsider.rel)})</b></p>
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>

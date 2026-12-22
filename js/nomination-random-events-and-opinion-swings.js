@@ -5,7 +5,7 @@ function nomAutoAsk(key) {
   const opt = (n, v, t, h) => `<label style="display:block;margin:6px 0"><input type="radio" name="${n}" value="${v}" ${nomPref[n] === v ? 'checked' : ''}> <b>${t}</b> <span class="small muted">${h}</span></label>`;
   const fs = (lg, body) => `<fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">${lg}</legend>${body}</fieldset>`;
   const mode = fs('공천 기준', opt('mode', 'win', '당선 우선', '역량과 상관없이 후보 점수(인지도·청렴·역량·당선 경력)가 가장 높은 사람') + opt('mode', 'abil', '능력 우선', '당선 가능성은 조금 떨어져도 역량·청렴도가 높은 사람. 당선 뒤 논란이 덜 터지고 사업·질의 성공률이 높음(인지도·당선 경력은 적게 반영)'));
-  openModal({ title: '자동 배치', html: mode + (c.type !== 'nat' ? '' : fs('지역구', opt('spread', 'focus', '가망 없는 선거구 포기', `당선 가능성 ${NOM_HOPE * 100}% 미만인 선거구엔 내지 않고 승산 높은 선거구에 몰아서`) + opt('spread', 'fill', '승산 높은 선거구부터, 남으면 전부', '승산 높은 선거구부터 채우고, 인재가 남으면 가망 낮은 곳에도 냄') + opt('spread', 'even', '최대한 균등하게', '지역마다 한 자리씩 돌아가며 고르게(가망 낮은 곳도 냄)') + '<p class="small muted">판세는 지역 여론조사에 선거구 성향(22대 총선 결과)을 곱해 봅니다. 고른 선거구 안에선 센 후보를 접전 선거구에 보내 당선 기대 수가 가장 많게 맞춥니다.</p>')
+  ScreenRequests.openModal({ title: '자동 배치', html: mode + (c.type !== 'nat' ? '' : fs('지역구', opt('spread', 'focus', '가망 없는 선거구 포기', `당선 가능성 ${NOM_HOPE * 100}% 미만인 선거구엔 내지 않고 승산 높은 선거구에 몰아서`) + opt('spread', 'fill', '승산 높은 선거구부터, 남으면 전부', '승산 높은 선거구부터 채우고, 인재가 남으면 가망 낮은 곳에도 냄') + opt('spread', 'even', '최대한 균등하게', '지역마다 한 자리씩 돌아가며 고르게(가망 낮은 곳도 냄)') + '<p class="small muted">판세는 지역 여론조사에 선거구 성향(22대 총선 결과)을 곱해 봅니다. 고른 선거구 안에선 센 후보를 접전 선거구에 보내 당선 기대 수가 가장 많게 맞춥니다.</p>')
       + fs('현직 추천', `<label style="display:block;margin:6px 0"><input type="checkbox" name="incGov" ${nomPref.incGov ? 'checked' : ''}> <b>현직 광역단체장도 추천</b> <span class="small muted">등록하면 단체장직을 사직하고 권한대행 체제가 됩니다(단체장 보궐선거는 임기가 1년 이상 남았을 때만).</span></label>`)
       + fs('인재 우선순위', opt('first', 'pr', '비례 우선', `비례 명부 추천 ${prRec(c).n}명을 먼저 채우고 남는 인재로 지역구`) + opt('first', 'dist', '지역구 우선', '지역구에 먼저 내고 남는 인재로 비례 명부(추천 수까지)'))),
     onOpen: m => { m.querySelectorAll('input[type=radio]').forEach(i => i.onchange = () => { nomPref[i.name] = i.value; }); m.querySelectorAll('input[type=checkbox]').forEach(i => i.onchange = () => { nomPref[i.name] = i.checked; }); },
@@ -13,21 +13,21 @@ function nomAutoAsk(key) {
 }
 function nomAuto(key) {
   const c = Calendar.camp(key); if (!c || Election.filing(c)) return;
-  nomPlace(c); Sound.sfx('click'); renderPanel(); nomAutoToast(c);
+  nomPlace(c); Sound.sfx('click'); ScreenRequests.renderPanel(); nomAutoToast(c);
 }
 // 자동 배치 결과를 우상단 알림으로
 function nomAutoToast(c) {
   const o = buildReg(c).out, pr = o.pr?.length || 0, fc = regForced(c, o).length;
-  if (fc) setTimeout(() => toast(`현직 ${fc}명이 후보에 포함됐습니다. 등록하면 해당 직을 사직합니다.`, '', '사직 필요'), 300);
-  toast(c.type === 'nat' ? `지역구 ${o.count - pr}명 | 비례 ${pr}명을 배치했습니다. 예상 비용 ${formatWon(o.cost)}.` : c.type === 'gov' ? (o.count ? `시·도지사 후보 ${o.count}명을 배치했습니다. 예상 비용 ${formatWon(o.cost)}.` : '출마할 지역에 먼저 체크하세요. 체크한 지역에만 후보를 배치합니다.') : `대통령 후보로 ${PlayerNominator.at(c, 'pres')?.person?.name || '(인재 부족)'}을(를) 배치했습니다.`, 'ok', `${c.name} 자동 배치`);
+  if (fc) setTimeout(() => ScreenRequests.toast(`현직 ${fc}명이 후보에 포함됐습니다. 등록하면 해당 직을 사직합니다.`, '', '사직 필요'), 300);
+  ScreenRequests.toast(c.type === 'nat' ? `지역구 ${o.count - pr}명 | 비례 ${pr}명을 배치했습니다. 예상 비용 ${formatWon(o.cost)}.` : c.type === 'gov' ? (o.count ? `시·도지사 후보 ${o.count}명을 배치했습니다. 예상 비용 ${formatWon(o.cost)}.` : '출마할 지역에 먼저 체크하세요. 체크한 지역에만 후보를 배치합니다.') : `대통령 후보로 ${PlayerNominator.at(c, 'pres')?.person?.name || '(인재 부족)'}을(를) 배치했습니다.`, 'ok', `${c.name} 자동 배치`);
 }
 function registerCands(key, sure) {
   const c = Calendar.camp(key); if (!c || Election.filing(c)) return;
   const { out, err } = buildReg(c);
-  if (err.length) { Sound.sfx('bad'); return openModal({ title: '후보자 등록 불가', html: `<ul>${err.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`, buttons: [{ t: '확인', pri: true }] }); }
+  if (err.length) { Sound.sfx('bad'); return ScreenRequests.openModal({ title: '후보자 등록 불가', html: `<ul>${err.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`, buttons: [{ t: '확인', pri: true }] }); }
   // 등록하면 바로 사직해야 하는 현직(단체장→총선·대선, 의원→지선): 확인을 받고 등록 뒤 사직 처리 → 지역구·단체장 자리는 보궐선거
   const fo = regForced(c, out), mps = fo.filter(x => x[1] === 'mp').map(x => x[0]), govs = fo.filter(x => x[1] === 'gov').map(x => x[0]);
-  if (fo.length && sure !== true) return openModal({ title: '현직이 후보로 등록됩니다',
+  if (fo.length && sure !== true) return ScreenRequests.openModal({ title: '현직이 후보로 등록됩니다',
     html: `<p>${fo.map(([p, f]) => `<b>${escapeHtml(p.name)}</b>(${f === 'gov' ? '광역단체장' : '국회의원'})`).join(', ')}이(가) 등록하면 <b class="bad">즉시 ${mps.length && govs.length ? '의원직·단체장직을' : mps.length ? '의원직을' : '단체장직을'} 사직</b>합니다.</p>
       <ul>${mps.length ? `<li>지역구 의원이 물러나면 그 지역구는 보궐선거를 치르고(우리 당이 다시 이긴다는 보장이 없습니다), 비례대표는 명부 차순위가 승계합니다.</li>` : ''}${govs.length ? `<li>단체장이 물러나면 권한대행 체제가 되고, 임기가 1년 이상 남았으면 단체장 보궐선거를 치릅니다.</li>` : ''}<li>낙선해도 직은 돌아오지 않습니다.</li></ul>
       <p class="small muted">되돌릴 수 없습니다. 실제 법은 총선·대선은 선거일 90일 전, 보궐선거는 30일 전까지 사직하는 것인데, 게임은 공천 기간이 짧아 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
@@ -46,7 +46,7 @@ function registerCands(key, sure) {
   mps.forEach(p => mpOut(p, why)); govs.forEach(p => govOutP(p, why));
   if (out.recs) PlayerStanding.trust = clamp(PlayerStanding.trust - out.recs * 0.7, 0, 100);
   addLog(`${c.name} 후보자 ${out.count}명 등록 (기탁금 ${formatWon(out.deposits)}, 총 ${formatWon(out.cost)})${out.recs ? ` | 전과 ${out.recs}건 공개로 신뢰 하락` : ''}`, 'ok');
-  Sound.sfx('ok'); toast('선관위에 후보자 등록을 마쳤습니다.', 'ok', '후보자 등록'); renderAll();
+  Sound.sfx('ok'); ScreenRequests.toast('선관위에 후보자 등록을 마쳤습니다.', 'ok', '후보자 등록'); ScreenRequests.renderAll();
 }
 
 // ---------- 이벤트 ----------
@@ -116,7 +116,7 @@ function selfAct() {
     game.buzz += g.b; PlayerStanding.fame += g.f || 0.5; if (k) trustAt(k, g.tr || 0); else PlayerStanding.trust += g.tr || 0; if (g.ops && k) opsAdd(k, g.ops);
     wire(t, k ? 'gov' : 'hall');
     // 호재는 결정할 게 없으니 창을 띄우지 않고 알림·기록만
-    addLog(`[소속 정치인 소식] ${t}. 우리 당 지지율에 호재입니다.`, 'ok'); toast(t, 'ok', '지지율 호재'); return;
+    addLog(`[소속 정치인 소식] ${t}. 우리 당 지지율에 호재입니다.`, 'ok'); ScreenRequests.toast(t, 'ok', '지지율 호재'); return;
   }
   // 다른 당은 우리가 이런 논란을 어떻게 받아쳐 왔는지 보고 맹공·논평·침묵을 고름(atkWho). 아무도 안 나서면 보도만으로 파장 절반
   const t = pick(SELF_BAD[kind]).replace('{p}', who), a = atkWho('self'), att = a?.id, s = a?.s || 0, hit = randomBetween(2.5, 5.5) * (att ? gapHit(att) : 1) * (0.5 + 0.5 * s);
@@ -606,7 +606,7 @@ const XEV = {
       party(q.id).rw += 0.5; t = `${partyName(q.id)} 지도부 ${region(q).n} 총출동… 집중 공략 나서`; }
     press.report(q.kind === 'scandal' ? 'scandal' : 'hall', t);
     const x = talkers().flatMap(p => p.talk || []).find(x => x.id === q.tid); if (x) x.hit = 1;
-    const msg = `${q.who}에게 들었던 얘기가 현실이 됐습니다. ${t}`; addLog(msg); toast(msg);
+    const msg = `${q.who}에게 들었던 얘기가 현실이 됐습니다. ${t}`; addLog(msg); ScreenRequests.toast(msg);
   },
   // 역점사업 후속 보도: 지지도·당원이 조금 움직이고, 새 현안·악재가 생기기도 함
   admFollow: q => {
@@ -622,8 +622,8 @@ const XEV = {
   mugo: q => { press.report('scandal', `${q.name} 측, ${party('P').name} 지도부 무고 혐의로 맞고소`, { fx: () => { if (party(q.party)?.rel !== undefined) relAdd(q.party, -5, '무고 맞고소'); } }); court.open({ t: `${q.name} 측 무고 맞고소(형법 제156조)`, guilty: random() < 0.3, pen: { money: -2e7, trust: -4, note: '무고죄 벌금형' } }); },
   smearCourt: q => { if (luck(0.6)) { game.buzz += q.hit * 0.7; PlayerStanding.trust += 1; info('법원 판단', `'${q.t}' 유포자에게 허위사실 명예훼손 유죄가 나왔습니다. 정정 보도가 이어지며 지지율이 회복됐습니다.`, false); }
     else info('법원 판단', `'${q.t}' 고소가 무혐의로 끝났습니다. "괜히 키웠다"는 말이 나옵니다.`, true); },
-  inst: () => openModal({ title: '정책연구소 설치 안내', html: `<p>국고보조금 배분 대상 정당이 되었습니다. 보조금을 받는 정당은 정책연구소를 두어야 하고, 경상보조금의 30% 이상을 정책연구소에 배분해야 합니다. 활동 탭에서 정책연구소를 설립하세요.</p>`, buttons: [{ t: '확인', pri: true }] }),
-  grace: () => { Sound.sfx('bad'); openModal({ title: '정당 등록요건 미달', html: `<p>법정 요건(시·도당 5개, 각 당원 1,000명 이상)을 충족하지 못하고 있습니다. <b>${fdate(game.grace)}</b>까지 회복하지 못하면 등록이 취소됩니다.</p>`, buttons: [{ t: '확인', pri: true }] }); },
+  inst: () => ScreenRequests.openModal({ title: '정책연구소 설치 안내', html: `<p>국고보조금 배분 대상 정당이 되었습니다. 보조금을 받는 정당은 정책연구소를 두어야 하고, 경상보조금의 30% 이상을 정책연구소에 배분해야 합니다. 활동 탭에서 정책연구소를 설립하세요.</p>`, buttons: [{ t: '확인', pri: true }] }),
+  grace: () => { Sound.sfx('bad'); ScreenRequests.openModal({ title: '정당 등록요건 미달', html: `<p>법정 요건(시·도당 5개, 각 당원 1,000명 이상)을 충족하지 못하고 있습니다. <b>${fdate(game.grace)}</b>까지 회복하지 못하면 등록이 취소됩니다.</p>`, buttons: [{ t: '확인', pri: true }] }); },
   unify: q => {
     const c = Calendar.camp(q.key), id = q.id || 'C'; if (!c || !Election.filing(c) || uniId(c) || !Election.rivals(c)[id]) return; // 그 사이 다른 당과 단일화했으면 없던 일로
     showEvent({ title: '후보 단일화 제안', body: () => `${party(id).name} ${escapeHtml(Election.rivals(c)[id].name)} 후보 측이 여론조사 방식의 후보 단일화를 제안했습니다. 현재 우리 후보가 앞서 있습니다.`,

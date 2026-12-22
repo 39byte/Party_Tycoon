@@ -93,13 +93,13 @@ class Presidency {
   }
   nominate(k, pid, cp = 'P') {
     const c = CAB.find(x => x.k === k), p = cp === 'P' ? person(pid) : this.coalitionPicks().find(x => x.id === cp)?.p; if (!p) return;
-    closeModal(); Sound.sfx('click');
-    if (k === 'pm') { const r = this.pmVote(p, cp); info(r.ok ? '임명동의안 가결' : '임명동의안 부결', r.t, !r.ok); return renderAll(); }
-    if (random() >= cabFlawP(p)) { this.appoint(k, p); info('인사청문회 통과', `${p.name} ${c.n} 후보자가 큰 흠 없이 청문회를 넘었습니다. 임명장을 줬습니다.`, false); return renderAll(); }
+    ScreenRequests.closeModal(); Sound.sfx('click');
+    if (k === 'pm') { const r = this.pmVote(p, cp); info(r.ok ? '임명동의안 가결' : '임명동의안 부결', r.t, !r.ok); return ScreenRequests.renderAll(); }
+    if (random() >= cabFlawP(p)) { this.appoint(k, p); info('인사청문회 통과', `${p.name} ${c.n} 후보자가 큰 흠 없이 청문회를 넘었습니다. 임명장을 줬습니다.`, false); return ScreenRequests.renderAll(); }
     showEvent({ title: '인사청문회 난항', body: () => `<b>${escapeHtml(p.name)}</b> ${c.n} 후보자의 ${p.rec.length ? `전과(${escapeHtml(p.rec.join(', '))})` : '도덕성 의혹'}이 도마에 올라 청문보고서 채택이 불발됐습니다. 대통령은 그래도 임명할 수 있습니다.`,
       ch: [{ t: '임명을 강행한다', s: '국정 지지율↓ 신뢰↓', run: () => { this.appoint(k, p); this.apprAdd(-3.5); PlayerStanding.trust -= 1; return `${p.name} ${c.n} 임명을 강행했습니다. "불통 인사"라는 비판이 나옵니다.`; } },
         { t: '지명을 철회한다', s: '국정 지지율 조금↓', run: () => { this.apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); return '지명을 철회했습니다. 인사 검증 부실이라는 지적을 받았습니다.'; } }] });
-    renderAll();
+    ScreenRequests.renderAll();
   }
   // 빈자리마다 누구를 지명할지 정함(같은 사람이 두 자리에 들어가지 않게). [{ c, p, cp(협치 총리면 그 당) }]
   autoPlan() {
@@ -125,13 +125,13 @@ class Presidency {
       if (random() >= cabFlawP(p)) { this.appoint(c.k, p); out.push(`${p.name} ${c.n} 임명(청문회 통과).`); }
       else { this.apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); out.push(`${p.name} ${c.n} 후보자는 청문회 난항으로 지명을 철회했습니다.`); }
     }
-    info('내각 자동 임명', out.join(' '), false); renderAll();
+    info('내각 자동 임명', out.join(' '), false); ScreenRequests.renderAll();
   }
   // 해임: 협치 총리를 내보내면 그 당과 관계가 나빠짐
   dismiss(k) {
     const c = CAB.find(x => x.k === k), p = this.minister(k); if (!p) return;
     if (this.member(k)) delete presidency.cab[k]; else { this.dropCoalition(); relAdd(p.party, -5, '협치 총리 해임'); }
-    this.apprAdd(-1); wire(`${p.name} ${c.n} 해임`, 'pres'); addLog(`${p.name} ${c.n} 해임`); renderAll();
+    this.apprAdd(-1); wire(`${p.name} ${c.n} 해임`, 'pres'); addLog(`${p.name} ${c.n} 해임`); ScreenRequests.renderAll();
   }
   // --- 거부권 ---
   // 우리 대통령에게 오는 법안: 정부 발의가 아니고 가결된 것
@@ -223,11 +223,11 @@ class Presidency {
   talk(key) {
     const pr = presidency.party;
     if (!this.agendas()[key] || this.agendas()[key].off) return;
-    game.ap--; game.cd.yeongsu = Clock.day + 90; closeModal();
-    if (random() >= this.talkOdds()) { relAdd(pr, -2, '영수회담 거부'); PlayerStanding.trust += 0.5; PlayerStanding.fame += 0.5; wire(`${this.title()}, ${party('P').name} 영수회담 제안 거부`, 'pres'); info('영수회담 거부', `${this.title()}이 회담을 거절했습니다. "불통"이라는 비판이 나와 우리 당이 손해 볼 일은 아닙니다.`, false); return renderAll(); }
+    game.ap--; game.cd.yeongsu = Clock.day + 90; ScreenRequests.closeModal();
+    if (random() >= this.talkOdds()) { relAdd(pr, -2, '영수회담 거부'); PlayerStanding.trust += 0.5; PlayerStanding.fame += 0.5; wire(`${this.title()}, ${party('P').name} 영수회담 제안 거부`, 'pres'); info('영수회담 거부', `${this.title()}이 회담을 거절했습니다. "불통"이라는 비판이 나와 우리 당이 손해 볼 일은 아닙니다.`, false); return ScreenRequests.renderAll(); }
     const ok = random() < clamp(0.4 + (player().skill - 60) / 100 + (party(pr).rel || 0) / 200, 0.1, 0.9);
     leadFame(ok ? 2 : 1); wire(`${this.title()}, ${player().name} ${party('P').name} 대표와 영수회담`, 'pres');
-    info(ok ? '영수회담 합의' : '영수회담 결렬', this.agendaFx(key, ok), !ok); renderAll();
+    info(ok ? '영수회담 합의' : '영수회담 결렬', this.agendaFx(key, ok), !ok); ScreenRequests.renderAll();
   }
   // --- 퇴임 ---
   // 퇴임·파면 때 수사 여부를 정하고 몇 달 뒤 착수. 파면, 정권 교체, 재직 중 확인된 혐의(P.sus), 낮은 지지율일수록 잘 일어남

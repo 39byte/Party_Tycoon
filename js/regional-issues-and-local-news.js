@@ -42,7 +42,7 @@ class RegionNews {
     return `<button class="btn desbtn" data-des="${x.id}" aria-pressed="${on}" ${full ? `disabled title="이 지역은 ${desMax}건까지 지정할 수 있습니다"` : ''}>${on ? '지정됨' : '현안 지정'}</button>`;
   }
 }
-function toggleDes(nid) { if (new RegionNews(nid).toggle()) renderAll(); }
+function toggleDes(nid) { if (new RegionNews(nid).toggle()) ScreenRequests.renderAll(); }
 // 매 턴 지역 소식: 현안처럼 보이는 소식(65%만 실제 문제) | 동네 소식 | 지역 일반 | 단체장 평가. 5주 넘게 방치된 실제 문제는 그 지역 지사 책임론
 function regionNews() {
   for (const r of regionList) for (const x of region(r.k).news.filter(isIssue)) { // 진행 중인 실제 문제: 대응되면 끝, 만료되면 방치 책임론
@@ -88,15 +88,15 @@ function showEvent(e) {
   const ch = typeof e.ch === 'function' ? e.ch() : e.ch;
   Sound.sfx('event');
   const side = e.side?.();
-  openModal({
+  ScreenRequests.openModal({
     title: e.title, dismiss: false, wide: !!side,
     html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
     onOpen: m => m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
       PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
       addLog(`[${e.title}] ${msg}`); Sound.sfx('click');
-      openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
-      renderAll();
+      ScreenRequests.openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
+      ScreenRequests.renderAll();
     }),
   });
 }
@@ -119,11 +119,11 @@ function processQueue() {
 function gameOver(title, text) {
   game.over = { title, text }; left = 0; turnStart = null; save(); Sound.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
-  openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; renderAll(); } }] });
+  ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }] });
 }
 function ending() {
   game.ended = true; save();
-  openModal({ title: '집권 성공!', img: 'ending_victory', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 창당 ${Math.floor(Clock.day / 365)}년 ${Math.floor(Clock.day % 365 / 30)}개월 만에 대통령을 배출했습니다.</p><p>국회 ${seatTotal('P')}석 | 광역단체장 ${govCount('P')}곳 | 당원 ${totalMembers().toLocaleString()}명</p><p class="muted">계속 플레이하며 과반 의석과 재집권에 도전할 수 있습니다.</p>`, buttons: [{ t: '계속하기', pri: true }] });
+  ScreenRequests.openModal({ title: '집권 성공!', img: 'ending_victory', html: `<p><b>${escapeHtml(party('P').name)}</b>이(가) 창당 ${Math.floor(Clock.day / 365)}년 ${Math.floor(Clock.day % 365 / 30)}개월 만에 대통령을 배출했습니다.</p><p>국회 ${seatTotal('P')}석 | 광역단체장 ${govCount('P')}곳 | 당원 ${totalMembers().toLocaleString()}명</p><p class="muted">계속 플레이하며 과반 의석과 재집권에 도전할 수 있습니다.</p>`, buttons: [{ t: '계속하기', pri: true }] });
 }
 const ACHS = [
   ['found', '간판 달았다', () => game.phase === 'reg', '창당준비위원회를 마치고 선관위에 정당으로 등록하세요.'], ['m10k', '동네 한 바퀴', () => totalMembers() >= 1e4, '전국 당원 수를 1만 명 넘게 늘리세요.'],
@@ -142,6 +142,6 @@ const ACHS = [
 ];
 // achNew: 새로 달성한 업적을 기록하고 이름을 돌려줌(화면 없음, 선거 모델이 씀) | checkAch: 기록하고 바로 알림
 function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!game.ach[k] && f()) { game.ach[k] = Clock.day; addLog(`업적 달성: ${n}`, 'ok'); got.push(n); } return got; }
-const achToast = names => names.forEach(n => toast(`업적 달성: ${n}`, 'ok'));
+const achToast = names => names.forEach(n => ScreenRequests.toast(`업적 달성: ${n}`, 'ok'));
 function checkAch() { achToast(achNew()); }
 

@@ -928,3 +928,12 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
     const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
     assert(code.length > 300 && !/\bgame\b|\bdocument\b|\bwindow\b/.test(code), `${f}.js가 game·document를 읽음`); }
   console.log('순수 도우미 ok'); }
+
+// 게임 규칙 파일은 화면 함수(toast·openModal·closeModal·renderAll·renderTop·renderPanel)를 직접 부르지 않고 ScreenRequests로만 부탁함
+{ const fs = require('fs'), path = require('path');
+  const RULES = 'scandals-vacancies-and-by-elections national-assembly-bills-and-cabinet player-actions-and-questioning nomination-random-events-and-opinion-swings weekly-turn-and-daily-tick regional-issues-and-local-news press-news-and-prosecution-trials person-generation-and-people-store polls-election-calendar-and-subsidy provincial-governor-administration presidency-and-approval-rating rival-party-internal-politics'.split(' ');
+  for (const f of RULES) {
+    const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
+    const bad = code.match(/(?<![\w.$])(toast|openModal|closeModal|renderAll|renderTop|renderPanel)\(/);
+    assert(!bad, `${f}.js가 화면 함수 ${bad && bad[1]}()를 직접 부름(ScreenRequests로 부탁할 것)`); }
+  console.log(`규칙 파일 화면 호출 ok (${RULES.length}개)`); }
