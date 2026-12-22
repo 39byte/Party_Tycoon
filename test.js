@@ -921,3 +921,10 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
   const inFilter = f => filt.some(g => g === f || (g.includes('*') && new RegExp('^' + g.replace(/[.]/g, '\\.').replace('*', '[^/]*') + '$').test(f)));
   for (const f of used) { assert(sw.includes(f), `sw.js FILES에 ${f} 없음`); assert(inFilter(f), `desktop/package.json files에 ${f} 없음`); assert(fs.existsSync(path.join(__dirname, f)), `${f} 파일 없음`); }
   console.log(`배포 목록 ok (${used.length}개)`); }
+
+// 순수 도우미 파일은 게임 상태(game)와 화면(document)을 몰라야 함(공용 바닥이 상태에 묶이지 않게)
+{ const fs = require('fs'), path = require('path');
+  for (const f of ['random-and-math-helpers', 'text-number-and-date-formatting']) {
+    const code = fs.readFileSync(path.join(__dirname, 'js', `${f}.js`), 'utf8').replace(/\/\/.*$/gm, '');
+    assert(code.length > 300 && !/\bgame\b|\bdocument\b|\bwindow\b/.test(code), `${f}.js가 game·document를 읽음`); }
+  console.log('순수 도우미 ok'); }
