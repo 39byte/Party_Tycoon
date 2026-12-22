@@ -1,5 +1,5 @@
 // 게임 데이터(이름·직함·문구 목록 등 순수 값). 브라우저(<script>)와 node(test.js·legacy.js) 양쪽에서 읽음: index.html과 옛 저장을 바꾸는 legacy.js가 같은 값을 씀.
-(function (G) {
+(function (globalScope) {
   // 다른 당의 기본 정의(새 게임의 시작값). 게임 중엔 정당 객체 S.parties[id]가 값을 들고 있음(분당 신당도 거기)
   const PARTY_DEF = {
     A: { name: '한결당', color: '#D03A3A', ideo: -1, base: 35, fame: 80 },
@@ -12,7 +12,7 @@
     { t: '음주운전(벌금 500만원)' }, { t: '도로교통법 위반(벌금 50만원)' }, { t: '집시법 위반(벌금 100만원)' },
     { t: '사기(징역형 집행유예, 형 실효)' }, { t: '공직선거법 위반(벌금 150만원, 5년 미경과)', ban: true },
   ];
-  const SUR = '김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구민진'.split('');
+  const SURNAMES = '김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구민진'.split('');
   // 출생 연도대별 흔한 이름(2글자). 나이로 출생 연도를 구해 그 세대 이름을 고름. 남녀 이름은 겹치지 않아야 함(성별 판별에 씀)
   const NAMES = [ // [이 해 이후 출생, 남, 여]
     [2000, '민준 서준 지호 현우 도현 건우 준서 승우 시우 민재 승현', '서연 지우 민서 수빈 하은 예린 지민 다은 서현 유나'],
@@ -40,11 +40,11 @@
     safe: { ok: [{ t: '{n} 점검 덕에 {d} 노후 축대 붕괴 막았다', ops: 2 }, { t: '{n} {d} 스쿨존 사고 0건, 학부모 "안심"', ops: 1 }],
       no: [{ t: '{n} {d} 점검 마친 다리에서 균열 발견', ops: -1, need: 'facility' }, { t: '{n} 안전 점검 "서류만 확인" 내부 고발', ops: -2 }] },
   };
-  const CAB = [{ k: 'pm', n: '국무총리', is: [] }, { k: 'econ', n: '경제부총리', is: ['econ', 'house', 'tax'] }, { k: 'soc', n: '사회부총리', is: ['welfare', 'youth', 'climate'] },
+  const CABINET_POSTS = [{ k: 'pm', n: '국무총리', is: [] }, { k: 'econ', n: '경제부총리', is: ['econ', 'house', 'tax'] }, { k: 'soc', n: '사회부총리', is: ['welfare', 'youth', 'climate'] },
     { k: 'sec', n: '외교안보 장관', is: ['security'] }, { k: 'law', n: '법무·행안 장관', is: ['order', 'reform', 'region'] }];
   const TALK_KEYS = ['rel', 'talk', 'talkN', 'met', 'loyalty'];
   const FIG_JOBS = ['변호사', '검사 출신 변호사', '판사 출신 변호사', '언론인', '방송인', '대학교수', '기업인', '전직 고위공무원', '보좌관', '당직자', '전직 지방의원', '시민운동가', '노동운동가', '의사', '예비역 장성'];
-  const INC = [
+  const INCIDENT_KINDS = [
     { k: 'money', d: '불법 정치자금', h: (w, pick) => `${w}, ${pick(CORPS)}에서 불법 정치자금 받은 의혹`, cats: ['biz', 'law'], pen: 1 },
     { k: 'land', d: '개발 예정지 땅 투기', h: (w, pick) => `${w}, 개발 예정지 땅 투기 의혹… 가족 명의로 사들여`, cats: ['biz', 'admin'], pen: 0.8 },
     { k: 'probe', d: '뇌물 수사', h: (w, pick) => `검찰, ${w} 사무실 압수수색… 뇌물 혐의`, cats: ['law'], pen: 1.2 },
@@ -54,7 +54,7 @@
     { k: 'gaffe', d: '비공개 자리 막말', h: (w, pick) => `${w}, 비공개 자리 막말 녹취 공개`, cats: ['bcast', 'pol'], pen: 0.5 },
   ];
   const PCOLORS = [['주황', '#F97316'], ['보라', '#7C3AED'], ['청록', '#0D9488'], ['분홍', '#DB2777']];
-  const AP = 3; // 새 게임이 시작할 때 행동력
-  const GameData = { PARTY_DEF, RECORDS, SUR, NAMES, CORPS, OUT_KIND, ADM_FOLLOW, CAB, TALK_KEYS, FIG_JOBS, AP, PCOLORS, INC };
-  if (typeof module !== 'undefined') module.exports = GameData; else G.GameData = GameData;
+  const START_ACTION_POINTS = 3; // 새 게임이 시작할 때 행동력
+  const GameData = { PARTY_DEF, RECORDS, SUR: SURNAMES, NAMES, CORPS, OUT_KIND, ADM_FOLLOW, CAB: CABINET_POSTS, TALK_KEYS, FIG_JOBS, AP: START_ACTION_POINTS, PCOLORS, INC: INCIDENT_KINDS };
+  if (typeof module !== 'undefined') module.exports = GameData; else globalScope.GameData = GameData;
 })(this);
