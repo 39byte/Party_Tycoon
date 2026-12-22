@@ -15,7 +15,19 @@ function wireUp(o) {
   for (const p of poolList(o) || []) if (!okImg(p.img)) delete p.img;
   return o;
 }
-function save() { if (!GameState.current) return; try { localStorage.setItem(SAVE_KEY, SaveFormat.stringify(GameState.current)); } catch (e) { toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패'); } }
+function save() {
+  if (!GameState.current) return;
+  const data = SaveFormat.stringify(GameState.current), put = () => { try { localStorage.setItem(SAVE_KEY, data); return true; } catch (e) { return false; } };
+  if (put()) return;
+  // 저장 공간이 모자라면(사파리 약 5MB) 옛 형식 키를 오래된 것부터 지우고 다시. 못 쓰면 다음에 옛 저장으로 되돌아가 버림
+  const gone = [];
+  for (const k of [...OLD_SAVE_KEYS].reverse()) {
+    try { const v = localStorage.getItem(k); if (v === null) continue; localStorage.removeItem(k); gone.push([k, v]); } catch (e) { continue; }
+    if (put()) return;
+  }
+  for (const [k, v] of gone) { try { localStorage.setItem(k, v); } catch (e) { } } // 그래도 못 쓰면 옛 저장은 되돌려 둠
+  toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패');
+}
 function loadSave() {
   try {
     const t = [SAVE_KEY, ...OLD_SAVE_KEYS].map(k => localStorage.getItem(k)).find(Boolean), o = t && JSON.parse(t); // 새 키가 없으면 옛 형식(2·1) 저장을 읽어 변환(저장하면 새 키에 씀)
