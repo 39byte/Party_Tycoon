@@ -45,7 +45,6 @@ const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.en
 const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
 // 초안 후보(state 'draft')의 사람: 메모리 Person 참조(우리 인재풀) / 저장 uid(빈 자리 null). 저장소에 없거나 인재풀 밖이면 자리는 null(nomFill이 새 사람으로 채움), 비례 지정에선 빠짐
 const poolRef = (o, id) => { const p = refOf(o, id); return p?.box === 'pool' ? p : null; };
-const objs = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object');
 const refId = (o, p) => p instanceof Person && refLive(o, p, /^pool$/) ? p.id : null;
 // 선거 저장 ↔ 메모리(S.elections: 본선거와 보궐 bye<id>. 같은 모양, 칸 설명은 savefmt.js).
 // 자리·명부의 사람: 우리 당(P) 기록은 person(저장소에 없으면 칸을 버려 스냅숏만 남음), 다른 당은 명부 인물. 낡은 참조는 저장에서 칸째 뺌
@@ -63,7 +62,7 @@ SaveFormat.register('elections', v => v && typeof v === 'object' ? v : {}, o => 
     for (const s of Object.values(c.slates || {})) for (const [id, x] of Object.entries(s || {})) if (id !== 'P') slotIn(o, x);
     for (const [id, a] of Object.entries(c.lists || {})) if (Array.isArray(a)) {
       if (id !== 'P') { a.forEach(x => slotIn(o, x)); continue; }
-      c.lists.P = objs(a).filter(x => x.state !== 'draft' || (x.person = poolRef(o, x.person)));
+      c.lists.P = recs(a).filter(x => x.state !== 'draft' || (x.person = poolRef(o, x.person)));
       for (const x of c.lists.P) if (x.state !== 'draft') refIn(o, x);
     }
     for (const s of Object.values(c.slates || {})) { // 초안 후보: 모르는 선거구의 칸은 버림

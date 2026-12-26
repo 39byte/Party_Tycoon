@@ -46,7 +46,6 @@ function byeReport(rs) {
     onOpen: m => m.querySelectorAll('[data-bres]').forEach(b => b.onclick = () => resultModal(rs[+b.dataset.bres].res)) });
 }
 // ----- 보궐·공석 화면 -----
-const BYE_STEPS = ['공고', '공천·등록', '선거운동', '투표'];
 const byeInfo = (k, sep = ' | ') => [...Calendar.byes().filter(b => b.k === k).map(b => `${byeGov(b) ? '시·도지사 ' : ''}보궐선거 ${fdate(b.day)} (D-${b.day - Clock.day})`), ...GameState.current.vacant.filter(v => v.k === k).map(v => byeGov(v) ? '다음 지선까지 권한대행' : '총선까지 공석')].join(sep);
 function vacCard() {
   const n = Math.max(0, assembly.vacancies()), gv = [...Calendar.byes().filter(byeGov), ...GameState.current.vacant.filter(byeGov)].length; if (!n && !gv) return '';
@@ -396,7 +395,7 @@ function bindEv(modal) {
 }
 
 let rvReg = 'seoul';
-const rvPg = {}, RV_PER = 5; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
+const rvPg = {}; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
 // 후보 선택지: 후보 점수 높은 순. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀜
 const candPts = p => { const v = Logic.candScore(p); return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`; };
 // 총선 지역구·지방선거 시·도지사 후보 목록: 등록했으면 등록 명단, 아니면 지금 배치안. 지역마다 후보 카드(누르면 능력치·전과)

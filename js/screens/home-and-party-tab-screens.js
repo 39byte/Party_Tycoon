@@ -217,7 +217,6 @@ function pOrg() {
   // 지역 정보(시안): 지표 4칸 | 정당별 지지율 막대 · 지역구 의원 분포 띠 + 우리 당 지지층 띠(계층별 %)
   const supportRanking = ['P', ...TR_IDS].map(id => [id, area.pub(id)]).sort((a, b) => b[1] - a[1]), qMax = supportRanking[0][1] || 1, rank = 1 + supportRanking.findIndex(x => x[0] === 'P');
   const tierShares = GameState.current.pub.tier.reg[area.k]?.P, toPercent = x => Math.round(x * 100), tTop = tierShares && tierShares.indexOf(Math.max(...tierShares)), gov = region(area).govParty, myS = party('P').seatRec.d[area.k] || 0;
-  const tile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
   return `<div class="mapwrap">
     <div class="card"><h2 style="display:flex;align-items:center;gap:8px">전국 지도 <span class="pill gold" style="margin-left:auto">선택: ${area.n} <b class="num">${area.pub().toFixed(1)}%</b></span></h2><div class="mapbox">${kmap}<div class="mapctl" role="group" aria-label="지도 보기"><button class="ib" data-zoom="in" aria-label="확대" title="확대">+</button><button class="ib" data-zoom="out" aria-label="축소" title="축소">−</button><button class="ib" data-zoom="reset" title="전체 보기">전체</button></div>
       <div class="maplg small"><span>우리 당 지지율</span><b class="num">${legendMin}% → ${legendMax}%+</b><i style="background:linear-gradient(90deg,color-mix(in srgb,${ourColor} 3%,var(--land)),${ourColor})"></i></div></div><p class="tip mapnote"><span><svg width="14" height="16" viewBox="-4 -81 22 28" aria-hidden="true"><path d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${ourColor}"/></svg> 시·도당</span><span><span style="color:var(--gold)">★</span> 창당 본거지</span><span><svg width="14" height="14" viewBox="22 -82 18 18" aria-hidden="true"><path d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/></svg> 공석·보궐선거</span></p><p class="tip">지역을 누르면 오른쪽에 자세히 나옵니다. 휠·버튼으로 확대하고, 확대한 뒤엔 끌어서 옮깁니다(휴대폰은 두 손가락으로도 확대).</p></div>
@@ -226,10 +225,10 @@ function pOrg() {
       ${!region(area).chapter ? `<div style="margin:0 0 10px"><div class="small" style="display:flex;justify-content:space-between"><span>시·도당 창당 요건</span><span class="num">${region(area).members.toLocaleString()} / 1,000</span></div>${new Bar(region(area).members / 10)}</div>` : ''}
       <div class="acts n2" style="margin:4px 0 14px">${actBtn('recruit', area.k)}${actBtn('volunteer', area.k)}${hasCamps ? actBtn('rally', area.k) : ''}${region(area).chapter ? '' : actBtn('chapter', area.k)}</div>
       <div class="ptiles">
-        ${tile('우리 당 지지율', `<span style="color:${ourColor}">${area.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(area.pub(), GameState.current.pub.reg[area.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
-        ${tile('지역 신뢰도', party('P').regTrust[area.k].toFixed(1), `전국 평균 ${PlayerStanding.trust.toFixed(1)}`)}
-        ${tile('당원 수', `${region(area).members.toLocaleString()}<small>명</small>`, region(area).chapter && region(area).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(area).members >= region(area).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${formatNumber(Math.round(area.voters * 100))}만 명`)}
-        ${tile('지역구 의석', `${area.seats}<small>석</small>`, `우리 당 ${myS}석 확보`)}
+        ${statTile('우리 당 지지율', `<span style="color:${ourColor}">${area.pub().toFixed(1)}</span><small>%</small>`, `±${pubErr(area.pub(), GameState.current.pub.reg[area.k].n).toFixed(1)}%p | 지역 ${rank}위`)}
+        ${statTile('지역 신뢰도', party('P').regTrust[area.k].toFixed(1), `전국 평균 ${PlayerStanding.trust.toFixed(1)}`)}
+        ${statTile('당원 수', `${region(area).members.toLocaleString()}<small>명</small>`, region(area).chapter && region(area).members < 1000 ? '<b class="bad">법정 당원 미달</b>' : region(area).members >= region(area).memCap * 0.9 ? '지지층 대부분이 이미 입당함' : `선거인 약 ${formatNumber(Math.round(area.voters * 100))}만 명`)}
+        ${statTile('지역구 의석', `${area.seats}<small>석</small>`, `우리 당 ${myS}석 확보`)}
       </div>
       ${byeInfo(area.k) ? `<p class="small warn" style="margin:10px 0 0"><b>공석·보궐:</b> ${byeInfo(area.k)}</p>` : ''}
       <div class="rgpan">
