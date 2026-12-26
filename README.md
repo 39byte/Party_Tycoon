@@ -25,7 +25,7 @@
 | `style.css` | 화면 스타일 |
 | `js/lib/logic.js` | 순수 규칙: 법정 수치, 선거 일정, 비례 의석·보조금 배분, 기탁금 |
 | `js/lib/data.js` | 게임 데이터(이름·직함·정당 정의·문구 목록 등 순수 값). index.html과 legacy.js가 같이 읽음 |
-| `js/lib/art.js` | SVG 그래픽: 시·도 지도, 인물 초상, 탭별 장면 |
+| `js/lib/art.js` | 그래픽: 시·도 지도(SVG), 인물 초상(그림 파일), 카드 배경 건물 |
 | `js/lib/savefmt.js` | 저장 파일 형식(v4): 형식 감지·칸 모양·직렬화/복원(hydrate). 순수 JSON 함수라 `test.js`로 점검 |
 | `js/lib/legacy.js` | 옛 저장 형식(v1·v2) → v3 변환(v3 → v4는 `savefmt.js`). 옛 형식을 감지했을 때만 불러옴(index.html 없이 node에서 require만으로 돌아감: `data.js`·`logic.js`만 읽음) |
 | `test.js` | `logic.js`·`savefmt.js`·`legacy.js`·게임 코드(`js/`) 점검. `game_src.js`가 `index.html`의 `<script src>` 순서로 게임 코드를 불러옴 |

@@ -28,7 +28,6 @@ const EMBLEM = hudSvg(`${[0, 72, 144, 216, 288].map(a => `<path transform="rotat
 function renderTop() {
   if (!GameState.current) return;
   document.documentElement.style.setProperty('--party', party('P').color);
-  { const [r, g, b] = [1, 3, 5].map(i => parseInt(party('P').color.slice(i, i + 2), 16)); document.documentElement.style.setProperty('--on-party', .299 * r + .587 * g + .114 * b > 150 ? '#0B1220' : '#FFFFFF'); } // 당 색 위 글자색(밝은 당 색은 검정)
   document.documentElement.dataset.ap = GameState.current.ap < 1 ? '0' : ''; document.documentElement.dataset.camp = activeCamps().length ? '1' : ''; // 스킨(그래픽 노블)이 띠 색·CTA 반짝임에 씀
   const upcoming = nextElection(), support = GameState.current.pub, ban = pollBanned();
   const prev = GameState.current.hist.at(-2)?.P, diff = prev == null ? 0 : +(+support.P.toFixed(1) - prev).toFixed(1), trend = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'; // 지난 조사 대비 지지율 추세
@@ -94,11 +93,10 @@ const SCENE_SUB = {
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${GameState.current.cases.length}건`, party: () => `지지율 ${GameState.current.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
   pres: () => presidency.title(), fin: () => `보유 자금 ${formatWon(GameState.current.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출', ach: () => `${ACHS.filter(([k]) => GameState.current.ach[k] != null).length}/${ACHS.length} 달성`,
 };
-const TAB_ART = { home: 45, guide: 30, pres: 45, elec: 60, act: 40, ach: 55, neg: 60, org: 55, fin: 60, log: 60, office: 60, court: 60, admin: 60, people: 20, party: 40, law: 50 }; // 탭키: 그림띠 세로 위치(%). 그림 파일은 asset/tab_art/{탭키}.jpg, 법령은 그림 없음(SVG 장면)
+const TAB_ART = { home: 45, guide: 30, pres: 45, elec: 60, act: 40, ach: 55, neg: 60, org: 55, fin: 60, log: 60, office: 60, court: 60, admin: 60, people: 20, party: 40, law: 50 }; // 탭키: 그림띠 세로 위치(%). 그림 파일은 asset/tab_art/{탭키}.jpg
 function sceneHead() {
   const n = TABS.find(t => t[0] === currentTab)[1];
-  const art = TAB_ART[currentTab]; // 값이 있는 탭은 SVG 장면 대신 그 그림
-  return `<div class="scene${art != null ? ' pic' : ''}"${art != null ? ` style="--art:url(asset/tab_art/${currentTab}.jpg);--y:${art}%"` : ''}>${art != null ? '' : ART.scene(currentTab, party('P').color, { name: party('P').name })}<div class="scene-t"><div><h1>${n}</h1><p>${escapeHtml(SCENE_SUB[currentTab]())}</p></div></div></div>`;
+  return `<div class="scene pic" style="--art:url(asset/tab_art/${currentTab}.jpg);--y:${TAB_ART[currentTab]}%"><div class="scene-t"><div><h1>${n}</h1><p>${escapeHtml(SCENE_SUB[currentTab]())}</p></div></div></div>`;
 }
 // 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작
 // 당 대표는 사용자가 올린 사진(party('P').img)이 있으면 그걸 씀. 복사본(후보 등)도 id 0 + 이름으로 알아봄
