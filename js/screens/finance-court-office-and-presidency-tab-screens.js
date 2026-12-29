@@ -1,7 +1,6 @@
 'use strict';
 // 지표 타일(재정·당 화면)
 const statTile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
-const duesM = () => totalMembers() * (GameState.current.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
 // 장부 항목: 수입 여부 | 성격 태그. '기타'처럼 양쪽에 다 쓰는 항목은 두 달 합의 부호로 가름
 const FIN_CAT = { '당비': [1, '고정'], '보조금': [1, '정기'], '후원금': [1, '변동'], '보전·반환': [1, '일시'], '운영비': [0, '고정'], '시설': [0, '고정'], '교섭': [0, '변동'], '활동': [0, '변동'], '법률 비용': [0, '변동'], '보조금 용도지정': [0, '일시'], '벌금·추징': [0, '일시'] };
 const sgnWon = n => (n > 0 ? '+' : '') + formatWon(n);
@@ -76,7 +75,6 @@ function pFin() {
 // 법원: 수사·재판
 let courtF = 'all'; // 종결 내역 필터: all | ok(우리 당 유리) | bad(불리)
 const CASE_K = { '우리가 고발': '고발', '우리가 고소': '고소', '피고발': '당 수사' }; // 예전 저장의 구분 이름
-const shortDate = d => fdate(d).slice(0, 10);
 function pCourt() {
   const cases = GameState.current.cases, own = cases.filter(c => c.mine).length;
   const acc = `<div class="card"><h2>고발<span class="cpills"><span class="pill">사법 대응</span></span></h2><div class="acts">${actBtn('accuse')}</div>
@@ -169,4 +167,74 @@ function apprChart(W = 400, H = 180) {
   const end = e.d >= a && e.d <= b ? `<circle cx="${ex}" cy="${ey}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/><rect x="${lx}" y="${ey - 30}" width="52" height="20" rx="5" fill="var(--surface2)" stroke="${c}"/><text x="${lx + 26}" y="${ey - 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${e.pa.toFixed(1)}%</text>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" ${at} role="img" aria-label="국정 지지율 주별 추이">${clip}<defs><linearGradient id="apg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>${grid}${cvXl(a, b, X, H)}${cvElec(a, b, X, pt, H - pb, W - pr)}${ref}
     <g clip-path="url(#cv-appr)"><polygon fill="url(#apg)" points="${X(h[0].d).toFixed(1)},${Y(0)} ${pts} ${X(e.d).toFixed(1)},${Y(0)}"/><polyline fill="none" stroke="${c}" stroke-width="3" points="${pts}"/></g>${end}</svg>`;
+}
+const resPill = r => { const ok = /가결/.test(r); return `<span class="pill" style="border-color:var(--${ok ? 'ok' : 'danger'});color:var(--${ok ? 'ok' : 'danger'})">${ok ? '통과' : escapeHtml(r)}</span>`; };
+// ---------- 영수회담: 야당 대표가 대통령에게 제안 ----------
+function talkModal() {
+  const T = presidency.agendas();
+  ScreenRequests.openModal({ title: '영수회담 제안', img: '', html: `<p>${presidency.titleHtml()}에게 회담을 제안합니다. 행동력 1을 쓰고, 수락 가능성은 <b class="num">${Math.round(presidency.talkOdds() * 100)}%</b>입니다. 어떤 의제로 만날까요?</p><div class="choices">${Object.keys(T).map(k => `<button class="btn" data-talk="${k}" ${T[k].off ? 'disabled' : ''}>${T[k].t}<small>${escapeHtml(T[k].d)}</small></button>`).join('')}</div>`,
+    buttons: [{ t: '취소' }], onOpen: m => m.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => presidency.talk(b.dataset.talk)) });
+}
+// 자동 임명: 빈자리마다 (역량 − 청문 난항 위험) 1순위를 지명하고, 장관 청문이 난항이면 철회. 총리는 우리 인재로 넉넉히(+10표) 가결될 것 같지 않으면 표가 더 나올 협치 총리를 세움
+// 지명 후보 카드에 붙는 총리 가결 / 장관 청문 통과 확률
+const expT = (p, cp) => { const e = presidency.pmExp(p, cp), r = presidency.pmPass(p, cp); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">가결 확률 ${pctT(r)} | 예상 찬성 ${e}표 / 필요 ${assembly.passNeed()}표</div>`; };
+const hearT = p => { const r = 1 - cabFlawP(p); return `<div class="small ${r < 0.5 ? 'bad' : 'muted'}">청문회 통과 확률 ${pctT(r)}</div>`; };
+// 자동 임명: 지명할 사람을 프로필로 먼저 보여 주고, 확인하면 진행
+// 다른 당 인사 서류철(협치 총리 후보): 청렴은 가림
+const otherCard = (p, id, foot) => dosCard(p, { c: partyColor(id), info: [escapeHtml(partyName(id)), ...basicInfo(p)], roles: [], rec: p.rec, hide: true, foot });
+function cabAuto() {
+  if (GameState.current.over || left) return;
+  const plan = presidency.autoPlan();
+  if (!plan.length) return info('내각 자동 임명', '빈자리가 없습니다.', false);
+  const card = ({ c, p, cp }) => `<div class="dpi"><h3>${c.n}</h3>${!p ? '<p class="empty">지명할 수 있는 인재가 없습니다.</p>' : (cp === 'P' ? poolCard(p) : otherCard(p, cp)) + (c.k === 'pm' ? expT(p, cp) : hearT(p))}</div>`;
+  ScreenRequests.openModal({ title: '내각 자동 임명', wide: true, html: `<p>아래 사람들을 지명합니다. 총리는 국회 임명동의를, 장관은 인사청문회를 거치고, 청문회가 난항이면 지명을 철회합니다. 바꾸고 싶은 자리는 취소하고 그 자리의 '지명'으로 직접 고르세요.</p><div class="dplist">${plan.map(card).join('')}</div>`,
+    buttons: [{ t: '취소' }, { t: '지명', pri: true, fn: () => presidency.appointPlan(plan) }] });
+}
+function cabPick(k) {
+  const c = CAB.find(x => x.k === k), xs = poolList().filter(p => presidency.canJoin(p)).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? presidency.coalitionPicks() : [];
+  ScreenRequests.openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
+    ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="dplist">${xc.map(({ id, p }) => `<div class="dpi">${otherCard(p, id, `<button type="button" class="talk" data-xpm="${id}">지명</button>`)}${expT(p, id)}</div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
+    ${xs.length ? `<div class="dplist">${xs.map(p => `<div class="dpi">${poolCard(p, { foot: `<button type="button" class="talk" data-cabnom="${p.id}">지명</button>` })}${pm ? expT(p, 'P') : hearT(p)}</div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
+    buttons: [{ t: '취소' }], onOpen: m => { m.querySelectorAll('[data-cabnom]').forEach(b => b.onclick = () => presidency.nominate(k, +b.dataset.cabnom)); m.querySelectorAll('[data-xpm]').forEach(b => b.onclick = () => presidency.nominate(k, null, b.dataset.xpm)); } });
+}
+// 내각 카드: 우리 당 집권이면 지명·해임·자동 임명, 다른 당 집권이면 그 당 내각을 보여 줌
+// 역량·청렴 막대 두 칸(대통령·국무위원 공통)
+const cstats = (sk, ig) => `<div class="cstats">${[['역량', sk, 'var(--ok)'], ['청렴', ig, 'var(--warn)']].map(([n, v, c]) => `<div class="cstat"><span>${n}</span><b class="num">${Math.round(v)}</b>${new Bar(v, c)}</div>`).join('')}</div>`;
+// 내각 카드(시안): 총리는 한 줄 전체, 장관은 2열. 민심이 쏠린 쟁점 담당 칸은 '핵심 쟁점'. 우리 당 집권이면 교체·해임·지명·자동 임명
+function cabCard() {
+  const mine = presidency.ruling(), n = CAB.filter(c => presidency.minister(c.k)).length, avg = Math.round(sum(CAB.map(c => presidency.skillOf(c.k))) / CAB.length); // 공석은 45로 치는 국정 지지율 식 그대로
+  const slot = c => {
+    const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? partyColor(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(GameState.current.issue);
+    const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${escapeHtml(partyName(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
+    if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
+    const bx = [`<button class="btn sm" data-cabpick="${c.k}">교체</button>`, `<button class="btn sm danger" data-cabfire="${c.k}">해임</button>`], btns = mine ? `<div class="btns cabb">${(pm ? bx : bx.reverse()).join('')}</div>` : ''; // 장관은 이름 오른쪽에 해임·교체 세로, 총리는 줄 끝에 교체·해임
+    const bio = [f && !(pm && mine) && escapeHtml(partyName(p.party)), ...basicInfo(p).slice(0, 3), p.rec?.length ? `<span class="bad">전과 ${escapeHtml(p.rec.join(', '))}</span>` : '전과 없음'].filter(Boolean).join(' | ');
+    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${escapeHtml(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${escapeHtml(p.name)}</b><div class="small muted">${bio}</div></div>${pm ? '' : btns}</div>
+      ${cstats(p.skill, p.integ)}${pm ? btns : ''}</div></div>`;
+  };
+  return `<div class="card"><h2 class="rgh">내각 <span class="pill gold">${n} / ${CAB.length} 임명</span><span class="pill" style="margin-left:auto">평균 역량 <b class="num">${avg}</b></span>${mine && !GameState.current.over && n < CAB.length ? '<button class="btn pri sm" data-cabauto title="역량·청문 위험을 따져 지명하고, 총리는 표가 모자라면 협치 총리를 세웁니다">빈자리 자동 임명</button>' : ''}</h2>
+    <div class="cabg">${CAB.map(slot).join('')}</div></div>`;
+}
+function cabFire(k) {
+  const c = CAB.find(x => x.k === k), p = presidency.minister(k); if (!p) return;
+  ScreenRequests.openModal({ title: `${c.n} 해임`, html: `<p>${escapeHtml(p.name)} ${c.n}을(를) 해임할까요? 국정 지지율이 조금 떨어집니다.</p>`, buttons: [{ t: '취소' }, { t: '해임', pri: true, fn: () => presidency.dismiss(k) }] });
+}
+// 국회 탭 법안 목록 한 줄: [{t, d, by}, 표결 기록(없으면 옛 기록이라 상세 보기 없음)]
+const voteList = xs => `<ul class="log">${xs.map(([l, v]) => `<li><time>${fdate(l.d)}</time><span style="flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:4px">${resPill(l.res || v?.res || '가결')}${byPill(l.by, l.gp || v?.gp)} ${escapeHtml(l.t)}${v ? `<button class="btn" style="min-height:0;padding:1px 8px;font-size:12px;margin-left:auto" data-roll="${v.id}">상세 보기</button>` : ''}</span></li>`).join('')}</ul>`;
+function rollModal(vid) {
+  const v = assembly.voteOf(vid); if (!v) return;
+  const ids = ['P', ...TR_IDS, 'O'].filter(id => v.roll.some(x => x[2] === id)), of = id => v.roll.filter(x => x[2] === id);
+  const off = (x, l) => l != null && x[3] !== l, nm = x => `${escapeHtml(x[0])}${x[1] ? `<span class="muted">·${escapeHtml(x[1])}</span>` : ''}`;
+  const rows = ids.map(id => { const xs = of(id), l = v.lines[id];
+    return `<tr><th style="color:${partyColor(id)}">${escapeHtml(partyName(id))}</th><td>${LINE_N(l)}</td>${[1, 0, -1].map(s => `<td class="num r">${tally(xs, s)}</td>`).join('')}<td class="num r">${l == null ? '-' : xs.filter(x => off(x, l)).length}</td></tr>`; }).join('');
+  const names = ids.map(id => { const xs = of(id), l = v.lines[id], grp = s => { const g = xs.filter(x => x[3] === s); return g.length ? `<p class="small"><b>${VOTE_N[s]} ${g.length}</b><br>${g.map(x => off(x, l) ? `<b class="bad">${nm(x)}</b>` : nm(x)).join(', ')}</p>` : ''; };
+    return `<h3 style="margin-top:14px;color:${partyColor(id)}">${escapeHtml(partyName(id))} <span class="pill">${xs.length}명</span></h3>${grp(1)}${grp(0)}${grp(-1)}`; }).join('');
+  ScreenRequests.openModal({ title: `본회의 표결: ${v.t}`, html: `<div class="tblwrap" style="margin-bottom:12px"><table style="table-layout:fixed"><tbody>${[
+      [['결과', `<b class="${/가결/.test(v.res) ? 'ok' : 'bad'}">${v.res}</b>`], ['재적 인원', `<span class="num">${v.roll.length}명</span>`]],
+      [['날짜', fdate(v.d)], ['필요 표', `<span class="num">${v.need}표</span>`]],
+      [['발의한 당', byPill(v.by, v.gp)], null]
+    ].map(r => `<tr>${r.map(c => `<td>${c ? `<span class="small muted" style="display:inline-block;width:5em">${c[0]}</span>${c[1]}` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="tblwrap"><table><thead><tr><th>정당</th><th>당론</th><th class="r">찬성</th><th class="r">반대</th><th class="r">기권</th><th class="r">이탈</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><th>합계</th><td></td>${[1, 0, -1].map(s => `<th class="num r">${tally(v.roll, s)}</th>`).join('')}<td></td></tr></tfoot></table></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">의원별 표결 명단</summary>${names}</details><p class="tip">빨간 이름은 당론과 다르게 표결한 의원(이탈표)입니다. 기권도 출석으로 쳐서 가결엔 재적 과반의 찬성이 필요합니다. 무소속과 자유투표한 당은 이탈이 없습니다.</p>`, buttons: [{ t: '닫기', pri: true }] });
 }

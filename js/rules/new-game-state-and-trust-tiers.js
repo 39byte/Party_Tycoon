@@ -98,8 +98,6 @@ function defTrust(o) {
     set(v) { const d = v - this.trust, t = o.parties.P.regTrust; for (const r of regionList) { t[r.k] = clamp(t[r.k] + trustScale(d, t[r.k], 'P', r.k), 0, 100); tierHit('P', r.k, d); } },
   });
 }
-// 다른 당(A·B·C)도 같은 규칙의 지역별 신뢰도 party(당).regTrust[지역]을 가짐. 무소속(O)은 없음
-const TR_IDS = ['A', 'B', 'C', 'D'];
 // 분당으로 생긴 당: S.parties[id] (from 갈라져 나온 당, refFame 인지도 기준값 …). 몇 개든 생길 수 있음(id는 XIDS에서 차례로)
 // syncIds: 기본 4당(A~D) 밖의 id를 당 목록(TR_IDS·RW_IDS·QIDS·PIDS)에서 모두 빼고 o.parties대로 다시 넣음(새 게임·다른 저장 불러오기)
 const CORE_IDS = ['A', 'B', 'C', 'D'], XIDS = ['E', 'H', 'I', 'J', 'K', 'L', 'N', 'Q', 'V']; // P 우리 | O 무소속 | U 무당층 | G 정부, 성별 F·M과 겹치는 글자는 쓰지 않음
@@ -138,10 +136,8 @@ const vsLuck = (p, id) => luck(p + clamp(tGap(id) / 200, -0.15, 0.15));
 const gapHit = id => clamp(1 - tGap(id) / 100, 0.7, 1.3); // 상대가 우리를 칠 때 파장
 const atkMul = id => 2 - gapHit(id); // 우리가 상대를 칠 때 파장
 const gapNote = id => { const g = tGap(id); return Math.abs(g) < 5 ? '' : ` 우리 당 신뢰도(${PlayerStanding.trust.toFixed(0)})가 ${partyName(id)}(${trAvg(id).toFixed(0)})보다 ${g > 0 ? '높아 공세가 덜 먹히고 해명이 통하기 쉽습니다' : '낮아 공세가 더 먹히고 해명이 잘 안 통합니다'}.`; };
-const okImg = u => u == null || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u); // 사진은 업로드로 만든 data URL만
 // 중앙당 사무처 운영비: 당원 관리·의원 지원 인력이 규모에 따라 늘어남
 const officeCost = () => GameState.current.phase === 'prep' ? 5e6 : 1.5e7 + totalMembers() * 800 + seatTotal('P') * 1.5e7;
-const seatTotal = id => sum(Object.values(party(id).seatRec.d)) + party(id).seatRec.pr;
 const totalMembers = () => sum(regionList.map(r => region(r).members));
 const chaptersOk = () => regionList.filter(r => region(r).chapter && region(r).members >= LAW.chapterMembers).length;
 const govCount = id => regionList.filter(r => region(r).govParty === id).length;
@@ -151,8 +147,6 @@ const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != 
 
 function addLog(text, type = '') { pushCap(GameState.current.log, { d: Clock.day, t: text, c: type }, 400); }
 function earn(n, cat) { GameState.current.money += n; GameState.current.ledger.cur[cat] = (GameState.current.ledger.cur[cat] || 0) + n; }
-// 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
-const difficulty = () => Logic.DIFF[GameState.current?.diff] || Logic.DIFF.shadow;
 const SPEND_RAW = new Set(['벌금·추징', '보조금 용도지정']);
 const offOn = () => difficulty().offPlus !== Infinity; // 노선 역풍이 있는 난이도
 // 난이도 카드(창당 창·설정 창): 고른 카드만 설명이 펼쳐짐

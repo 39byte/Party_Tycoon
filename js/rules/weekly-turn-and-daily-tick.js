@@ -456,3 +456,4 @@ function brief(t) {
     buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }],
   });
 }
+const duesM = () => totalMembers() * (GameState.current.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)

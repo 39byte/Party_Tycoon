@@ -202,4 +202,59 @@ function pLog() {
     ${feedF === 'local' ? localNewsFeed() : cards.slice(0, feedN).join('') || '<div class="card" style="margin-top:14px"><p class="empty">아직 소식이 없습니다.</p></div>'}
     ${feedF !== 'local' && cards.length > feedN ?`<button class="btn" data-feedmore="1" style="margin-top:14px;width:100%">이전 소식 더 보기 (${cards.length - feedN}턴 남음)</button>` : ''}`;
 }
-
+// 원내 의원·원외 인사 교섭 창: 대상 소개(intro) 아래 제안 목록. reason이 있으면 모두 막힘
+function dealModal(target, title, intro, deals, reason) {
+  ScreenRequests.openModal({
+    title, wide: true,
+    html: `${intro}
+      <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
+      ${reason ? `<p class="warn small">${reason}</p>` : ''}
+      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, target.party, target))}</small></button>`).join('')}</div>`,
+    buttons: [{ t: '닫기' }],
+    onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x.c, negOdds(x.k, target.party, target), x.win, x.lose, target); }),
+  });
+}
+// t: 발표된 계층 비중(생략하면 그 당 전국 조사)
+const tierBar = (id, t = GameState.current.pub.tier.nat[id]) => { const txt = Logic.TIERS.map((n, i) => `${n} ${Math.round(t[i] * 100)}`).join(' | ');
+  return `<div class="tierw"><div class="tierbar" role="img" tabindex="0" aria-label="지지층 ${txt}">${t.map((x, i) => `<i style="width:${x * 100}%;background:${TIER_C[i]}"></i>`).join('')}</div><span class="tipbox" aria-hidden="true">${txt}</span></div>`; };
+const relBar = r => new Meter(Bar.rel(r), `<span class="small">${REL_N(r)}</span>`);
+let negF = 'all', outF = 'all', mpPage = 0, outPage = 0;
+const NEG_PER = 5; // 교섭 탭 인물 한 쪽에 5명
+// 한 쪽 분량만 잘라 주고 쪽 번호가 범위를 넘으면 마지막 쪽으로
+const negPage = (xs, p) => { const n = Math.max(1, Math.ceil(xs.length / NEG_PER)), q = Math.min(p, n - 1); return [xs.slice(q * NEG_PER, (q + 1) * NEG_PER), q, n]; };
+// 교섭 버튼: 턴 진행 중·행동력 소진·재교섭 대기면 비활성. 대기 중이면 남은 턴을 버튼에 표시
+// 별: 목록 맨 앞으로 올리고, 이 상대와 다시 교섭할 수 있게 되면 주간 브리핑에서 알림
+const freshPill = cdk => fresh.includes(cdk) ? ' <span class="pill ok">다시 가능</span>' : '';
+const favBtn = (cdk, who) => { const on = !!GameState.current.watch[cdk]; return `<button class="ib fav" data-watch="${cdk}" aria-pressed="${on}" aria-label="${escapeHtml(who)} 관심 목록" title="${on ? '관심 목록에서 빼기' : '관심 목록에 담기(교섭 재개 알림)'}">${icon('i-star')}</button>`; };
+// noFav: 별(관심 목록)은 따로 둠(정당 탭은 당 이름 옆)
+const negBtn = (attr, cdk, who, pillOut, noFav) => { const w = negWhy(cdk);
+  return `<div class="negcell">${pillOut ? '' : freshPill(cdk).trim()}<button class="btn" ${attr} ${w ? `disabled title="${w}"` : ''}>${/턴 후/.test(w) ? w.replace(' 다시 가능', '') : '교섭'}</button>${noFav ? '' : favBtn(cdk, who)}</div>`; };
+const talkCnt = m => { const n = m.talkN ?? m.talk?.length ?? 0; return n ? `<span class="tcnt" title="나눈 대화 ${n}번">${n}</span>` : ''; };
+const mpRow = m => `<tr><td>${new PersonHeader(faceBtn('m' + m.id, m, partyColor(m.party)), escapeHtml(m.name) + talkCnt(m) + freshPill('neg:' + m.id), [`${escapeHtml(party(m.party).label)} | ${region(m).n}`], 'b')}</td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negmp="${m.id}"`, 'neg:' + m.id, m.name + ' 의원', true)}</td></tr>`;
+const outRow = m => `<tr><td><div class="who">${faceBtn('o' + m.id, m, m.party ? partyColor(m.party) : '#64748B')}<div><b>${escapeHtml(m.name)}</b>${talkCnt(m)}${freshPill('neg:' + m.id)}<div class="small muted" title="인지도 ${Math.round(m.fame)}">${m.party ? escapeHtml(party(m.party).name) : '무당적'} | ${escapeHtml(m.title)} | ${region(m).n}</div></div></div></td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negout="${m.id}"`, 'neg:' + m.id, m.name + ' ' + m.title, true)}</td></tr>`;
+const personTbl = (rows, empty) => rows.length ? `<div class="tblwrap ppl"><table><thead><tr><th>인물</th><th>개인 친분</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
+function negCard() {
+  if (GameState.current.phase !== 'reg') return `<div class="card"><h2>교섭</h2><p class="small muted">정식 정당으로 등록하면 다른 정당·의원·원외 인사와 교섭할 수 있습니다.</p></div>`;
+  // 별(관심)을 켠 정당은 맨 왼쪽, 인물은 맨 위로. 같은 묶음 안에선 원래 순서
+  const live = liveMPs(), star = k => GameState.current.watch[k] ? 0 : 1;
+  // 인물: 별 켠 사람 먼저(원래 순서), 나머지는 친분 높은 순 → 대화 많은 순
+  const tn = m => m.talkN ?? m.talk?.length ?? 0, byStarP = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)) || y.rel - x.rel || tn(y) - tn(x));
+  const mps = byStarP(live.filter(m => negF === 'all' || m.party === negF).sort((a, b) => a.party.localeCompare(b.party)), m => 'neg:' + m.id), outs = byStarP(outList().filter(m => m.neg && (outF === 'all' || (m.party || 'O') === outF)), m => 'neg:' + m.id);
+  const ff = [['all', '전체'], ['A', party('A').name], ['B', party('B').name], ['C', party('C').name], ['D', party('D').name], ['O', '무소속']];
+  // 맨 위: (i) 설명 | 교섭 불가 사유 한 줄(별도 카드 없이 그림 띠 바로 아래)
+  const head = `<div class="negbar"><span class="small muted">교섭 안내</span>
+    ${infoTip(`<p class="tip">협상가: ${escapeHtml(player().name)} 대표(역량 ${player().skill})</p><p class="tip">결과는 대표 역량, 상대와의 노선 차이, 그동안의 관계에 따라 달라집니다. 별 버튼을 켠 인물은 맨 위로 올라오고, 다시 교섭할 수 있게 되면 메뉴의 '교섭' 옆에 숫자로 알려 줍니다. 다른 정당과의 교섭은 '정당' 탭에 있습니다.</p>`)}
+    ${left || GameState.current.ap < 1 ? `<span class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</span>` : ''}</div>`;
+  const [mpShow, mq, mn] = negPage(mps, mpPage), [outShow, oq, on] = negPage(outs, outPage); mpPage = mq; outPage = oq;
+  const chips = (at, cur, xs, mgr) => `<div class="filters chips" role="group" aria-label="소속 필터">${xs.map(([k, n]) => `<button class="btn${cur === k ? ' pri' : ''}" data-${at}="${k}" aria-pressed="${cur === k}">${escapeHtml(n)}</button>`).join('')}<button class="btn" data-dirmgr="${mgr}" style="margin-left:auto">교섭 인물 추가·제거</button></div>`;
+  // 좌: 원내 의원 / 우: 원외 인사. 폭이 좁으면 위아래로 쌓임. 같은 틀(필터·5줄 표·쪽 넘김)이라 인원과 상관없이 높이가 같음
+  return `<div class="stack">${head}<div class="split">
+    <div class="card"><h2>정계 인사 <span class="pill">${mps.length}명</span></h2>
+      ${chips('negf', negF, ff, 'mp')}
+      <div class="negl">${personTbl(mpShow.map(mpRow), '해당 소속 의원이 없습니다.')}</div>${pager(mq, mn, 'mppage', '정계 인사 쪽 이동')}</div>
+    <div class="card"><h2>재야인사 <span class="pill">${outs.length}명</span></h2>
+      ${chips('outf', outF, [...ff.slice(0, -1), ['O', '무당적']], 'out')}
+      <div class="negl">${personTbl(outShow.map(outRow), '교섭 명단에 넣은 재야인사가 없습니다. 아래 인물 명부에서 재야인사를 눌러 넣을 수 있습니다.')}</div>${pager(oq, on, 'outpage', '재야인사 쪽 이동')}
+      <p class="tip">재야인사는 의석이 없지만, 지지 선언을 받으면 인지도와 지역 당원이 늘고 영입하면 선거에 내보낼 인재가 됩니다. 아래 인물 명부에서 재야인사를 눌러 교섭 명단에 넣을 수 있습니다.</p></div>
+  </div></div>`;
+}

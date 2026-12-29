@@ -3,7 +3,6 @@
 // 메뉴 순서: 당 운영·정당·교섭·선거 | 의회·법원·청와대·지방정부 | 읽을거리. NAV_SEP 뒤에 구분선(wide는 위 간격 넓게)
 const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '언론', 'i-news'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book'], ['ach', '업적', 'i-star']];
 const NAV_SEP = { fin: '', admin: ' wide' };
-const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
 function renderAll() { if (!GameState.current) return; renderTop(); renderPanel(); renderNav(); }
 // 상단바 그림(asset/remake/상단바): 짙은 윤곽선의 채색 아이콘 | 당 문장
@@ -98,9 +97,6 @@ function sceneHead() {
   const n = TABS.find(t => t[0] === currentTab)[1];
   return `<div class="scene pic" style="--art:url(asset/tab_art/${currentTab}.jpg);--y:${TAB_ART[currentTab]}%"><div class="scene-t"><div><h1>${n}</h1><p>${escapeHtml(SCENE_SUB[currentTab]())}</p></div></div></div>`;
 }
-// 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작
-// 당 대표는 사용자가 올린 사진(party('P').img)이 있으면 그걸 씀. 복사본(후보 등)도 id 0 + 이름으로 알아봄
-const face = (p, c, s = 44) => party('P')?.img && p.id === 0 ? `<img class="face" src="${party('P').img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : p.img && okImg(p.img) ? `<img class="face" src="${p.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : ART.face({ name: p.name, gender: p.gender || (FEMALE_NAMES.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
 // 설명 문구(p.tip)는 가까운 제목 옆 (i) 버튼 안으로 옮김. 마우스를 올리거나 포커스(터치)하면 보임
 // 문단(p·li)의 문장마다 .sent로 감쌈. 안쪽 태그(<b> 등)는 통째로 앞 문장에 붙고, 문장이 하나뿐이거나 블록 자식이 있으면 그대로 둠
 function sentWrap(root) {
@@ -132,8 +128,6 @@ function tipify(root) {
     h.lastElementChild.lastElementChild.append(...ps);
   }
 }
-let itipN = 0;
-const infoTip = html => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="itip${++itipN}">i</button><span class="tipbox" role="tooltip" id="itip${itipN}">${html}</span></span>`;
 // 툴팁은 화면 기준(fixed)으로 버튼 아래에, 넘치면 위에
 function placeTip(b) {
   const box = b.nextElementSibling, r = b.getBoundingClientRect();
@@ -436,4 +430,4 @@ function pAch() {
     <div class="ach-list">${list.map(([k, t, , d]) => `<div class="achc${done(k) ? ' on' : ''}"><img src="${achImg(k)}" alt="" loading="lazy"><div><h3>${t}<span class="pill">${done(k) ? '달성 ✓' : '미달성'}</span></h3><p>${d}</p>${done(k) ? `<span class="achc-d">${day(GameState.current.ach[k])} 달성</span>` : prog(k)}</div></div>`).join('') || '<p class="muted">해당하는 업적이 없습니다.</p>'}</div></div></div>`;
 }
 // 규칙 코드가 부탁하는 화면 일을 실제 함수에 이음(부를 때마다 이름으로 찾음: 테스트가 openModal을 바꿔 끼워 팝업을 모으는 것도 따라감)
-ScreenRequests.connect({ toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), renderAll: () => renderAll(), renderTop: () => renderTop(), renderPanel: () => renderPanel(), sfx: n => Sound.sfx(n), checkAch: () => checkAch(), achToast: l => achToast(l), save: (...a) => save(...a), query: sel => $(sel) });
+ScreenRequests.connect({ activityModal: k => ({ policy: () => policyModal(), accuse: () => accuseModal(), bill: () => billModal(), question: () => questionModal(), audit: () => auditModal(), talent: () => talentModal() })[k](), dealModal: (...a) => dealModal(...a), personInfo: k => personInfo(k), newGameModal: () => newGameModal(), settingsModal: (...a) => settingsModal(...a), toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), renderAll: () => renderAll(), renderTop: () => renderTop(), renderPanel: () => renderPanel(), sfx: n => Sound.sfx(n), checkAch: () => checkAch(), achToast: l => achToast(l), save: (...a) => save(...a), query: sel => $(sel) });

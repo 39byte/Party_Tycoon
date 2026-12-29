@@ -11,6 +11,11 @@ const ScreenRequests = {
   renderAll() { return this.screen?.renderAll(); },
   renderTop() { return this.screen?.renderTop(); },
   renderPanel() { return this.screen?.renderPanel(); },
+  activityModal(key) { return this.screen?.activityModal(key); }, // 활동 창: policy·accuse·bill·question·audit·talent
+  dealModal(...args) { return this.screen?.dealModal(...args); }, // 교섭 창
+  personInfo(key) { return this.screen?.personInfo(key); },
+  newGameModal() { return this.screen?.newGameModal(); },
+  settingsModal(...args) { return this.screen?.settingsModal(...args); },
   sfx(name) { return this.screen?.sfx(name); }, // 효과음
   checkAch() { return this.screen?.checkAch(); }, // 업적 달성 확인과 알림
   achToast(list) { return this.screen?.achToast(list); },

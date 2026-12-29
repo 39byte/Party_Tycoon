@@ -77,4 +77,10 @@ const party = id => GameState.current?.parties?.[id] ?? (id === 'P' || PARTY_DEF
 const parties = (ids = PIDS) => ids.map(party);
 const partyName = id => party(id).name;
 const partyColor = id => party(id).color;
-
+// ---------- 내각 ----------
+const PIDS = ['P', 'A', 'B', 'C', 'D', 'O'];
+// 다른 당(A·B·C)도 같은 규칙의 지역별 신뢰도 party(당).regTrust[지역]을 가짐. 무소속(O)은 없음
+const TR_IDS = ['A', 'B', 'C', 'D'];
+const seatTotal = id => sum(Object.values(party(id).seatRec.d)) + party(id).seatRec.pr;
+// 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
+const difficulty = () => Logic.DIFF[GameState.current?.diff] || Logic.DIFF.shadow;

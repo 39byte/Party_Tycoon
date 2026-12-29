@@ -56,9 +56,6 @@ const myDist = (c, d) => Election.dists(c).find(x => x.district === d);
 // 지역 k의 선거구마다 낸 우리 후보(선거구 순서)
 const distCands = (c, k) => Election.dists(c).filter(x => x.district.k === k);
 const homePick = ideo => wRegion(r => ideoFit(ideo, r.leanNow)).k;
-// 출신 지역: 우리 인재는 home, 다른 당 인물은 지역구·출마 지역(k)
-const homeOf = p => p?.home ?? p?.k;
-const homeTxt = p => homeOf(p) && region(homeOf(p)) ? `${region(homeOf(p)).n} 출신` : '';
 // 후보 개인 점수는 logic.js(Logic.candScore). 득표력에 exp(점수)배, 모든 당 후보에 같은 식. 이름 없는 자리는 0점
 // 다른 당 후보는 난이도 역량 상한까지만 득표력에 반영(배후 세력은 상한 99 = 없음)
 const candMul = p => Math.exp(Logic.candScore(p?.party && p.party !== 'P' && p.skill > difficulty().rivCap ? { ...p, skill: difficulty().rivCap } : p));
@@ -279,3 +276,7 @@ const lookup = uid => { // [어느 목록, 인물] | undefined. gone·인재풀 
 const personOfUid = uid => lookup(uid)?.[1];
 // 조건(어느 목록 kind, 소속 party, 직책 pos)에 맞는 인물. 우리 인재(pool)의 소속은 'P'
 const people = ({ kind, party: pt, pos } = {}) => Object.entries(KIND_OF).filter(([, k]) => !kind || k === kind).flatMap(([box, k]) => (listOf(GameState.current, box) || []).filter(p => (pt == null || (k === 'pool' ? 'P' : p.party) === pt) && (pos == null || p.pos === pos)));
+const POOL_MAX = 350;
+// 저장할 때 참조는 그 사람이 저장소에 있는 같은 객체이고 자리에 맞는 상자(box)에 있을 때만 남김(같은 인스턴스가 다른 상자로 옮겨 가면 그 자리의 참조는 낡은 것)
+const FIGS = /^figs$/;
+const refLive = (o, p, box) => o.people.get(p.id) === p && (!box || box.test(p.box));

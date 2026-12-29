@@ -26,7 +26,7 @@ function save() {
     if (put()) return;
   }
   for (const [k, v] of gone) { try { localStorage.setItem(k, v); } catch (e) { } } // 그래도 못 쓰면 옛 저장은 되돌려 둠
-  toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패');
+  ScreenRequests.toast('브라우저 저장소를 쓸 수 없습니다. 저장 창에서 파일로 내보내세요.', 'sys', '자동 저장 실패');
 }
 function loadSave() {
   try {
@@ -48,20 +48,20 @@ $('#importFile').onchange = ev => {
   rd.readAsText(f); ev.target.value = '';
 };
 function loadText(t) {
-  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; GameState.replace(restore(o)); left = 0; turnStart = null; save(); closeModal(); renderAll(); toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
-  catch (e) { toast('올바른 저장 파일이 아닙니다.', 'sys', '불러오기 실패'); }
+  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; GameState.replace(restore(o)); left = 0; turnStart = null; save(); ScreenRequests.closeModal(); ScreenRequests.renderAll(); ScreenRequests.toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
+  catch (e) { ScreenRequests.toast('올바른 저장 파일이 아닙니다.', 'sys', '불러오기 실패'); }
 }
 // 난이도 바꾸기(설정 창·불러오기 확인): 바로 적용하고 기록에 남김
 function setDiff(k) {
   if (GameState.current.diff === k) return;
   const was = difficulty().n; GameState.current.diff = k;
-  addLog(`난이도를 ${was}에서 ${withRoParticle(difficulty().n)} 바꿨습니다.`); toast(`${withRoParticle(difficulty().n)} 바꿨습니다.`, 'sys', '난이도 변경');
-  save(); renderAll();
+  addLog(`난이도를 ${was}에서 ${withRoParticle(difficulty().n)} 바꿨습니다.`); ScreenRequests.toast(`${withRoParticle(difficulty().n)} 바꿨습니다.`, 'sys', '난이도 변경');
+  save(); ScreenRequests.renderAll();
 }
 // 저장 파일을 불러온 뒤 난이도 한 번 확인(그대로 두거나 바꿈)
 function diffCheck() {
   let k = GameState.current.diff;
-  openModal({ title: '난이도 확인', dismiss: false, html: `<p class="small muted">이 저장 파일의 난이도는 <b>${escapeHtml(difficulty().n)}</b>입니다. 바꾸면 이제부터 새 난이도를 따르고, 시작 자금은 다시 주지 않습니다.</p><fieldset class="diffpick"><legend class="sr">난이도</legend>${diffCards(GameState.current.diff)}</fieldset>`,
+  ScreenRequests.openModal({ title: '난이도 확인', dismiss: false, html: `<p class="small muted">이 저장 파일의 난이도는 <b>${escapeHtml(difficulty().n)}</b>입니다. 바꾸면 이제부터 새 난이도를 따르고, 시작 자금은 다시 주지 않습니다.</p><fieldset class="diffpick"><legend class="sr">난이도</legend>${diffCards(GameState.current.diff)}</fieldset>`,
     buttons: [{ t: '확인', pri: true, fn: () => setDiff(k) }], onOpen: m => m.querySelector('.diffpick').onchange = e => k = e.target.value });
 }
 // QR로 기기 간 옮기기: 세이브를 gzip → AES-GCM 암호화해 ntfy.sh 첨부(약 3시간 뒤 자동 삭제)에 올리고, 링크 #qr=파일ID.열쇠 를 QR로 보여 줌
@@ -71,7 +71,7 @@ const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')
 const pipeBytes = (b, ts) => new Response(new Blob([b]).stream().pipeThrough(ts)).arrayBuffer();
 async function qrSend() {
   save();
-  openModal({ title: 'QR로 보내기', html: '<p class="muted">세이브를 올리는 중…</p>' });
+  ScreenRequests.openModal({ title: 'QR로 보내기', html: '<p class="muted">세이브를 올리는 중…</p>' });
   try {
     const raw = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
@@ -82,18 +82,18 @@ async function qrSend() {
     const link = `${base}#qr=${id}.${b64u(raw)}`;
     if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
     const q = qrcode(0, 'M'); q.addData(link); q.make();
-    openModal({ title: 'QR로 보내기', html: `<p>받을 기기의 카메라로 QR을 찍어 링크를 여세요. 컴퓨터나 홈 화면 앱으로 받을 때는 아래 링크를 그 기기의 설정 → '링크로 받기'에 붙여 넣으세요.</p>
+    ScreenRequests.openModal({ title: 'QR로 보내기', html: `<p>받을 기기의 카메라로 QR을 찍어 링크를 여세요. 컴퓨터나 홈 화면 앱으로 받을 때는 아래 링크를 그 기기의 설정 → '링크로 받기'에 붙여 넣으세요.</p>
       <div style="background:#fff;padding:12px;border-radius:8px;width:min(260px,100%);margin:12px auto">${q.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>
       <div class="row"><input type="text" id="qrLink" readonly value="${escapeHtml(link)}" style="flex:1;min-width:0"><button class="btn" id="qrCopy">복사</button></div>
       <p class="small muted" style="margin-top:8px">약 3시간 뒤 서버에서 지워집니다. 세이브는 암호화되어 올라가며, 풀 열쇠는 이 링크에만 있으니 다른 사람에게 보여 주지 마세요.</p>`,
       buttons: [{ t: '닫기', pri: true }],
-      onOpen: m => m.querySelector('#qrCopy').onclick = () => { navigator.clipboard?.writeText(link); m.querySelector('#qrLink').select(); toast('링크를 복사했습니다.', 'sys', 'QR로 보내기'); } });
-  } catch (e) { closeModal(); toast('올리지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.', 'sys', 'QR로 보내기 실패'); }
+      onOpen: m => m.querySelector('#qrCopy').onclick = () => { navigator.clipboard?.writeText(link); m.querySelector('#qrLink').select(); ScreenRequests.toast('링크를 복사했습니다.', 'sys', 'QR로 보내기'); } });
+  } catch (e) { ScreenRequests.closeModal(); ScreenRequests.toast('올리지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.', 'sys', 'QR로 보내기 실패'); }
 }
 let qrInV = '';
 async function qrRecv(s) {
   const m = /qr=([\w.-]+)\.([\w-]{22})/.exec(s || '');
-  if (!m) return toast('QR 링크가 올바르지 않습니다.', 'sys', '링크로 받기 실패');
+  if (!m) return ScreenRequests.toast('QR 링크가 올바르지 않습니다.', 'sys', '링크로 받기 실패');
   try {
     const res = await fetch('https://ntfy.sh/file/' + m[1]); if (!res.ok) throw 0;
     const b = new Uint8Array(await res.arrayBuffer());
@@ -102,8 +102,8 @@ async function qrRecv(s) {
     const o = JSON.parse(t);
     const go = () => loadText(t);
     if (!GameState.current) return go();
-    openModal({ title: 'QR로 받기', dismiss: false, html: `<p><b>${escapeHtml(o.parties?.P?.name ?? o.party?.name ?? '')}</b> | ${o.day != null ? fdate(o.day) : ''} 세이브를 받았습니다. 지금 하던 <b>${escapeHtml(party('P').name)}</b> 대신 불러올까요?</p>`, buttons: [{ t: '취소' }, { t: '불러오기', pri: true, fn: go }] });
-  } catch (e) { toast('세이브를 받지 못했습니다. 3시간이 지났거나 링크가 잘렸을 수 있습니다.', 'sys', '링크로 받기 실패'); }
+    ScreenRequests.openModal({ title: 'QR로 받기', dismiss: false, html: `<p><b>${escapeHtml(o.parties?.P?.name ?? o.party?.name ?? '')}</b> | ${o.day != null ? fdate(o.day) : ''} 세이브를 받았습니다. 지금 하던 <b>${escapeHtml(party('P').name)}</b> 대신 불러올까요?</p>`, buttons: [{ t: '취소' }, { t: '불러오기', pri: true, fn: go }] });
+  } catch (e) { ScreenRequests.toast('세이브를 받지 못했습니다. 3시간이 지났거나 링크가 잘렸을 수 있습니다.', 'sys', '링크로 받기 실패'); }
 }
 window.addEventListener('beforeunload', save);
 // 폴더 자동 저장(크롬·엣지 File System Access API): 고른 폴더의 save/정당이름/에 매 턴 새 JSON을 만들고 정당마다 최근 SAVE_MAX개만 남김
@@ -121,13 +121,13 @@ async function pickSaveDir() {
     let d = await showDirectoryPicker({ id: 'save', mode: 'readwrite' });
     if (d.name !== 'save') d = await d.getDirectoryHandle('save', { create: true });
     saveDir = d; await kvStore('readwrite', s => s.put(d, 'saveDir')); await saveToDir();
-    toast(`'${d.name}' 폴더에 매 턴 자동 저장합니다.`, 'sys', '저장 폴더 지정'); settingsModal(true);
-  } catch (e) { if (e.name !== 'AbortError') toast('그 폴더에는 저장할 수 없습니다.', 'sys', '저장 폴더 실패'); }
+    ScreenRequests.toast(`'${d.name}' 폴더에 매 턴 자동 저장합니다.`, 'sys', '저장 폴더 지정'); ScreenRequests.settingsModal(true);
+  } catch (e) { if (e.name !== 'AbortError') ScreenRequests.toast('그 폴더에는 저장할 수 없습니다.', 'sys', '저장 폴더 실패'); }
 }
 async function saveToDir() {
   if (!saveDir || !GameState.current) return;
   try {
-    if (await saveDir.queryPermission({ mode: 'readwrite' }) !== 'granted') return toast('폴더 쓰기 권한이 없어 저장하지 못했습니다. 저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패');
+    if (await saveDir.queryPermission({ mode: 'readwrite' }) !== 'granted') return ScreenRequests.toast('폴더 쓰기 권한이 없어 저장하지 못했습니다. 저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패');
     const name = saveName(new Date().toISOString()), dir = await saveDir.getDirectoryHandle(fsSafe(party('P').name), { create: true }); // 정당별 하위 폴더
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
     await w.write(SaveFormat.stringify(GameState.current)); await w.close();
@@ -136,7 +136,7 @@ async function saveToDir() {
     for await (const [n, h] of dir.entries()) if (h.kind === 'file' && n.startsWith('정당키우기_') && n.endsWith('.json')) files.push({ n, t: (await h.getFile()).lastModified });
     files.sort((a, b) => a.t - b.t);
     for (const f of files.slice(0, Math.max(0, files.length - SAVE_MAX))) await dir.removeEntry(f.n);
-  } catch (e) { toast('저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패'); }
+  } catch (e) { ScreenRequests.toast('저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패'); }
 }
 // 이 브라우저의 게임 데이터(진행 중 세이브·설정·자동 저장 목록·저장 폴더 지정)만 지우고 새로고침. 오프라인용 게임 파일 캐시, 같은 주소의 다른 사이트 데이터, 폴더에 저장된 파일은 그대로
 function wipeData() {
@@ -159,14 +159,14 @@ async function saveToSlots() {
     // ponytail: 정리할 때 세이브를 전부 읽음(정당 수 × SAVE_MAX개). 느려지면 정당 이름을 키에 넣어 범위로 읽기
     const ks = (await kvStore('readonly', s => s.getAll(SLOTS))).filter(x => slotParty(x) === party('P').name).map(x => x.k); // 키가 시각순으로 정렬됨
     for (const old of ks.slice(0, Math.max(0, ks.length - SAVE_MAX))) await kvStore('readwrite', s => s.delete(old));
-  } catch (e) { toast('브라우저 저장 공간이 부족할 수 있습니다. 파일로 내보내 두세요.', 'sys', '자동 저장 실패'); }
+  } catch (e) { ScreenRequests.toast('브라우저 저장 공간이 부족할 수 있습니다. 파일로 내보내 두세요.', 'sys', '자동 저장 실패'); }
 }
 // 세이브 목록. 내보내기는 공유 시트(iOS '파일에 저장'으로 원하는 폴더) → 안 되면 다운로드
 // 정당별로 묶어 보여 줌(지금 정당이 맨 위, 나머지는 최근에 저장한 순). ponytail: 열 때 세이브를 전부 읽음. 공유는 클릭 직후 동기로 불러야 사파리가 막지 않아서
 async function slotsModal() {
   let list = [];
   try { list = (await kvStore('readonly', s => s.getAll(SLOTS))).reverse(); } catch (e) { }
-  openModal({
+  ScreenRequests.openModal({
     title: '자동 저장 목록', wide: true,
     html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${[...new Set(list.map(slotParty))].sort((a, b) => GameState.current ? (b === party('P').name) - (a === party('P').name) : 0).map((pty, gi) => {
       const xs = list.map((x, i) => [x, i]).filter(([x]) => slotParty(x) === pty);
