@@ -204,4 +204,4 @@ document.addEventListener('click', e => {
   if (s) guideShow(s.dataset.gsec);
   if (t) { const v = t.getAttribute('aria-pressed') ? '' : t.dataset.gtag; $('#gq').value = v; guideFilter(v, !!v); }
 });
-
+Object.assign(TAB_PAGES, { guide: pGuide });

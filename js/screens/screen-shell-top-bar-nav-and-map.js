@@ -4,6 +4,8 @@
 const TABS = [['home', '본부', 'i-home'], ['org', '조직·지역', 'i-map'], ['act', '활동', 'i-mega'], ['people', '인재', 'i-users'], ['party', '정당', 'i-flag'], ['neg', '교섭', 'i-deal'], ['elec', '선거', 'i-vote'], ['fin', '재정', 'i-wallet'], ['office', '국회', 'i-gov'], ['court', '법원', 'i-court'], ['pres', '청와대', 'i-bh'], ['admin', '지방 정부', 'i-city'], ['log', '언론', 'i-news'], ['law', '법령', 'i-law'], ['guide', '가이드', 'i-book'], ['ach', '업적', 'i-star']];
 const NAV_SEP = { fin: '', admin: ' wide' };
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
+// 탭 화면과 버튼 연결은 각 탭 파일이 여기 등록함(이 파일은 탭 파일의 이름을 모름)
+const TAB_PAGES = { elec: () => pElec(), ach: () => pAch() }, PANEL_BINDERS = [];
 function renderAll() { if (!GameState.current) return; renderTop(); renderPanel(); renderNav(); }
 // 상단바 그림(asset/remake/상단바): 짙은 윤곽선의 채색 아이콘 | 당 문장
 const hudSvg = (b, c = 'hic') => `<svg class="${c}" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#10141c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${b}</g></svg>`;
@@ -39,7 +41,6 @@ function renderTop() {
       <button class="ib" id="saveBtn" aria-label="저장" title="저장">${hudIc('disk')}</button>
       <button class="btn pri" id="endTurn" title="턴 종료 (${escapeHtml(endKey())})" aria-keyshortcuts="${escapeHtml(endKey())}"></button>
     </div><div class="banner" id="banner" role="region" aria-label="주요 일정" hidden></div>`;
-    lastBn = null;
     $('#endTurn').onclick = endTurn;
     $('#setBtn').onclick = () => settingsModal();
     $('#saveBtn').onclick = () => settingsModal(true);
@@ -75,7 +76,7 @@ function renderPanel() {
   if (currentTab === 'office') assembly.billNew = 0;
   if (al && al.length) { fresh = [...fresh, ...al]; GameState.current.alerts[currentTab] = []; }
   shownTab = currentTab;
-  main.innerHTML = sceneHead() + ({ pres: pPres, home: pHome, party: pParty, org: pOrg, act: pAct, people: pPeople, elec: pElec, office: pOffice, court: pCourt, admin: () => localAdmin.tab(), neg: pNeg, fin: pFin, law: pLaw, log: pLog, ach: pAch, guide: pGuide })[currentTab]();
+  main.innerHTML = sceneHead() + TAB_PAGES[currentTab]();
   main.scrollTop = y; main.querySelectorAll('.follow').forEach((e, i) => e.scrollTop = fy[i] || 0);
   main.querySelectorAll('[data-go]').forEach(b => b.hidden = !tabOk(b.dataset.go)); // 아직 안 열린 탭으로 가는 버튼은 숨김
   tipify(main); sentWrap(main); fitAppr();
@@ -200,83 +201,16 @@ function bindPanel(panel) {
   panel.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => { const k = b.dataset.watch; GameState.current.watch[k] = !GameState.current.watch[k]; save(); renderPanel(); });
   panel.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { currentTab = b.dataset.go; renderAll(); });
   panel.querySelectorAll('[data-lobby]').forEach(b => b.onclick = () => confirmCost(b.dataset.n, 1e7, '행동력', () => assembly.lobby(+b.dataset.lobby)));
-  panel.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feedF = b.dataset.feed; feedN = 12; renderAll(); });
-  panel.querySelectorAll('[data-courtf]').forEach(b => b.onclick = () => { courtF = b.dataset.courtf; Sound.sfx('click'); renderPanel(); });
-  panel.querySelectorAll('[data-feedmore]').forEach(b => b.onclick = () => { feedN += 12; renderAll(); });
   panel.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => { const x = GameState.current.stand[+b.dataset.stand]; if (x && !GameState.current.over) showEvent(standEv(x)); });
-  panel.querySelectorAll('[data-roll]').forEach(b => b.onclick = () => rollModal(+b.dataset.roll));
   panel.querySelectorAll('[data-stance]').forEach(b => b.onclick = () => { const [id, s] = b.dataset.stance.split('|'); assembly.setStance(+id, +s); });
   panel.querySelectorAll('[data-neg]').forEach(b => b.onclick = () => negModal(b.dataset.neg));
   panel.querySelectorAll('[data-negmp]').forEach(b => b.onclick = () => negMpModal(+b.dataset.negmp));
-  panel.querySelector('[data-seatd]')?.addEventListener('toggle', e => seatOpen = e.target.open);
-  panel.querySelectorAll('[data-ptyhl]').forEach(b => b.onclick = () => { ptyHl = !!b.dataset.ptyhl; Sound.sfx('click'); renderPanel(); });
-  panel.querySelectorAll('[data-ptysel]').forEach(b => b.onclick = () => { ptySel = b.dataset.ptysel; Sound.sfx('click'); renderPanel(); });
-  panel.querySelector('[data-gmapd]')?.addEventListener('toggle', e => { if (gmapOpen !== e.target.open) { gmapOpen = e.target.open; renderPanel(); } });
-  bindEv(panel);
-  panel.querySelectorAll('[data-evview]').forEach(b => b.onclick = () => { evSel = b.dataset.evview; Sound.sfx('click'); renderAll(); });
-  panel.querySelectorAll('[data-rescat]').forEach(b => b.onclick = () => { resCat = b.dataset.rescat; renderAll(); });
-  panel.querySelectorAll('[data-res]').forEach(b => b.onclick = () => resultModal(GameState.current.results.find(r => r.id === +b.dataset.res)));
-  panel.querySelectorAll('[data-distc]').forEach(b => b.onclick = () => distModal(Calendar.camp(b.dataset.distc), b.dataset.distk));
-  panel.querySelectorAll('[data-prc]').forEach(b => b.onclick = () => prModal(Calendar.camp(b.dataset.prc)));
+  bindElecPanel(panel);
+  PANEL_BINDERS.forEach(bind => bind(panel)); // 탭 파일마다 자기 버튼을 여기 등록함
   panel.querySelector('[data-partyedit]')?.addEventListener('click', partyEdit);
   panel.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Sound.sfx('click'); personInfo(b.dataset.pinfo); });
-  panel.querySelectorAll('[data-rvreg]').forEach(b => b.onclick = () => { rvReg = b.dataset.rvreg; renderAll(); });
-  panel.querySelectorAll('[data-rvpg]').forEach(b => b.onclick = () => { rvPg[b.closest('[data-rvpgk]').dataset.rvpgk] = +b.dataset.rvpg; renderAll(); });
-  panel.querySelectorAll('[data-dirmgr]').forEach(b => b.onclick = () => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
-  panel.querySelectorAll('[data-dircat]').forEach(b => b.onclick = () => { dirCat = b.dataset.dircat; dirPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-dirpar]').forEach(b => b.onclick = () => { dirPar = b.dataset.dirpar; dirPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-dpage]').forEach(b => b.onclick = () => { dirPage = +b.dataset.dpage; renderAll(); panel.querySelector('.dircard')?.scrollIntoView({ block: 'nearest' }); });
   panel.querySelectorAll('[data-negout]').forEach(b => b.onclick = () => negOutModal(+b.dataset.negout));
-  panel.querySelectorAll('[data-negf]').forEach(b => b.onclick = () => { negF = b.dataset.negf; mpPage = 0; renderPanel(); });
-  panel.querySelectorAll('[data-outf]').forEach(b => b.onclick = () => { outF = b.dataset.outf; outPage = 0; renderPanel(); });
-  panel.querySelectorAll('[data-mppage]').forEach(b => b.onclick = () => { mpPage = +b.dataset.mppage; renderPanel(); });
-  panel.querySelectorAll('[data-outpage]').forEach(b => b.onclick = () => { outPage = +b.dataset.outpage; renderPanel(); });
-  const admList = panel.querySelector('.admlist'), admNewButton = panel.querySelector('[data-admnew]');
-  if (admList && admNewButton) { // 가려진 새 소식 카드 찾기: 세로 목록은 아래, 가로 목록(모바일)은 오른쪽
-    let tg = null; const upd = () => { const hz = admList.scrollWidth > admList.clientWidth + 1, lr = admList.getBoundingClientRect();
-      tg = [...admList.querySelectorAll('.admtile.new')].find(e => { const r = e.getBoundingClientRect(); return hz ? r.left > lr.right - 24 : r.top > lr.bottom - 24; });
-      admNewButton.hidden = !tg; admNewButton.classList.toggle('hz', hz); };
-    admList.addEventListener('scroll', upd, { passive: true }); requestAnimationFrame(upd);
-    admNewButton.onclick = () => tg?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
-  panel.querySelectorAll('[data-admsel]').forEach(b => b.onclick = () => { admSel = b.dataset.admsel; Sound.sfx('click'); renderPanel(); renderNav(); });
-  panel.querySelectorAll('[data-admside]').forEach(b => b.onclick = () => { admSide = b.dataset.admside; renderPanel(); });
-  panel.querySelectorAll('[data-ralert]').forEach(b => b.onclick = () => openModal({ title: '지역 소식 알림 설정',
-    html: `<div class="btns"><button class="btn sm" data-rall="1">전체 켜기</button><button class="btn sm" data-rall="">전체 끄기</button></div><p class="small muted" style="margin-top:10px">끈 지역은 새 소식이 나와도 지역 버튼의 점과 지방 정부 탭 배지를 띄우지 않습니다. 직접 바꾸지 않은 지역은 우리 당 단체장이 있는 곳만 켜집니다.</p><div class="ralerts">${R_ADM.map(r => `<label class="sw">${r.n}<input type="checkbox" role="switch" data-ralk="${r.k}" ${rAlert(r.k) ? 'checked' : ''}></label>`).join('')}</div>`,
-    buttons: [{ t: '닫기', pri: true }],
-    onOpen: md => {
-      const set = (k, on) => { region(k).alert = on ? 1 : 0; }, done = () => { Sound.sfx('click'); save(); renderPanel(); renderNav(); };
-      md.querySelectorAll('[data-ralk]').forEach(c => c.onchange = () => { set(c.dataset.ralk, c.checked); done(); });
-      md.querySelectorAll('[data-rall]').forEach(b => b.onclick = () => { const on = !!b.dataset.rall; md.querySelectorAll('[data-ralk]').forEach(c => { c.checked = on; set(c.dataset.ralk, on); }); done(); });
-    } }));
-  panel.querySelectorAll('[data-autogov]').forEach(b => b.onchange = () => { regSet(GameState.current, 'auto', b.checked ? Object.fromEntries(opsKs().map(k => [k, true])) : {}); Sound.sfx('click'); save(); renderAll(); });
-  panel.querySelectorAll('[data-autok]').forEach(b => b.onchange = () => { region(b.dataset.autok).auto = b.checked ? true : undefined; Sound.sfx('click'); save(); renderAll(); });
-  panel.querySelectorAll('[data-des]').forEach(b => b.onclick = () => toggleDes(+b.dataset.des));
-  panel.querySelectorAll('[data-pedit]').forEach(b => b.onclick = () => personEdit(+b.dataset.pedit));
-  panel.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => fire(+b.dataset.fire));
-  panel.querySelectorAll('[data-cabpick]').forEach(b => b.onclick = () => cabPick(b.dataset.cabpick));
-  panel.querySelectorAll('[data-cabfire]').forEach(b => b.onclick = () => cabFire(b.dataset.cabfire));
-  panel.querySelectorAll('[data-cabauto]').forEach(b => b.onclick = cabAuto);
-  const yeongsuButton = panel.querySelector('[data-yeongsu]'); if (yeongsuButton) yeongsuButton.onclick = talkModal;
-  const autoVetoBox = panel.querySelector('[data-vetoauto]'); if (autoVetoBox) autoVetoBox.onchange = () => presidency.setAutoVeto(autoVetoBox.checked);
-  // 인재 이름 검색: 입력할 때마다 다시 그리고 입력창 포커스·커서를 되살림. 한글 조합 중에는 다시 그리지 않음(조합이 깨짐)
-  const searchBox = panel.querySelector('[data-psearch]');
-  if (searchBox) { const go = () => { const at = searchBox.selectionStart; talentSearch = searchBox.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
-    searchBox.oninput = e => { if (!e.isComposing) go(); }; searchBox.addEventListener('compositionend', go); }
-  panel.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { const k = b.dataset.pinc; if (k) talentRoleFilter[k] = !talentRoleFilter[k]; else for (const x in talentRoleFilter) delete talentRoleFilter[x]; pPage = 0; renderAll(); });
-  panel.querySelector('details.dd')?.addEventListener('toggle', e => talentSortOpen = e.target.open);
-  panel.querySelectorAll('[data-psort]').forEach(b => b.onclick = () => { talentSortOpen = true; const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pth]').forEach(b => b.onclick = () => { const k = b.dataset.pth; pDir = k === pSort ? -pDir : -1; pSort = k; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pview]').forEach(b => b.onclick = () => { pView = b.dataset.pview; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pfac]').forEach(b => b.onclick = () => { pFac = b.dataset.pfac === '' ? null : +b.dataset.pfac; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pqf]').forEach(b => b.onclick = () => { const k = b.dataset.pqf; talentQuickFilter[k] = !talentQuickFilter[k]; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-ppage]').forEach(b => b.onclick = () => { pPage = +b.dataset.ppage; renderAll(); panel.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
-  panel.querySelectorAll('[data-register]').forEach(b => b.onclick = () => registerCands(b.dataset.register));
-  panel.querySelectorAll('[data-bye]').forEach(b => b.onclick = () => byeModal(+b.dataset.bye));
-  panel.querySelectorAll('[data-nomauto]').forEach(b => b.onclick = () => nomAutoAsk(b.dataset.nomauto));
-  panel.querySelectorAll('[data-nomopt]').forEach(b => b.onchange = () => { nomPref[b.dataset.nomopt] = b.checked; Sound.sfx('click'); renderPanel(); });
   const registerButton = panel.querySelector('#regParty'); if (registerButton) registerButton.onclick = registerParty;
-  panel.querySelectorAll('[data-camp]').forEach(el => el.addEventListener('change', () => { draftChange(el); }));
-  panel.querySelectorAll('input[type=number][data-camp], input[type=range][data-camp]').forEach(el => el.addEventListener('input', () => draftChange(el, true)));
 }
 // 활동 카드(시안 '풀블리드 일러스트'): 제목·상태 태그·종·설명(+후원·방송 광고는 현황 칸) | 아래 띠에 비용·행동력·재사용과 실행 버튼(못 하면 이유를 짧게)
 // watch: 재사용 알림 토글을 붙임(활동 탭의 전국 활동)

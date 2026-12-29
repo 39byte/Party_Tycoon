@@ -107,11 +107,10 @@ function bannerItems() {
   if (GameState.current.phase === 'prep' && LAW.prepDays - Clock.day <= 45) out.push(['창당', `창당 기한 D-${Math.max(0, LAW.prepDays - Clock.day)}`, 'home', 'warn']);
   return out;
 }
-let lastBn = null;
 function renderBanner() {
   const h = bannerItems().map(([tag, t, go, cls, fo]) => `<button class="bn ${cls}" data-bgo="${go}"${fo ? ` data-bfo="${fo}"` : ''}><b>${tag}</b><span>${escapeHtml(t)}</span></button>`).join('');
-  if (h === lastBn) return; // 매 틱 다시 그리지 않음(클릭 씹힘 방지)
-  const el = $('#banner'); lastBn = h; el.innerHTML = h; el.hidden = !h;
+  const el = $('#banner'); if (el.bannerHtml === h) return; // 매 틱 다시 그리지 않음(클릭 씹힘 방지)
+  el.bannerHtml = h; el.innerHTML = h; el.hidden = !h;
   el.querySelectorAll('[data-bgo]').forEach(b => b.onclick = () => { currentTab = b.dataset.bgo; Sound.sfx('click'); renderAll();
     const f = b.dataset.bfo && $(`main ${b.dataset.bfo}`); if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } }); // 이슈 배너: 현장 방문 버튼으로
 }
@@ -258,3 +257,33 @@ function negCard() {
       <p class="tip">재야인사는 의석이 없지만, 지지 선언을 받으면 인지도와 지역 당원이 늘고 영입하면 선거에 내보낼 인재가 됩니다. 아래 인물 명부에서 재야인사를 눌러 교섭 명단에 넣을 수 있습니다.</p></div>
   </div></div>`;
 }
+Object.assign(TAB_PAGES, { admin: () => localAdmin.tab(), neg: pNeg, law: pLaw, log: pLog });
+PANEL_BINDERS.push(panel => {
+  panel.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feedF = b.dataset.feed; feedN = 12; renderAll(); });
+  panel.querySelectorAll('[data-feedmore]').forEach(b => b.onclick = () => { feedN += 12; renderAll(); });
+  panel.querySelector('[data-gmapd]')?.addEventListener('toggle', e => { if (gmapOpen !== e.target.open) { gmapOpen = e.target.open; renderPanel(); } });
+  panel.querySelectorAll('[data-negf]').forEach(b => b.onclick = () => { negF = b.dataset.negf; mpPage = 0; renderPanel(); });
+  panel.querySelectorAll('[data-outf]').forEach(b => b.onclick = () => { outF = b.dataset.outf; outPage = 0; renderPanel(); });
+  panel.querySelectorAll('[data-mppage]').forEach(b => b.onclick = () => { mpPage = +b.dataset.mppage; renderPanel(); });
+  panel.querySelectorAll('[data-outpage]').forEach(b => b.onclick = () => { outPage = +b.dataset.outpage; renderPanel(); });
+  const admList = panel.querySelector('.admlist'), admNewButton = panel.querySelector('[data-admnew]');
+  if (admList && admNewButton) { // 가려진 새 소식 카드 찾기: 세로 목록은 아래, 가로 목록(모바일)은 오른쪽
+    let tg = null; const upd = () => { const hz = admList.scrollWidth > admList.clientWidth + 1, lr = admList.getBoundingClientRect();
+      tg = [...admList.querySelectorAll('.admtile.new')].find(e => { const r = e.getBoundingClientRect(); return hz ? r.left > lr.right - 24 : r.top > lr.bottom - 24; });
+      admNewButton.hidden = !tg; admNewButton.classList.toggle('hz', hz); };
+    admList.addEventListener('scroll', upd, { passive: true }); requestAnimationFrame(upd);
+    admNewButton.onclick = () => tg?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  panel.querySelectorAll('[data-admsel]').forEach(b => b.onclick = () => { admSel = b.dataset.admsel; Sound.sfx('click'); renderPanel(); renderNav(); });
+  panel.querySelectorAll('[data-admside]').forEach(b => b.onclick = () => { admSide = b.dataset.admside; renderPanel(); });
+  panel.querySelectorAll('[data-ralert]').forEach(b => b.onclick = () => openModal({ title: '지역 소식 알림 설정',
+    html: `<div class="btns"><button class="btn sm" data-rall="1">전체 켜기</button><button class="btn sm" data-rall="">전체 끄기</button></div><p class="small muted" style="margin-top:10px">끈 지역은 새 소식이 나와도 지역 버튼의 점과 지방 정부 탭 배지를 띄우지 않습니다. 직접 바꾸지 않은 지역은 우리 당 단체장이 있는 곳만 켜집니다.</p><div class="ralerts">${R_ADM.map(r => `<label class="sw">${r.n}<input type="checkbox" role="switch" data-ralk="${r.k}" ${rAlert(r.k) ? 'checked' : ''}></label>`).join('')}</div>`,
+    buttons: [{ t: '닫기', pri: true }],
+    onOpen: md => {
+      const set = (k, on) => { region(k).alert = on ? 1 : 0; }, done = () => { Sound.sfx('click'); save(); renderPanel(); renderNav(); };
+      md.querySelectorAll('[data-ralk]').forEach(c => c.onchange = () => { set(c.dataset.ralk, c.checked); done(); });
+      md.querySelectorAll('[data-rall]').forEach(b => b.onclick = () => { const on = !!b.dataset.rall; md.querySelectorAll('[data-ralk]').forEach(c => { c.checked = on; set(c.dataset.ralk, on); }); done(); });
+    } }));
+  panel.querySelectorAll('[data-autogov]').forEach(b => b.onchange = () => { regSet(GameState.current, 'auto', b.checked ? Object.fromEntries(opsKs().map(k => [k, true])) : {}); Sound.sfx('click'); save(); renderAll(); });
+  panel.querySelectorAll('[data-autok]').forEach(b => b.onchange = () => { region(b.dataset.autok).auto = b.checked ? true : undefined; Sound.sfx('click'); save(); renderAll(); });
+  panel.querySelectorAll('[data-des]').forEach(b => b.onclick = () => toggleDes(+b.dataset.des));
+});

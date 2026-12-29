@@ -48,7 +48,7 @@ $('#importFile').onchange = ev => {
   rd.readAsText(f); ev.target.value = '';
 };
 function loadText(t) {
-  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; GameState.replace(restore(o)); left = 0; turnStart = null; save(); ScreenRequests.closeModal(); ScreenRequests.renderAll(); ScreenRequests.toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
+  try { const o = JSON.parse(t); if (!SaveFormat.detect(o)) throw 0; GameState.replace(restore(o)); stopTurn(); save(); ScreenRequests.closeModal(); ScreenRequests.renderAll(); ScreenRequests.toast('저장 파일을 불러왔습니다.', 'sys', '불러오기'); diffCheck(); }
   catch (e) { ScreenRequests.toast('올바른 저장 파일이 아닙니다.', 'sys', '불러오기 실패'); }
 }
 // 난이도 바꾸기(설정 창·불러오기 확인): 바로 적용하고 기록에 남김

@@ -92,7 +92,7 @@ function settingsModal(saveOnly) {
   });
 }
 function newGameModal() {
-  left = 0; turnStart = null;
+  stopTurn();
   openModal({
     title: '정당 창당', dismiss: false, wide: true, html: `
     <p class="muted small">발기인 200명과 함께 중앙당창당준비위원회를 결성합니다. 6개월 안에 5개 이상 시·도당(각 당원 1,000명)을 만들어 선관위에 등록하세요.</p>

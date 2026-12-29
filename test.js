@@ -955,6 +955,14 @@ require('./test_elec.js'); // 선거 기준 결과(test_saves/v3 저장을 선�
     assert(!bad, `${f}.js가 화면 함수 ${bad && bad[1]}()를 직접 부름(ScreenRequests로 부탁할 것)`); }
   console.log(`규칙 파일 화면 호출 ok (${RULES.length}개)`); }
 
+// 계층: 규칙 파일은 화면 파일에 정의한 이름을 직접 부르지 않음(화면이 규칙을 부르는 한 방향). 알려진 예외는 localAdmin(행정 자동화 규칙이 아직 화면 객체 안에 있음)
+{ const fs = require('fs'), path = require('path'), dir = d => path.join(__dirname, 'js', d), read = (d, f) => fs.readFileSync(path.join(dir(d), f), 'utf8').replace(/\/\/.*$/gm, '');
+  const names = fs.readdirSync(dir('screens')).flatMap(f => [...read('screens', f).matchAll(/^(?:async )?(?:function|const|let|class) (\w+)/gm)].map(m => m[1])).filter(n => n !== 'localAdmin');
+  assert(names.length > 60, '화면 파일의 이름 목록');
+  const call = new RegExp(`(?<![\\w.$])(?<!function )(${names.join('|')})(?![\\w$])\\s*[(.\\[]`);
+  for (const f of fs.readdirSync(dir('rules'))) { const bad = read('rules', f).match(call); assert(!bad, `${f}가 화면의 ${bad && bad[1]}를 직접 부름(ScreenRequests로 부탁할 것)`); }
+  console.log(`계층 방향 ok (화면 이름 ${names.length}개)`); }
+
 // game이라는 전역 이름은 없음: 게임 코드는 GameState.current로 읽고 GameState.replace()로만 판을 바꿈
 { const fs = require('fs'), path = require('path'), G_ = require('./game_src.js');
   for (const f of G_.SCRIPTS) { if (!f.startsWith('js/') || f.endsWith('qrcode.min.js')) continue; const code = fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\/.*$/gm, '');

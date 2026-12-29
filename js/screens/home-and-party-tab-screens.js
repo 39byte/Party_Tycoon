@@ -252,3 +252,11 @@ function upCard(u) {
     <div class="upc-bd"><b class="upc-ef">${u.e}</b><p>${u.d}</p>
       <div class="upc-ft"><span>${on ? (difficulty().upkeep ? `유지비 ${upkeepText(u)}` : '유지비 없음') : `설립 ${formatWon(dCost(u.c))} | ${upkeepText(u)}`}</span><button class="btn sm${on ? '' : ' pri'}" data-up="${u.k}" ${GameState.current.over || on || poor ? 'disabled' : ''}>${on ? '가동 중' : poor ? '자금 부족' : '설립'}</button></div></div></div>`;
 }
+Object.assign(TAB_PAGES, { home: pHome, party: pParty, org: pOrg });
+PANEL_BINDERS.push(panel => {
+  panel.querySelectorAll('[data-rescat]').forEach(b => b.onclick = () => { resCat = b.dataset.rescat; renderAll(); });
+  panel.querySelectorAll('[data-dirmgr]').forEach(b => b.onclick = () => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
+  panel.querySelectorAll('[data-dircat]').forEach(b => b.onclick = () => { dirCat = b.dataset.dircat; dirPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-dirpar]').forEach(b => b.onclick = () => { dirPar = b.dataset.dirpar; dirPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-dpage]').forEach(b => b.onclick = () => { dirPage = +b.dataset.dpage; renderAll(); panel.querySelector('.dircard')?.scrollIntoView({ block: 'nearest' }); });
+});

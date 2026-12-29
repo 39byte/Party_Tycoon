@@ -238,3 +238,16 @@ function rollModal(vid) {
       <tfoot><tr><th>합계</th><td></td>${[1, 0, -1].map(s => `<th class="num r">${tally(v.roll, s)}</th>`).join('')}<td></td></tr></tfoot></table></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">의원별 표결 명단</summary>${names}</details><p class="tip">빨간 이름은 당론과 다르게 표결한 의원(이탈표)입니다. 기권도 출석으로 쳐서 가결엔 재적 과반의 찬성이 필요합니다. 무소속과 자유투표한 당은 이탈이 없습니다.</p>`, buttons: [{ t: '닫기', pri: true }] });
 }
+Object.assign(TAB_PAGES, { pres: pPres, office: pOffice, court: pCourt, fin: pFin });
+PANEL_BINDERS.push(panel => {
+  panel.querySelectorAll('[data-courtf]').forEach(b => b.onclick = () => { courtF = b.dataset.courtf; Sound.sfx('click'); renderPanel(); });
+  panel.querySelectorAll('[data-roll]').forEach(b => b.onclick = () => rollModal(+b.dataset.roll));
+  panel.querySelector('[data-seatd]')?.addEventListener('toggle', e => seatOpen = e.target.open);
+  panel.querySelectorAll('[data-ptyhl]').forEach(b => b.onclick = () => { ptyHl = !!b.dataset.ptyhl; Sound.sfx('click'); renderPanel(); });
+  panel.querySelectorAll('[data-ptysel]').forEach(b => b.onclick = () => { ptySel = b.dataset.ptysel; Sound.sfx('click'); renderPanel(); });
+  panel.querySelectorAll('[data-cabpick]').forEach(b => b.onclick = () => cabPick(b.dataset.cabpick));
+  panel.querySelectorAll('[data-cabfire]').forEach(b => b.onclick = () => cabFire(b.dataset.cabfire));
+  panel.querySelectorAll('[data-cabauto]').forEach(b => b.onclick = cabAuto);
+  const yeongsuButton = panel.querySelector('[data-yeongsu]'); if (yeongsuButton) yeongsuButton.onclick = talkModal;
+  const autoVetoBox = panel.querySelector('[data-vetoauto]'); if (autoVetoBox) autoVetoBox.onchange = () => presidency.setAutoVeto(autoVetoBox.checked);
+});
