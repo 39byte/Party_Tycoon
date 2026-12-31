@@ -112,7 +112,9 @@ class LocalGov {
     if (random() < bl) { d = -randomBetween(2, 5); t = pick(GOV_FLOP)(k); }
     else if ((ok = random() < p)) [d, t] = [g, T[0]];
     else [d, t] = [-l, T[1]];
-    region(k).ops = clamp(before + Logic.autoD(d, -bl * 3.5 + (1 - bl) * (p * g - (1 - p) * l)), 5, 95); // 지사 AI의 사업은 지지율에 중립(변화량 기대값 0) wire(t, 'gov'); if (ok) facAdd(k, pick(GOV_PROJ.filter(p => p.c === pj)).k); else blunAdd(k, region(k).govParty, t);
+    // 지사 AI의 사업은 지지율에 중립(변화량 기대값 0)
+    region(k).ops = clamp(before + Logic.autoD(d, -bl * 3.5 + (1 - bl) * (p * g - (1 - p) * l)), 5, 95);
+    wire(t, 'gov'); if (ok) facAdd(k, pick(GOV_PROJ.filter(p => p.c === pj)).k); else blunAdd(k, region(k).govParty, t);
     later(randomBetween(14, 42), { ev: 'admFollow', k, pj, ok, ai: 1 }); // 몇 주 뒤 후속 보도(분야별). 효과 없이 소식만
   }
 }
