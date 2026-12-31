@@ -156,23 +156,36 @@ function tutTick() {
   const hole = box.querySelector('.tut-hole'), bub = box.querySelector('.tut-bub');
   if (key !== tutKey) {
     tutKey = key;
-    const last = idx === steps.length - 1, main = name === 'main';
-    bub.innerHTML = `<div class="tut-n">${main ? '튜토리얼' : name === 'tal' ? '인재 영입 안내' : '새 기능 안내'} | ${idx + 1}/${steps.length}</div><h3 id="tutT">${step.t}</h3><p>${step.d}</p>${tap ? `<p class="tut-do">▶ ${step.do}</p>` : ''}
-      <div class="btns">${last && main ? '' : `<button class="btn tut-skip" data-tut="skip">${main ? '튜토리얼 건너뛰기' : step.intro ? '건너뛰기' : '이 안내 닫기'}</button>`}${idx && !step.intro && !steps[idx - 1].intro ? '<button class="btn" data-tut="-1">이전</button>' : ''}${tap ? '' : `<button class="btn pri" data-tut="1">${step.intro ? (main ? '튜토리얼 시작' : '안내 보기') : last ? '완료' : '다음'}</button>`}</div>`;
+    fillTutBubble(bub, step, { name, idx, total: steps.length, tap });
     hole.classList.toggle('tap', tap);
     if (first) { target?.scrollIntoView({ block: 'center', inline: 'center' }); (tap ? target : bub.querySelector('[data-tut="1"]'))?.focus({ preventScroll: true }); }
   }
-  const targetRect = target?.getBoundingClientRect(), viewWidth = innerWidth, viewHeight = innerHeight, bubbleWidth = bub.offsetWidth, bubbleHeight = bub.offsetHeight, gap = 14;
+  const targetRect = target?.getBoundingClientRect();
+  placeTutHole(hole, targetRect);
+  const [x, y] = tutBubbleSpot(targetRect, bub.offsetWidth, bub.offsetHeight);
+  bub.style.left = x + 'px'; bub.style.top = y + 'px';
+}
+function fillTutBubble(bub, step, { name, idx, total, tap }) {
+  const steps = TUT[name];
+  const last = idx === total - 1, main = name === 'main';
+  bub.innerHTML = `<div class="tut-n">${main ? '튜토리얼' : name === 'tal' ? '인재 영입 안내' : '새 기능 안내'} | ${idx + 1}/${total}</div><h3 id="tutT">${step.t}</h3><p>${step.d}</p>${tap ? `<p class="tut-do">▶ ${step.do}</p>` : ''}
+      <div class="btns">${last && main ? '' : `<button class="btn tut-skip" data-tut="skip">${main ? '튜토리얼 건너뛰기' : step.intro ? '건너뛰기' : '이 안내 닫기'}</button>`}${idx && !step.intro && !steps[idx - 1].intro ? '<button class="btn" data-tut="-1">이전</button>' : ''}${tap ? '' : `<button class="btn pri" data-tut="1">${step.intro ? (main ? '튜토리얼 시작' : '안내 보기') : last ? '완료' : '다음'}</button>`}</div>`;
+}
+function placeTutHole(hole, targetRect) {
+  const viewWidth = innerWidth, viewHeight = innerHeight;
   hole.classList.toggle('none', !targetRect);
   Object.assign(hole.style, targetRect ? { left: targetRect.left - 6 + 'px', top: targetRect.top - 6 + 'px', width: targetRect.width + 12 + 'px', height: targetRect.height + 12 + 'px' } : { left: viewWidth / 2 + 'px', top: viewHeight / 2 + 'px', width: 0, height: 0 });
-  // 말풍선: 아래 → 위 → 오른쪽 → 왼쪽, 다 안 되면 화면 아래
+}
+// 말풍선: 아래 → 위 → 오른쪽 → 왼쪽, 다 안 되면 화면 아래. 돌려주는 것 [x, y]
+function tutBubbleSpot(targetRect, bubbleWidth, bubbleHeight) {
+  const viewWidth = innerWidth, viewHeight = innerHeight, gap = 14;
   let x = (viewWidth - bubbleWidth) / 2, y = (viewHeight - bubbleHeight) / 2;
   if (targetRect) {
     if (targetRect.bottom + gap + bubbleHeight < viewHeight - 8) y = targetRect.bottom + gap; else if (targetRect.top - gap - bubbleHeight > 8) y = targetRect.top - gap - bubbleHeight; else y = null;
     if (y != null) x = clamp(targetRect.left + targetRect.width / 2 - bubbleWidth / 2, 8, viewWidth - bubbleWidth - 8);
     else { y = clamp(targetRect.top, 8, viewHeight - bubbleHeight - 8); x = targetRect.right + gap + bubbleWidth < viewWidth - 8 ? targetRect.right + gap : targetRect.left - gap - bubbleWidth > 8 ? targetRect.left - gap - bubbleWidth : (y = viewHeight - bubbleHeight - 8, (viewWidth - bubbleWidth) / 2); }
   }
-  bub.style.left = x + 'px'; bub.style.top = y + 'px';
+  return [x, y];
 }
 setInterval(tutTick, 150);
 addEventListener('scroll', () => GameState.current && tutTick(), true);

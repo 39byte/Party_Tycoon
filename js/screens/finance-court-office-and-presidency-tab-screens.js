@@ -10,34 +10,45 @@ function nextSubsidy() { // 다음 2·5·8·11월 15일(오늘 지급분은 이�
   for (let i = 0; i < 4; i++) { const d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + i, 15)); if (d.getUTCMonth() % 3 === 1 && Logic.dateToDay(d) > Clock.day) return Logic.dateToDay(d); }
 }
 const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// 재정 탭 카드들이 함께 쓰는 값
+function finFigures() {
+  const share = subsidyFrac(), office = dCost(officeCost()), fac = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep;
+  const quarterSubsidy = LAW.voters * LAW.subsidyUnit / 4 * share;
+  return { share, quarterSubsidy, nextDue: nextSubsidy(), office, fac, monthlyOut: office + fac, dues: duesM() };
+}
 function pFin() {
-  const last = GameState.current.ledger.last, cur = GameState.current.ledger.cur, monthDay = d => { const t = Logic.dayToDate(d); return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; };
-  const subsidyShare = subsidyFrac(), quarterSubsidy = LAW.voters * LAW.subsidyUnit / 4 * subsidyShare, nextDue = nextSubsidy();
-  const year = Logic.dayToDate(Clock.day).getUTCFullYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
-  const office = dCost(officeCost()), fac = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep, monthlyOut = office + fac, dues = duesM(), inM = dues + quarterSubsidy / 3;
-  const seats = seatTotal('P');
-  // 보유 자금
+  const f = finFigures();
+  return `<div class="fin"><div class="grid">${finCashCard(f)}${finSubsidyCard(f)}${finFundCard()}</div><div class="grid fbot">${finBookCard()}${finPlanCard(f)}</div></div>`;
+}
+function finCashCard({ quarterSubsidy, office, fac, monthlyOut, dues }) {
+  const inM = dues + quarterSubsidy / 3;
   const months = monthlyOut > 0 && GameState.current.money > 0 ? Math.floor(GameState.current.money / monthlyOut) : null;
-  const cash = `<div class="card"><h2>보유 자금 · 재정 건전성${GameState.current.money < 0 ? `<span class="pill bad">적자 ${GameState.current.negDays}일째</span>` : months != null ? `<span class="pill ok">약 ${months}개월 유지</span>` : ''}</h2>
+  return `<div class="card"><h2>보유 자금 · 재정 건전성${GameState.current.money < 0 ? `<span class="pill bad">적자 ${GameState.current.negDays}일째</span>` : months != null ? `<span class="pill ok">약 ${months}개월 유지</span>` : ''}</h2>
     <div class="fhead"><b class="num ${GameState.current.money < 0 ? 'neg' : 'gold'}">${bigWon(GameState.current.money)}</b><span class="pill ${inM >= monthlyOut ? 'warn' : 'bad'}">${inM >= monthlyOut ? '흑자' : '적자'} 기조</span></div>
     ${GameState.current.money < 0 ? `<p class="small neg" style="margin:0">적자가 ${difficulty().broke}일을 넘기면 해산합니다.</p>` : ''}
     <div class="fpair"><div class="fbox"><span class="small muted">월 고정 지출</span><b class="num neg">${sgnWon(-monthlyOut)}</b><span class="small muted">사무처 ${formatWon(office)} | 시설 ${formatWon(fac)}</span></div>
       <div class="fbox"><span class="small muted">월 고정 수입 (추정)</span><b class="num pos">${sgnWon(inM)}</b><span class="small muted">당비 ${formatWon(dues)} | 국고 월환산 ${formatWon(quarterSubsidy / 3)}</span></div></div>
     <p class="tip">고정 지출은 중앙당 사무처·시설 비용으로 매월 1일 나갑니다. 사무처 비용은 당원·의석 수에 비례해 늘어납니다. 유지 개월 수는 다른 수입 없이 고정 지출만 나갈 때 버티는 기간입니다.</p></div>`;
-  // 국고보조금
+}
+function finSubsidyCard({ share: subsidyShare, quarterSubsidy, nextDue }) {
+  const seats = seatTotal('P');
   const subPill = GameState.current.phase !== 'reg' ? '<span class="pill">등록 전</span>' : !GameState.current.everNat ? '<span class="pill">총선 미참여</span>' : seats >= 20 ? '<span class="pill blue">교섭단체 적용</span>' : seats >= 5 ? '<span class="pill blue">5석 이상 적용</span>' : '';
-  const sub = `<div class="card"><h2>국고보조금${subPill}</h2>
+  return `<div class="card"><h2>국고보조금${subPill}</h2>
     <div class="fhead"><b class="num">${bigWon(quarterSubsidy, '/분기')}</b>${quarterSubsidy > 0 && nextDue ? `<span class="pill warn">다음 지급 D-${nextDue - Clock.day}</span>` : ''}</div>
     <div class="fbox"><div class="pty-row"><span>전체 보조금 배분율</span><b class="num">${formatPercent(subsidyShare, 2)}</b></div>${new Bar(subsidyShare * 100, 'var(--accent)')}
       <div class="pty-row small muted"><span>지급일: 2·5·8·11월 15일</span><span>월 환산 약 ${formatWon(quarterSubsidy / 3)}</span></div></div>
     <p class="tip">교섭단체(20석) 정당이 50%를 균등 분배하고, 5석 이상 정당 5%, 득표율 2% 이상 정당 2%, 나머지는 의석·득표 비율(정치자금법 제27조). 받은 금액 일부는 정책연구소·여성·청년정치발전 용도로 묶입니다(제28조).${GameState.current.phase !== 'reg' ? ' 등록 전 정당은 받을 수 없습니다.' : !GameState.current.everNat ? ' 아직 국회의원선거에 참여하지 않아 0입니다.' : ''}</p></div>`;
-  // 후원회 모금
-  const fund = `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : GameState.current.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
+}
+function finFundCard() {
+  const year = Logic.dayToDate(Clock.day).getUTCFullYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
+  return `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : GameState.current.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
     <div class="fhead"><b class="num">${bigWon(raised, ` / ${formatWon(cap)}`)}</b><span class="pill ok">${formatPercent(raised / cap)}</span></div>
     <div class="fbox"><div class="pty-row"><span>올해 남은 모금 여력</span><b class="num pos">+${formatWon(cap - raised)} 가능</b></div>${new Bar(raised / cap * 100, 'var(--ok)')}
       <div class="pty-row small muted"><span>활동 탭 '후원의 밤'으로 모금</span><span>연 ${formatWon(cap)} 상한</span></div></div>
     <p class="tip">지지자들의 합법적인 소액 후원으로, 활동 탭 '후원의 밤'을 열 때마다 들어옵니다. ${GameState.current.phase === 'prep' ? '창당준비위원회 후원회는 중앙당 한도의 절반' : '중앙당후원회 연 50억, 후보를 추천한 선거가 있는 해 2배(제13조)'}(정치자금법 제12조). 개인 1인 연 2천만원 한도(제11조).</p></div>`;
-  // 월별 장부
+}
+function finBookCard() {
+  const last = GameState.current.ledger.last, cur = GameState.current.ledger.cur;
   const cats = [...new Set([...Object.keys(FIN_CAT), ...Object.keys(last), ...Object.keys(cur)])].filter(k => k in last || k in cur);
   const isIn = k => FIN_CAT[k] ? FIN_CAT[k][0] : (last[k] || 0) + (cur[k] || 0) >= 0;
   const tot = (o, f) => sum(Object.values(o).filter(f)), inc = o => tot(o, v => v > 0), exp = o => -tot(o, v => v < 0);
@@ -49,28 +60,32 @@ function pFin() {
   const row = k => `<tr><td><i style="background:var(${isIn(k) ? '--ok' : '--danger'})"></i>${escapeHtml(k)}${FIN_CAT[k] ? ` <span class="pill">${FIN_CAT[k][1]}</span>` : ''}</td>${cell(last[k] || 0)}${cell(cur[k] || 0)}${diff(last[k] || 0, cur[k] || 0)}</tr>`;
   const grp = (t, ks) => ks.length ? `<tr><th colspan="4">${t}</th></tr>${ks.map(row).join('')}` : '';
   const lastTotal = sum(Object.values(last)), currentTotal = sum(Object.values(cur));
-  const book = `<div class="card"><h2>월별 현금 흐름 · 상세 장부<span class="pill">지난달 vs 이번 달</span></h2>
+  return `<div class="card"><h2>월별 현금 흐름 · 상세 장부<span class="pill">지난달 vs 이번 달</span></h2>
     ${cats.length ? `<div class="fsum">${sumBox('지난달 결산', last)}${sumBox('이번 달 (진행 중)', cur, 1)}</div>
     <div class="tblwrap"><table class="ftbl"><thead><tr><th>항목</th><th class="r">지난달</th><th class="r">이번 달(진행 중)</th><th class="r">전월 대비</th></tr></thead>
       <tbody>${grp('수입 항목', cats.filter(isIn))}${grp('지출 항목', cats.filter(k => !isIn(k)))}</tbody>
       <tfoot><tr><th>월간 순수지 합계</th><th class="r num ${lastTotal < 0 ? 'neg' : 'pos'}">${sgnWon(lastTotal)}</th><th class="r num ${currentTotal < 0 ? 'neg' : 'pos'}">${sgnWon(currentTotal)}</th>${diff(lastTotal, currentTotal, 'th')}</tr></tfoot></table></div>` : '<p class="empty">아직 기록이 없습니다.</p>'}</div>`;
-  // 예정 일정 · 숨긴 일
+}
+function finPlanCard({ share: subsidyShare, quarterSubsidy, nextDue, office, fac, monthlyOut }) {
+  const monthDay = d => { const t = Logic.dayToDate(d); return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; };
   const item = (chip, t, s, amt, cls = '') => `<li class="${cls}"><span class="fchip${chip.gold ? ' gold' : ''}">${chip.t}</span><div><b>${t}</b><span class="small muted">${s}</span></div><b class="num ${amt == null ? 'muted' : amt < 0 ? 'neg' : 'pos'}">${amt == null ? '—' : sgnWon(amt)}</b></li>`;
   const sched = [quarterSubsidy > 0 && nextDue ? item({ t: monthDay(nextDue), gold: 1 }, `${(Logic.dayToDate(nextDue).getUTCMonth() + 2) / 3}분기 국고보조금 지급`, `정기 배분 (${formatPercent(subsidyShare, 2)})`, quarterSubsidy) : '',
     item({ t: '매월 1일' }, '고정 운영비 정산', `사무처 ${formatWon(office)} + 시설 ${formatWon(fac)}`, -monthlyOut),
     ...(GameState.current.pending.length ? GameState.current.pending.map(p => item({ t: monthDay(p.d), gold: 1 }, escapeHtml(p.t), '입금 예정', p.amt)) : [item({ t: '입금 예정' }, '선거 보전·반환금 없음', '추가 입금 대기 항목 0건', null, 'dash')])].join('');
-  const left = d => { const m = Math.max(0, Math.round((d - Clock.day) / 30.44)); return `${m >= 12 ? `${Math.floor(m / 12)}년 ` : ''}${m % 12}개월 남음`; };
+  const riskCount = GameState.current.risks.length;
+  return `<div class="card"><h2>예정 일정 · 리스크 감찰${riskCount ? `<span class="pill bad">주의 ${riskCount}건</span>` : ''}</h2>
+    <div class="pty-row"><b>다가오는 자금 흐름</b><span class="small muted">정기 · 예정</span></div><ul class="fsch">${sched}</ul>${finRiskBox()}</div>`;
+}
+function finRiskBox() {
+  const monthsLeft = d => { const m = Math.max(0, Math.round((d - Clock.day) / 30.44)); return `${m >= 12 ? `${Math.floor(m / 12)}년 ` : ''}${m % 12}개월 남음`; };
   const hid = k => { const sharp = 0.95 ** ((Clock.day - k.born) / 30) > 0.5, c = sharp ? 'var(--danger)' : 'var(--warn)';
     return `<div class="fhid" style="--rc:${c}"><div class="pty-row"><b>${escapeHtml(k.label)}</b><span class="pill ${sharp ? 'bad' : 'warn'}">${sharp ? '증거 뚜렷' : '흐려지는 중'}</span></div>
-      <div class="pty-row small"><span class="muted">공소시효 ${fdate(k.until)}</span><b class="${sharp ? 'neg' : 'gold'}">${left(k.until)}</b></div>${new Bar((k.until - Clock.day) / Math.max(1, k.until - k.born) * 100, c)}</div>`; };
+      <div class="pty-row small"><span class="muted">공소시효 ${fdate(k.until)}</span><b class="${sharp ? 'neg' : 'gold'}">${monthsLeft(k.until)}</b></div>${new Bar((k.until - Clock.day) / Math.max(1, k.until - k.born) * 100, c)}</div>`; };
   const riskCount = GameState.current.risks.length;
-  const risk = riskCount ? `<div class="frisk" style="--fc:var(--danger)"><div class="pty-row"><b><span class="fico">!</span>숨긴 일 · 적발 위험</b><span class="pill bad">${riskCount}건 잔존</span></div>
+  return riskCount ? `<div class="frisk" style="--fc:var(--danger)"><div class="pty-row"><b><span class="fico">!</span>숨긴 일 · 적발 위험</b><span class="pill bad">${riskCount}건 잔존</span></div>
       ${GameState.current.risks.map(hid).join('')}<p class="small muted" style="margin:0">시간이 지날수록 증거가 흐려지지만, 당이 커질수록 보는 눈이 많아지며 국정감사·고발·탈당자 제보로 드러날 수 있습니다.</p></div>`
     : `<div class="frisk" style="--fc:var(--ok)"><div class="pty-row"><b>숨긴 일 · 회계 투명성</b><span class="pill ok">청렴 (0건)</span></div>
       <div class="fok"><span class="fico">${CHECK_SVG}</span><div><b>적발 위험 없음 · 깨끗합니다</b><p class="small muted" style="margin:4px 0 0">불법 자금이나 비밀 거래 기록이 없습니다. 국정감사·내부 제보로 드러날 일이 없습니다.</p></div></div></div>`;
-  const plan = `<div class="card"><h2>예정 일정 · 리스크 감찰${riskCount ? `<span class="pill bad">주의 ${riskCount}건</span>` : ''}</h2>
-    <div class="pty-row"><b>다가오는 자금 흐름</b><span class="small muted">정기 · 예정</span></div><ul class="fsch">${sched}</ul>${risk}</div>`;
-  return `<div class="fin"><div class="grid">${cash}${sub}${fund}</div><div class="grid fbot">${book}${plan}</div></div>`;
 }
 // 법원: 수사·재판
 let courtF = 'all'; // 종결 내역 필터: all | ok(우리 당 유리) | bad(불리)

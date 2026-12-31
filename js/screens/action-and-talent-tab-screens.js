@@ -109,68 +109,98 @@ function policyModal() {
   ScreenRequests.openModal({
     title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
     buttons: [{ t: '취소' }],
-    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
-      const i = ISSUES.find(x => x.k === b.dataset.issue), mult = fit(i) * (i.k === GameState.current.issue ? 1 : 0.5) * (GameState.current.up.inst ? 1.5 : 1); // 밸런스: 쟁점을 맞혀야 궁합만큼(최대 1.3), 못 맞히면 절반
-      spend(ACT.policy.c(), '활동'); GameState.current.cd.policy = Clock.day + ACT.policy.cd; GameState.current.ap--;
-      // 역풍: 노선 밖 분야를 45일 안에 거듭 발표, 이번 주 헤드라인에 없는 분야
-      GameState.current.polOff = (GameState.current.polOff || []).filter(d => Clock.day - d < POL_OFF_DAYS);
-      if (fit(i) < 1) GameState.current.polOff.push(Clock.day);
-      if (GameState.current.demand?.i === i.k) { uniAdd(6); addLog(`계파 요구대로 ${i.n} 정책을 발표해 당내 결속이 올랐습니다.`, 'ok'); GameState.current.demand = null; }
-      const nOff = fit(i) < 1 ? GameState.current.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
-      const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
-      if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); PlayerStanding.trust = clamp(PlayerStanding.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
-      if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
-      if (!bad.length) { PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); GameState.current.buzz += 0.4 * mult; leadFame(1 * mult); }
-      const re = bad.length ? bad.join(' ') : i.k === GameState.current.issue ? '언론과 여론의 반응이 뜨겁습니다!' : fit(i) >= 1.05 ? '지지층에서 무난한 반응이 나왔습니다.' : '반응이 미지근합니다.';
-      ScreenRequests.closeModal(); const msg = `${i.n} 정책 발표: ${re}`; ScreenRequests.toast(msg, bad.length ? 'bad' : i.k === GameState.current.issue ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); ScreenRequests.sfx(bad.length ? 'bad' : 'ok'); ScreenRequests.renderAll();
-    }),
+    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => announcePolicy(ISSUES.find(x => x.k === b.dataset.issue), fit)),
   });
 }
+// 정책 발표: 비용 → 노선 밖 기록·계파 요구 → 역풍 판정 → 효과·알림
+function announcePolicy(i, fit) {
+  spend(ACT.policy.c(), '활동'); GameState.current.cd.policy = Clock.day + ACT.policy.cd; GameState.current.ap--;
+  recordPolicy(i, fit(i));
+  const bad = policyBacklash(i, fit(i));
+  if (!bad.length) applyPolicyPraise(fit(i) * (i.k === GameState.current.issue ? 1 : 0.5) * (GameState.current.up.inst ? 1.5 : 1)); // 밸런스: 쟁점을 맞혀야 궁합만큼(최대 1.3), 못 맞히면 절반
+  reportPolicy(i, fit(i), bad);
+}
+// 역풍 판정에 쓰는 45일 기록(노선 밖 발표)과 계파 요구 처리
+function recordPolicy(i, fitness) {
+  GameState.current.polOff = (GameState.current.polOff || []).filter(d => Clock.day - d < POL_OFF_DAYS);
+  if (fitness < 1) GameState.current.polOff.push(Clock.day);
+  if (GameState.current.demand?.i === i.k) { uniAdd(6); addLog(`계파 요구대로 ${i.n} 정책을 발표해 당내 결속이 올랐습니다.`, 'ok'); GameState.current.demand = null; }
+}
+// 역풍: 노선 밖 분야를 45일 안에 거듭 발표, 이번 주 헤드라인에 없는 분야. 돌려주는 것: 비판 문장들(신뢰는 여기서 깎음)
+function policyBacklash(i, fitness) {
+  const nOff = fitness < 1 ? GameState.current.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
+  const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
+  if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); PlayerStanding.trust = clamp(PlayerStanding.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
+  if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
+  return bad;
+}
+function applyPolicyPraise(mult) {
+  PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); GameState.current.buzz += 0.4 * mult; leadFame(1 * mult);
+}
+function reportPolicy(i, fitness, bad) {
+  const hot = i.k === GameState.current.issue;
+  const re = bad.length ? bad.join(' ') : hot ? '언론과 여론의 반응이 뜨겁습니다!' : fitness >= 1.05 ? '지지층에서 무난한 반응이 나왔습니다.' : '반응이 미지근합니다.';
+  ScreenRequests.closeModal();
+  const msg = `${i.n} 정책 발표: ${re}`;
+  ScreenRequests.toast(msg, bad.length ? 'bad' : hot ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); ScreenRequests.sfx(bad.length ? 'bad' : 'ok'); ScreenRequests.renderAll();
+}
 let tSort = 'def', tDir = 1;
+// 영입비 Logic.talentFee(후보 점수). 전과는 점수 감점(건당 CW.rec)에 같은 만큼 더 깎아 값이 두 배로 떨어짐(건당 약 -45%)
+// 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
+const talentFee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candScore(p) - Logic.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5;
+// 인재 영입 안내를 처음 볼 때 맨 앞 후보를 튜토리얼용 인재(무료)로 바꿈
+function swapInTutorialTalent(cands) {
+  const tut = GameState.current.tut;
+  if (tut && !tut.off && !tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 });
+}
 function talentModal() {
-  const { cands } = GameState.current.tal, got = { has: i => GameState.current.tal.got.includes(i), add: i => GameState.current.tal.got.push(i) };
-  // 영입비 Logic.talentFee(후보 점수). 전과는 점수 감점(건당 CW.rec)에 같은 만큼 더 깎아 값이 두 배로 떨어짐(건당 약 -45%)
-  // 인재 영입 안내를 처음 볼 때 맨 앞 후보를 튜토리얼용 인재(무료)로 바꿈
-  if (GameState.current.tut && !GameState.current.tut.off && !GameState.current.tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 });
-  const fee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candScore(p) - Logic.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
+  const { cands } = GameState.current.tal;
+  swapInTutorialTalent(cands);
+  const fee = talentFee;
   ScreenRequests.openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
     html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(GameState.current.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${GameState.current.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
     // 닫기는 '모두 영입'과 같은 줄에
     // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김
-    onOpen: modal => {
-      const buttons = [...modal.querySelectorAll('[data-i]')], all = modal.querySelectorAll('[data-all]')[0];
-      modal.querySelector('[data-close]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
-      const rest = () => cands.map((p, i) => i).filter(i => !got.has(i));
-      const can = is => poolList().length + is.length <= POOL_MAX && GameState.current.money >= sum(is.map(i => fee(cands[i])));
-      const sync = () => {
-        buttons.forEach(b => { const i = +b.dataset.i; if (got.has(i)) { b.disabled = true; b.textContent = '영입 완료'; } else b.disabled = !can([i]); });
-        const r = rest(); all.disabled = !r.length || !can(r); all.textContent = r.length ? `남은 후보 모두 영입 (${formatWon(sum(r.map(i => fee(cands[i]))))})` : '모두 영입했습니다';
-      };
-      const hire = is => {
-        is = is.filter(i => !got.has(i)); // 이미 영입한 후보는 다시 영입하지 않음
-        if (!is.length || !can(is)) return;
-        for (const i of is) {
-          const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(GameState.current, 'pool', p); lateRec(p, p.job);
-          PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
-        }
-        ScreenRequests.toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); ScreenRequests.sfx('ok'); sync(); ScreenRequests.renderAll();
-      };
-      buttons.forEach(b => b.onclick = () => hire([+b.dataset.i]));
-      // 정렬: 인재 탭과 같은 기준(기본 = 뽑힌 순서). 같은 버튼을 다시 누르면 방향이 바뀜
-      const box = modal.querySelector('.dplist.tal'), sortButtons = [...modal.querySelectorAll('[data-tsort]')];
-      const sortBy = k => {
-        tDir = k === tSort ? -tDir : k === 'def' ? 1 : -1; tSort = k;
-        [...box.children].sort((a, b) => { const x = cands[+a.dataset.ci], y = cands[+b.dataset.ci]; return tDir * (k === 'def' ? +a.dataset.ci - +b.dataset.ci : k === 'fee' ? fee(x) - fee(y) : x[k] - y[k]); }).forEach(el => box.appendChild(el));
-        sortButtons.forEach(b => { const on = b.dataset.tsort === k, n = T_SORT.find(x => x[0] === b.dataset.tsort)[1]; b.classList.toggle('pri', on); b.setAttribute('aria-pressed', on); b.textContent = n + (on && k !== 'def' ? (tDir > 0 ? ' ▲' : ' ▼') : ''); if (on) modal.querySelector('details.dd>summary').textContent = '정렬: ' + b.textContent; });
-      };
-      sortButtons.forEach(b => b.onclick = () => { sortBy(b.dataset.tsort); if (!ScreenRequests.query('#tut').hidden) b.closest('details').open = false; }); // 안내 중엔 목록이 다음 단계의 후보 카드를 가리지 않게 닫음
-      tDir = -tDir; sortBy(tSort); // 지난번 정렬 유지
-      all.onclick = () => hire(rest());
-      sync();
-    },
+    onOpen: modal => { wireTalentSort(modal, cands); wireTalentHiring(modal, cands); }, // 정렬한 뒤 버튼 상태를 맞춤
   });
+}
+// 영입 버튼(한 명·남은 전부)과 버튼 상태
+function wireTalentHiring(modal, cands) {
+  const got = { has: i => GameState.current.tal.got.includes(i), add: i => GameState.current.tal.got.push(i) }, fee = talentFee;
+  const buttons = [...modal.querySelectorAll('[data-i]')], all = modal.querySelectorAll('[data-all]')[0];
+  modal.querySelector('[data-close]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
+  const rest = () => cands.map((p, i) => i).filter(i => !got.has(i));
+  const can = is => poolList().length + is.length <= POOL_MAX && GameState.current.money >= sum(is.map(i => fee(cands[i])));
+  const sync = () => {
+    buttons.forEach(b => { const i = +b.dataset.i; if (got.has(i)) { b.disabled = true; b.textContent = '영입 완료'; } else b.disabled = !can([i]); });
+    const r = rest(); all.disabled = !r.length || !can(r); all.textContent = r.length ? `남은 후보 모두 영입 (${formatWon(sum(r.map(i => fee(cands[i]))))})` : '모두 영입했습니다';
+  };
+  const hire = is => {
+    is = is.filter(i => !got.has(i)); // 이미 영입한 후보는 다시 영입하지 않음
+    if (!is.length || !can(is)) return;
+    for (const i of is) {
+      const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(GameState.current, 'pool', p); lateRec(p, p.job);
+      PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
+    }
+    ScreenRequests.toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); ScreenRequests.sfx('ok'); sync(); ScreenRequests.renderAll();
+  };
+  buttons.forEach(b => b.onclick = () => hire([+b.dataset.i]));
+  all.onclick = () => hire(rest());
+  sync();
+}
+// 정렬: 인재 탭과 같은 기준(기본 = 뽑힌 순서). 같은 버튼을 다시 누르면 방향이 바뀜
+function wireTalentSort(modal, cands) {
+  const fee = talentFee;
+  const box = modal.querySelector('.dplist.tal'), sortButtons = [...modal.querySelectorAll('[data-tsort]')];
+  const sortBy = k => {
+    tDir = k === tSort ? -tDir : k === 'def' ? 1 : -1; tSort = k;
+    [...box.children].sort((a, b) => { const x = cands[+a.dataset.ci], y = cands[+b.dataset.ci]; return tDir * (k === 'def' ? +a.dataset.ci - +b.dataset.ci : k === 'fee' ? fee(x) - fee(y) : x[k] - y[k]); }).forEach(el => box.appendChild(el));
+    sortButtons.forEach(b => { const on = b.dataset.tsort === k, n = T_SORT.find(x => x[0] === b.dataset.tsort)[1]; b.classList.toggle('pri', on); b.setAttribute('aria-pressed', on); b.textContent = n + (on && k !== 'def' ? (tDir > 0 ? ' ▲' : ' ▼') : ''); if (on) modal.querySelector('details.dd>summary').textContent = '정렬: ' + b.textContent; });
+  };
+  sortButtons.forEach(b => b.onclick = () => { sortBy(b.dataset.tsort); if (!ScreenRequests.query('#tut').hidden) b.closest('details').open = false; }); // 안내 중엔 목록이 다음 단계의 후보 카드를 가리지 않게 닫음
+  tDir = -tDir; sortBy(tSort); // 지난번 정렬 유지
 }
 function billModal() {
   const fit = i => billFit(i.k);

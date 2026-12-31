@@ -58,13 +58,19 @@ function renderTop() {
   renderBanner();
   const endButton = $('#endTurn'); endButton.disabled = !!left || !!turnStart || !!GameState.current.over; endButton.textContent = left ? `진행 중 ${TURN - left}/${TURN}일` : '턴 종료';
 }
-function renderNav() {
-  const nav = $('#nav'), vis = (tutUnlock(), TABS.filter(([k]) => tabOk(k)));
+// 메뉴 탭에 붙는 숫자 알림. NAV_BADGE_SR: 화면 낭독기용 설명
+function navBadges() {
   const pend = Calendar.camps().filter(c => !Election.filing(c) && Clock.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(ByElection.openForMe).length;
   const cases = GameState.current.cases.filter(c => !c.mine).length;
   const unread = regionList.filter(r => !autoOn(r.k) && rUnread(r.k)).length; // 행정 자동화 중이면 지방 정부 탭 새 소식 알림 끔
-  const badge = { elec: GameState.current.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: GameState.current.stand.length, act: GameState.current.alerts.act.length, neg: GameState.current.alerts.neg.length, party: GameState.current.alerts.party.length, people: GameState.current.alerts.people.length, office: GameState.current.alerts.office.length }, badgeSr = { log: '입장 대기 ', elec: '공천·후보 등록이 필요한 선거 ', people: '다시 영입할 수 있음 ', office: '다시 할 수 있는 의회 활동 ', admin: '새 소식 지역 ', act: '다시 할 수 있는 활동 ', party: '다시 교섭할 수 있는 정당 ', neg: '다시 교섭할 수 있는 상대 ' };
-  nav.innerHTML = vis.map(([k, n, ic], i) => `<button data-tab="${k}" ${currentTab === k ? 'aria-current="page"' : ''}>${icon(ic)}${n}${badge[k] ? `<span class="badge">${badgeSr[k] ? `<span class="sr">${badgeSr[k]}</span>` : ''}${badge[k]}</span>` : k === 'office' && assembly.billNew && currentTab !== 'office' ? '<span class="badge ndot"><span class="sr">새 법안 발의</span></span>' : ''}</button>${k in NAV_SEP || vis[i + 1]?.[0] === 'log' ? `<hr class="navsep${NAV_SEP[k] ?? ' wide'}">` : ''}`).join(''); // 숨긴 탭 뒤 구분선은 '소식' 앞으로
+  return { elec: GameState.current.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: GameState.current.stand.length, act: GameState.current.alerts.act.length, neg: GameState.current.alerts.neg.length, party: GameState.current.alerts.party.length, people: GameState.current.alerts.people.length, office: GameState.current.alerts.office.length };
+}
+const NAV_BADGE_SR = { log: '입장 대기 ', elec: '공천·후보 등록이 필요한 선거 ', people: '다시 영입할 수 있음 ', office: '다시 할 수 있는 의회 활동 ', admin: '새 소식 지역 ', act: '다시 할 수 있는 활동 ', party: '다시 교섭할 수 있는 정당 ', neg: '다시 교섭할 수 있는 상대 ' };
+function renderNav() {
+  tutUnlock();
+  const nav = $('#nav'), vis = TABS.filter(([k]) => tabOk(k));
+  const badge = navBadges();
+  nav.innerHTML = vis.map(([k, n, ic], i) => `<button data-tab="${k}" ${currentTab === k ? 'aria-current="page"' : ''}>${icon(ic)}${n}${badge[k] ? `<span class="badge">${NAV_BADGE_SR[k] ? `<span class="sr">${NAV_BADGE_SR[k]}</span>` : ''}${badge[k]}</span>` : k === 'office' && assembly.billNew && currentTab !== 'office' ? '<span class="badge ndot"><span class="sr">새 법안 발의</span></span>' : ''}</button>${k in NAV_SEP || vis[i + 1]?.[0] === 'log' ? `<hr class="navsep${NAV_SEP[k] ?? ' wide'}">` : ''}`).join(''); // 숨긴 탭 뒤 구분선은 '소식' 앞으로
   nav.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { currentTab = b.dataset.tab; Sound.sfx('click'); renderPanel(); renderNav(); nav.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); $('#main').focus({ preventScroll: true }); });
 }
 function renderPanel() {
