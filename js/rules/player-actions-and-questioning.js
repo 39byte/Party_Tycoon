@@ -50,50 +50,77 @@ function blockReason(key, k) {
   if (a.c() > 0 && GameState.current.money < dCost(a.c())) return '자금 부족';
   return '';
 }
+// 팝업에서 이어지는 활동: 고르기 전에는 비용을 쓰지 않음
+const ACT_POPUPS = ['policy', 'accuse', 'bill', 'question', 'audit'];
 function doAct(key, k) {
   if (blockReason(key, k)) return;
-  const action = ACT[key];
-  if (key === 'policy') return ScreenRequests.activityModal('policy');
-  if (key === 'accuse') return ScreenRequests.activityModal('accuse');
-  if (key === 'bill') return ScreenRequests.activityModal('bill');
-  if (key === 'question') return ScreenRequests.activityModal('question');
-  if (key === 'audit') return ScreenRequests.activityModal('audit');
+  if (ACT_POPUPS.includes(key)) return ScreenRequests.activityModal(key);
   if (key === 'govern') return govModal(k);
-  if (key === 'talent') {
-    if (!talOpen()) { spend(action.c(), '활동'); GameState.current.cd.talent = Clock.day + action.cd; GameState.current.ap--; GameState.current.tal = { until: GameState.current.cd.talent, got: [], cands: talentBatch() }; }
-    return ScreenRequests.activityModal('talent');
-  }
+  if (key === 'talent') return openTalentSearch();
+  payActivity(key, k);
+  const { msg = '', failed = false } = ACT_EFFECTS[key]?.(k) ?? {};
+  ScreenRequests.sfx(failed ? 'bad' : 'ok'); ScreenRequests.toast(msg, failed ? 'bad' : 'ok'); addLog(msg, failed ? 'bad' : '');
+  ScreenRequests.checkAch(); ScreenRequests.renderAll();
+}
+function payActivity(key, k) {
+  const action = ACT[key];
   spend(action.c(), '활동'); GameState.current.ap--;
   GameState.current.cd[key + (k ? ':' + k : '')] = Clock.day + action.cd;
-  let msg = '', allowed = true;
-  if (key === 'recruit') {
+}
+function openTalentSearch() {
+  if (!talOpen()) { spend(ACT.talent.c(), '활동'); GameState.current.cd.talent = Clock.day + ACT.talent.cd; GameState.current.ap--; GameState.current.tal = { until: GameState.current.cd.talent, got: [], cands: talentBatch() }; }
+  return ScreenRequests.activityModal('talent');
+}
+// 팝업 없이 바로 끝나는 활동의 효과. { msg 알림 문구, failed 실패로 알릴지 }
+const ACT_EFFECTS = {
+  recruit(k) {
     const n = Math.round((200 + 150 * random()) * popMul(k) * (1 + regSupport(k) / 5) * (GameState.current.up.academy ? 1.3 : 1) * (k === party('P').home ? 1.2 : 1));
-    const got = region(k).addMembers(n); msg = `${region(k).n}에서 당원 ${got.toLocaleString()}명이 입당했습니다.${got < n ? ' 이 지역 지지층은 이제 거의 다 입당했습니다. 더 모으려면 지지율을 올려야 합니다.' : ''}`;
-  } else if (key === 'volunteer') {
+    const got = region(k).addMembers(n);
+    return { msg: `${region(k).n}에서 당원 ${got.toLocaleString()}명이 입당했습니다.${got < n ? ' 이 지역 지지층은 이제 거의 다 입당했습니다. 더 모으려면 지지율을 올려야 합니다.' : ''}` };
+  },
+  volunteer(k) {
     const n = region(k).addMembers(randomBetween(40, 140) * popMul(k)); trustAt(k, 0.8); PlayerStanding.fame += 0.3;
-    msg = `${region(k).n} 봉사활동: 신뢰 상승, 당원 ${n}명 입당.`;
-  } else if (key === 'chapter') {
-    region(k).chapter = true; msg = `${region(k).n}도당(시당) 창당대회 개최, 선관위 등록 완료. (${regionList.filter(r => region(r).chapter).length}/5)`;
-  } else if (key === 'rally') {
+    return { msg: `${region(k).n} 봉사활동: 신뢰 상승, 당원 ${n}명 입당.` };
+  },
+  chapter(k) {
+    region(k).chapter = true;
+    return { msg: `${region(k).n}도당(시당) 창당대회 개최, 선관위 등록 완료. (${regionList.filter(r => region(r).chapter).length}/5)` };
+  },
+  rally(k) {
     // 지역 신뢰도에 따라 효과 ×0.5(신뢰 0) ~ ×1(50) ~ ×1.5(100)
     const m = 0.5 + party('P').regTrust[k] / 100;
-    const cap = 0.12 * difficulty().good; activeCamps().forEach(c => { const b = Election.regFx(c, 'P', k); Election.setRegFx(c, 'P', k, Math.max(b, Math.min(cap, b + 0.035 * difficulty().good * m * Math.max(0, 1 - b / cap) + 0.001))); }); // 난이도를 올려 상한이 낮아져도 이미 쌓인 값은 안 깎음 // 밸런스: 지역당 최대 +12%(난이도 좋은 효과 배율)
-    PlayerStanding.fame += 0.3; msg = `${region(k).n} 거리 유세: 지역 득표력 상승 (지역 신뢰도 ${Math.round(party('P').regTrust[k])}, 효과 ×${m.toFixed(2)}).`;
-  } else if (key === 'online') {
+    activeCamps().forEach(c => rallyRegion(c, k, m));
+    PlayerStanding.fame += 0.3;
+    return { msg: `${region(k).n} 거리 유세: 지역 득표력 상승 (지역 신뢰도 ${Math.round(party('P').regTrust[k])}, 효과 ×${m.toFixed(2)}).` };
+  },
+  online() {
     const g = 2.5 * (1 - PlayerStanding.fame / 100) ** 2 * randomBetween(0.7, 1.3) * (GameState.current.up.digital ? 1.3 : 1), f0 = PlayerStanding.fame; PlayerStanding.fame += g;
-    msg = `온라인 홍보: 인지도 +${(PlayerStanding.fame - f0).toFixed(1)}`;
-  } else if (key === 'media') {
-    const L_ = player();
-    if (succeeds(L_.skill / 100 * 0.6 + 0.3)) { PlayerStanding.fame += 3 * (1 - PlayerStanding.fame / 100); PlayerStanding.trust = clamp(PlayerStanding.trust + 1, 0, 100); leadFame(3); msg = '인터뷰 호평! 인지도·신뢰 상승.'; }
-    else { PlayerStanding.trust = clamp(PlayerStanding.trust - 2.5, 0, 100); PlayerStanding.fame += 1; leadFame(1); msg = '인터뷰 중 말실수가 화제가 되었습니다. 신뢰 하락.'; allowed = false; }
-  } else if (key === 'fund') {
+    return { msg: `온라인 홍보: 인지도 +${(PlayerStanding.fame - f0).toFixed(1)}` };
+  },
+  media() {
+    if (succeeds(player().skill / 100 * 0.6 + 0.3)) { PlayerStanding.fame += 3 * (1 - PlayerStanding.fame / 100); PlayerStanding.trust = clamp(PlayerStanding.trust + 1, 0, 100); leadFame(3); return { msg: '인터뷰 호평! 인지도·신뢰 상승.' }; }
+    PlayerStanding.trust = clamp(PlayerStanding.trust - 2.5, 0, 100); PlayerStanding.fame += 1; leadFame(1);
+    return { msg: '인터뷰 중 말실수가 화제가 되었습니다. 신뢰 하락.', failed: true };
+  },
+  fund() {
     const got = raiseFunds((3e7 + totalMembers() * 2000 + PlayerStanding.fame * PlayerStanding.fame * 3e5) * randomBetween(0.7, 1.3) * difficulty().good * postMul('sec', 400)); // 사무총장 역량 60이면 그대로
-    msg = `후원의 밤: ${formatWon(got)} 모금 (올해 ${formatWon(GameState.current.fund.raised)} / 한도 ${formatWon(fundCap())})`;
-  } else if (key === 'tvad') {
-    const cap = 0.09 * difficulty().good; activeCamps().forEach(c => { c.tv = (c.tv || 0) + 1; const n = Election.natFx(c, 'P'); Election.setNatFx(c, 'P', Math.max(n, Math.min(cap, n + 0.025 * difficulty().good * Math.max(0, 1 - n / cap) + 0.001))); }); msg = '방송 광고 송출: 전국 득표력 상승.'; // 밸런스: 전국 최대 +9%
-  }
-  ScreenRequests.sfx(allowed ? 'ok' : 'bad'); ScreenRequests.toast(msg, allowed ? 'ok' : 'bad'); addLog(msg, allowed ? '' : 'bad');
-  ScreenRequests.checkAch(); ScreenRequests.renderAll();
+    return { msg: `후원의 밤: ${formatWon(got)} 모금 (올해 ${formatWon(GameState.current.fund.raised)} / 한도 ${formatWon(fundCap())})` };
+  },
+  tvad() {
+    activeCamps().forEach(airAd);
+    return { msg: '방송 광고 송출: 전국 득표력 상승.' };
+  },
+};
+// 밸런스: 지역당 최대 +12%(난이도 좋은 효과 배율). 난이도를 올려 상한이 낮아져도 이미 쌓인 값은 안 깎음
+function rallyRegion(c, k, trustMul) {
+  const cap = 0.12 * difficulty().good, b = Election.regFx(c, 'P', k);
+  Election.setRegFx(c, 'P', k, Math.max(b, Math.min(cap, b + 0.035 * difficulty().good * trustMul * Math.max(0, 1 - b / cap) + 0.001)));
+}
+// 밸런스: 전국 최대 +9%
+function airAd(c) {
+  const cap = 0.09 * difficulty().good;
+  c.tv = (c.tv || 0) + 1;
+  const n = Election.natFx(c, 'P'); Election.setNatFx(c, 'P', Math.max(n, Math.min(cap, n + 0.025 * difficulty().good * Math.max(0, 1 - n / cap) + 0.001)));
 }
 // 대정부 질문: 질문자는 우리 당 의원 중에서 고름(기본 최고 역량, 의원이 없으면 대표). 성공률은 질문자와 장관의 역량 차이. 핵심 쟁점 담당 장관이면 효과 1.5배
 const qAskers = () => { const xs = poolList().filter(isMP).sort((a, b) => b.skill - a.skill); return xs.length ? xs : [leader()]; };

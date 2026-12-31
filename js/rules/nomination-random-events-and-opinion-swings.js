@@ -111,13 +111,17 @@ function selfAct() {
   const p = officialPick(); if (!p) return;
   const gov = isGovP(p), r = gov ? region(p) : null, k = r && region(r).govParty === 'P' ? r.k : null;
   const who = k ? `${region(k).title} ${p.name}(${party('P').name})` : p.name, kind = k ? 'gov' : 'mp';
-  if (random() < clamp(0.35 + (p.skill - 50) / 150 + (p.integ - 50) / 200, 0.15, 0.7)) {
-    const g = pick(SELF_GOOD[kind]), t = g.t.replace('{p}', who);
-    GameState.current.buzz += g.b; PlayerStanding.fame += g.f || 0.5; if (k) trustAt(k, g.tr || 0); else PlayerStanding.trust += g.tr || 0; if (g.ops && k) opsAdd(k, g.ops);
-    wire(t, k ? 'gov' : 'hall');
-    // 호재는 결정할 게 없으니 창을 띄우지 않고 알림·기록만
-    addLog(`[소속 정치인 소식] ${t}. 우리 당 지지율에 호재입니다.`, 'ok'); ScreenRequests.toast(t, 'ok', '지지율 호재'); return;
-  }
+  if (random() < clamp(0.35 + (p.skill - 50) / 150 + (p.integ - 50) / 200, 0.15, 0.7)) return selfPraise(who, kind, k);
+  selfScandal(p, who, kind, k);
+}
+// 호재: 결정할 게 없으니 창을 띄우지 않고 알림·기록만
+function selfPraise(who, kind, k) {
+  const g = pick(SELF_GOOD[kind]), t = g.t.replace('{p}', who);
+  GameState.current.buzz += g.b; PlayerStanding.fame += g.f || 0.5; if (k) trustAt(k, g.tr || 0); else PlayerStanding.trust += g.tr || 0; if (g.ops && k) opsAdd(k, g.ops);
+  wire(t, k ? 'gov' : 'hall');
+  addLog(`[소속 정치인 소식] ${t}. 우리 당 지지율에 호재입니다.`, 'ok'); ScreenRequests.toast(t, 'ok', '지지율 호재');
+}
+function selfScandal(p, who, kind, k) {
   // 다른 당은 우리가 이런 논란을 어떻게 받아쳐 왔는지 보고 맹공·논평·침묵을 고름(atkWho). 아무도 안 나서면 보도만으로 파장 절반
   const t = pick(SELF_BAD[kind]).replace('{p}', who), a = atkWho('self'), att = a?.id, s = a?.s || 0, hit = randomBetween(2.5, 5.5) * (att ? gapHit(att) : 1) * (0.5 + 0.5 * s);
   GameState.current.buzz -= hit; if (k) trustAt(k, -hit * 0.3); else PlayerStanding.trust -= hit * 0.3; if (k && region(k).govParty === 'P') opsAdd(k, -3);

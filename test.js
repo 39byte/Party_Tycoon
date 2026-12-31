@@ -211,11 +211,11 @@ assert(L.campWin(oc1, IDM, -1) > L.campWin(oc0, IDM, -1) + 0.1);
 { assert.strictEqual(L.styleMul(1), 1.25); assert.strictEqual(L.styleMul(-1), 0.75); assert.strictEqual(L.styleMul(), 1);
   assert.strictEqual(L.flopMul(-10, 0), 1); assert.strictEqual(L.flopMul(20, 0), 2); assert.strictEqual(L.flopMul(20, 1), 2.5); }
 // 분야 선택: 효용이 높은 분야를 더 자주 고르되 독점하지 않음, 추진형은 개발을 신중형보다 높게 침
-{ const us = [L.admU(0.7, 3, 1, 1, 0, 0, 'care'), L.admU(0.5, 8, 1, 1.15, 10, 0, 'biz')], n = [0, 0];
+{ const us = [L.admU({ p: 0.7, up: 3, dn: 1, dm: 1, a: 0, st: 0, c: 'care' }), L.admU({ p: 0.5, up: 8, dn: 1, dm: 1.15, a: 10, st: 0, c: 'biz' })], n = [0, 0];
   for (let i = 0; i < 1000; i++) n[L.softPick(us, (i + 0.5) / 1000)]++;
   assert(n[1] > n[0] && n[0] > 0);
   assert.strictEqual(L.softPick([1, 1, 1], 0), 0); assert.strictEqual(L.softPick([1, 1, 1], 0.999), 2);
-  assert(L.admU(0.6, 7, 3, 1, 0, 1, 'dev') > L.admU(0.6, 7, 3, 1, 0, -1, 'dev')); }
+  assert(L.admU({ p: 0.6, up: 7, dn: 3, dm: 1, a: 0, st: 1, c: 'dev' }) > L.admU({ p: 0.6, up: 7, dn: 3, dm: 1, a: 0, st: -1, c: 'dev' })); }
 
 // Jeff 분야 고르기: 가중치가 없으면 null(→ admU), 있으면 특징 내적. 득(성공 기대치)에 + 가중치면 득이 큰 분야가 효용도 큼
 { const x = { c: 'dev', p: 0.6, up: 2.7, dn: 3, dm: 1, a: 0, st: 0 };

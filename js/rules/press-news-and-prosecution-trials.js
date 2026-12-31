@@ -124,33 +124,38 @@ class AccCase extends Case { // 고발장으로 연 사건
   get steps() { return ['고발 접수', this.stage ? '검찰 기소' : '검찰 수사 중', '재판 중', '최종 선고']; }
   get cur() { return this.stage ? 2 : 1; }
   // 결과에 따른 여론: 상대 당이면 신뢰 격차만큼 세기가 달라짐(atkMul·gapHit). 우리 당 사람이면 자정 노력과 의혹 확인이 엇갈림
-  step() {
-    const thisCase = this;
-    const accusation = thisCase.acc, targetId = thisCase.target, riv = TR_IDS.includes(targetId), own = targetId === 'P', attackFactor = riv ? atkMul(targetId) : 1, accusedPerson = accusation.person instanceof Person ? accusation.person : null, accusedFigure = accusedPerson?.box === 'figs' ? accusedPerson : null, chargeMix = chMix([accusation.ch].flat()), who = `${accusation.role} ${accusation.name}`;
+  step() { return this.stage ? this.trial(this.facts()) : this.investigate(this.facts()); }
+  // 이 사건에서 여러 단계가 함께 쓰는 사실과, 결과를 상대 당·단체장에게 반영하는 hit(신뢰, 지지)
+  facts() {
+    const accusation = this.acc, targetId = this.target, riv = TR_IDS.includes(targetId), own = targetId === 'P', attackFactor = riv ? atkMul(targetId) : 1, accusedPerson = accusation.person instanceof Person ? accusation.person : null, accusedFigure = accusedPerson?.box === 'figs' ? accusedPerson : null, chargeMix = chMix([accusation.ch].flat()), who = `${accusation.role} ${accusation.name}`;
     const govK = accusedFigure && accusedFigure.pos === 'gov' && region(accusedFigure).chief === accusedFigure ? accusedFigure.k : null;
     const hit = (tr, rw) => { if (riv) { trustAll(targetId, tr * attackFactor); party(targetId).rw += rw * attackFactor; } if (govK) rgovAdd(govK, tr * 2); };
-    if (!thisCase.stage) {
-      if (own ? random() >= thisCase.ev : !succeeds(thisCase.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
-        this.close();
-        if (own) PlayerStanding.trust -= 1; else { PlayerStanding.trust -= 1.5 * (riv ? gapHit(targetId) : 1); GameState.current.buzz -= 0.5; hit(1, 0.5); }
-        // 근거 없는 고발이었으면 상대가 무고로 맞고소할 수 있음(형법 제156조)
-        if (!thisCase.guilty && !own && random() < 0.3) later(randomBetween(4, 10), { ev: 'mugo', name: accusation.name, party: targetId });
-        return info('고발 사건 불기소', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 ${thisCase.guilty ? '증거 불충분으로' : '혐의 없음으로'} 불기소했습니다. ${own ? '"내부 총질"이었다는 말이 나옵니다.' : '"무리한 정치 고발"이라는 비판이 나옵니다.'}`, true);
-      }
-      if (accusedFigure) { accusedFigure.hit = Clock.day; (accusedFigure.news ??= []).push({ d: Clock.day, t: `${accusation.name}, ${chargeMix.n} 혐의 ${accusation.pres ? '수사 결과 발표' : '기소'}`, k: chargeMix.inc[0] }); }
-      wire(`검찰, ${who} '${chargeMix.n}' 혐의 ${accusation.pres ? '수사 결과 발표… 재직 중이라 기소는 임기 뒤로' : '기소'}`);
-      if (accusation.pres) { // 헌법 제84조: 대통령은 내란·외환 말고는 재직 중 형사 소추를 받지 않음 → 수사 결과만 공개되고 퇴임 뒤로(presidency.end)
-        this.close();
-        if (presidency.name === accusation.name) (presidency.sus ??= []).push(chargeMix.n);
-        if (own) { PlayerStanding.trust -= 3; GameState.current.buzz -= 2; } else { hit(-3, -2.5); PlayerStanding.trust += 1; GameState.current.buzz += 1; }
-        return info('대통령 수사 결과 발표', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 상당 부분 확인했다고 발표했습니다. 대통령은 재직 중 형사 소추를 받지 않아(헌법 제84조) 기소는 임기 뒤로 미뤄졌지만, ${own ? '우리 당 정부에 큰 타격입니다' : `${partyName(targetId)}에 큰 타격입니다`}.`, own);
-      }
-      thisCase.stage = 1; this.wait(10, 21);
-      if (own) { PlayerStanding.trust -= 1.5; GameState.current.buzz -= 1.5; } else { hit(-2.5, -1.5); PlayerStanding.trust += 1; PlayerStanding.fame += 1; GameState.current.buzz += 1; }
-      return info('고발 사건 기소', `검찰이 ${who}을(를) '${chargeMix.n}' 혐의로 재판에 넘겼습니다(${chargeMix.law}). 선고까지 몇 주 걸립니다.${own ? ' 우리 당 사람이라 타격이 있지만 "제 식구 감싸기는 안 한다"는 평도 나옵니다.' : ''}`, own);
+    return { accusation, targetId, riv, own, accusedPerson, accusedFigure, chargeMix, who, hit };
+  }
+  // 검찰 수사 → 불기소 또는 기소(대통령은 수사 결과 발표)
+  investigate({ accusation, targetId, riv, own, accusedFigure, chargeMix, who, hit }) {
+    if (own ? random() >= this.ev : !succeeds(this.ev)) { // 다른 사람을 고발했으면 난이도 성공 판정
+      this.close();
+      if (own) PlayerStanding.trust -= 1; else { PlayerStanding.trust -= 1.5 * (riv ? gapHit(targetId) : 1); GameState.current.buzz -= 0.5; hit(1, 0.5); }
+      // 근거 없는 고발이었으면 상대가 무고로 맞고소할 수 있음(형법 제156조)
+      if (!this.guilty && !own && random() < 0.3) later(randomBetween(4, 10), { ev: 'mugo', name: accusation.name, party: targetId });
+      return info('고발 사건 불기소', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 ${this.guilty ? '증거 불충분으로' : '혐의 없음으로'} 불기소했습니다. ${own ? '"내부 총질"이었다는 말이 나옵니다.' : '"무리한 정치 고발"이라는 비판이 나옵니다.'}`, true);
     }
+    if (accusedFigure) { accusedFigure.hit = Clock.day; (accusedFigure.news ??= []).push({ d: Clock.day, t: `${accusation.name}, ${chargeMix.n} 혐의 ${accusation.pres ? '수사 결과 발표' : '기소'}`, k: chargeMix.inc[0] }); }
+    wire(`검찰, ${who} '${chargeMix.n}' 혐의 ${accusation.pres ? '수사 결과 발표… 재직 중이라 기소는 임기 뒤로' : '기소'}`);
+    if (accusation.pres) { // 헌법 제84조: 대통령은 내란·외환 말고는 재직 중 형사 소추를 받지 않음 → 수사 결과만 공개되고 퇴임 뒤로(presidency.end)
+      this.close();
+      if (presidency.name === accusation.name) (presidency.sus ??= []).push(chargeMix.n);
+      if (own) { PlayerStanding.trust -= 3; GameState.current.buzz -= 2; } else { hit(-3, -2.5); PlayerStanding.trust += 1; GameState.current.buzz += 1; }
+      return info('대통령 수사 결과 발표', `검찰이 ${who}의 '${chargeMix.n}' 혐의를 상당 부분 확인했다고 발표했습니다. 대통령은 재직 중 형사 소추를 받지 않아(헌법 제84조) 기소는 임기 뒤로 미뤄졌지만, ${own ? '우리 당 정부에 큰 타격입니다' : `${partyName(targetId)}에 큰 타격입니다`}.`, own);
+    }
+    this.stage = 1; this.wait(10, 21);
+    if (own) { PlayerStanding.trust -= 1.5; GameState.current.buzz -= 1.5; } else { hit(-2.5, -1.5); PlayerStanding.trust += 1; PlayerStanding.fame += 1; GameState.current.buzz += 1; }
+    return info('고발 사건 기소', `검찰이 ${who}을(를) '${chargeMix.n}' 혐의로 재판에 넘겼습니다(${chargeMix.law}). 선고까지 몇 주 걸립니다.${own ? ' 우리 당 사람이라 타격이 있지만 "제 식구 감싸기는 안 한다"는 평도 나옵니다.' : ''}`, own);
+  }
+  trial({ accusation, targetId, riv, own, accusedPerson, accusedFigure, chargeMix, who, hit }) {
     this.close(); // ponytail: 한 번의 재판으로 끝. 확정 전엔 무죄추정(헌법 제27조 제4항)이라 직은 유지. 항소·당선무효가 필요해지면 stage를 늘릴 것
-    if ((own ? random() < (thisCase.guilty ? 0.8 : 0.2) : succeeds(thisCase.guilty ? 0.8 : 0.2))) {
+    if ((own ? random() < (this.guilty ? 0.8 : 0.2) : succeeds(this.guilty ? 0.8 : 0.2))) {
       const tag = `${chargeMix.n}(유죄, 항소 중)`, p = accusedPerson?.box === 'pool' ? accusedPerson : null;
       if (accusedFigure) accusedFigure.rec.push(tag);
       if (p) { p.rec.push(tag); p.integ = clamp(p.integ - 15, 0, 100); }

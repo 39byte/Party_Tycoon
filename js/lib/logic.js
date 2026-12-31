@@ -404,8 +404,8 @@
   // 행정 사업 분야 효용(다른 당 지사·우리 자동화 지사가 분야를 고를 때): 기대 행정 지지도 변화 + 성향 선호(추진형은 개발·경제, 신중형은 돌봄·안전 쪽으로 최대 0.5)
   // 기대치 역효과: 잘한다던 분야(apt > 0)에서 실패하면 감점이 커짐(apt 20이면 2배), 성향 배율도 곱함. 특기가 지지도 폭에 들어가는 건 이 실패 감점뿐(성공 폭엔 없음)
   const flopMul = (a, st) => (1 + Math.max(0, a || 0) / 20) * styleMul(st);
-  // p 성공률, up/dn 성공·실패 폭, dm 수요·공급 배율, a 그 분야 특기, st 성향. Jeff 학습으로 바꿀 땐 이 함수만 갈아 끼움
-  const admU = (p, up, dn, dm, a, st, c) => p * up * dm * styleMul(st) - (1 - p) * dn * flopMul(a, st) + 0.5 * (st || 0) * (c === 'dev' || c === 'biz' ? 1 : -1);
+  // x(admFeat와 같은 분야 객체): c 분야, p 성공률, up/dn 성공·실패 폭, dm 수요·공급 배율, a 그 분야 특기, st 성향. Jeff 학습으로 바꿀 땐 이 함수만 갈아 끼움
+  const admU = ({ p, up, dn, dm, a, st, c }) => p * up * dm * styleMul(st) - (1 - p) * dn * flopMul(a, st) + 0.5 * (st || 0) * (c === 'dev' || c === 'biz' ? 1 : -1);
   // softmax(온도 T)로 하나 고름(효용이 높을수록 자주, 늘 같은 답은 아님). r: 0~1 난수
   // 다른 당 지사의 분야 고르기: Jeff(jeff.routing.tools)가 고른 분야 확률을 조건부 로짓으로 배운 가중치(ADM_W, tools/jeff/fit_adm.py가 채움). 없으면 null → admU
   // x: 그 분야 { c 분야, p 성공률, up/dn 성공·실패 폭, dm 수요·공급 배율, a 특기, st 성향 }. 효용 = ADM_W · admFeat(x), softPick(T = 1)이면 Jeff 확률을 그대로 따라 함

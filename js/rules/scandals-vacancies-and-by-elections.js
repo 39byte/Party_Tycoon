@@ -160,7 +160,9 @@ function negWhy(cdk) {
   return '';
 }
 // 교섭 실행: 비용·행동력 차감 → 판정 → 성공 시 대표 역량 성장
-function negotiate(cdk, cost, odds, win, lose, who) {
+// deal: { c 비용, win(), lose() } | who: 교섭한 사람(당이면 없음)
+function negotiate(cdk, deal, odds, who) {
+  const { c: cost, win, lose } = deal;
   if (negWhy(cdk) || GameState.current.money < dCost(cost)) return;
   if (who) who.met = 1; // 교섭한 사람: 이후 친분·대화 내역을 지우지 않음
   spend(cost, '교섭'); GameState.current.ap--; GameState.current.cd[cdk] = Clock.day + 14;
@@ -189,7 +191,7 @@ function negModal(id) {
       ${w ? `<p class="warn small">${w}</p>` : ''}
       <div class="choices">${deals.map((x, i) => { const o = negOdds(x.k, id); return `<button class="btn" data-deal="${i}" ${w || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(o)}</small></button>`; }).join('')}</div>`,
     buttons: [{ t: '닫기' }],
-    onOpen: m => m.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x.c, negOdds(x.k, id), x.win, x.lose); }),
+    onOpen: m => m.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x, negOdds(x.k, id)); }),
   });
 }
 // 친분 쌓기 자리에서 듣는 정치 얘기. 게임 상태(숨긴 일·계류 법안·선거 일정)에서 뽑으니 귀띔은 대체로 맞음

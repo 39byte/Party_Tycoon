@@ -76,41 +76,50 @@
     moveOutlets(save);
     save.results = list(save.results); save.results.forEach(r => r.id ??= ++save.seq);
     save.results = trimResults(save.results);
-    if (save.parties && typeof save.parties === 'object') { // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
-      const setDefault = (id, key, v) => { if (save.parties[id] && typeof save.parties[id] === 'object' && v !== undefined) save.parties[id][key] ??= v; };
-      if ('unity' in save) { setDefault('P', 'unity', save.unity); delete save.unity; }
-      if (save.runi && typeof save.runi === 'object') for (const id in save.runi) setDefault(id, 'unity', save.runi[id]);
-      delete save.runi;
-      if ('splitT' in save) { setDefault('P', 'splitT', save.splitT); delete save.splitT; }
-      for (const id in save.parties) { const x = save.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { setDefault(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
-      // 다른 당(P·O 제외)의 이번 주 방침(옛 최상위 rplan)·공세 성적(옛 최상위 amem의 당 키)은 당 기록이 가짐.
-      // 옮긴 키만 지움. 당 기록에 이미 그 칸이 있으면 최상위 값은 그대로 둠(데이터 잃지 않음). rplan은 당이 없는 키를 버림(읽는 곳 없음).
-      // amem의 사건 키(self·smear·accuse)는 당 id가 아니므로 최상위 amem에 남음.
-      const other = id => id !== 'P' && id !== 'O' && save.parties[id] && typeof save.parties[id] === 'object';
-      if (save.rplan && typeof save.rplan === 'object') {
-        for (const id in save.rplan) if (other(id) && save.parties[id].plan === undefined) { setDefault(id, 'plan', save.rplan[id]); delete save.rplan[id]; } else if (!other(id)) delete save.rplan[id];
-        if (!Object.keys(save.rplan).length) delete save.rplan;
-      }
-      if (save.amem && typeof save.amem === 'object') for (const id in save.amem) if (other(id) && save.parties[id].amem === undefined) { setDefault(id, 'amem', save.amem[id]); delete save.amem[id]; }
-    }
-    if (Array.isArray(save.people)) { // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
-      const byUid = new Map(save.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));
-      const seatOld = (uid, id, k, box) => { const r = byUid.get(+uid); if (r && r.box === box && !r.dpost) r.dpost = { p: id, k }; };
-      for (const r of byUid.values()) if ('leader' in r) { if (r.leader && r.box === 'pool' && !r.dpost) r.dpost = { p: 'P', k: 'lead' }; delete r.leader; }
-      if (save.posts && typeof save.posts === 'object') for (const k of Object.keys(save.posts)) seatOld(save.posts[k], 'P', k, 'pool');
-      for (const r of byUid.values()) if (r.dpost && !(r.dpost.p === 'P' ? r.box === 'pool' : r.box === 'figs')) delete r.dpost; // 제 상자를 떠난 사람의 낡은 자리는 버림(저장과 같은 규칙)
-      delete save.posts;
-      if (save.parties && typeof save.parties === 'object') for (const id in save.parties) { const x = save.parties[id]?.rx; if (!x || typeof x !== 'object') continue;
-        if (x.posts && typeof x.posts === 'object') for (const k of Object.keys(x.posts)) seatOld(x.posts[k], id, k, 'figs');
-        if ('lead' in x) seatOld(x.lead, id, 'lead', 'figs');
-        delete x.posts; delete x.lead; }
-      for (const r of byUid.values()) canonDpost(r); // 키 순서를 저장 순서로(옛 칸에서 온 자리도 같은 순서)
-    }
-    if (save.v >= 2) { // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
-      const a = save.assembly && typeof save.assembly === 'object' && !Array.isArray(save.assembly) ? save.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
-      a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; save.assembly = a;
-    }
+    moveUnityToParties(save);
+    movePostsToPeople(save);
+    trimAssembly(save);
     return save;
+  }
+  // 결속·분당 타이머는 당 기록이 가짐. 옛 저장의 최상위 unity·runi·splitT, 다른 당 rx.thr을 옮김
+  function moveUnityToParties(save) {
+    if (!save.parties || typeof save.parties !== 'object') return;
+    const setDefault = (id, key, v) => { if (save.parties[id] && typeof save.parties[id] === 'object' && v !== undefined) save.parties[id][key] ??= v; };
+    if ('unity' in save) { setDefault('P', 'unity', save.unity); delete save.unity; }
+    if (save.runi && typeof save.runi === 'object') for (const id in save.runi) setDefault(id, 'unity', save.runi[id]);
+    delete save.runi;
+    if ('splitT' in save) { setDefault('P', 'splitT', save.splitT); delete save.splitT; }
+    for (const id in save.parties) { const x = save.parties[id]; if (x && typeof x.rx === 'object' && x.rx && 'thr' in x.rx) { setDefault(id, 'splitT', x.rx.thr); delete x.rx.thr; } }
+    // 다른 당(P·O 제외)의 이번 주 방침(옛 최상위 rplan)·공세 성적(옛 최상위 amem의 당 키)은 당 기록이 가짐.
+    // 옮긴 키만 지움. 당 기록에 이미 그 칸이 있으면 최상위 값은 그대로 둠(데이터 잃지 않음). rplan은 당이 없는 키를 버림(읽는 곳 없음).
+    // amem의 사건 키(self·smear·accuse)는 당 id가 아니므로 최상위 amem에 남음.
+    const other = id => id !== 'P' && id !== 'O' && save.parties[id] && typeof save.parties[id] === 'object';
+    if (save.rplan && typeof save.rplan === 'object') {
+      for (const id in save.rplan) if (other(id) && save.parties[id].plan === undefined) { setDefault(id, 'plan', save.rplan[id]); delete save.rplan[id]; } else if (!other(id)) delete save.rplan[id];
+      if (!Object.keys(save.rplan).length) delete save.rplan;
+    }
+    if (save.amem && typeof save.amem === 'object') for (const id in save.amem) if (other(id) && save.parties[id].amem === undefined) { setDefault(id, 'amem', save.amem[id]); delete save.amem[id]; }
+  }
+  // 당직·대표 자리는 인물 기록이 가짐(dpost = { p: 당 id, k: 자리 }). 옛 저장: 최상위 posts(우리 당 자리 → 인물 uid), 다른 당 rx.posts·rx.lead(uid), 인물 기록의 leader 칸
+  function movePostsToPeople(save) {
+    if (!Array.isArray(save.people)) return;
+    const byUid = new Map(save.people.filter(r => r && typeof r === 'object').map(r => [+r.uid, r]));
+    const seatOld = (uid, id, k, box) => { const r = byUid.get(+uid); if (r && r.box === box && !r.dpost) r.dpost = { p: id, k }; };
+    for (const r of byUid.values()) if ('leader' in r) { if (r.leader && r.box === 'pool' && !r.dpost) r.dpost = { p: 'P', k: 'lead' }; delete r.leader; }
+    if (save.posts && typeof save.posts === 'object') for (const k of Object.keys(save.posts)) seatOld(save.posts[k], 'P', k, 'pool');
+    for (const r of byUid.values()) if (r.dpost && !(r.dpost.p === 'P' ? r.box === 'pool' : r.box === 'figs')) delete r.dpost; // 제 상자를 떠난 사람의 낡은 자리는 버림(저장과 같은 규칙)
+    delete save.posts;
+    if (save.parties && typeof save.parties === 'object') for (const id in save.parties) { const x = save.parties[id]?.rx; if (!x || typeof x !== 'object') continue;
+      if (x.posts && typeof x.posts === 'object') for (const k of Object.keys(x.posts)) seatOld(x.posts[k], id, k, 'figs');
+      if ('lead' in x) seatOld(x.lead, id, 'lead', 'figs');
+      delete x.posts; delete x.lead; }
+    for (const r of byUid.values()) canonDpost(r); // 키 순서를 저장 순서로(옛 칸에서 온 자리도 같은 순서)
+  }
+  // 형식 1은 국회 기록이 아직 최상위(legacy.js의 up이 옮김)
+  function trimAssembly(save) {
+    if (!(save.v >= 2)) return;
+    const a = save.assembly && typeof save.assembly === 'object' && !Array.isArray(save.assembly) ? save.assembly : {}; // 제자리에서 고침(hydrate 뒤엔 Assembly 인스턴스이고 나머지 칸은 건드리지 않음)
+    a.votes = list(a.votes).slice(-VOTES_MAX); a.passed = list(a.passed).slice(-PASSED_MAX); a.lawN = Number.isFinite(a.lawN) ? a.lawN : 0; save.assembly = a;
   }
   // ---- 선거 칸 (형식 4) ----
   // 선거 하나: { key, type, day, name, planned, slates: { 자리: { 당: 후보 } }, lists: { 당: [비례 후보] }, filings: { 당: 등록 정산 + races(등록한 자리 순서) }, fx: { 당: { nat, region, race } }, … }

@@ -111,22 +111,30 @@ function nextElection() { return SCHED.find(e => e.day >= Clock.day && !GameStat
 
 function timeline() {
   byeTick();
-  for (const e of SCHED) {
-    const dd = e.day - Clock.day;
-    if (dd > LAW.nomDays || dd < 0) continue;
-    if (!Calendar.camp(e.key) && !GameState.current.done[e.key]) {
-      Calendar.open(e);
-      addLog(`${e.name}(${fdate(e.day)}) 공천 일정이 시작되었습니다. 후보자 등록 마감: 선거일 ${LAW.regDeadline[e.type]}일 전.`, 'ok');
-      ScreenRequests.toast(`${e.name} D-${dd} | 선거 탭에서 공천을 준비하세요.`, '', '공천 시작');
-    }
-    const c = Calendar.camp(e.key);
-    if (!c) continue;
-    rvPlan(c); rvFill(c);
-    if (!c.settled && dd <= LAW.regDeadline[e.type] - 1) { c.settled = true; regDeadline(c); } // 마감일 다음 날 정산
-    if (Election.filing(c) && Clock.day === campStart(c)) { addLog(`${c.name} 공식 선거운동 시작 (선거기간 ${LAW.campaignDays[c.type]}일).`, 'ok'); if (turnStart) (turnStart.pops ??= []).push({ title: '공식 선거운동 시작', html: `<p><b>${escapeHtml(c.name)}</b> 공식 선거운동이 시작되었습니다(선거기간 ${LAW.campaignDays[c.type]}일, 투표일 ${fdate(c.day)}). 거리 유세·방송 광고를 할 수 있고, 이 기간엔 매 턴 행동력을 1 더 받습니다. TV 토론은 선거방송토론위원회가 정한 날(${KINDS[c.type].debates.map(d => fdate(c.day - d)).join(', ')}) 모든 후보가 함께 나옵니다.</p>` }); else ScreenRequests.toast('거리 유세·방송 광고가 가능합니다.', '', '공식 선거운동 시작'); }
-    if (dd > 0) debate(c);
-    if (dd === 0) resolveElection(c);
-  }
+  for (const e of SCHED) advanceElection(e);
+}
+// 선거 일정 하루 치: 공천 시작 → 타당 공천·채우기 → 후보 등록 마감 정산 → 선거운동·토론 → 개표
+function advanceElection(e) {
+  const dd = e.day - Clock.day;
+  if (dd > LAW.nomDays || dd < 0) return;
+  if (!Calendar.camp(e.key) && !GameState.current.done[e.key]) openNomination(e, dd);
+  const c = Calendar.camp(e.key);
+  if (!c) return;
+  rvPlan(c); rvFill(c);
+  if (!c.settled && dd <= LAW.regDeadline[e.type] - 1) { c.settled = true; regDeadline(c); } // 마감일 다음 날 정산
+  if (Election.filing(c) && Clock.day === campStart(c)) announceCampaignStart(c);
+  if (dd > 0) debate(c);
+  if (dd === 0) resolveElection(c);
+}
+function openNomination(e, dd) {
+  Calendar.open(e);
+  addLog(`${e.name}(${fdate(e.day)}) 공천 일정이 시작되었습니다. 후보자 등록 마감: 선거일 ${LAW.regDeadline[e.type]}일 전.`, 'ok');
+  ScreenRequests.toast(`${e.name} D-${dd} | 선거 탭에서 공천을 준비하세요.`, '', '공천 시작');
+}
+function announceCampaignStart(c) {
+  addLog(`${c.name} 공식 선거운동 시작 (선거기간 ${LAW.campaignDays[c.type]}일).`, 'ok');
+  if (!turnStart) return ScreenRequests.toast('거리 유세·방송 광고가 가능합니다.', '', '공식 선거운동 시작');
+  queueTurnPopup({ title: '공식 선거운동 시작', html: `<p><b>${escapeHtml(c.name)}</b> 공식 선거운동이 시작되었습니다(선거기간 ${LAW.campaignDays[c.type]}일, 투표일 ${fdate(c.day)}). 거리 유세·방송 광고를 할 수 있고, 이 기간엔 매 턴 행동력을 1 더 받습니다. TV 토론은 선거방송토론위원회가 정한 날(${KINDS[c.type].debates.map(d => fdate(c.day - d)).join(', ')}) 모든 후보가 함께 나옵니다.</p>` });
 }
 function regDeadline(c) {
   if (!Election.filing(c)) { addLog(`${c.name}: 후보자를 등록하지 않아 불참합니다.`, 'bad'); return; }

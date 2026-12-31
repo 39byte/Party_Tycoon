@@ -29,7 +29,7 @@ const localAdmin = {
     const catCd = (k, c) => GOV_PROJ.some(p => p.c === c && govCd(k, p.k));
     // 분야 효용: 다른 당 지사와 같은 Jeff 가중치(L.admJ, 없으면 Logic.admU). 특징은 그 분야 첫 세부 사업의 성공률 | 수요·공급 | 지사 특기·성향
     const govU = (k, c) => { const g = region(k).local, ap = g.apt, x = { c, p: clamp(PJ_BASE[c][0] + g.pjAdj(GOV_PROJ.find(p => p.c === c).k), 0.05, 0.95), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 };
-      return Logic.admJ(x) ?? Logic.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); };
+      return Logic.admJ(x) ?? Logic.admU(x); };
     const autoCat = k => { const cs = Logic.PJ_CATS.filter(c => !catCd(k, c) && !bads[k].includes(c)); return cs.length ? cs[Logic.softPick(cs.map(c => govU(k, c)), random())] : null; };
     while (GameState.current.aap >= 1) {
       const c = govs.map(k => [k, autoCat(k)]).filter(c => c[1]).map(([k, c]) => [k, GOV_PROJ.find(p => p.c === c).k]).sort((a, b) => region(a[0]).ops - region(b[0]).ops)[0];
@@ -210,7 +210,7 @@ function dealModal(target, title, intro, deals, reason) {
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
       <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, target.party, target))}</small></button>`).join('')}</div>`,
     buttons: [{ t: '닫기' }],
-    onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x.c, negOdds(x.k, target.party, target), x.win, x.lose, target); }),
+    onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x, negOdds(x.k, target.party, target), target); }),
   });
 }
 // t: 발표된 계층 비중(생략하면 그 당 전국 조사)

@@ -80,8 +80,18 @@ class Assembly {
     return ['P', ...TR_IDS, 'O'].flatMap(id => {
       const n = seatTotal(id), [p, q] = voteProb(b, id);
       const ms = (id === 'P' ? poolList().filter(isMP) : figList().filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr'))).slice(0, n);
-      return Array.from({ length: n }, (_, i) => { const r = random(), pi = id === 'P' && !b.by && ms[i] ? p - rebel(ms[i]) : id === b.by && isMajorRival(id) ? p - ((party(id).unity ?? 70) < 50 ? (50 - party(id).unity) / 50 * 0.2 : 0) + ((holderOf(id, 'flr')?.skill ?? 60) - 60) / 600 : p; return [ms[i]?.name || '이름 미상', ms[i] ? mpArea(ms[i]) : '', id, r < pi ? 1 : r < pi + q ? -1 : 0]; });
+      return Array.from({ length: n }, (_, i) => {
+        const r = random(), pi = this.memberYesProb(b, id, ms[i], p);
+        return [ms[i]?.name || '이름 미상', ms[i] ? mpArea(ms[i]) : '', id, r < pi ? 1 : r < pi + q ? -1 : 0];
+      });
     });
+  }
+  // 의원 한 명의 찬성 확률: 당 확률 p에 우리 의원 이탈, 발의한 주요 상대 당의 결속·원내대표 역량을 반영
+  memberYesProb(b, id, mp, p) {
+    if (id === 'P' && !b.by && mp) return p - rebel(mp);
+    if (id !== b.by || !isMajorRival(id)) return p;
+    const unity = party(id).unity ?? 70;
+    return p - (unity < 50 ? (50 - unity) / 50 * 0.2 : 0) + ((holderOf(id, 'flr')?.skill ?? 60) - 60) / 600;
   }
   // 본회의 표결 기록: 최근 20건(최근 통과 법안 상세 보기·본회의 표결 기록). 이름은 표결 당시 그대로 저장
   logVote(b, roll, res) { b.vid = ++GameState.current.seq; pushCap(assembly.votes, { id: b.vid, ...b.record(res), bill: b, need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }, SaveFormat.VOTES_MAX); }

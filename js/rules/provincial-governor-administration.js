@@ -94,7 +94,7 @@ class LocalGov {
   // 분야 성공률(분야 역량, RG_PR 보정, 악재 −20%p, 전국 쟁점 +5%p)과 효용(Jeff 가중치, 없으면 Logic.admU), 효용으로 고르기
   pr(c) { return clamp(PJ_BASE[c][0] + (this.area(c) - 50) / 250 + RG_PR - (this.issues.some(x => x.bad === c) ? 0.2 : 0) + (PJ_ISSUE[c] === GameState.current.issue ? 0.05 : 0), 0.05, 0.95); }
   x(c) { const ap = this.apt; return { c, p: this.pr(c), up: PJ_BASE[c][1], dn: PJ_BASE[c][2], dm: demMulK(this.k, c), a: ap?.apt?.[c] || 0, st: ap?.st || 0 }; }
-  u(c) { const x = this.x(c); return Logic.admJ(x) ?? Logic.admU(x.p, x.up, x.dn, x.dm, x.a, x.st, c); } // Jeff 가중치가 있으면 그걸로
+  u(c) { const x = this.x(c); return Logic.admJ(x) ?? Logic.admU(x); } // Jeff 가중치가 있으면 그걸로
   pick(cs) {
     const k = this.k, c = cs[Logic.softPick(cs.map(c => this.u(c)), random())];
     if (JADM && cs.length > 1) JADM.push({ k, o: region(k).ops, xs: cs.map(c => ({ ...this.x(c), lv: dsLv(k, c), f: Logic.admFeat(this.x(c)) })), pick: c });
