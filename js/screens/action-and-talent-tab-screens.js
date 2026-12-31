@@ -6,43 +6,6 @@ function pAct() {
     <p class="tip">종 버튼으로 재사용 알림을 켜 둔 활동은 재사용 대기가 끝나면 메뉴의 '활동' 옆에 숫자로 알려 줍니다. 지역별 활동(당원 모집·봉사·유세)은 '조직·지역' 탭에 있습니다.</p></div>
     <div class="card upcard" style="margin-top:14px"><h2>당 시설·조직<span class="pill ok">${n} / ${UPS.length} 운영 중</span><span class="hq-hr"><span class="pill">총 월 유지비 <b class="num">${upk ? formatWon(upk) : '0'}</b></span><span class="pill gold">영구 패시브 효과</span></span></h2><div class="acts ups">${UPS.map(upCard).join('')}</div></div>`;
 }
-const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [['충성', p.loy, 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
-const RISK = 35, LOY_WARN = 45; // 충성 35 미만 이탈표·탈당 위험(본부 요주의 인물과 같은 기준) | 45 미만 충성 주의
-const grade = v => v == null ? '' : v >= 80 ? ' g-hi' : v <= 40 ? ' g-lo' : ''; // 능력치 숫자 색: 80↑ 초록, 40↓ 빨강
-// 인물 서류철 카드(asset/remake 시안): 왼쪽 사진·이름·당직·계파 | 오른쪽 기본 정보·당직 외 직책·능력치·버튼
-// 뒤 건물: 내각·대통령은 청와대 | 국회의원은 국회 | 단체장은 시청 | 나머지는 당사
-const bdOf = p => p.pos === 'min' || p.pos === 'pres' ? 'blue' : p.pos === 'd' || p.pos === 'pr' ? 'na' : p.pos === 'gov' ? 'city' : 'hq';
-// o: c 당 색 | bd 뒤 건물(없으면 bdOf) | info 기본 정보(HTML 조각들) | roles 당직 외 직책 | post 당직(없으면 계파가 그 자리까지 차지) | fac 계파 | key 사진을 누르면 여는 인물 정보 | rec 전과(null이면 비공개) | hide 청렴 '?' | loy 충성 | sw 영향력 | extra·edit·foot HTML
-// 우리 당 색(PCOLORS 4가지)이면 생성 배경 asset/bd/색-건물.webp, 다른 정당 색은 기존 노을+건물 SVG
-const BD_CLR = { '#F97316': 'orange', '#7C3AED': 'purple', '#0D9488': 'teal', '#DB2777': 'pink', '#D03A3A': 'crimson', '#2563EB': 'royal', '#CA8A04': 'gold', '#0891B2': 'cyan' }; // 우리 당 선택색 4 + 다른 당 A~D 색. 분당 신당·무소속은 없음 → 기존 SVG 배경
-const bdImg = (c, b) => BD_CLR[c] ? `asset/bd/${BD_CLR[c]}-${b}.webp` : '';
-const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
-function dosCard(p, o) {
-  const stats = [['인지도', p.fame, '#4aa8f0'], ['역량', p.skill, '#34d399'], ['청렴', o.hide ? null : p.integ, '#f5c242'], ...(o.loy && p.loy != null ? [['충성도', p.loy, p.loy < RISK ? '#f87171' : '#8b9cf4']] : []), ...(o.sw != null ? [['영향력', o.sw, '#c084fc']] : [])];
-  const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
-  return `<div class="dp${o.cls ? ` ${o.cls}` : ''}"><div class="in"><div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${escapeHtml(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${o.bd || bdOf(p)}${bdImg(o.c, o.bd || bdOf(p)) ? ' bdi' : ''}" style="--pc:${o.c}${bdImg(o.c, o.bd || bdOf(p)) ? `;--img:url(${bdImg(o.c, o.bd || bdOf(p))})` : ''}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${escapeHtml(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${escapeHtml(rec)}</span>` : ''}</div>
-    <h3 class="nm">${escapeHtml(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${escapeHtml(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${escapeHtml(o.fac)}</span>` : ''}</div>` : ''}</div>
-    <div class="r"><div class="dhd">${o.edit || ''}${o.badge || ''}<div class="bio">${o.info.filter(Boolean).join(' | ')}</div></div>
-      <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${escapeHtml(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
-      <div class="abil">${stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num${grade(v)}">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
-}
-const basicInfo = p => [p.gender && (p.gender === 'F' ? '여' : '남'), p.age && `${p.age}세`, p.job && !(p.leader && p.job === '당 대표') && escapeHtml(p.job), escapeHtml(homeTxt(p))];
-// 우리 당 사람. 계파는 교섭단체 전에도 '조회'만 됨(수장 표시·충성도·면담은 unityOn일 때)
-function poolCard(p, o = {}) {
-  facInit(p);
-  const uni = unityOn(), cab = presidency.postOf(p);
-  return dosCard(p, { c: party('P').color, bd: cab ? 'blue' : undefined, info: basicInfo(p), roles: [roleLabel(p), cab?.n], post: [p.leader && '당 대표', p.dpost?.k === 'adv' && '상임고문', postName(p)].filter(Boolean).join(' | '),
-    fac: difficulty().uni > 0 ? `${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}` : '', rec: p.rec, loy: uni, sw: sway(p), ...o });
-}
-// 다른 당 의원·인물(명부 fig)의 당직·계파
-function figTags(f) {
-  if (!f || !TR_IDS.includes(f.party)) return {};
-  const lead = party(f.party)?.rx?.lead === f, mp = f.pos === 'd' || f.pos === 'pr';
-  if (mp && difficulty().uni > 0) ffac(f);
-  return { post: [lead && '대표', party(f.party).postNameOf(f)].filter(Boolean).join(' | '),
-    fac: mp && difficulty().uni > 0 ? `${FACS[f.fac]}${isMajorRival(f.party) && f.fac && rHead(f.party, f.fac) === f ? ' 수장' : ''}` : '' };
-}
-const POOL_MAX = 350;
 // 인재 정렬: 기본(직책 순) | 인지도 | 역량 | 청렴, dir 1 오름차순 / -1 내림차순. 같은 기준을 다시 누르면 방향이 바뀜
 const P_SORT = [['def', '기본'], ['fame', '인지도'], ['skill', '역량'], ['integ', '청렴'], ['sway', '영향력'], ['loy', '충성']]; // 충성은 계파가 있을 때만
 const T_SORT = [...P_SORT.filter(([k]) => k !== 'sway' && k !== 'loy'), ['fee', '가격']]; // 인재 영입 팝업 전용(가격순). 영입 전 후보는 영향력·충성도 없음
@@ -51,11 +14,6 @@ const P_INC = [['mp', '국회의원', isMP], ['gov', '지방자치단체장', is
 const postName = p => party('P').postNameOf(p);
 // 직책 분류: 아무것도 안 고르면 전체, 고르면 고른 직책 중 하나라도 맞는 사람(여러 개 고를 수 있음)
 const pShown = () => { const on = P_INC.filter(([k]) => talentRoleFilter[k]); return on.length ? poolList().filter(p => on.some(([, , f]) => f(p))) : poolList(); };
-// 게시판식 쪽 선택: « 처음 ‹ 이전 [10쪽 묶음] 다음 › 마지막 ». p는 0부터
-function pager(p, n, at = 'ppage', aria = '인재 쪽 이동') {
-  const g = Math.floor(p / 10) * 10, b = (i, t, lab, off) => `<button class="btn${i === p && !lab ? ' pri' : ''}" data-${at}="${i}" ${lab ? `aria-label="${lab}"` : i === p ? 'aria-current="page"' : ''} ${off ? 'disabled' : ''}>${t}</button>`;
-  return `<div class="filters chips pager" role="navigation" aria-label="${aria}">${b(0, '«', '처음 쪽', p === 0)}${b(Math.max(0, g - 1), '‹', '이전 묶음', g === 0)}${Array.from({ length: Math.min(10, n - g) }, (_, i) => b(g + i, g + i + 1)).join('')}${b(Math.min(n - 1, g + 10), '›', '다음 묶음', g + 10 >= n)}${b(n - 1, '»', '마지막 쪽', p === n - 1)}</div>`;
-}
 // 인재 탭(시안): 머리에 수용량 막대·충성 주의 칩·[카드 | 리스트 표] 토글 | 2줄 필터(직책·정렬·검색 / 계파·빠른 필터) | 카드 3열 또는 표
 let pView = 'card', pFac = null; const talentQuickFilter = {}; // pFac: 계파 번호(null 전체) | talentQuickFilter: 빠른 필터 켬
 const P_QF = [['clean', '전과 없음만', p => !p.rec?.length], ['pres', '대선 가능 (40세↑)', p => p.age >= 40 && !p.ban], ['loy', `충성 ${LOY_WARN} 미만`, p => p.loy != null && p.loy < LOY_WARN, true]]; // 넷째: 계파가 있을 때만
@@ -104,37 +62,6 @@ function pPeople() {
     ${pages > 1 ? pager(pPage, pages) : ''}
     <p class="tip">피선거권: 국회의원·지방선거 만 18세 이상, 대통령 만 40세 이상(공직선거법 제16조). 선거범죄로 벌금 100만원 이상 확정 후 5년 미경과 시 피선거권 없음(제19조). 영입 인재는 전략공천·비례대표·단체장 후보로 쓸 수 있습니다.</p></div>`;
 }
-// 제명돼도 공직은 그대로(무소속). 공직선거법 제192조 제4항은 비례대표 의원도 '제명'은 퇴직 사유에서 뺌. 단체장은 당적과 무관
-// 그래서 그 의석·단체장 자리가 우리 당에서 무소속으로 넘어감
-// 인재가 당을 떠남(제명·출당). 국회의원·지사는 무소속으로 직을 지킨 같은 사람으로 명부에 남음
-// 교섭한 적이 있는 사람은 친분·대화 내역을 이어 감: 지역구 의원은 교섭 명단에, 비례·지사는 보관(직을 잃으면 원외 인사로), 직이 없으면 원외 인사로
-function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표는 퇴직·승계). 제명·출당은 직 유지. to: 옮겨 갈 당(분당이면 새 당)
-  const dk = p.pos === 'd' ? p.k : undefined, pr = isPR(p), gk = isGovP(p) ? p.k : undefined;
-  const x = { ...statBlock(p), ...aptKeep(p) }, tk = talkKeep(p), home = p.home || party('P').home, wasTalk = talked(p);
-  GameState.current.inc = GameState.current.inc.filter(i => i.person !== p); // 우리 당 때 일은 떠나면 보도되지 않음(같은 Person이 명부·원외로 옮겨 가므로 미리 뺌)
-  let f = null;
-  if (dk && party('P').seatRec.d[dk] > 0) { party('P').seatRec.d[dk]--; party(to).seatRec.d[dk] = (party(to).seatRec.d[dk] || 0) + 1; f = genFig(GameState.current, to, dk, 'd', x, p); }
-  else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
-  else if (pr && party('P').seatRec.pr > 0) { party('P').seatRec.pr--; party('O').seatRec.pr++; f = genFig(GameState.current, 'O', p.home || figHome('O'), 'pr', x, p); }
-  else if (dk || pr) loseSeat(false);
-  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(GameState.current, 'O', gk, 'gov', x, p); region(gk).chief = f; GameState.current.aap = Math.min(GameState.current.aap, aapMax()); }
-  keepIn(GameState.current, 'pool', q => q !== p); pgovSync(GameState.current);
-  if (!wasTalk) return;
-  if (f) { Object.assign(mpOf(GameState.current, f), tk); if (f.pos !== 'd') delete f.neg; }
-  else recast(GameState.current, p, 'outs', { ...x, pos: 'out', kind: 'exOurs', title: `전 ${party('P').name} 인사`, party: null, ideo: party('P').ideo, k: home, loyalty: 50, neg: 1, act: Clock.day, ...tk }); // 같은 인스턴스가 원외 인사로
-}
-// 제명에 대한 계파 반발: 역량이 인재풀 평균보다 한참 낮으면 다들 수긍. 아니면 결속↓·같은 계파 충성↓. 1년 안에 한 계파만 세 번 이상 내치면 무능해도 '표적 숙청' 반발
-function fireFac(p) {
-  if (!unityOn() || p.fac == null) return;
-  const xs = poolList().filter(q => !q.leader && q !== p), avg = xs.length ? sum(xs.map(q => q.skill)) / xs.length : 50;
-  GameState.current.fired = [...(GameState.current.fired || []).filter(x => Clock.day - x.d < 365), { d: Clock.day, f: p.fac }];
-  const same = GameState.current.fired.filter(x => x.f === p.fac).length, purge = same >= 3;
-  if (p.skill < avg - 12 && !purge) return addLog(`${p.name}은(는) 역량이 모자란다는 평이 많아 당내 반발 없이 제명이 받아들여졌습니다.`);
-  uniAdd(-(p.fac ? 5 : 2) - (purge ? 5 : 0));
-  poolList().forEach(q => { if (q.fac === p.fac && q !== p) q.loy = clamp(q.loy - 6, 0, 100); });
-  const t = purge ? `${FACS[p.fac]}만 거듭 내친다는 "표적 숙청" 반발이 커졌습니다. 당내 결속이 크게 떨어졌습니다.` : `${FACS[p.fac]} 쪽이 ${p.name} 제명에 반발했습니다. 당내 결속이 떨어졌습니다.`;
-  addLog(t, 'bad'); if (purge) toast(t, 'bad', '당내 반발');
-}
 function fire(id) {
   const p = person(id); if (!p || candIds().has(p.id)) return; // 등록한 후보를 빼면 복사본이 계속 출마함
   const dk = p.pos === 'd' ? p.k : undefined, pr = isPR(p), gk = isGovP(p) ? p.k : undefined;
@@ -153,3 +80,124 @@ function fire(id) {
       }
       fireFac(p); leaveParty(p); addLog(`${p.name} 제명${warn ? ' (무소속으로 직 유지)' : ''}`); renderAll(); } }] });
 }
+function questionModal() {
+  const xs = qAskers(), opp = !presidency.ruling(), hot = CAB.find(c => c.is.includes(GameState.current.issue));
+  ScreenRequests.openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
+    <div class="dplist">${CAB.map(c => { const m = presidency.minister(c.k), col = m && (m.party ? partyColor(m.party) : party('P').color);
+      return `<div class="dpi"><h3>${c.n}${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</h3>${m ? dosCard(m, { c: col, bd: 'blue', info: basicInfo(m), roles: [c.n], rec: m.rec, hide: true, extra: `<div class="extra">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-qk="${c.k}">질문</button>` }) : '<div class="pcard"><p class="empty">공석</p></div>'}</div>`; }).join('')}</div>`,
+    buttons: [{ t: '취소' }], onOpen: el => {
+      const sel = el.querySelector('[data-qmp]'), mp = () => xs.find(p => p.id === +sel.value);
+      sel.onchange = () => el.querySelectorAll('[data-qodds]').forEach(b => b.textContent = Math.round(qOdds(mp(), { skill: +b.dataset.qodds }) * 100));
+      el.querySelectorAll('[data-qk]').forEach(b => b.onclick = () => assembly.question(b.dataset.qk, mp()));
+    } });
+}
+function auditModal() {
+  const xs = assembly.auditAskers(), gs = assembly.auditGroups();
+  ScreenRequests.openModal({ title: '국정감사', wide: true, html: `<p><label>질의자 <select data-amp aria-label="질의할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>
+    <p>다른 당 단체장의 행정 실책을 추궁합니다. 상대가 사과하면 그 당 신뢰도가 조금 깎이고, 반박에 실패하면 크게 깎입니다. 반박은 우리 질의자 역량과 상대 단체장의 역량·청렴(65:35)으로 겨루고, 상대가 훨씬 뛰어나면 오히려 역공을 당할 수 있습니다.</p>
+    <p class="small muted">단체장마다 한 번만 추궁할 수 있고, 행정 실책이 많을수록(1건 늘 때마다 방어력 −5) 몰아붙이기 쉽습니다.</p>
+    <div class="dplist">${gs.map(({ k, bs, def }) => { const d = audDp(bs[0]), p = bs[0].p;
+      return `<div class="dpi"><h3>${region(k).area} <span class="small muted">행정 실책 ${bs.length}건</span></h3>${dosCard(d || { name: govName(k) }, { c: partyColor(p), bd: 'city', info: [escapeHtml(partyName(p)), ...(d?.age ? basicInfo(d) : [])], roles: [region(k).title], rec: d?.rec, hide: true, extra: `<div class="extra">방어력 ${Math.round(def)} | 공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-ab="${k}">추궁</button>` })}<ul class="small" style="margin:6px 0 0;padding-left:18px">${bs.map(b => `<li>${escapeHtml(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul></div>`; }).join('')}</div>`,
+    buttons: [{ t: '취소' }], onOpen: el => {
+      const sel = el.querySelector('[data-amp]'), mp = () => xs.find(p => p.id === +sel.value);
+      sel.onchange = () => el.querySelectorAll('[data-aodds]').forEach(b => b.textContent = Math.round(audAtkP(mp().skill, +b.dataset.aodds) * 100));
+      el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => assembly.audit(b.dataset.ab, mp()));
+    } });
+}
+function policyModal() {
+  const fit = i => i.fit[party('P').ideo + 1];
+  ScreenRequests.openModal({
+    title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
+    buttons: [{ t: '취소' }],
+    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
+      const i = ISSUES.find(x => x.k === b.dataset.issue), mult = fit(i) * (i.k === GameState.current.issue ? 1 : 0.5) * (GameState.current.up.inst ? 1.5 : 1); // 밸런스: 쟁점을 맞혀야 궁합만큼(최대 1.3), 못 맞히면 절반
+      spend(ACT.policy.c(), '활동'); GameState.current.cd.policy = Clock.day + ACT.policy.cd; GameState.current.ap--;
+      // 역풍: 노선 밖 분야를 45일 안에 거듭 발표, 이번 주 헤드라인에 없는 분야
+      GameState.current.polOff = (GameState.current.polOff || []).filter(d => Clock.day - d < POL_OFF_DAYS);
+      if (fit(i) < 1) GameState.current.polOff.push(Clock.day);
+      if (GameState.current.demand?.i === i.k) { uniAdd(6); addLog(`계파 요구대로 ${i.n} 정책을 발표해 당내 결속이 올랐습니다.`, 'ok'); GameState.current.demand = null; }
+      const nOff = fit(i) < 1 ? GameState.current.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
+      const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
+      if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); PlayerStanding.trust = clamp(PlayerStanding.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
+      if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
+      if (!bad.length) { PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); GameState.current.buzz += 0.4 * mult; leadFame(1 * mult); }
+      const re = bad.length ? bad.join(' ') : i.k === GameState.current.issue ? '언론과 여론의 반응이 뜨겁습니다!' : fit(i) >= 1.05 ? '지지층에서 무난한 반응이 나왔습니다.' : '반응이 미지근합니다.';
+      ScreenRequests.closeModal(); const msg = `${i.n} 정책 발표: ${re}`; ScreenRequests.toast(msg, bad.length ? 'bad' : i.k === GameState.current.issue ? 'ok' : ''); addLog(msg, bad.length ? 'bad' : ''); ScreenRequests.sfx(bad.length ? 'bad' : 'ok'); ScreenRequests.renderAll();
+    }),
+  });
+}
+let tSort = 'def', tDir = 1;
+function talentModal() {
+  const { cands } = GameState.current.tal, got = { has: i => GameState.current.tal.got.includes(i), add: i => GameState.current.tal.got.push(i) };
+  // 영입비 Logic.talentFee(후보 점수). 전과는 점수 감점(건당 CW.rec)에 같은 만큼 더 깎아 값이 두 배로 떨어짐(건당 약 -45%)
+  // 인재 영입 안내를 처음 볼 때 맨 앞 후보를 튜토리얼용 인재(무료)로 바꿈
+  if (GameState.current.tut && !GameState.current.tut.off && !GameState.current.tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 });
+  const fee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candScore(p) - Logic.CW.rec * Math.min(3, p.rec.length))) / 1e5) * 1e5; // 난이도 비용 배율을 넣은 값(spend에서 다시 곱하지 않음)
+  ScreenRequests.openModal({
+    title: '인재 영입', wide: 'x', tut: 'tal',
+    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(GameState.current.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${GameState.current.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
+      <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
+    // 닫기는 '모두 영입'과 같은 줄에
+    // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김
+    onOpen: modal => {
+      const buttons = [...modal.querySelectorAll('[data-i]')], all = modal.querySelectorAll('[data-all]')[0];
+      modal.querySelector('[data-close]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
+      const rest = () => cands.map((p, i) => i).filter(i => !got.has(i));
+      const can = is => poolList().length + is.length <= POOL_MAX && GameState.current.money >= sum(is.map(i => fee(cands[i])));
+      const sync = () => {
+        buttons.forEach(b => { const i = +b.dataset.i; if (got.has(i)) { b.disabled = true; b.textContent = '영입 완료'; } else b.disabled = !can([i]); });
+        const r = rest(); all.disabled = !r.length || !can(r); all.textContent = r.length ? `남은 후보 모두 영입 (${formatWon(sum(r.map(i => fee(cands[i]))))})` : '모두 영입했습니다';
+      };
+      const hire = is => {
+        is = is.filter(i => !got.has(i)); // 이미 영입한 후보는 다시 영입하지 않음
+        if (!is.length || !can(is)) return;
+        for (const i of is) {
+          const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(GameState.current, 'pool', p); lateRec(p, p.job);
+          PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
+        }
+        ScreenRequests.toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); ScreenRequests.sfx('ok'); sync(); ScreenRequests.renderAll();
+      };
+      buttons.forEach(b => b.onclick = () => hire([+b.dataset.i]));
+      // 정렬: 인재 탭과 같은 기준(기본 = 뽑힌 순서). 같은 버튼을 다시 누르면 방향이 바뀜
+      const box = modal.querySelector('.dplist.tal'), sortButtons = [...modal.querySelectorAll('[data-tsort]')];
+      const sortBy = k => {
+        tDir = k === tSort ? -tDir : k === 'def' ? 1 : -1; tSort = k;
+        [...box.children].sort((a, b) => { const x = cands[+a.dataset.ci], y = cands[+b.dataset.ci]; return tDir * (k === 'def' ? +a.dataset.ci - +b.dataset.ci : k === 'fee' ? fee(x) - fee(y) : x[k] - y[k]); }).forEach(el => box.appendChild(el));
+        sortButtons.forEach(b => { const on = b.dataset.tsort === k, n = T_SORT.find(x => x[0] === b.dataset.tsort)[1]; b.classList.toggle('pri', on); b.setAttribute('aria-pressed', on); b.textContent = n + (on && k !== 'def' ? (tDir > 0 ? ' ▲' : ' ▼') : ''); if (on) modal.querySelector('details.dd>summary').textContent = '정렬: ' + b.textContent; });
+      };
+      sortButtons.forEach(b => b.onclick = () => { sortBy(b.dataset.tsort); if (!ScreenRequests.query('#tut').hidden) b.closest('details').open = false; }); // 안내 중엔 목록이 다음 단계의 후보 카드를 가리지 않게 닫음
+      tDir = -tDir; sortBy(tSort); // 지난번 정렬 유지
+      all.onclick = () => hire(rest());
+      sync();
+    },
+  });
+}
+function billModal() {
+  const fit = i => billFit(i.k);
+  ScreenRequests.openModal({
+    title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${assembly.size()}명의 과반인 찬성 ${assembly.passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${difficulty().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${party('P').ideo === 0 && difficulty().side ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && difficulty().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
+      <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${escapeHtml(t)}" ${assembly.bills.some(x => x.t === t) ? 'disabled' : ''}>${escapeHtml(t)}${assembly.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
+    buttons: [{ t: '취소' }],
+    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-bill]').forEach(b => b.onclick = () => {
+      const [issue, t] = b.dataset.bill.split('|');
+      ScreenRequests.closeModal(); assembly.propose(issue, t);
+    }),
+  });
+}
+Object.assign(TAB_PAGES, { act: pAct, people: pPeople });
+PANEL_BINDERS.push(panel => {
+  panel.querySelectorAll('[data-pedit]').forEach(b => b.onclick = () => personEdit(+b.dataset.pedit));
+  panel.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => fire(+b.dataset.fire));
+  // 인재 이름 검색: 입력할 때마다 다시 그리고 입력창 포커스·커서를 되살림. 한글 조합 중에는 다시 그리지 않음(조합이 깨짐)
+  const searchBox = panel.querySelector('[data-psearch]');
+  if (searchBox) { const go = () => { const at = searchBox.selectionStart; talentSearch = searchBox.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
+    searchBox.oninput = e => { if (!e.isComposing) go(); }; searchBox.addEventListener('compositionend', go); }
+  panel.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { const k = b.dataset.pinc; if (k) talentRoleFilter[k] = !talentRoleFilter[k]; else for (const x in talentRoleFilter) delete talentRoleFilter[x]; pPage = 0; renderAll(); });
+  panel.querySelector('details.dd')?.addEventListener('toggle', e => talentSortOpen = e.target.open);
+  panel.querySelectorAll('[data-psort]').forEach(b => b.onclick = () => { talentSortOpen = true; const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-pth]').forEach(b => b.onclick = () => { const k = b.dataset.pth; pDir = k === pSort ? -pDir : -1; pSort = k; pPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-pview]').forEach(b => b.onclick = () => { pView = b.dataset.pview; pPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-pfac]').forEach(b => b.onclick = () => { pFac = b.dataset.pfac === '' ? null : +b.dataset.pfac; pPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-pqf]').forEach(b => b.onclick = () => { const k = b.dataset.pqf; talentQuickFilter[k] = !talentQuickFilter[k]; pPage = 0; renderAll(); });
+  panel.querySelectorAll('[data-ppage]').forEach(b => b.onclick = () => { pPage = +b.dataset.ppage; renderAll(); panel.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
+});

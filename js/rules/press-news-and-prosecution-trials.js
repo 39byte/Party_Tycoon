@@ -292,7 +292,7 @@ function info(title, text, bad) {
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); ScreenRequests.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
   ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
-    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
+    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
 }
 
 // ---------- 퇴임 후 수사 ----------
@@ -314,44 +314,4 @@ const outShape = (o, m, kind) => ({ name: m.name, gender: m.gender, k: m.k, job:
 // 고발 대상·죄목 고르기. 대상마다 교섭 자리에서 들은 얘기를 보여 주고, 들은 얘기가 가리키는 죄목을 먼저 골라 둠
 let accSt = null; // 발언자 정보를 보고 돌아와도 고르던 대상·죄목을 이어 감
 const accKey = m => outList().includes(m) ? 'o' + m.id : poolList().includes(m) ? 'p' + m.id : (m.neg ? 'm' : 'f') + m.id;
-function accuseModal(keep) {
-  const targets = court.targets(), GROUP_LABELS = [['mp', '국회의원'], ['gov', '광역단체장'], ['pres', '대통령'], ['out', '원외 인사'], ['pty', '정당'], ['cand', '등록 후보']], viewState = keep && accSt ? accSt : { g: 'mp', key: '', ch: null }; accSt = viewState;
-  ScreenRequests.openModal({ title: '고발장 제출', wide: 'x', html: '<div data-acc></div>',
-    onOpen: modal => {
-      modal.querySelector('h2').insertAdjacentHTML('beforeend', '<span class="pill">형사소송법 제234조</span>');
-      const box = modal.querySelector('[data-acc]');
-      const draw = () => {
-        const list = targets.filter(t => t.grp === viewState.g).map(t => { const hs = court.hints(t); return { ...t, hs, n: hs.length }; }).sort((x, y) => y.n - x.n || x.party.localeCompare(y.party));
-        if (!list.some(t => t.key === viewState.key)) { viewState.key = list[0]?.key || ''; viewState.ch = null; }
-        const entry = list.find(x => x.key === viewState.key), heads = entry?.hs || [];
-        viewState.ch ??= (ks => ks.length ? ks : [CHARGES[0].k])([...new Set(heads.map(h => refCharge(h.ref)?.k).filter(Boolean))]); // 들은 얘기가 가리키는 죄목을 모두 골라 둠
-        const busy = entry && court.isOpen(entry);
-        const who = x => figureById(x.ref) || (alive(x.ref) && x.ref) || (alive(x.person) && x.person) || outList().find(o => 'o' + o.id === x.key) || x;
-        const prof = x => `<button class="dirp${x.key === viewState.key ? ' on' : ''}" data-t="${x.key}" aria-pressed="${x.key === viewState.key}">${face(who(x), party(x.party).faceColor, 40)}<span><b>${escapeHtml(x.name)}</b><span class="small muted">${escapeHtml(party(x.party).label)} | ${escapeHtml(x.role)}</span></span>${x.n ? `<span class="pill gold">제보 ${x.n}</span>` : ''}</button>`;
-        const sec = (title, xs, cls = '') => xs.length ? `<h3 class="${cls}"><span>${title}</span><span>${xs.length}명</span></h3>${xs.map(prof).join('')}` : '';
-        const wpOf = h => h.wm.party || (outList().includes(h.wm) ? 'O' : null), wpN = wp => wp === 'O' ? '무소속' : wp ? partyName(wp) : party('P').name;
-        const hint = h => { const wp = wpOf(h), rc = refCharge(h.ref); return `<li><button class="dirp" data-hi="${accKey(h.wm)}" aria-label="${escapeHtml(h.who)} 정보 보기">${face(h.wm, wp === 'O' ? '#64748B' : wp ? partyColor(wp) : party('P').color, 40)}<span><b>${escapeHtml(h.who)}</b><span class="small muted">${escapeHtml(wpN(wp))}</span></span></button>
-          <div><div class="acctags"><span class="cdate num">${shortDate(h.d)}</span>${rc ? `<span class="pill blue">${escapeHtml(rc.n)}</span>` : ''}${h.pty ? '<span class="pill">당 차원 소문</span>' : ''}</div><p>"${escapeHtml(h.t)}"</p></div></li>`; };
-        const warn = (busy && '이미 수사 중인 대상입니다.') || (!viewState.ch.length && '죄목을 고르세요.') || blockReason('accuse');
-        box.innerHTML = `<div class="accm"><div class="filters chips" role="group" aria-label="대상 구분">${GROUP_LABELS.map(([k, n]) => `<button class="btn${viewState.g === k ? ' pri' : ''}" data-g="${k}" aria-pressed="${viewState.g === k}">${n} <span class="num">${targets.filter(x => x.grp === k).length}</span></button>`).join('')}</div>
-          <div class="accb"><section class="accl">${sec('의심 목록 (제보 확보)', list.filter(x => x.n), 'gold')}${sec('전체 목록 (제보 없음)', list.filter(x => !x.n))}${list.length ? '' : '<p class="empty">이 구분에 고발할 수 있는 사람이 없습니다.</p>'}</section>
-          <section class="accr">${entry ? `<div class="accbox acchd">${face(who(entry), party(entry.party).faceColor, 64)}<div><b>${escapeHtml(entry.name)}</b> <span class="pill"><i style="background:${partyColor(entry.party)}"></i>${escapeHtml(party(entry.party).label)}</span><div class="muted">${escapeHtml(entry.role)}</div></div>${heads.length ? `<span class="pill gold">관련 제보 ${heads.length}건</span>` : ''}</div>
-            <div class="accbox"><div class="pty-row"><b>적용 죄목 선택</b><span class="small muted">복수 선택 가능 | 제보 관련 죄목 자동 선택됨</span></div>
-              <div class="filters chips" role="group" aria-label="죄목">${CHARGES.map(x => `<button class="btn${viewState.ch.includes(x.k) ? ' pri' : ''}" data-ch="${x.k}" aria-pressed="${viewState.ch.includes(x.k)}" title="${x.law}">${x.n}</button>`).join('')}</div>
-              ${viewState.ch.length ? `<p class="acclaw"><b>적용 법조:</b> ${escapeHtml(chMix(viewState.ch).law)}</p>` : ''}</div>
-            <div class="accbox"><div class="pty-row"><b>${escapeHtml(entry.name)}에 대해 들은 얘기 (입수 제보)</b><span class="small muted">친분이 두터울수록 신빙성↑</span></div>
-              ${heads.length ? `<ul class="acchs">${heads.map(hint).join('')}</ul>` : '<p class="small muted" style="margin:0">들은 얘기가 없습니다. 근거 없이 고발하면 불기소될 가능성이 높습니다.</p>'}</div>` : ''}</section></div>
-          <div class="accf"><div><div class="acctags"><span class="pill gold">비용 ${formatWon(dCost(ACT.accuse.c()))}</span><span class="pill ok">행동력 1</span><span class="pill">재사용 ${Math.ceil(ACT.accuse.cd / TURN)}턴</span></div>
-            <p class="small ${warn ? 'warnt' : 'muted'}">${escapeHtml(warn || `불기소·무죄 시 역풍 | 근거 없는 고발 시 무고 맞고소(형법 제156조) 위험 | 상대 당보다 신뢰가 높을수록 기소·유죄의 파장이 큼${viewState.g === 'pres' ? ' | 대통령은 재직 중 기소되지 않아(헌법 제84조) 수사 결과 발표로 끝남' : ''}`)}</p></div>
-            <div class="btns"><button class="btn" data-cancel>취소</button><button class="btn pri" data-go ${!entry || busy || !viewState.ch.length || blockReason('accuse') ? 'disabled' : ''}>고발장 제출</button></div></div></div>`;
-        box.querySelector('[data-cancel]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
-        box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
-        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
-        box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
-        box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = ScreenRequests.query('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
-        box.querySelector('[data-go]').onclick = () => { ScreenRequests.closeModal(); court.accuse(entry, viewState.ch); };
-      };
-      draw();
-    } });
-}
 

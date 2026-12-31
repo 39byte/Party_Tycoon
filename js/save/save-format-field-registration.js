@@ -29,9 +29,6 @@ const billsIn = o => [...o.assembly.bills, ...o.presidency.vetoWait.map(w => w.b
 // 인물 칸(필드 이름 person) 도우미: 저장 uid ↔ Person 참조. 저장소에 없는 번호는 칸째 버림. refOut은 저장소 안 사람만 uid로 내고 낡은 참조는 칸째 뺌
 const refOf = (o, id) => { const p = id instanceof Person ? id : o.people.get(uidOf(id)); return p instanceof Person ? p : undefined; };
 const refIn = (o, x, key = 'person') => { if (x && typeof x === 'object' && key in x) { const p = refOf(o, x[key]); if (p) x[key] = p; else delete x[key]; } };
-// 저장할 때 참조는 그 사람이 저장소에 있는 같은 객체이고 자리에 맞는 상자(box)에 있을 때만 남김(같은 인스턴스가 다른 상자로 옮겨 가면 그 자리의 참조는 낡은 것)
-const FIGS = /^figs$/;
-const refLive = (o, p, box) => o.people.get(p.id) === p && (!box || box.test(p.box));
 const refOut = (o, x, key = 'person', box) => x && typeof x === 'object' && x[key] instanceof Person ? { ...x, [key]: refLive(o, x[key], box) ? x[key].id : undefined } : x;
 const toPerson = (o, id) => { const p = id instanceof Person ? id : o.people.get(+id); return p instanceof Person ? p : undefined; };
 SaveFormat.register('cases', rows => recs(rows).map(r => r instanceof Case ? r : Case.from(r)), o => { for (const c of o.cases) { refIn(o, c.pen); if (c.acc && typeof c.acc === 'object') { const a = c.acc;
@@ -45,7 +42,6 @@ const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.en
 const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
 // 초안 후보(state 'draft')의 사람: 메모리 Person 참조(우리 인재풀) / 저장 uid(빈 자리 null). 저장소에 없거나 인재풀 밖이면 자리는 null(nomFill이 새 사람으로 채움), 비례 지정에선 빠짐
 const poolRef = (o, id) => { const p = refOf(o, id); return p?.box === 'pool' ? p : null; };
-const objs = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object');
 const refId = (o, p) => p instanceof Person && refLive(o, p, /^pool$/) ? p.id : null;
 // 선거 저장 ↔ 메모리(S.elections: 본선거와 보궐 bye<id>. 같은 모양, 칸 설명은 savefmt.js).
 // 자리·명부의 사람: 우리 당(P) 기록은 person(저장소에 없으면 칸을 버려 스냅숏만 남음), 다른 당은 명부 인물. 낡은 참조는 저장에서 칸째 뺌
@@ -63,7 +59,7 @@ SaveFormat.register('elections', v => v && typeof v === 'object' ? v : {}, o => 
     for (const s of Object.values(c.slates || {})) for (const [id, x] of Object.entries(s || {})) if (id !== 'P') slotIn(o, x);
     for (const [id, a] of Object.entries(c.lists || {})) if (Array.isArray(a)) {
       if (id !== 'P') { a.forEach(x => slotIn(o, x)); continue; }
-      c.lists.P = objs(a).filter(x => x.state !== 'draft' || (x.person = poolRef(o, x.person)));
+      c.lists.P = recs(a).filter(x => x.state !== 'draft' || (x.person = poolRef(o, x.person)));
       for (const x of c.lists.P) if (x.state !== 'draft') refIn(o, x);
     }
     for (const s of Object.values(c.slates || {})) { // 초안 후보: 모르는 선거구의 칸은 버림

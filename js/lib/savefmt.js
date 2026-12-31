@@ -184,7 +184,7 @@
   // 옛 형식(v1·v2)은 이 층을 거치기 전에 legacy.js가 형식 감지 때만 현재 형식으로 변환해 둠. 현재 형식 저장은 변환 없이 곧바로 shape → hydrate.
   const REGISTRY = {};
   const register = (key, build, link, dump) => { REGISTRY[key] = { build, link, dump }; };
-  const stringify = S => JSON.stringify(S, function (k, v) { return this === S && REGISTRY[k]?.dump ? REGISTRY[k].dump(v, S) : v; });
+  const stringify = S => JSON.stringify(Object.fromEntries(Object.entries(S).map(([k, v]) => [k, REGISTRY[k]?.dump ? REGISTRY[k].dump(v, S) : v]))); // replacer를 쓰면 값마다 함수를 불러 몇 배 느려짐
   const hydrate = o => {
     for (const k in REGISTRY) if (k in o) o[k] = REGISTRY[k].build(o[k], o);
     for (const k in REGISTRY) if (k in o && REGISTRY[k].link) REGISTRY[k].link(o);

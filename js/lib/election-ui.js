@@ -46,7 +46,6 @@ function byeReport(rs) {
     onOpen: m => m.querySelectorAll('[data-bres]').forEach(b => b.onclick = () => resultModal(rs[+b.dataset.bres].res)) });
 }
 // ----- 보궐·공석 화면 -----
-const BYE_STEPS = ['공고', '공천·등록', '선거운동', '투표'];
 const byeInfo = (k, sep = ' | ') => [...Calendar.byes().filter(b => b.k === k).map(b => `${byeGov(b) ? '시·도지사 ' : ''}보궐선거 ${fdate(b.day)} (D-${b.day - Clock.day})`), ...GameState.current.vacant.filter(v => v.k === k).map(v => byeGov(v) ? '다음 지선까지 권한대행' : '총선까지 공석')].join(sep);
 function vacCard() {
   const n = Math.max(0, assembly.vacancies()), gv = [...Calendar.byes().filter(byeGov), ...GameState.current.vacant.filter(byeGov)].length; if (!n && !gv) return '';
@@ -373,6 +372,22 @@ function prPickModal(c) {
   };
   openModal({ title: '비례대표 명부 상위 인재 지정', wide: true, html: '<p class="small muted">체크한 순서대로 명부 앞쪽에 들어갑니다. 홀수 순번은 여성이 먼저 배치되고, 고르지 않은 순번은 남는 인재로 채웁니다(공직선거법 제47조 제3항).</p><div data-prm style="max-height:56vh;overflow:auto"></div>', buttons: [{ t: '닫기', pri: true, fn: () => renderAll() }], onOpen: draw });
 }
+// 선거 탭·결과 버튼 연결(탭 화면 전체). bindEv는 그중 후보 초안 편집 부분
+function bindElecPanel(panel) {
+  bindEv(panel);
+  panel.querySelectorAll('[data-evview]').forEach(b => b.onclick = () => { evSel = b.dataset.evview; Sound.sfx('click'); renderAll(); });
+  panel.querySelectorAll('[data-res]').forEach(b => b.onclick = () => resultModal(GameState.current.results.find(r => r.id === +b.dataset.res)));
+  panel.querySelectorAll('[data-distc]').forEach(b => b.onclick = () => distModal(Calendar.camp(b.dataset.distc), b.dataset.distk));
+  panel.querySelectorAll('[data-prc]').forEach(b => b.onclick = () => prModal(Calendar.camp(b.dataset.prc)));
+  panel.querySelectorAll('[data-rvreg]').forEach(b => b.onclick = () => { rvReg = b.dataset.rvreg; renderAll(); });
+  panel.querySelectorAll('[data-rvpg]').forEach(b => b.onclick = () => { rvPg[b.closest('[data-rvpgk]').dataset.rvpgk] = +b.dataset.rvpg; renderAll(); });
+  panel.querySelectorAll('[data-register]').forEach(b => b.onclick = () => registerCands(b.dataset.register));
+  panel.querySelectorAll('[data-bye]').forEach(b => b.onclick = () => byeModal(+b.dataset.bye));
+  panel.querySelectorAll('[data-nomauto]').forEach(b => b.onclick = () => nomAutoAsk(b.dataset.nomauto));
+  panel.querySelectorAll('[data-nomopt]').forEach(b => b.onchange = () => { nomPref[b.dataset.nomopt] = b.checked; Sound.sfx('click'); renderPanel(); });
+  panel.querySelectorAll('[data-camp]').forEach(el => el.addEventListener('change', () => { draftChange(el); }));
+  panel.querySelectorAll('input[type=number][data-camp], input[type=range][data-camp]').forEach(el => el.addEventListener('input', () => draftChange(el, true)));
+}
 function bindEv(modal) {
   const camp = b => Calendar.camp(b.dataset.camp);
   modal.querySelectorAll('[data-byesel]').forEach(b => b.onclick = () => { byeSel = +b.dataset.byesel; Sound.sfx('click'); renderAll(); });
@@ -396,7 +411,7 @@ function bindEv(modal) {
 }
 
 let rvReg = 'seoul';
-const rvPg = {}, RV_PER = 5; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
+const rvPg = {}; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
 // 후보 선택지: 후보 점수 높은 순. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀜
 const candPts = p => { const v = Logic.candScore(p); return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`; };
 // 총선 지역구·지방선거 시·도지사 후보 목록: 등록했으면 등록 명단, 아니면 지금 배치안. 지역마다 후보 카드(누르면 능력치·전과)

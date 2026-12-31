@@ -117,9 +117,9 @@ function processQueue() {
   XEV[q.ev]?.(q);
 }
 function gameOver(title, text) {
-  GameState.current.over = { title, text }; left = 0; turnStart = null; ScreenRequests.save(); ScreenRequests.sfx('bad');
+  GameState.current.over = { title, text }; stopTurn(); ScreenRequests.save(); ScreenRequests.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
-  ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }] });
+  ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => ScreenRequests.newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }] });
 }
 function ending() {
   GameState.current.ended = true; ScreenRequests.save();

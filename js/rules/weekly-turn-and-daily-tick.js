@@ -371,6 +371,7 @@ const apMax = () => START_ACTION_POINTS + (activeCamps().length ? 1 : 0); // 선
 const aapMax = () => { const n = govCount('P'); return n ? 1 + Math.floor(n / 2) : 0; };
 const turnNo = () => Math.floor(Clock.day / TURN) + 1;
 let left = 0, turnTimer = null, turnStart = null;
+const stopTurn = () => { left = 0; turnStart = null; }; // 턴 진행을 끝냄(게임 오버·불러오기·새 게임)
 function endTurn(sure) {
   if (!GameState.current || GameState.current.over || left || turnStart || modalOpen) return;
   // 행동력이 남았으면 한 번 더 묻기. 첫 버튼(계속)에 포커스가 가서 Space 연타로 넘어가지 않음
@@ -390,10 +391,10 @@ function endTurn(sure) {
 // 이벤트 모달이 뜨면 멈추고, 닫히면 closeModal이 다시 이어감. 7일이 끝나면 주간 브리핑
 function runTurn() {
   clearTimeout(turnTimer);
-  if (GameState.current.over) return (left = 0, turnStart = null);
+  if (GameState.current.over) return stopTurn();
   if (modalOpen) return;
   if (left) {
-    tick(); if (GameState.current.over) return (left = 0, turnStart = null); // gameOver가 이미 저장·정리함
+    tick(); if (GameState.current.over) return stopTurn(); // gameOver가 이미 저장·정리함
     left--;
     if (!left) {
       GameState.current.ap = apMax(); GameState.current.aap = aapMax(); assembly.step();
@@ -437,7 +438,6 @@ const readyWatched = d0 => {
 // 다시 할 수 있게 된 알림은 탭 이름 옆 숫자로: 활동(act) | 교섭(neg). 그 탭에 들어가면 사라짐
 const negParty = k => TR_IDS.includes(/^neg:(\w+)$/.exec(k)?.[1]); // 정당 교섭 알림 키(neg:당 id). 분당으로 생긴 당도 포함
 const addAlerts = ks => { for (const k of ks) { const a = GameState.current.alerts[negParty(k) ? 'party' : isNeg(k) ? 'neg' : k === 'talent' ? 'people' : k === 'bill' || k === 'question' || k === 'audit' ? 'office' : 'act']; if (!a.includes(k)) a.push(k); } };
-let shownTab = null, fresh = []; // 이번에 들어온 탭에서 방금 확인한 알림(카드에 '다시 가능' 표시)
 // 브리핑은 언론 탭에서 다시 볼 수 있게 남겨 둠(최근 2년)
 function brief(t) {
   const r = { d: Clock.day, dm: GameState.current.money - t.money, dmem: totalMembers() - t.mem, dsup: GameState.current.pub.P - t.sup }; // 헤드라인·법안 소식은 언론사 객체가 가짐
@@ -456,3 +456,4 @@ function brief(t) {
     buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }],
   });
 }
+const duesM = () => totalMembers() * (GameState.current.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
