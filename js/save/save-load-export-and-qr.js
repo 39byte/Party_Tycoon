@@ -36,9 +36,11 @@ function loadSave() {
 }
 function exportSave() {
   save();
+  downloadFile(new Blob([SaveFormat.stringify(GameState.current)], { type: 'application/json' }), `정당키우기_${party('P').name}_${fdate(Clock.day).slice(0, 10)}.json`);
+}
+function downloadFile(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([SaveFormat.stringify(GameState.current)], { type: 'application/json' }));
-  a.download = `정당키우기_${party('P').name}_${fdate(Clock.day).slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(blob); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $('#importFile').onchange = ev => {
@@ -73,22 +75,38 @@ async function qrSend() {
   save();
   ScreenRequests.openModal({ title: 'QR로 보내기', html: '<p class="muted">세이브를 올리는 중…</p>' });
   try {
-    const raw = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
-    const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await pipeBytes(SaveFormat.stringify(GameState.current), new CompressionStream('gzip')));
-    const res = await fetch('https://ntfy.sh/pt' + b64u(crypto.getRandomValues(new Uint8Array(18))), { method: 'PUT', body: new Blob([iv, enc]), headers: { Filename: 's.bin' } });
-    const id = (await res.json()).attachment.url.split('/file/')[1];
+    const raw = crypto.getRandomValues(new Uint8Array(16));
+    const id = await uploadCipher(await encryptSave(raw));
     const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://39byte.github.io/Party_Tycoon/';
     const link = `${base}#qr=${id}.${b64u(raw)}`;
-    if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    const q = qrcode(0, 'M'); q.addData(link); q.make();
-    ScreenRequests.openModal({ title: 'QR로 보내기', html: `<p>받을 기기의 카메라로 QR을 찍어 링크를 여세요. 컴퓨터나 홈 화면 앱으로 받을 때는 아래 링크를 그 기기의 설정 → '링크로 받기'에 붙여 넣으세요.</p>
+    await loadQrScript();
+    showQrLink(link);
+  } catch (e) { ScreenRequests.closeModal(); ScreenRequests.toast('올리지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.', 'sys', 'QR로 보내기 실패'); }
+}
+// [초기화 벡터, 암호문]: 세이브를 gzip으로 줄이고 열쇠 raw로 AES-GCM 암호화
+async function encryptSave(raw) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await pipeBytes(SaveFormat.stringify(GameState.current), new CompressionStream('gzip')));
+  return [iv, enc];
+}
+// 올린 파일의 id
+async function uploadCipher(parts) {
+  const res = await fetch('https://ntfy.sh/pt' + b64u(crypto.getRandomValues(new Uint8Array(18))), { method: 'PUT', body: new Blob(parts), headers: { Filename: 's.bin' } });
+  return (await res.json()).attachment.url.split('/file/')[1];
+}
+async function loadQrScript() {
+  if (window.qrcode) return;
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/vendor/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+}
+function showQrLink(link) {
+  const q = qrcode(0, 'M'); q.addData(link); q.make();
+  ScreenRequests.openModal({ title: 'QR로 보내기', html: `<p>받을 기기의 카메라로 QR을 찍어 링크를 여세요. 컴퓨터나 홈 화면 앱으로 받을 때는 아래 링크를 그 기기의 설정 → '링크로 받기'에 붙여 넣으세요.</p>
       <div style="background:#fff;padding:12px;border-radius:8px;width:min(260px,100%);margin:12px auto">${q.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>
       <div class="row"><input type="text" id="qrLink" readonly value="${escapeHtml(link)}" style="flex:1;min-width:0"><button class="btn" id="qrCopy">복사</button></div>
       <p class="small muted" style="margin-top:8px">약 3시간 뒤 서버에서 지워집니다. 세이브는 암호화되어 올라가며, 풀 열쇠는 이 링크에만 있으니 다른 사람에게 보여 주지 마세요.</p>`,
-      buttons: [{ t: '닫기', pri: true }],
-      onOpen: m => m.querySelector('#qrCopy').onclick = () => { navigator.clipboard?.writeText(link); m.querySelector('#qrLink').select(); ScreenRequests.toast('링크를 복사했습니다.', 'sys', 'QR로 보내기'); } });
-  } catch (e) { ScreenRequests.closeModal(); ScreenRequests.toast('올리지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.', 'sys', 'QR로 보내기 실패'); }
+    buttons: [{ t: '닫기', pri: true }],
+    onOpen: m => m.querySelector('#qrCopy').onclick = () => { navigator.clipboard?.writeText(link); m.querySelector('#qrLink').select(); ScreenRequests.toast('링크를 복사했습니다.', 'sys', 'QR로 보내기'); } });
 }
 let qrInV = '';
 async function qrRecv(s) {
@@ -128,15 +146,21 @@ async function saveToDir() {
   if (!saveDir || !GameState.current) return;
   try {
     if (await saveDir.queryPermission({ mode: 'readwrite' }) !== 'granted') return ScreenRequests.toast('폴더 쓰기 권한이 없어 저장하지 못했습니다. 저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패');
-    const name = saveName(new Date().toISOString()), dir = await saveDir.getDirectoryHandle(fsSafe(party('P').name), { create: true }); // 정당별 하위 폴더
-    const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-    await w.write(SaveFormat.stringify(GameState.current)); await w.close();
-    // 세이브 파일은 정당마다 최대 SAVE_MAX개, 넘치면 가장 오래된 것부터 삭제
-    const files = [];
-    for await (const [n, h] of dir.entries()) if (h.kind === 'file' && n.startsWith('정당키우기_') && n.endsWith('.json')) files.push({ n, t: (await h.getFile()).lastModified });
-    files.sort((a, b) => a.t - b.t);
-    for (const f of files.slice(0, Math.max(0, files.length - SAVE_MAX))) await dir.removeEntry(f.n);
+    const dir = await saveDir.getDirectoryHandle(fsSafe(party('P').name), { create: true }); // 정당별 하위 폴더
+    await writeSaveFile(dir, saveName(new Date().toISOString()));
+    await pruneSaveDir(dir);
   } catch (e) { ScreenRequests.toast('저장 창에서 폴더를 다시 고르세요.', 'sys', '폴더 자동 저장 실패'); }
+}
+async function writeSaveFile(dir, name) {
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(SaveFormat.stringify(GameState.current)); await w.close();
+}
+// 세이브 파일은 정당마다 최대 SAVE_MAX개, 넘치면 가장 오래된 것부터 삭제
+async function pruneSaveDir(dir) {
+  const files = [];
+  for await (const [n, h] of dir.entries()) if (h.kind === 'file' && n.startsWith('정당키우기_') && n.endsWith('.json')) files.push({ n, t: (await h.getFile()).lastModified });
+  files.sort((a, b) => a.t - b.t);
+  for (const f of files.slice(0, Math.max(0, files.length - SAVE_MAX))) await dir.removeEntry(f.n);
 }
 // 이 브라우저의 게임 데이터(진행 중 세이브·설정·자동 저장 목록·저장 폴더 지정)만 지우고 새로고침. 오프라인용 게임 파일 캐시, 같은 주소의 다른 사이트 데이터, 폴더에 저장된 파일은 그대로
 function wipeData() {
@@ -161,6 +185,20 @@ async function saveToSlots() {
     for (const old of ks.slice(0, Math.max(0, ks.length - SAVE_MAX))) await kvStore('readwrite', s => s.delete(old));
   } catch (e) { ScreenRequests.toast('브라우저 저장 공간이 부족할 수 있습니다. 파일로 내보내 두세요.', 'sys', '자동 저장 실패'); }
 }
+// 정당별 접이식 묶음(지금 정당이 맨 위). data-ld·data-sh는 list 안의 번호
+function slotGroupsHtml(list) {
+  const parties = [...new Set(list.map(slotParty))].sort((a, b) => GameState.current ? (b === party('P').name) - (a === party('P').name) : 0);
+  return parties.map((pty, gi) => {
+    const xs = list.map((x, i) => [x, i]).filter(([x]) => slotParty(x) === pty);
+    return `<details class="slotg" ${gi ? '' : 'open'}><summary><b>${escapeHtml(pty || '이름 없음')}</b> <span class="pill">${xs.length}개</span></summary>${xs.map(([x, i]) => slotRowHtml(x, i, pty)).join('')}</details>`;
+  }).join('');
+}
+const slotRowHtml = (x, i, pty) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span class="small" style="word-break:break-all">${escapeHtml(x.name.replace(/^정당키우기_|\.json$/g, '').replace(fsSafe(pty) + '_', ''))}</span><span class="btns"><button class="btn" data-ld="${i}">불러오기</button><button class="btn" data-sh="${i}">내보내기</button></span></div>`;
+function shareSlot(x) {
+  const f = new File([x.data], x.name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { });
+  downloadFile(f, x.name);
+}
 // 세이브 목록. 내보내기는 공유 시트(iOS '파일에 저장'으로 원하는 폴더) → 안 되면 다운로드
 // 정당별로 묶어 보여 줌(지금 정당이 맨 위, 나머지는 최근에 저장한 순). ponytail: 열 때 세이브를 전부 읽음. 공유는 클릭 직후 동기로 불러야 사파리가 막지 않아서
 async function slotsModal() {
@@ -168,18 +206,11 @@ async function slotsModal() {
   try { list = (await kvStore('readonly', s => s.getAll(SLOTS))).reverse(); } catch (e) { }
   ScreenRequests.openModal({
     title: '자동 저장 목록', wide: true,
-    html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${[...new Set(list.map(slotParty))].sort((a, b) => GameState.current ? (b === party('P').name) - (a === party('P').name) : 0).map((pty, gi) => {
-      const xs = list.map((x, i) => [x, i]).filter(([x]) => slotParty(x) === pty);
-      return `<details class="slotg" ${gi ? '' : 'open'}><summary><b>${escapeHtml(pty || '이름 없음')}</b> <span class="pill">${xs.length}개</span></summary>${xs.map(([x, i]) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span class="small" style="word-break:break-all">${escapeHtml(x.name.replace(/^정당키우기_|\.json$/g, '').replace(fsSafe(pty) + '_', ''))}</span><span class="btns"><button class="btn" data-ld="${i}">불러오기</button><button class="btn" data-sh="${i}">내보내기</button></span></div>`).join('')}</details>`;
-    }).join('')}` : '<p>아직 자동 저장된 세이브가 없습니다. 턴을 종료하면 저장됩니다.</p>',
+    html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${slotGroupsHtml(list)}` : '<p>아직 자동 저장된 세이브가 없습니다. 턴을 종료하면 저장됩니다.</p>',
     buttons: [{ t: '닫기', pri: true }],
     onOpen: m => {
       m.querySelectorAll('[data-ld]').forEach(b => b.onclick = () => loadText(list[b.dataset.ld].data));
-      m.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => {
-        const x = list[b.dataset.sh], f = new File([x.data], x.name, { type: 'application/json' });
-        if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = x.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      });
+      m.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shareSlot(list[b.dataset.sh]));
     },
   });
 }

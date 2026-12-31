@@ -18,7 +18,11 @@ const homeTxt = p => homeOf(p) && region(homeOf(p)) ? `${region(homeOf(p)).n} �
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 // 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작
 // 당 대표는 사용자가 올린 사진(party('P').img)이 있으면 그걸 씀. 복사본(후보 등)도 id 0 + 이름으로 알아봄
-const face = (p, c, s = 44) => party('P')?.img && p.id === 0 ? `<img class="face" src="${party('P').img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : p.img && okImg(p.img) ? `<img class="face" src="${p.img}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">` : ART.face({ name: p.name, gender: p.gender || (FEMALE_NAMES.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
+const face = (p, c, s = 44) => {
+  const src = party('P')?.img && p.id === 0 ? party('P').img : p.img && okImg(p.img) ? p.img : '';
+  if (src) return `<img class="face" src="${src}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">`;
+  return ART.face({ name: p.name, gender: p.gender || (FEMALE_NAMES.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
+};
 let itipN = 0;
 const infoTip = html => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="itip${++itipN}">i</button><span class="tipbox" role="tooltip" id="itip${itipN}">${html}</span></span>`;
 const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [['충성', p.loy, 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
@@ -26,7 +30,8 @@ const RISK = 35, LOY_WARN = 45; // 충성 35 미만 이탈표·탈당 위험(본
 const grade = v => v == null ? '' : v >= 80 ? ' g-hi' : v <= 40 ? ' g-lo' : ''; // 능력치 숫자 색: 80↑ 초록, 40↓ 빨강
 // 인물 서류철 카드(asset/remake 시안): 왼쪽 사진·이름·당직·계파 | 오른쪽 기본 정보·당직 외 직책·능력치·버튼
 // 뒤 건물: 내각·대통령은 청와대 | 국회의원은 국회 | 단체장은 시청 | 나머지는 당사
-const bdOf = p => p.pos === 'min' || p.pos === 'pres' ? 'blue' : p.pos === 'd' || p.pos === 'pr' ? 'na' : p.pos === 'gov' ? 'city' : 'hq';
+const BD_BY_POS = { min: 'blue', pres: 'blue', d: 'na', pr: 'na', gov: 'city' };
+const bdOf = p => BD_BY_POS[p.pos] || 'hq';
 // o: c 당 색 | bd 뒤 건물(없으면 bdOf) | info 기본 정보(HTML 조각들) | roles 당직 외 직책 | post 당직(없으면 계파가 그 자리까지 차지) | fac 계파 | key 사진을 누르면 여는 인물 정보 | rec 전과(null이면 비공개) | hide 청렴 '?' | loy 충성 | sw 영향력 | extra·edit·foot HTML
 // 우리 당 색(PCOLORS 4가지)이면 생성 배경 asset/bd/색-건물.webp, 다른 정당 색은 기존 노을+건물 SVG
 const BD_CLR = { '#F97316': 'orange', '#7C3AED': 'purple', '#0D9488': 'teal', '#DB2777': 'pink', '#D03A3A': 'crimson', '#2563EB': 'royal', '#CA8A04': 'gold', '#0891B2': 'cyan' }; // 우리 당 선택색 4 + 다른 당 A~D 색. 분당 신당·무소속은 없음 → 기존 SVG 배경
