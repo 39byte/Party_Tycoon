@@ -232,10 +232,10 @@ class Presidency {
   // --- 퇴임 ---
   // 퇴임·파면 때 수사 여부를 정하고 몇 달 뒤 착수. 파면, 정권 교체, 재직 중 확인된 혐의(P.sus), 낮은 지지율일수록 잘 일어남
   // 우리 당 대통령은 청렴과 임기 중 숨긴 일도 따짐. 대통령을 낸 당이 그 사람을 잃었으면(제명 등) 우리 일이 아님
-  end(fallen, win) {
+  end(fallen, winnerParty) {
     const P = presidency, me = alive(P.person) && P.person, sus = P.sus || [];
     if (P.party === 'P' && !me) return;
-    const hid = me ? GameState.current.risks.filter(k => k.born >= P.since).length : 0, changed = P.party !== win;
+    const hid = me ? GameState.current.risks.filter(k => k.born >= P.since).length : 0, changed = P.party !== winnerParty;
     const p = 0.08 + (fallen ? 0.5 : 0) + (changed ? 0.22 : 0) + sus.length * 0.25 + Math.max(0, P.a0 - 8 - P.appr) / 100 + (me ? Math.max(0, 60 - me.integ) / 100 + hid * 0.1 : 0);
     if (random() >= p) return;
     const guilty = sus.length > 0 || random() < (me ? clamp((80 - me.integ) / 60 + hid * 0.2, 0.1, 0.95) : fallen ? 0.8 : 0.5);

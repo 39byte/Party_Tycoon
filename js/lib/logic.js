@@ -244,8 +244,8 @@
   const SW_W = { calm: [45, 15, 25, 10, 5], crisis: [10, 25, 5, 25, 35], conv: [30, 40, 15, 10, 5] };
   const swayAim = (p, post, ph) => {
     if (ph === 'elec') return 0.8 * candPct(p) + 0.2 * post;
-    const [a, b, c, d, e] = SW_W[ph];
-    return (a * post + b * p.fame + c * Math.min(5, p.wins || 0) * 20 + d * p.skill + e * (p.integ ?? 60)) / 100;
+    const [postW, fameW, winsW, skillW, integW] = SW_W[ph];
+    return (postW * post + fameW * p.fame + winsW * Math.min(5, p.wins || 0) * 20 + skillW * p.skill + integW * (p.integ ?? 60)) / 100;
   };
 
   // 인재 영입 조건: 당 인지도·신뢰(0~100)·대표 역량으로 등급 g(0~1)을 정하고, 그에 따라 후보 역량 상한(70~99)과

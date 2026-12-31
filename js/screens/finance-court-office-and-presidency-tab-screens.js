@@ -156,7 +156,7 @@ function pPres() {
   const tiles = `<div class="ptiles">${P.acting ? '' : statTile('국정 지지율', `<span style="color:${sc}">${Math.round(P.appr)}</span><small>%</small>`, dl == null ? '지난달 조사 없음' : `<span class="${dl >= 0 ? 'ok' : 'bad'}">전월 대비 ${dl >= 0 ? '+' : ''}${dl.toFixed(1)}%p</span>`)}
     ${statTile(ruling ? '여당 의석' : `여당(${escapeHtml(partyName(P.party))}) 의석`, `${seats}<small>/ ${LAW.totalSeats}</small>`, `원내 비중 ${(seats / LAW.totalSeats * 100).toFixed(1)}%`)}
     ${statTile('다음 대선', ne ? `D-${(ne.day - Clock.day).toLocaleString()}` : '-', ne ? `${escapeHtml(ne.name)} | ${fdate(ne.day)}` : '')}</div>`;
-  const chart = P.acting ? '' : `<section class="ppan apprw"><div class="pty-row"><b>국정 지지율 추이 (주별)</b><span class="small">${P.a0 != null ? `<span class="warn">┄ 취임 때 ${P.a0.toFixed(1)}%</span> | ` : ''}<b style="color:${sc}">${st} ${P.appr.toFixed(1)}%</b></span></div><div class="apprc" data-zc="appr" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${apprChart()}</div></section>`;
+  const chart = P.acting ? '' : `<section class="ppan apprw"><div class="pty-row"><b>국정 지지율 추이 (주별)</b><span class="small">${P.a0 != null ? `<span class="warn">┄ 취임 때 ${P.a0.toFixed(1)}%</span> | ` : ''}<b style="color:${sc}">${st} ${P.appr.toFixed(1)}%</b></span></div><div class="apprc" data-zc="appr" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${apprChart() ?? '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>'}</div></section>`;
   const foot = ruling ? `<label class="ppan presft"><span><input type="checkbox" data-vetoauto ${P.vetoAuto ? 'checked' : ''}><b>거부권 자동 처리</b></span><span class="small muted">반대 당론 법안이 3분의 2 미만으로 통과되면 즉시 행사</span></label>`
     : P.acting ? '' : `<div class="ppan presft"><span><b>영수회담</b><span class="small muted">${P.talkWhy() || '행동력 1 | 90일에 한 번'}</span></span><button class="btn sm" data-yeongsu ${P.talkWhy() ? 'disabled' : ''}>영수회담 제안</button></div>`;
   const tag = P.acting ? '<span class="pill warn">조기 대선 국면</span>' : ruling ? '<span class="pill ok">우리 당 집권</span>' : `<span class="pill"><i style="background:${col}"></i>${escapeHtml(partyName(P.party))} 집권</span>`;
@@ -165,12 +165,12 @@ function pPres() {
 function fitAppr() {
   const c = document.querySelector('.apprc'); if (!c || !c.clientWidth || !c.clientHeight) return;
   const h = apprChart(Math.round(c.clientWidth), Math.round(c.clientHeight));
-  if (h.startsWith('<svg')) c.innerHTML = h;
+  if (h) c.innerHTML = h;
 }
 addEventListener('resize', () => fitAppr());
 function apprChart(W = 400, H = 180) {
   const h = GameState.current.hist.filter(x => x.pa != null && x.ps === presidency.since); // 대통령이 바뀌면(since 다름) 그래프를 끊음
-  if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
+  if (h.length < 2) return null; // 그릴 기록이 모자람
   const P = presidency, c = partyColor(P.party), pl = 40, pr = 14, pt = 30, pb = 24, pw = W - pl - pr, lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('appr', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b);
   // 세로축은 20%p(낮으면 10%p) 눈금에 맞춰 올림. 취임 때 지지율(a0) 점선도 들어가게
   const top = Math.max(10, P.a0 ?? 0, ...vis.map(x => x.pa)) * 1.1, step = top <= 40 ? 10 : 20, max = Math.min(100, Math.ceil(top / step) * step);

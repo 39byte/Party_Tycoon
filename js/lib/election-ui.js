@@ -3,13 +3,23 @@
 // index.html의 공용 도우미(openModal·face·partyColor 등)를 부를 때 씀. 불러올 때는 아무것도 실행하지 않음
 
 // 재·보궐선거의 화면 쪽: 후보 등록(확인 창 포함)과 하루 진행 알림. 모델은 election.js의 ByElection
-function byeReg(bye, personId, spendIndex, sure) {
-  const candidate = person(personId); if (!candidate || ByElection.mine(bye)) return;
-  const office = OFFICES[bye.kind], spendOption = office.spend(bye.k)[spendIndex], cost = dCost(Logic.deposit(office.law, candidate.age) + spendOption.c), forced = ByElection.forced(bye, candidate), label = ByElection.label(bye);
-  if (GameState.current.money < cost) return toast(`자금이 부족합니다 (필요 ${formatWon(cost)}).`, 'bad');
-  if (forced && sure !== true) return openModal({ title: `${FORCED_TXT[forced]}가 필요합니다`,
+function byeReg(bye, personId, spendIndex) {
+  const quote = byeQuote(bye, personId, spendIndex); if (!quote) return;
+  if (!quote.forced) return fileBye(quote);
+  const { candidate, forced, label } = quote;
+  return openModal({ title: `${FORCED_TXT[forced]}가 필요합니다`,
       html: `<p><b>${escapeHtml(candidate.name)}</b>이(가) ${label} 후보로 등록하면 <b class="bad">즉시 ${forced === 'gov' ? `${region(isGovP(candidate) ? candidate : undefined)?.title || '단체장'}직을 사직</b>하고 권한대행 체제가 됩니다. 단체장 보궐선거는 임기가 1년 이상 남았을 때만 열립니다` : '의원직을 사직</b>합니다. 그 지역구는 보궐선거를 치릅니다'}. 낙선해도 직은 돌아오지 않습니다.</p><p class="small muted">되돌릴 수 없습니다. 실제 법은 보궐선거 후보가 선거일 30일 전까지 사직하는 것이며, 게임에서는 후보 등록 때 사직하는 것으로 단순화했습니다.</p>`,
-    buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => byeReg(bye, personId, spendIndex, true) }] });
+    // 확인 창이 떠 있는 동안 상태가 바뀔 수 있어 다시 계산
+    buttons: [{ t: '취소' }, { t: '등록하고 사직', pri: true, fn: () => { const again = byeQuote(bye, personId, spendIndex); if (again) fileBye(again); } }] });
+}
+// 등록에 필요한 값. 등록할 수 없으면 null(자금 부족은 알림)
+function byeQuote(bye, personId, spendIndex) {
+  const candidate = person(personId); if (!candidate || ByElection.mine(bye)) return null;
+  const office = OFFICES[bye.kind], spendOption = office.spend(bye.k)[spendIndex], cost = dCost(Logic.deposit(office.law, candidate.age) + spendOption.c), forced = ByElection.forced(bye, candidate), label = ByElection.label(bye);
+  if (GameState.current.money < cost) { toast(`자금이 부족합니다 (필요 ${formatWon(cost)}).`, 'bad'); return null; }
+  return { bye, candidate, spendIndex, spendOption, cost, forced, label };
+}
+function fileBye({ bye, candidate, spendIndex, spendOption, cost, forced, label }) {
   spend(cost, '선거', 1); ByElection.file(bye, candidate, cost, spendIndex, spendOption.b);
   addLog(`${label}에 ${candidate.name}을(를) 후보로 등록했습니다 (${formatWon(cost)}).`, 'ok'); Sound.sfx('ok');
   if (forced === 'gov') govOutP(candidate, `${label} 출마 사직`); else if (forced === 'mp') mpOut(candidate, `${label} 출마 사직`);

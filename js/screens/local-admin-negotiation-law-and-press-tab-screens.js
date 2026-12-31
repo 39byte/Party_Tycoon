@@ -80,7 +80,7 @@ const localAdmin = {
     const items = region(sel).local.news.slice(-20).reverse();
     // 좌: 지사 목록 | 가운데: 고른 지역 | 우: 지역 소식. 좁으면 위아래로 쌓임
     return `${this.map()}<div class="admgrid">${side}${center}<div class="card follow admnews"><h2>${region(sel).n} 지역 소식<span class="h2r"><button class="btn sm" data-ralert>알림 설정</button></span></h2>
-      ${items.length ? `<ul class="log rnlog">${items.map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${escapeHtml(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
+      ${items.length ? `<ul class="log rnlog">${items.map(regionNewsItem).join('')}</ul>` : '<p class="empty">아직 이 지역 소식이 없습니다. 턴이 지나면 쌓입니다.</p>'}</div></div>`;
   },
 };
 // 교섭: 정당 | 원내 의원 | 원외 인사
@@ -171,7 +171,7 @@ let feedF = 'all', feedN = 12;
 const FEED_F = [['all', '전체'], ['news', '헤드라인'], ['local', '지역별 소식'], ...Object.entries(WIRE_C), ['mine', '우리 당 기록']];
 // 지역별 소식: 모든 지역의 소식을 지방 정부 탭과 같은 기본 지역 순서(R_ADM)로, 지역마다 묶어 최근 20건씩
 function localNewsFeed() {
-  const secs = R_ADM.filter(r => r.local.news.length).map(r => `<section class="card" style="margin-top:14px"><h2>${r.n} <span class="small muted">${r.title}</span></h2><ul class="log rnlog">${[...r.local.news].slice(-20).reverse().map(x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${escapeHtml(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`).join('')}</ul></section>`);
+  const secs = R_ADM.filter(r => r.local.news.length).map(r => `<section class="card" style="margin-top:14px"><h2>${r.n} <span class="small muted">${r.title}</span></h2><ul class="log rnlog">${[...r.local.news].slice(-20).reverse().map(regionNewsItem).join('')}</ul></section>`);
   return secs.join('') || '<div class="card" style="margin-top:14px"><p class="empty">아직 지역 소식이 없습니다.</p></div>';
 }
 function pLog() {
@@ -225,12 +225,14 @@ const negPage = (xs, p) => { const n = Math.max(1, Math.ceil(xs.length / NEG_PER
 // 별: 목록 맨 앞으로 올리고, 이 상대와 다시 교섭할 수 있게 되면 주간 브리핑에서 알림
 const freshPill = cdk => fresh.includes(cdk) ? ' <span class="pill ok">다시 가능</span>' : '';
 const favBtn = (cdk, who) => { const on = !!GameState.current.watch[cdk]; return `<button class="ib fav" data-watch="${cdk}" aria-pressed="${on}" aria-label="${escapeHtml(who)} 관심 목록" title="${on ? '관심 목록에서 빼기' : '관심 목록에 담기(교섭 재개 알림)'}">${icon('i-star')}</button>`; };
+// 지역 소식 한 줄(지방 정부 탭·지역 소식 모아 보기)
+const regionNewsItem = x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${new RegionNews(x.id).button()}</div><span>${rNew(x) ? '<span class="pill ok">NEW</span> ' : ''}${escapeHtml(x.t)}${x.v ? ' <span class="pill warn">화제</span>' : ''}</span></li>`;
 // noFav: 별(관심 목록)은 따로 둠(정당 탭은 당 이름 옆)
-const negBtn = (attr, cdk, who, pillOut, noFav) => { const w = negWhy(cdk);
+const negBtn = (attr, cdk, who, { pillOut, noFav } = {}) => { const w = negWhy(cdk);
   return `<div class="negcell">${pillOut ? '' : freshPill(cdk).trim()}<button class="btn" ${attr} ${w ? `disabled title="${w}"` : ''}>${/턴 후/.test(w) ? w.replace(' 다시 가능', '') : '교섭'}</button>${noFav ? '' : favBtn(cdk, who)}</div>`; };
 const talkCnt = m => { const n = m.talkN ?? m.talk?.length ?? 0; return n ? `<span class="tcnt" title="나눈 대화 ${n}번">${n}</span>` : ''; };
-const mpRow = m => `<tr><td>${new PersonHeader(faceBtn('m' + m.id, m, partyColor(m.party)), escapeHtml(m.name) + talkCnt(m) + freshPill('neg:' + m.id), [`${escapeHtml(party(m.party).label)} | ${region(m).n}`], 'b')}</td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negmp="${m.id}"`, 'neg:' + m.id, m.name + ' 의원', true)}</td></tr>`;
-const outRow = m => `<tr><td><div class="who">${faceBtn('o' + m.id, m, m.party ? partyColor(m.party) : '#64748B')}<div><b>${escapeHtml(m.name)}</b>${talkCnt(m)}${freshPill('neg:' + m.id)}<div class="small muted" title="인지도 ${Math.round(m.fame)}">${m.party ? escapeHtml(party(m.party).name) : '무당적'} | ${escapeHtml(m.title)} | ${region(m).n}</div></div></div></td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negout="${m.id}"`, 'neg:' + m.id, m.name + ' ' + m.title, true)}</td></tr>`;
+const mpRow = m => `<tr><td>${new PersonHeader(faceBtn('m' + m.id, m, partyColor(m.party)), escapeHtml(m.name) + talkCnt(m) + freshPill('neg:' + m.id), [`${escapeHtml(party(m.party).label)} | ${region(m).n}`], 'b')}</td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negmp="${m.id}"`, 'neg:' + m.id, m.name + ' 의원', { pillOut: true })}</td></tr>`;
+const outRow = m => `<tr><td><div class="who">${faceBtn('o' + m.id, m, m.party ? partyColor(m.party) : '#64748B')}<div><b>${escapeHtml(m.name)}</b>${talkCnt(m)}${freshPill('neg:' + m.id)}<div class="small muted" title="인지도 ${Math.round(m.fame)}">${m.party ? escapeHtml(party(m.party).name) : '무당적'} | ${escapeHtml(m.title)} | ${region(m).n}</div></div></div></td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negout="${m.id}"`, 'neg:' + m.id, m.name + ' ' + m.title, { pillOut: true })}</td></tr>`;
 const personTbl = (rows, empty) => rows.length ? `<div class="tblwrap ppl"><table><thead><tr><th>인물</th><th>개인 친분</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
 function negCard() {
   if (GameState.current.phase !== 'reg') return `<div class="card"><h2>교섭</h2><p class="small muted">정식 정당으로 등록하면 다른 정당·의원·원외 인사와 교섭할 수 있습니다.</p></div>`;

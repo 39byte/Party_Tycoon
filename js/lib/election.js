@@ -686,13 +686,17 @@ const ByElection = {
   },
   // 총선이 열리면 의원 보궐·공석 정리(낙선 후보 명부 포함). prList: 이번 임기 우리 비례 명부(승계용). 단체장 보궐은 그대로
   clear(c) {
-    for (const b of Calendar.byes()) if (!byeGov(b)) for (const x of Object.values(ByElection.rivals(b))) { const f = figureById(x.person); if (f?.pos === 'cand') figDrop(GameState.current, f); }
+    ByElection.dropRivalFigures(b => !byeGov(b));
     Calendar.dropByes(b => !byeGov(b)); GameState.current.vacant = GameState.current.vacant.filter(byeGov);
     GameState.current.prList = Election.prs(c).map(regPerson).filter(Boolean); // 비례 명부(승계 순서): 인물 참조
   },
+  // 치르지 않게 된 보궐의 다른 당 후보를 명부에서 뺌
+  dropRivalFigures(test) {
+    for (const b of Calendar.byes()) if (test(b)) for (const x of Object.values(ByElection.rivals(b))) { const f = figureById(x.person); if (f?.pos === 'cand') figDrop(GameState.current, f); }
+  },
   // 지선이 열리면 단체장 보궐·권한대행 정리
   clearGov() {
-    for (const b of Calendar.byes()) if (byeGov(b)) for (const x of Object.values(ByElection.rivals(b))) { const f = figureById(x.person); if (f?.pos === 'cand') figDrop(GameState.current, f); }
+    ByElection.dropRivalFigures(byeGov);
     Calendar.dropByes(byeGov); GameState.current.vacant = GameState.current.vacant.filter(v => !byeGov(v)); regSet(GameState.current, 'gact', {});
   },
   // 하루 진행. 알림은 부른 쪽에서: done 개표한 것 | opened 오늘 공천이 열린 것
@@ -705,7 +709,7 @@ const ByElection = {
       }
       const dd = b.day - Clock.day;
       if (!b.on && dd <= ByElection.nomDays(b)) { ByElection.start(b); opened.push(b); }
-      if (b.on) ByElection.fill(b, Clock.day >= ByElection.regDay(b)); // 등록 마감까지 모두 발표
+      if (b.on) Clock.day >= ByElection.regDay(b) ? ByElection.fillAll(b) : ByElection.fillDue(b); // 등록 마감까지 모두 발표
       if (dd < 0 || (dd === 0 && !b.with)) done.push(ByElection.resolve(b)); // 동시 실시는 본선거 개표(resolveElection) 때 함께
     }
     return { done, opened };
@@ -719,13 +723,15 @@ const ByElection = {
     addLog(`${ByElection.label(b)} 공천이 시작되었습니다. 후보자 등록 마감 ${fdate(end)}.`, 'ok');
   },
   // 발표일이 된 자리에 사람을 정함(인재풀에서). 지금 현직 의원·단체장은 후보로 안 냄
-  fill(b, all) {
+  fillDue(b) { ByElection.fillWhere(b, x => Clock.day >= x.at); },
+  fillAll(b) { ByElection.fillWhere(b, () => true); },
+  fillWhere(b, ready) {
     const busy = new Set([...figList().filter(f => f.pos !== 'cand').map(f => f.id), ...Calendar.byes().flatMap(x => Object.values(ByElection.rivals(x)).map(y => y.person?.id)).filter(Boolean)]);
-    for (const [id, x] of Object.entries(ByElection.rivals(b))) { if (!x.person && (all || Clock.day >= x.at)) x.person = rvPick({ type: byeGov(b) ? 'gov' : 'nat' }, b.k, id, busy); }
+    for (const [id, x] of Object.entries(ByElection.rivals(b))) { if (!x.person && ready(x)) x.person = rvPick({ type: byeGov(b) ? 'gov' : 'nat' }, b.k, id, busy); }
   },
   // 개표. 결과 화면은 byeReport/byeSummary가 따로 띄움(같은 날 여러 건은 한 화면으로)
   resolve(bye) {
-    ByElection.fill(bye, true);
+    ByElection.fillAll(bye);
     const govBye = byeGov(bye), area = region(bye), slots = ByElection.rivals(bye), partyIds = Object.keys(slots), mods = {}, ourEntry = ByElection.mine(bye), ourPerson = ByElection.mineP(bye), label = ByElection.label(bye), x = { r: area, d: bye.kind };
     for (const id of partyIds) mods[id] = mulMods(MODIFIERS.byeRival, { ...x, id, p: figureById(slots[id].person) });
     if (ourPerson) { partyIds.push('P'); mods.P = mulMods(MODIFIERS.byeMine, { ...x, id: 'P', p: ourPerson, cand: ourEntry }); }
