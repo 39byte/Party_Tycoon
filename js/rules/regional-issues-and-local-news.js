@@ -74,8 +74,8 @@ function regionNews() {
     if (x < 0.45) { const it = pick(RISSUE); if (!r.allows(it.t)) continue; const t = fillR(it.t, k); if (random() < 0.65) addIssue(k, it, t); else rnews(k, t, 0, viral(k, t, -1)); }
     else if (x < 0.75) { const t = fillR(pick(RMICRO), k); rnews(k, t, 0, viral(k, t, 1)); }
     else if (x < 0.88) { const t = pick(RNEWS); if (r.allows(t)) rnews(k, fillR(t, k)); }
-    else if (region(k).govParty === 'P') wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(region(k).ops)}%`, 'gov');
-    else if (region(k).govParty) wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(region(k).ops)}%`, 'gov');
+    else if (region(k).govParty === 'P') wireGovRating(k);
+    else if (region(k).govParty) wireGovRating(k);
     else rnews(k, fillR(pick(RMICRO), k));
   }
 }
@@ -114,7 +114,7 @@ function showEvent(e) {
     html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
     onOpen: m => bindAll(m, '[data-c]', b => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
-      bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
+      clampStanding();
       addLog(`[${e.title}] ${msg}`); ScreenRequests.sfx('click');
       ScreenRequests.openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
       ScreenRequests.renderAll();
@@ -143,7 +143,7 @@ function processQueue() {
 function gameOver(title, text) {
   GameState.current.over = { title, text }; stopTurn(); ScreenRequests.save(); ScreenRequests.sfx('bad');
   addLog(`게임 종료: ${title}`, 'bad');
-  ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => ScreenRequests.newGameModal() }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }] });
+  ScreenRequests.openModal({ title, img: 'game_over', dismiss: false, html: `<p>${escapeHtml(text)}</p><p class="muted small">${fdate(Clock.day)} | 지난 소식과 기록은 '언론' 탭에서 볼 수 있습니다.</p>`, buttons: [{ t: '새 게임', pri: true, fn: () => ScreenRequests.newGameModal() }, pressButton()] });
 }
 
 function ending() {
@@ -160,7 +160,7 @@ const ACHS = [
   // 기상천외 업적: 새 저장 필드 없이 기존 상태만 봄
   ['debt', '외상이오', () => GameState.current.money < 0, '당 자금을 0원 아래로 떨어뜨려 보세요.'], ['debt60', '배 째라', () => GameState.current.negDays >= 60, '자금이 마이너스인 채로 60일을 버티세요.'], ['rich', '돈이 썩어난다', () => GameState.current.money >= 1e11, '보유 자금을 1,000억 원 넘게 모으세요.'],
   ['chaos', '가족회의 폭발', () => unityOn() && party('P').unity <= 10, '당내 결속을 10 이하까지 무너뜨려 보세요.'], ['one', '원 팀', () => unityOn() && party('P').unity >= 98, '당내 결속을 98 이상으로 끌어올리세요.'],
-  ['rec3', '화려한 이력서', () => people({ kind: 'pool' }).filter(p => p.rec?.length).length >= 3, '전과 기록이 있는 인재를 3명 이상 데리고 계세요.'], ['zero', '믿고 거르는 당', () => PlayerStanding.trust <= 0, '국민 신뢰를 바닥까지 떨어뜨려 보세요.'], ['hero', '국민 짝사랑', () => PlayerStanding.trust >= 100, '국민 신뢰를 100까지 끌어올리세요.'],
+  ['rec3', '화려한 이력서', () => recordedPool().length >= 3, '전과 기록이 있는 인재를 3명 이상 데리고 계세요.'], ['zero', '믿고 거르는 당', () => PlayerStanding.trust <= 0, '국민 신뢰를 바닥까지 떨어뜨려 보세요.'], ['hero', '국민 짝사랑', () => PlayerStanding.trust >= 100, '국민 신뢰를 100까지 끌어올리세요.'],
   ['face', '전국구 얼굴', () => PlayerStanding.fame >= 95, '당 인지도를 95 이상으로 올리세요.'], ['nobody', '누구세요?', () => presidency.party === 'P' && PlayerStanding.fame < 30, '인지도 30 미만인 채로 대통령을 배출하세요.'], ['nozero', '맨손의 기적', () => presidency.party === 'P' && seatTotal('P') === 0, '국회 의석이 하나도 없는 채로 대통령을 배출하세요.'],
   ['fast', '벼락출세', () => presidency.party === 'P' && Clock.day < 365 * 5, '창당 5년 안에 대통령을 배출하세요.'], ['seat200', '못 바꾸는 게 없다', () => seatTotal('P') >= 200, '의석 200석(3분의 2) 이상을 차지하세요.'],
   ['laws10', '도장 공장', () => assembly.lawN >= 10, '법률을 10건 통과시키세요.'], ['govall', '전국 지도 염색', () => govCount('P') > 0 && govCount('P') === regionList.filter(r => region(r).govParty).length, '모든 시·도지사 자리를 우리 당이 차지하세요.'],
@@ -172,3 +172,4 @@ function achNew() { const got = []; for (const [k, n, f] of ACHS) if (!GameState
 const achToast = names => names.forEach(n => ScreenRequests.toast(`업적 달성: ${n}`, 'ok'));
 function checkAch() { ScreenRequests.achToast(achNew()); }
 
+function wireGovRating(k) { wire(`${govWho(k)} 직무 긍정 평가 ${Math.round(region(k).ops)}%`, 'gov'); }

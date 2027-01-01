@@ -16,7 +16,7 @@ function pHome() {
     // 본부(시안): 당 이름·지지층 띠 | 지표 5칸 | 오른쪽 당 대표 프로필(두 줄 높이)
     const L_ = player(), ruling = presidency.ruling(), t = GameState.current.pub.tier.nat.P;
     const tile = (k, big, unit, go) => new Tile(k, `${big}${unit ? `<small>${unit}</small>` : ''}`, { go });
-    const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, Clock.day - GameState.current.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(partDeadline())}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
+    const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, partLapsed() && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(partDeadline())}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
 
     top = `<div class="card hq" style="--pc:${ourParty.color}"><h2>중앙당 본부<span class="pill blue">${IDEO[ourParty.ideo]}</span><span class="pill ${ruling ? 'ok' : ''}">${ruling ? '집권 여당' : '야당'}</span><span class="hq-hr"><span class="pill">등록일 ${fdate(GameState.current.regDay)}</span><button class="btn sm" data-partyedit>당 정보 변경</button></span></h2>
       <div class="hq-top"><div class="hq-main"><div class="hq-id"><div class="hq-name">${SHIELD}<div><div class="hq-pn"><b>${escapeHtml(ourParty.name)}</b><span class="pill gold">지지율 <b class="num">${GameState.current.pub.P.toFixed(1)}%</b></span></div>${ourParty.slogan ? `<div class="muted">"${escapeHtml(ourParty.slogan)}"</div>` : ''}</div></div></div>
@@ -59,14 +59,14 @@ const seatStrip = ids => { const n = assembly.size(); if (!n) return '';
     ${stackBar(`국회 의석 ${all.map(id => `${partyName(id)} ${seatTotal(id)}석`).join(', ')}, 과반 ${need}석`, all.map(id => [seatTotal(id), partyColor(id)]), `<b style="left:${need / n * 100}%"></b>`)}</div>`; };
 
 function pParty() {
-  const support = GameState.current.pub, pollBlackout = pollBanned(), isRegPhase = GameState.current.phase === 'reg', star = k => GameState.current.watch[k] ? 0 : 1;
+  const support = GameState.current.pub, pollBlackout = pollBanned(), isRegPhase = GameState.current.phase === 'reg', star = unwatchedFirst;
   const ids = ['P', ...[...TR_IDS].sort((x, y) => star('neg:' + x) - star('neg:' + y))], sel = ids.includes(ptySel) ? ptySel : 'P'; // 우리 당 먼저, 별 켠 당이 앞으로
   const seen = id => !pollBlackout || id === 'P', maxSupport = Math.max(...ids.filter(seen).map(x => support[x])) * 1.25; // 공표 금지 기간엔 다른 당 지지율 숨김
 
   const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && pactOn(id), r = me ? 0 : party(id).rel;
     return `<li><button class="ptytile${on ? ' on' : ''}${me ? ' me' : ''}${gov ? ' ruling' : pact ? ' allied' : ''}" data-ptysel="${id}" aria-pressed="${on}" style="--pc:${partyColor(id)}">
       <span class="pt1">${SHIELD}<b>${escapeHtml(partyName(id))}</b>${GameState.current.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<b class="num pq">${seen(id) ? support[id].toFixed(1) + '%' : '-'}</b></span>
-      <span class="pt2"><span class="muted">${ideoN(id)} | 의석 ${seatTotal(id)}</span>${me ? (gov ? '<b class="gold">집권 여당</b>' : '') : `<b class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</b>`}</span>
+      <span class="pt2"><span class="muted">${ideoN(id)} | 의석 ${seatTotal(id)}</span>${me ? (gov ? '<b class="gold">집권 여당</b>' : '') : `<b class="${relTone(r)}">${REL_N(r)}</b>`}</span>
       ${new Bar(seen(id) ? support[id] / maxSupport * 100 : null, partyColor(id))}</button></li>`; };
 
   const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && pactOn(id), ideo = ideoN(id);
@@ -89,7 +89,7 @@ function pParty() {
         ${box('국회 의석', `<span class="small muted">${n}석 중</span>`, `${st}<small>석</small>`, `<span class="small muted">${st >= 20 ? '교섭단체' : '비교섭단체'}</span>`, '', 'office')}
         ${box('광역단체장', `<span class="small muted">${regionList.length}곳 중</span>`, `${gc}<small>곳</small>`, `<span class="small muted">지방 권력 점유 ${(gc / regionList.length * 100).toFixed(1)}%</span>`, '', 'admin')}
         ${me ? box('당원', '', `${formatNumber(totalMembers())}<small>명</small>`, `<span class="small muted">국고보조금은 재정 탭</span>`)
-          : box('우리와 관계', un != null ? `<span class="pill small${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span>` : '', `<span class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</span>`, Bar.rel(r), r >= 20 ? ' good' : r <= -20 ? ' bad' : '')}
+          : box('우리와 관계', un != null ? `<span class="pill small${un < 50 ? ' bad' : ''}">당내 결속 ${un}</span>` : '', `<span class="${relTone(r)}">${REL_N(r)}</span>`, Bar.rel(r), r >= 20 ? ' good' : r <= -20 ? ' bad' : '')}
       </div>
       <div class="pdpan">
         <section class="ppan"><div class="pty-row"><b>${escapeHtml(partyName(id))} 여론 분포</b>${GameState.current.pub.tier.nat[id] ? `<span class="small"><b class="pos">긍정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][0] + GameState.current.pub.tier.nat[id][1]) * 100)}%</span></b> | <b class="neg">부정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][3] + GameState.current.pub.tier.nat[id][4]) * 100)}%</span></b></span>` : ''}</div>${tierDist(id)}
@@ -119,21 +119,21 @@ function openDir() {
     bindAll(m, '[data-dircat]', b => { dirCat = b.dataset.dircat; dirPage = 0; again(); });
     bindAll(m, '[data-dirpar]', b => { dirPar = b.dataset.dirpar; dirPage = 0; again(); });
     const bind = () => { bindAll(m, '[data-dpage]', b => { dirPage = +b.dataset.dpage; again(); });
-      bindAll(m, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }); };
+      bindPinfo(m); };
     bind();
 
     // 검색: 결과 부분만 다시 그려 입력창(한글 조합 중)을 건드리지 않음
     const qi = m.querySelector('[data-dirq]'), go = () => { dirQ = qi.value; dirPage = 0; const [xs, html] = dirRes(); m.querySelector('.dirres').innerHTML = html; m.querySelector('.dircnt').textContent = `${xs.length}명`; bind(); };
-    qi.oninput = e => { if (!e.isComposing) go(); }; qi.addEventListener('compositionend', go);
+    bindTyped(qi, go);
     if (dirQ) { qi.focus(); qi.setSelectionRange(dirQ.length, dirQ.length); }
   } });
 }
 
 // 검색어가 있으면 분류와 상관없이 이 쪽(정계 인사/재야인사) 전체에서 이름·소속·지역으로 찾음
 function dirRes() {
-  const ri = k => regionList.findIndex(r => r.k === k), po = [...TR_IDS, 'O'], cats = DIR_CAT.filter(([k]) => (k === 'out') === (dirMode === 'out')), q = dirQ.trim();
+  const ri = k => regionList.findIndex(r => r.k === k), po = [...TR_IDS, 'O'], cats = dirCats(), q = dirQ.trim();
 
-  const rows = c => c === 'out' ? outList().map(m => ({ key: 'o' + m.id, p: m, party: m.party || 'O', k: m.k, sub: `${m.party ? party(m.party).name : '무당적'} | ${m.title}`, neg: !!m.neg }))
+  const rows = c => c === 'out' ? outList().map(m => ({ key: 'o' + m.id, p: m, party: m.party || 'O', k: m.k, sub: `${affName(m)} | ${m.title}`, neg: !!m.neg }))
     : [...figList().filter(f => c === 'mp' ? isMP(f) : f.pos === c).map(f => {
       const mp = !!f.neg; // 교섭 명단 의원이면 친분·대화 내역까지
       return { key: (mp ? 'm' : 'f') + f.id, p: f, party: f.party, k: f.k, sub: `${figParty(f)} | ${f.pos === 'pr' ? '비례대표' : f.pos === 'gov' ? region(f).title : f.pos === 'min' ? cabN(f) : region(f).n}`, neg: !!mp };
@@ -147,7 +147,7 @@ function dirRes() {
 }
 
 function dirCard() {
-  const po = [...TR_IDS, 'O'], cats = DIR_CAT.filter(([k]) => (k === 'out') === (dirMode === 'out')); // 정계 인사 쪽은 재야인사를, 재야인사 쪽은 그 밖을 뺌
+  const po = [...TR_IDS, 'O'], cats = dirCats(); // 정계 인사 쪽은 재야인사를, 재야인사 쪽은 그 밖을 뺌
   if (!cats.some(([k]) => k === dirCat)) dirCat = cats[0][0];
   const [xs, res] = dirRes(), chip = (at, v, n, on) => new Chip(at, v, n, on);
   return `<h2>인물 명부 <span class="pill dircnt">${xs.length}명</span></h2>
@@ -169,7 +169,7 @@ function cvView(key, lo, hi) { // 맨 오른쪽(최신)을 보던 중이면 새 
 }
 
 const cvAttr = (key, a, b, lo, hi, pl, pw, H) => [`data-a="${a}" data-b="${b}" data-lo="${lo}" data-hi="${hi}" data-pl="${pl}" data-pw="${pw}"`, `<defs><clipPath id="cv-${key}"><rect x="${pl}" y="0" width="${pw}" height="${H}"/></clipPath></defs>`];
-const cvXl = (a, b, X, H, n = 2, fs = 11) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1)).map((d, i) => { const t = Logic.dayToDate(Math.round(d)); return `<text x="${X(d)}" y="${H - 6}" text-anchor="${!i ? 'start' : i === n - 1 ? 'end' : 'middle'}" font-size="${fs}" fill="var(--muted)">${b - a > 120 ? `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}` : `${t.getUTCMonth() + 1}.${t.getUTCDate()}`}</text>`; }).join('');
+const cvXl = (a, b, X, H, n = 2, fs = 11) => Array.from({ length: n }, (_, i) => lerpStep(a, b, i, n)).map((d, i) => { const t = Logic.dayToDate(Math.round(d)); return `<text x="${X(d)}" y="${H - 6}" text-anchor="${!i ? 'start' : i === n - 1 ? 'end' : 'middle'}" font-size="${fs}" fill="var(--muted)">${b - a > 120 ? `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}` : dotDate(t)}</text>`; }).join('');
 
 // 선거일 세로 점선 + '제23대 총선' 같은 짧은 이름. 이름끼리 겹칠 만큼 가까우면(축소했을 때) 이름은 빼고 선만
 const ELEC_SHORT = { nat: '총선', gov: '지선', pres: '대선' };
@@ -223,7 +223,7 @@ function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영
 
   // 시안: 강조 모드는 글자를 키우고(좁은 viewBox) 오른쪽 이름표 대신 강조 당 끝값만 말풍선으로
   const W = hl ? 480 : 600, H = hl ? 230 : 200, pl = 36, pr = hl ? 58 : 100, pt = hl ? 26 : 10, pb = 24, pw = W - pl - pr, fs = hl ? 12 : 11;
-  const lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('poll', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b), end = vis.at(-1) || h.at(-1);
+  const lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('poll', lo, hi), vis = between(h, a, b), end = vis.at(-1) || h.at(-1);
   const raw = Math.max(10, ...vis.flatMap(x => ids.map(id => x[id] || 0))) * 1.1, step = raw > 40 ? 20 : raw > 20 ? 10 : 5, max = Math.ceil(raw / step) * step;
   const [X, Y] = chartScale(a, b, max, pl, pw, pt, H - pt - pb);
   const grid = chartGrid(max, step, Y, pl, W - pr, fs, hl ? ' opacity=".5"' : '');
@@ -250,7 +250,7 @@ function pOrg() {
   const kmap = ART.map({
     sel: selReg, click: true, vb: mapVB, cls: 'zoom' + (mapVB ? ' zoomed' : ''),
     fill: k => `color-mix(in srgb,${ourColor} ${Math.round(3 + clamp((region(k).pub() - legendMin) / (legendMax - legendMin), 0, 1) * 97)}%,var(--land))`,
-    label: k => region(k).pub().toFixed(0) + '%',
+    label: k => pubPct(k),
     aria: k => `${region(k).n} 지지 ${region(k).pub().toFixed(1)}% | 당원 ${region(k).members.toLocaleString()}명${region(k).chapter ? ' | 시·도당' : ''}${byeInfo(k) ? ' | ' + byeInfo(k) : ''}`,
     mark: k => (region(k).chapter ? `<path class="mk" d="M-3 -80v26M-3 -80h20l-5 6 5 6h-20z" style="fill:${ourColor}"/>` : '') + (byeInfo(k) ? '<path class="mk" d="M24 -80l7 7-7 7-7-7z" style="fill:var(--warn)"/>' : '') + (k === party('P').home ? `<path class="mk" d="M-30 -74l3.5 7 7.6 1.1-5.5 5.4 1.3 7.6-6.9-3.6-6.9 3.6 1.3-7.6-5.5-5.4 7.6-1.1z" style="fill:var(--gold)"/>` : ''),
   });
@@ -307,3 +307,6 @@ PANEL_BINDERS.push(panel => {
   bindAll(panel, '[data-rescat]', b => { resCat = b.dataset.rescat; renderAll(); });
   bindAll(panel, '[data-dirmgr]', b => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
 });
+
+function dirCats() { return DIR_CAT.filter(([k]) => (k === 'out') === (dirMode === 'out')); }
+function relTone(r) { return r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''; }

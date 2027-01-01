@@ -116,7 +116,7 @@ class Presidency {
     if (random() >= cabFlawP(p)) { this.appoint(k, p); info('인사청문회 통과', `${p.name} ${c.n} 후보자가 큰 흠 없이 청문회를 넘었습니다. 임명장을 줬습니다.`, false); return ScreenRequests.renderAll(); }
     showEvent({ title: '인사청문회 난항', body: () => `<b>${escapeHtml(p.name)}</b> ${c.n} 후보자의 ${p.rec.length ? `전과(${escapeHtml(p.rec.join(', '))})` : '도덕성 의혹'}이 도마에 올라 청문보고서 채택이 불발됐습니다. 대통령은 그래도 임명할 수 있습니다.`,
       ch: [{ t: '임명을 강행한다', s: '국정 지지율↓ 신뢰↓', run: () => { this.appoint(k, p); this.apprAdd(-3.5); PlayerStanding.trust -= 1; return `${p.name} ${c.n} 임명을 강행했습니다. "불통 인사"라는 비판이 나옵니다.`; } },
-        { t: '지명을 철회한다', s: '국정 지지율 조금↓', run: () => { this.apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); return '지명을 철회했습니다. 인사 검증 부실이라는 지적을 받았습니다.'; } }] });
+        { t: '지명을 철회한다', s: '국정 지지율 조금↓', run: () => { this.apprAdd(-1); wireWithdrawn(p, c); return '지명을 철회했습니다. 인사 검증 부실이라는 지적을 받았습니다.'; } }] });
     ScreenRequests.renderAll();
   }
 
@@ -145,7 +145,7 @@ class Presidency {
       if (!p) { out.push(`${c.n}: 지명할 수 있는 인재가 없습니다.`); continue; }
       if (c.k === 'pm') { out.push(this.pmVote(p, cp).t); continue; }
       if (random() >= cabFlawP(p)) { this.appoint(c.k, p); out.push(`${p.name} ${c.n} 임명(청문회 통과).`); }
-      else { this.apprAdd(-1); wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); out.push(`${p.name} ${c.n} 후보자는 청문회 난항으로 지명을 철회했습니다.`); }
+      else { this.apprAdd(-1); wireWithdrawn(p, c); out.push(`${p.name} ${c.n} 후보자는 청문회 난항으로 지명을 철회했습니다.`); }
     }
     info('내각 자동 임명', out.join(' '), false); ScreenRequests.renderAll();
   }
@@ -288,3 +288,4 @@ class Presidency {
 
 Object.defineProperty(globalThis, 'presidency', { configurable: true, get: () => GameState.current.presidency }); // 지금 게임의 청와대(S가 바뀌면 따라감)
 
+function wireWithdrawn(p, c) { wire(`${p.name} ${c.n} 후보자 지명 철회`, 'pres'); }

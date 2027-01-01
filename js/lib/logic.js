@@ -430,11 +430,12 @@
     [/고위공무원/, [-1, 1, -1, 1]], [/언론인/, [1, 1, -1, -1]], [/방송인/, [1, -1, 1, -1]]];
   const STYLE_JOB = [[/기업인/, 0.3], [/장성/, 0.2], [/고위공무원/, -0.3], [/의사/, -0.2]];
 
+  const jobRow = (table, j) => table.find(([rx]) => rx.test(j));
   function aptGen(job, g) { // g: 표준정규 난수
-    const j = job || '', b = (APT_JOB.find(([rx]) => rx.test(j)) || [0, [0, 0, 0, 0]])[1];
+    const j = job || '', b = (jobRow(APT_JOB, j) || [0, [0, 0, 0, 0]])[1];
     let a = b.map(x => x + g() * 6);
     for (let i = 0; i < 4; i++) { const m = a.reduce((s, x) => s + x, 0) / 4; a = a.map(x => clamp(x - m, -20, 20)); } // 평균 0으로 맞추고 자름(반복하면 합이 0에 붙음)
-    return { apt: Object.fromEntries(PJ_CATS.map((c, i) => [c, +a[i].toFixed(1)])), st: +clamp(g() * 0.5 + ((STYLE_JOB.find(([rx]) => rx.test(j)) || [0, 0])[1]), -1, 1).toFixed(2) };
+    return { apt: Object.fromEntries(PJ_CATS.map((c, i) => [c, +a[i].toFixed(1)])), st: +clamp(g() * 0.5 + ((jobRow(STYLE_JOB, j) || [0, 0])[1]), -1, 1).toFixed(2) };
   }
 
   const areaSkill = (skill, apt, c) => skill + (apt?.[c] || 0);

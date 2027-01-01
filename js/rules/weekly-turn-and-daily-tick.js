@@ -19,7 +19,7 @@ function rivTarget(id) {
 // sup 여론 | w 진짜 지지 | t 목표치 | fm 인지도 배율 | tr 신뢰 배율 | pr 대통령 효과 | loyal·hate 충성·혐오층 평균(혐오가 두꺼우면 잘 안 오름)
 function diagMonth() {
   const q = poll(), d = GameState.current.diag, r2 = x => Math.round(x * 100) / 100, tier = id => party(id).tier ? { loyal: r2(sum(regionList.map(r => party(id).tier[r.k][0])) / regionList.length), hate: r2(sum(regionList.map(r => party(id).tier[r.k][4])) / regionList.length) } : {};
-  const fix = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, r2(v)]));
+  const fix = o => mapValues(o, r2);
   const row = { d: Clock.day, pres: presidency.party, appr: r2(presidency.appr), U: r2(q.U),
     P: { sup: r2(q.P), w: r2(GameState.current.support), ...fix(myTarget()), fame: r2(PlayerStanding.fame), trust: r2(PlayerStanding.trust), seats: seatTotal('P'), ...tier('P') } };
   for (const id of RW_IDS) row[id] = { sup: r2(q[id]), w: r2(party(id).rw), ...fix(rivTarget(id)), ev: r2(d.ev[id] || 0), fame: r2(party(id).fame ?? 0), trust: r2(id === 'O' ? 0 : trAvg(id)), seats: seatTotal(id), ...tier(id) };
@@ -190,7 +190,7 @@ function exposeRisks() {
   const mul = difficulty().fail;
   GameState.current.risks = GameState.current.risks.filter(k => {
     if (Clock.day > k.until) { addLog(`'${k.label}' 공소시효가 지났습니다.`); return false; }
-    if (random() < k.p * mul * fxMul('probe') * (0.5 + PlayerStanding.fame / 40) * 0.95 ** ((Clock.day - k.born) / 30)) { court.open({ t: k.label, guilty: true, pen: k.pen }); return false; }
+    if (random() < k.p * mul * fxMul('probe') * (0.5 + PlayerStanding.fame / 40) * 0.95 ** ((Clock.day - k.born) / 30)) { court.open(guiltyCase(k)); return false; }
     return true;
   });
 }
@@ -617,7 +617,7 @@ function runTurn() {
       GameState.current.ap = apMax(); GameState.current.aap = aapMax(); assembly.step();
       pollTake(); pushCap(GameState.current.hist, snapPoll(), 260); // 지지율 추이: 매주(옛 저장 파일은 그 전까지 월별)
       if (turnNo() % 3 === 0) outFill(GameState.current, 1); // 교섭 명단 밖 원외 인사는 3턴마다 새 얼굴로
-      if (turnNo() % 2 === 0) GameState.current.issue = pick(ISSUES.filter(i => i.k !== GameState.current.issue)).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
+      if (turnNo() % 2 === 0) GameState.current.issue = pick(offIssues()).k; // 쟁점은 2턴마다 반드시 다른 분야로. 플레이어에겐 뉴스로만 드러남
       turnStart.pactEnd = Object.keys(GameState.current.pacts).filter(id => GameState.current.pacts[id] <= Clock.day); turnStart.pactEnd.forEach(id => delete GameState.current.pacts[id]); makeNews(); regionNews(); localAdmin.rivalRun(); standExpire();
       const ready = readyWatched(turnStart.day); addAlerts(ready); ScreenRequests.save(); saveToDir(); saveToSlots(); ScreenRequests.renderAll();
       // 배지는 그 탭을 보고 있으면 바로 사라지므로, 어느 탭에 있든 보이게 토스트로도 알림
@@ -639,7 +639,7 @@ function runTurn() {
 }
 
 const briefPills = r => { const d = (n, f) => (n >= 0 ? '+' : '') + f(n); return `<div class="legend"><span class="pill">자금 ${d(r.dm, formatWon)}</span><span class="pill">당원 ${d(r.dmem, n => n.toLocaleString())}</span><span class="pill">지지율 ${d(r.dsup, n => n.toFixed(1) + '%p')}</span></div>`; };
-const noteList = ns => `<ul class="log">${ns.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
+const noteList = ns => `<ul class="log">${liList(ns)}</ul>`;
 
 // 재사용 알림: 지정한 활동 중 이번 턴 사이에 재사용 대기가 끝났고 지금 할 수 있는 것
 // 교섭 알림 키: neg:A(정당) | neg:12(원내 의원·원외 인사의 인물 번호). 상대가 사라졌으면 null
@@ -671,7 +671,7 @@ function brief(t) {
 
   // 브리핑엔 국회·청와대 주요 소식만 분야별 최근 4건(국회는 이번 주 법안 진행이 먼저). 지방 정부·지역과 나머지는 언론 탭에서
   let more = 0;
-  const pol = ['hall', 'pres'].map(c => { const ws = wk.filter(x => x.c === c || (c === 'hall' && x.c === 'scandal')), ls = [...(c === 'hall' ? ws.filter(x => x.ref != null).map(x => x.t) : []), ...ws.filter(x => c !== 'hall' || x.ref == null).map(x => x.t).reverse()];
+  const pol = ['hall', 'pres'].map(c => { const ws = wk.filter(x => x.c === c || (c === 'hall' && x.c === 'scandal')), ls = [...(c === 'hall' ? refTitles(ws) : []), ...ws.filter(x => c !== 'hall' || x.ref == null).map(x => x.t).reverse()];
     more += Math.max(0, ls.length - 4);
     return ls.length ? `<div><h4>${WIRE_C[c]}</h4>${noteList(ls.slice(0, 4))}</div>` : ''; }).join('');
   more += wk.filter(x => x.c === 'gov' || x.c === 'reg').length;
@@ -680,8 +680,12 @@ function brief(t) {
     title: `${turnNo()}턴 | 주간 브리핑`, wide: true,
     html: `<p class="small muted" style="margin-top:-6px">${fdate(Clock.day)}</p>${briefPills(r)}
       <div class="bsplit"><section><h3>헤드라인 뉴스</h3>${newsList()}</section><section><h3>정치 뉴스</h3>${pol ? `<div class="bpol">${pol}</div>` : '<p class="empty">이번 주 주요 정치 소식이 없습니다.</p>'}${more ? `<p class="small muted">지방 정부·지역 등 소식 ${more}건 더 — 언론 탭에서 볼 수 있습니다.</p>` : ''}</section></div>`,
-    buttons: [{ t: '확인', pri: true }, { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }],
+    buttons: [{ t: '확인', pri: true }, pressButton()],
   });
 }
 
 const duesM = () => totalMembers() * (GameState.current.up.digital ? 0.35 : 0.25) * 1000; // 월 당비(매월 1일)
+
+function refTitles(wire) { return wire.filter(x => x.ref != null).map(x => x.t); } // 원문이 연결된 속보 제목
+function pressButton() { return { t: '언론 보기', fn: () => { currentTab = 'log'; ScreenRequests.renderAll(); } }; }
+function offIssues() { return ISSUES.filter(i => i.k !== GameState.current.issue); } // 지금 쟁점이 아닌 분야

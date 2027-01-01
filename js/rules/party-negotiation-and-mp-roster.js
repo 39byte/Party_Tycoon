@@ -61,7 +61,7 @@ function outFill(o, churn = 0) {
 function rgovSync(o) {
   for (const r of Object.values(o.regions)) {
     if (!r.govParty || r.govParty === 'P') continue;
-    if (r.chief && !(figOf(o, r.chief.id) === r.chief && r.chief.party === r.govParty)) { r.chief = undefined; r.ops = undefined; }
+    if (r.chief && !(chiefIsFig(o, r) && r.chief.party === r.govParty)) { r.chief = undefined; r.ops = undefined; }
     r.ops ??= opsBase(r.govParty, r.k);
   }
 }

@@ -9,7 +9,7 @@ class Party {
 
   static fresh(id, rec = {}) { // 저장 기록(없거나 엉뚱해도 됨)에서 이번 게임의 정당 인스턴스를 만듦. 칸이 없으면 기본 정의·빈 값
     const p = new (id === 'P' ? PlayerParty : id === 'O' ? Independent : RivalParty)(id), d = PARTY_DEF[id] ?? {};
-    const num = x => Number.isFinite(x) ? x : undefined, str = x => typeof x === 'string' ? x : undefined, obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : undefined;
+    const num = x => Number.isFinite(x) ? x : undefined, str = x => typeof x === 'string' ? x : undefined, obj = objOrNone;
     const map = (m, ok) => { m = obj(m); return m && Object.fromEntries(regionList.filter(r => ok(m[r.k])).map(r => [r.k, m[r.k]])); }; // 지역 키 맵: 지역 순서로, 모양이 맞는 칸만
     p.name = str(rec.name) ?? d.name ?? id; p.ideo = num(rec.ideo) ?? d.ideo ?? 0;
     p.color = /^#[0-9a-fA-F]{6}$/.test(rec.color) ? rec.color : d.color ?? PCOLORS[0][1]; // 색은 HTML 속성에 그대로 들어가서 형식만 허용
@@ -17,7 +17,7 @@ class Party {
     else { p.base = num(rec.base) ?? d.base ?? 0; p.vol = num(rec.vol) ?? d.vol; p.refFame = num(rec.refFame) ?? d.fame; p.from = str(rec.from); p.rel = num(rec.rel); p.rx = obj(rec.rx); p.fame = num(rec.fame) ?? p.refFame; }
     const sr = obj(rec.seats); p.seatRec = sr && { d: Object.fromEntries(Object.entries(obj(sr.d) ?? {}).filter(([, n]) => Number.isFinite(n))), pr: num(sr.pr) ?? 0 };
     p.lastVote = num(rec.lastVote); p.sup = map(rec.sup, Number.isFinite) ?? {};
-    p.regTrust = id === 'O' ? undefined : map(rec.trust, Number.isFinite) ?? Object.fromEntries(regionList.map(r => [r.k, 50]));
+    p.regTrust = id === 'O' ? undefined : map(rec.trust, Number.isFinite) ?? byRegion(50);
     p.tier = id === 'O' ? undefined : map(rec.tier, t => Array.isArray(t) && t.length === 5 && t.every(Number.isFinite));
     if (id !== 'O') { p.unity = num(rec.unity); p.splitT = num(rec.splitT); } // 당내 결속·분당 타이머는 당 객체가 소유(값 없으면 undefined: 결속 시작 전)
 
@@ -68,7 +68,7 @@ class RivalParty extends Party { // 다른 당(A~D·분당 신당)
   initState(from, share) {
     const id = this.id, src = party(from);
     this.seatRec = { d: {}, pr: 0 }; this.rel = from === 'P' ? -40 : 0; this.lastVote = 0;
-    this.regTrust = Object.fromEntries(regionList.map(r => [r.k, 50])); this.tier = structuredClone(src.tier);
+    this.regTrust = byRegion(50); this.tier = structuredClone(src.tier);
     this.sup = Object.fromEntries(regionList.map(r => [r.k, src.regSup(r.k) * share]));
     for (const r of regionList) src.scaleSup(r.k, 1 - share);
     for (const w of GameState.current.pubs || []) for (const k in w) w[k][id] ??= 0;
@@ -134,7 +134,7 @@ const allocPR = (c, ids, ns) => Logic.allocatePR(ids.map(id => ({ id, votes: prW
 const rivalIds = c => Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)); // 단일화 상대를 뺀 대선 상대
 const turnoutAll = t => sum(regionList.map(r => r.electors * t[r.k])) / LAW.voters; // 전국 투표율
 const opsMul = r => 1 + ((region(r).ops ?? opsBase('P', r.k)) - opsBase('P', r.k)) / 100; // 단체장 직무 평가 배율
-const incumbMul = (id, r) => 1 + 0.12 * ((party(id).seatRec.d[r.k] || 0) / r.seats); // 총선 거대 양당 현역 프리미엄
+const incumbMul = (id, r) => 1 + 0.12 * (distWon(id, r.k) / r.seats); // 총선 거대 양당 현역 프리미엄
 const hitMul = p => Clock.day - (p?.hit ?? -999) < 120 ? 0.88 : 1; // 피습 등 타격 뒤 120일 감점
 
 const tierText = (t, pct) => Logic.TIERS.map((n, i) => `${n} ${pct(t[i])}%`).join(', '); // 지지층 분포 읽어주기
@@ -156,3 +156,15 @@ const rDissident = id => rHead(id, 2) || rHead(id, 1); // 다른 당의 비주�
 
 // 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
 const difficulty = () => Logic.DIFF[GameState.current?.diff] || Logic.DIFF.shadow;
+
+function distWon(id, k) { return party(id).seatRec.d[k] || 0; } // 그 당이 그 시·도에서 가진 지역구 의석
+function pubPct(k) { return region(k).pub().toFixed(0) + '%'; } // 그 지역의 우리 지지율 표시
+function byRegion(v) { return Object.fromEntries(regionList.map(r => [r.k, v])); } // 시·도마다 같은 값
+function regionNames(ks) { return ks.map(k => region(k).n).join('·'); }
+function skillOdds(p) { return clamp(p + (player().skill - 55) / 200, 0.1, 0.92); } // 대표 역량 55 기준 성공 확률 보정
+function partLapsed() { return Clock.day - GameState.current.lastPart > 3 * 365; } // 3년 넘게 선거에 안 나감
+function ourTitle(p) { return `${party('P').name} ${p.name}`; }
+function chiefIsFig(o, r) { return figOf(o, r.chief.id) === r.chief; }
+function affName(m) { return m.party ? party(m.party).name : '무당적'; }
+function clampStanding() { bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0); } // 신뢰·인지도를 0~100으로
+function seatsOf(p) { return { dk: p.pos === 'd' ? p.k : undefined, pr: isPR(p), gk: isGovP(p) ? p.k : undefined }; } // 지역구 | 비례 | 단체장 자리

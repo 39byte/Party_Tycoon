@@ -57,7 +57,7 @@ function pPeople() {
   const table = () => `<div class="ptbl-w"><table class="ptbl"><colgroup><col class="c-who"><col class="c-role">${facOn ? '<col class="c-fac">' : ''}${'<col class="c-n">'.repeat(uni ? 5 : 4)}<col class="c-st"><col class="c-mg"></colgroup><thead><tr><th>인물</th><th>직책 | 당직</th>${facOn ? '<th>계파</th>' : ''}${headerCell('fame', '인지도')}${headerCell('skill', '역량')}${headerCell('integ', '청렴')}${headerCell('sway', '영향력')}${uni ? headerCell('loy', '충성') : ''}<th>전과 | 상태</th><th class="r">관리</th></tr></thead>
     <tbody>${page.map(p => { const post = titlesOf(p);
       return `<tr${risky(p) ? ' class="risk"' : ''}><td><button type="button" class="pwho" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)} 정보 보기">${face(p, party('P').color, 36)}<span><b>${escapeHtml(p.name)}</b><small>${basicInfo(p).filter(Boolean).join(' | ')}</small></span></button></td>
-        <td>${escapeHtml(roleLabel(p) || '공직 없음')}${post ? ` <span class="pill gold">${escapeHtml(post)}</span>` : ''}</td>${facOn ? `<td><span class="pill ${FCLR[p.fac] || ''}">${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}</span></td>` : ''}
+        <td>${escapeHtml(roleLabel(p) || '공직 없음')}${post ? ` <span class="pill gold">${escapeHtml(post)}</span>` : ''}</td>${facOn ? `<td><span class="pill ${FCLR[p.fac] || ''}">${FACS[p.fac]}${headMark(uni, p)}</span></td>` : ''}
         ${gradeCell(p.fame)}${gradeCell(p.skill)}${gradeCell(p.integ)}${gradeCell(sway(p))}${uni ? gradeCell(loyShow(p)) : ''}<td>${badge(p)}</td><td class="r"><div class="pmg">${pFoot(p, uni, cands, risky(p))}</div></td></tr>`; }).join('')}</tbody></table></div>`;
 
   const cnt = f => all.filter(f).length, chip = (attr, k, n, on, c) => new Chip(attr, k, `${n}${c != null ? ` <b class="num">${c}</b>` : ''}`, on);
@@ -77,7 +77,7 @@ function pPeople() {
 
 function fire(id) {
   const p = person(id); if (!p || candIds().has(p.id)) return; // 등록한 후보를 빼면 복사본이 계속 출마함
-  const dk = p.pos === 'd' ? p.k : undefined, pr = isPR(p), gk = isGovP(p) ? p.k : undefined;
+  const { dk, pr, gk } = seatsOf(p);
   const warn = dk || pr ? '현직 국회의원은 제명돼도 의원직을 잃지 않고 무소속 의원이 됩니다(비례대표도 제명은 퇴직 사유가 아님, 공직선거법 제192조 제4항). 우리 당 의석이 1석 줄어듭니다.'
     : gk && region(gk).govParty === 'P' ? `${region(gk).title}은(는) 제명돼도 직을 잃지 않고 무소속 단체장이 됩니다. 우리 당 광역단체장이 1곳 줄어듭니다.` : '';
 
@@ -128,7 +128,7 @@ function auditModal() {
 function policyModal() {
   const fit = i => i.fit[party('P').ideo + 1];
   ScreenRequests.openModal({
-    title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
+    title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${issuesBy(fit).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
     buttons: [{ t: '취소' }],
     onOpen: m => bindAll((m.classList.add('polm'), m), '[data-issue]', b => announcePolicy(issueOf(b.dataset.issue), fit)),
   });
@@ -152,7 +152,7 @@ function recordPolicy(i, fitness) {
 
 // 역풍: 노선 밖 분야를 45일 안에 거듭 발표, 이번 주 헤드라인에 없는 분야. 돌려주는 것: 비판 문장들(신뢰는 여기서 깎음)
 function policyBacklash(i, fitness) {
-  const nOff = fitness < 1 ? GameState.current.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
+  const nOff = fitness < 1 ? GameState.current.polOff.length : 0, stray = offHeadline(i.k), bad = [];
   const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
   if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); bump(PlayerStanding, 'trust', -d); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
   if (stray && difficulty().stray) { bump(PlayerStanding, 'trust', -1.5); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
@@ -202,13 +202,14 @@ function talentModal() {
 function wireTalentHiring(modal, cands) {
   const got = { has: i => GameState.current.tal.got.includes(i), add: i => GameState.current.tal.got.push(i) }, fee = talentFee;
   const buttons = [...modal.querySelectorAll('[data-i]')], all = modal.querySelectorAll('[data-all]')[0];
-  modal.querySelector('[data-close]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
+  modal.querySelector('[data-close]').onclick = clickClose;
   const rest = () => cands.map((p, i) => i).filter(i => !got.has(i));
-  const can = is => poolList().length + is.length <= POOL_MAX && GameState.current.money >= sum(is.map(i => fee(cands[i])));
+  const feesOf = is => is.map(i => fee(cands[i]));
+  const can = is => poolList().length + is.length <= POOL_MAX && GameState.current.money >= sum(feesOf(is));
 
   const sync = () => {
     buttons.forEach(b => { const i = +b.dataset.i; if (got.has(i)) { b.disabled = true; b.textContent = '영입 완료'; } else b.disabled = !can([i]); });
-    const r = rest(); all.disabled = !r.length || !can(r); all.textContent = r.length ? `남은 후보 모두 영입 (${formatWon(sum(r.map(i => fee(cands[i]))))})` : '모두 영입했습니다';
+    const r = rest(); all.disabled = !r.length || !can(r); all.textContent = r.length ? `남은 후보 모두 영입 (${formatWon(sum(feesOf(r)))})` : '모두 영입했습니다';
   };
 
   const hire = is => {
@@ -243,8 +244,8 @@ function billModal() {
   const fit = i => billFit(i.k);
 
   ScreenRequests.openModal({
-    title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${assembly.size()}명의 과반인 찬성 ${assembly.passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${difficulty().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${party('P').ideo === 0 && difficulty().side ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && difficulty().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
-      <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${escapeHtml(t)}" ${assembly.bills.some(x => x.t === t) ? 'disabled' : ''}>${escapeHtml(t)}${assembly.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
+    title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${assembly.size()}명의 과반인 찬성 ${assembly.passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${difficulty().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${centrist() ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && difficulty().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
+      <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${issuesBy(fit).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${escapeHtml(t)}" ${billPending(t) ? 'disabled' : ''}>${escapeHtml(t)}${billPending(t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
     buttons: [{ t: '취소' }],
     onOpen: m => bindAll((m.classList.add('polm'), m), '[data-bill]', b => {
       const [issue, t] = b.dataset.bill.split('|');
@@ -262,7 +263,7 @@ PANEL_BINDERS.push(panel => {
   // 인재 이름 검색: 입력할 때마다 다시 그리고 입력창 포커스·커서를 되살림. 한글 조합 중에는 다시 그리지 않음(조합이 깨짐)
   const searchBox = panel.querySelector('[data-psearch]');
   if (searchBox) { const go = () => { const at = searchBox.selectionStart; talentSearch = searchBox.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
-    searchBox.oninput = e => { if (!e.isComposing) go(); }; searchBox.addEventListener('compositionend', go); }
+    bindTyped(searchBox, go); }
   bindAll(panel, '[data-pinc]', b => { const k = b.dataset.pinc; if (k) talentRoleFilter[k] = !talentRoleFilter[k]; else for (const x in talentRoleFilter) delete talentRoleFilter[x]; pPage = 0; renderAll(); });
   panel.querySelector('details.dd')?.addEventListener('toggle', e => talentSortOpen = e.target.open);
   bindAll(panel, '[data-psort]', b => { talentSortOpen = true; const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
@@ -272,3 +273,6 @@ PANEL_BINDERS.push(panel => {
   bindAll(panel, '[data-pqf]', b => { const k = b.dataset.pqf; talentQuickFilter[k] = !talentQuickFilter[k]; pPage = 0; renderAll(); });
   bindAll(panel, '[data-ppage]', b => { pPage = +b.dataset.ppage; renderAll(); panel.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
 });
+
+function issuesBy(fit) { return [...ISSUES].sort((x, y) => fit(y) - fit(x)); } // 궁합 높은 분야부터
+function billPending(t) { return assembly.bills.some(x => x.t === t); }

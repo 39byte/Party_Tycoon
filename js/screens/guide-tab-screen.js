@@ -8,13 +8,13 @@ function nextSteps() {
   if (GameState.current.money < 0) out.push([`자금이 바닥났습니다(${GameState.current.negDays}일째). ${Math.max(0, difficulty().broke - GameState.current.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
   if (GameState.current.money >= 0 && !blockReason('fund') && fundCap() > (fundRaised(thisYear()))) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
   if (GameState.current.grace != null) out.push([`정당 등록요건 미달: ${fdate(GameState.current.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
-  if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(partDeadline())}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
+  if (GameState.current.phase === 'reg' && partLapsed()) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(partDeadline())}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
 
   if (GameState.current.phase === 'prep') {
     const ok = chaptersOk(), ready = regionList.filter(r => !region(r).chapter && region(r).members >= LAW.chapterMembers);
     if (ok >= LAW.minChapters) out.push(['시·도당 요건을 채웠습니다. 본부 탭에서 정당 등록을 신청하세요.', 'home']);
     else {
-      if (ready.length) out.push([`${ready.map(r => r.n).join('·')}: 당원 1,000명을 넘었습니다. 시·도당 창당대회를 여세요.`, 'org']);
+      if (ready.length) out.push([`${dotNames(ready)}: 당원 1,000명을 넘었습니다. 시·도당 창당대회를 여세요.`, 'org']);
       out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${prepLeft()}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', prepLeft() < 45]);
     }
   }
@@ -24,14 +24,14 @@ function nextSteps() {
     if (!Election.filing(c) && dl >= 0) out.push([`${c.name}: 후보자 등록 마감까지 ${dl}일. 선거 탭에서 공천하세요.`, 'elec', dl < 14]);
   }
 
-  const caseCount = GameState.current.cases.filter(c => !c.mine).length;
+  const caseCount = otherCases().length;
   if (caseCount) out.push([`수사·재판 중인 사건이 ${caseCount}건 있습니다. 단계마다 대응을 고르게 됩니다.`, 'court', true]);
   const vote = assembly.rivalBills().filter(b => b.stage === 1 && !b.stance).length;
   if (seatTotal('P') && vote) out.push([`본회의 표결을 앞둔 다른 당·정부 법안이 ${vote}건 있습니다. 국회 탭에서 당론을 정하세요.`, 'office']);
   if (seatTotal('P') && !assembly.ourBills().length) out.push(['국회 의석이 있습니다. 법안을 발의해 통과시키면 지지율에 오래 남습니다.', 'office']);
   const govTargets = opsKs().filter(k => !blockReason('govern', k));
   const newsCount = allNews().filter(x => x.des && region(x).govParty === 'P').length;
-  if (govTargets.length) out.push([newsCount ? `우리 당 지사 지역에 지정한 현안이 ${newsCount}건 있습니다. 제대로 짚었다면 맞는 역점사업으로 대응할 때 효과가 큽니다.` : `${govTargets.map(k => region(k).n).join('·')} 행정 역점사업을 펼칠 수 있습니다.`, 'admin']);
+  if (govTargets.length) out.push([newsCount ? `우리 당 지사 지역에 지정한 현안이 ${newsCount}건 있습니다. 제대로 짚었다면 맞는 역점사업으로 대응할 때 효과가 큽니다.` : `${regionNames(govTargets)} 행정 역점사업을 펼칠 수 있습니다.`, 'admin']);
   if (activeCamps().length) out.push(['공식 선거운동기간입니다. 거리 유세(조직·지역)와 방송 광고(활동)로 득표력을 올리세요.', 'act']);
   if (GameState.current.phase === 'reg' && subsidyFrac() > 0 && !GameState.current.up.inst && difficulty().inst) out.push(['보조금을 받는 정당은 정책연구소를 두어야 합니다. 활동 탭에서 설립하세요.', 'act']);
 

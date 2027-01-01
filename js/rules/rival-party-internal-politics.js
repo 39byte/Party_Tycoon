@@ -15,7 +15,7 @@ function rxOf(id) {
 
   if ((!L_ || L_.pos === 'cand') && !x.out) { // 원외 대표는 의석이 생겨도 전당대회 전까지 유지
     const old = L_;
-    L_ = ms.filter(f => !f.fac).sort(bySway)[0] || ms[0] || figList().filter(f => f.party === id && f.pos !== 'cand').sort(bySway)[0];
+    L_ = ms.filter(f => !f.fac).sort(bySway)[0] || ms[0] || figList().filter(servingIn(id)).sort(bySway)[0];
     unseat(old); // 대표 자리는 한 사람만: 옛 대표(후보 등록 등으로 명부에서 빠진 사람)는 자리를 내놓음
     if (L_) { seat(L_, id, 'lead'); ffac(L_); L_.fac = 0; L_.loy = Math.max(L_.loy, 85); x.out = null; }
     else x.out ??= { ...figSpec('cand', { fame: Math.round(randomBetween(25, 55)), age: Math.round(randomBetween(45, 68)) }), job: `${party(id).name} 대표`, fac: 0, loy: 90 };
@@ -51,17 +51,17 @@ const rNews = (id, t) => wire(`[${partyName(id)}] ${t}`);
 // 영향력(swMul)도 따짐: 영향력 큰 수장일수록 면담·당직으로 달랠 가치가 크고, 징계는 그만큼 부담
 function rivAct(id) {
   const x = rxOf(id), L_ = rLead(id), sk = (L_?.skill ?? 60) / 100, opts = [];
-  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= Clock.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { const g = Math.round(4 + 8 * sk); h.mcd = Clock.day + 14; bump(h, 'loy', g); facRally(h, g, rmps(id).filter(m => m !== rLead(id))); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
+  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= Clock.day) { const du = facPull(sk, h); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { const g = Math.round(4 + 8 * sk); h.mcd = Clock.day + 14; bump(h, 'loy', g); facRally(h, g, rankAndFile(id)); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
   const h2 = rDissident(id), slot = ['sup', 'sec', 'flr'].find(k => { const f = holderOf(id, k); return !f || !f.fac; });
 
-  if (h2 && slot && !['sup', 'sec', 'flr'].includes(h2.dpost?.k) && (slot !== 'flr' || h2.pos === 'd' || h2.pos === 'pr')) {
+  if (h2 && slot && !topPost(h2) && (slot !== 'flr' || h2.pos === 'd' || h2.pos === 'pr')) {
     const cur = holderOf(id, slot), cost = cur ? Math.max(0, cur.skill - h2.skill) / 100 : 0; // 유능한 주류 당직자를 내보내는 손해
     opts.push({ u: rUnityVal(id, 3 + 0.5 * 6) * swMul(h2) - cost, go: () => { unseat(cur); seat(h2, id, slot); bump(h2, 'loy', 10); party(id).unity += 3; rNews(id, `${FACS[h2.fac]} ${h2.name} 의원 ${postDef(slot)[1]} 기용… "당내 화합"`); } });
   }
 
-  if (rHead(id, 2)) opts.push({ u: rUnityVal(id, 8) - party(id).rw * 0.03 - 0.2 * swMul(rHead(id, 2)), go: () => { party(id).rw *= 0.97; party(id).unity += 8; rmps(id).forEach(f => { if (f.fac === 2) bump(f, 'loy', -12); }); rNews(id, '지도부, 비주류 의원 징계… "해당 행위 용납 못 해"'); } });
+  if (rHead(id, 2)) opts.push({ u: rUnityVal(id, 8) - party(id).rw * 0.03 - 0.2 * swMul(rHead(id, 2)), go: () => { party(id).rw *= 0.97; party(id).unity += 8; rmps(id).forEach(sulk); rNews(id, '지도부, 비주류 의원 징계… "해당 행위 용납 못 해"'); } });
   if (x.dem) { const d = x.dem; opts.push({ u: rUnityVal(id, 6) - (d.off ? 0.4 : 0), go: () => { party(id).unity += 6; if (d.off) party(id).rw -= 0.4; rNews(id, `지도부, 비주류 요구 수용… ${d.t}`); x.dem = null; } }); }
-  const best = opts.sort((a, b) => b.u - a.u)[0];
+  const best = bestFirst(opts)[0];
   if (best && best.u > 0.05) best.go();
   if (x.dem && Clock.day > x.dem.until) { party(id).unity -= 4; x.dem = null; } // 받아 주지 않은 요구
   bump(party(id), 'unity', 0);
@@ -76,13 +76,13 @@ function rivUnity() {
     const n = seatTotal(id), pub = GameState.current.pub?.[id] ?? 0, d = pub - (GameState.current.rpubM[id] ?? pub); GameState.current.rpubM[id] = pub;
     if (n < 20) { party(id).unity = 70; continue; }
     const x = rxOf(id), share = ['sup', 'sec', 'flr'].filter(k => holderOf(id, k)?.fac).length;
-    facDrift(rmps(id).filter(m => m !== rLead(id)), [rLead(id), rHead(id, 1), rHead(id, 2)]);
+    facDrift(rankAndFile(id), [rLead(id), rHead(id, 1), rHead(id, 2)]);
     ['sup', 'sec', 'flr'].forEach(k => { const f = holderOf(id, k); if (f) bump(f, 'loy', 1); });
     party(id).unity = clamp((party(id).unity ?? 70) + Logic.unityDrift({ seats: n, dPub: d }, 1) + 0.5 * share, 0, 100);
     if (party(id).unity < 50) { party(id).rw -= (50 - party(id).unity) / 50 * 0.3; const h = rDissident(id); if (h && random() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
     if (!x.dem && random() < 0.25) { const h = rDissident(id), i = pick(ISSUES); if (h) x.dem = { t: `${i.n} 정책 전환`, off: i.fit[Math.round(party(id).ideo) + 1] < 1, until: Clock.day + 60 }; }
     rivAct(id);
-    if (party(id).unity < 15) { party(id).unity = 60; GameState.current.queue.push({ ev: 'rivSplit', id }); } // 우리처럼 15 아래면 분당
+    if (party(id).unity < 15) { party(id).unity = 60; queueSplit(id); } // 우리처럼 15 아래면 분당
     else if (party(id).unity < 30 && Clock.day - (party(id).splitT ?? -999) > 180 && rHead(id, 2)) { party(id).splitT = Clock.day; rivThreat(id); }
   }
 
@@ -98,10 +98,10 @@ function rivThreat(id) {
     { u: holderOf(id, 'sup') === h ? -1 : rUnityVal(id, 10), go: () => { const cur = holderOf(id, 'sup'); if (cur) bump(cur, 'loy', -10); unseat(cur); seat(h, id, 'sup'); bump(h, 'loy', 15); party(id).unity += 10; rNews(id, `${h.name} 의원 최고위원 기용으로 탈당 사태 봉합`); } },
     { u: rUnityVal(id, 12) - 0.3, go: () => { party(id).rw -= 0.3; party(id).unity += 12; rNews(id, '지역 사업비·활동비 약속으로 비주류 달래기… 탈당 보류'); } },
     { u: rUnityVal(id, 8) - 0.15, go: () => { h.pledge = 1; party(id).unity += 8; rNews(id, `지도부, ${h.name} 의원에게 다음 총선 공천 약속… 탈당 보류`); } },
-    { u: rUnityVal(id, 60 - u) - party(id).rw * 0.15 - nw * 0.05, go: () => { party(id).unity = 60; GameState.current.queue.push({ ev: 'rivSplit', id }); } },
+    { u: rUnityVal(id, 60 - u) - party(id).rw * 0.15 - nw * 0.05, go: () => { party(id).unity = 60; queueSplit(id); } },
   ];
 
-  opts.sort((a, b) => b.u - a.u)[0].go();
+  bestFirst(opts)[0].go();
   bump(party(id), 'unity', 0);
 }
 
@@ -204,7 +204,7 @@ function watchCard() {
 }
 
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림
-const luck = p => random() < Logic.okP(clamp(p + (player().skill - 55) / 200, 0.1, 0.92), difficulty().fail);
+const luck = p => random() < Logic.okP(skillOdds(p), difficulty().fail);
 
 // 정계 활동으로 개인 인지도가 오름(높을수록 덜 오름). act = 마지막 활동일(반년 넘게 없으면 fameDrift가 깎음)
 const pFame = (p, g) => { bump(p, 'fame', g * (1 - p.fame / 100)); p.act = Clock.day; };
@@ -225,3 +225,6 @@ function fameDrift() {
   for (const m of outList()) if (outK(m).ret || outK(m).g) step(m, outK(m).ret ? 0 : outK(m).g); // '전 ○○'은 물러난 사람. 시민사회·노동계·유튜버는 정계 밖 이름값이라 그대로
 }
 
+function queueSplit(id) { GameState.current.queue.push({ ev: 'rivSplit', id }); }
+function bestFirst(opts) { return opts.sort((a, b) => b.u - a.u); } // 이득(u) 큰 순
+function rankAndFile(id) { return rmps(id).filter(m => m !== rLead(id)); } // 대표를 뺀 의원

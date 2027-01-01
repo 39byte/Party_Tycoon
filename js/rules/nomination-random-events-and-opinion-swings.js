@@ -2,7 +2,7 @@
 
 // ---------- 공천·후보 등록 ----------
 function nomAutoAsk(key) {
-  const c = Calendar.camp(key); if (!c || Election.filing(c)) return;
+  const c = unfiled(key); if (!c) return;
   const opt = (n, v, t, h) => `<label style="display:block;margin:6px 0"><input type="radio" name="${n}" value="${v}" ${nomPref[n] === v ? 'checked' : ''}> <b>${t}</b> <span class="small muted">${h}</span></label>`;
   const fs = (lg, body) => `<fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">${lg}</legend>${body}</fieldset>`;
   const mode = fs('공천 기준', opt('mode', 'win', '당선 우선', '역량과 상관없이 후보 점수(인지도·청렴·역량·당선 경력)가 가장 높은 사람') + opt('mode', 'abil', '능력 우선', '당선 가능성은 조금 떨어져도 역량·청렴도가 높은 사람. 당선 뒤 논란이 덜 터지고 사업·질의 성공률이 높음(인지도·당선 경력은 적게 반영)'));
@@ -14,7 +14,7 @@ function nomAutoAsk(key) {
 }
 
 function nomAuto(key) {
-  const c = Calendar.camp(key); if (!c || Election.filing(c)) return;
+  const c = unfiled(key); if (!c) return;
   nomPlace(c); ScreenRequests.sfx('click'); ScreenRequests.renderPanel(); nomAutoToast(c);
 }
 
@@ -26,9 +26,9 @@ function nomAutoToast(c) {
 }
 
 function registerCands(key, sure) {
-  const c = Calendar.camp(key); if (!c || Election.filing(c)) return;
+  const c = unfiled(key); if (!c) return;
   const { out, err } = buildReg(c);
-  if (err.length) { ScreenRequests.sfx('bad'); return ScreenRequests.openModal({ title: '후보자 등록 불가', html: `<ul>${err.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`, buttons: [{ t: '확인', pri: true }] }); }
+  if (err.length) { ScreenRequests.sfx('bad'); return ScreenRequests.openModal({ title: '후보자 등록 불가', html: `<ul>${liList(err)}</ul>`, buttons: [{ t: '확인', pri: true }] }); }
 
   // 등록하면 바로 사직해야 하는 현직(단체장→총선·대선, 의원→지선): 확인을 받고 등록 뒤 사직 처리 → 지역구·단체장 자리는 보궐선거
   const fo = regForced(c, out), mps = fo.filter(x => x[1] === 'mp').map(x => x[0]), govs = fo.filter(x => x[1] === 'gov').map(x => x[0]);
@@ -220,7 +220,7 @@ const EVENTS = [
   // --- 국회·정부·사법과 얽히는 사건 ---
   // 고발할지는 거대 양당이 우리의 무고 맞고소 기록을 보고 정함(atkWho, 아무도 안 나서면 이 사건이 안 뜸)
   { id: 'accuse', w: 2, cond: () => GameState.current.phase === 'reg' && PlayerStanding.fame > 8 && !!(eventScratch.acc = atkWho('accuse', ['A', 'B'], true)), title: '경쟁 정당의 고발',
-    pre: () => { eventScratch.id = eventScratch.acc.id; amAtk('accuse', eventScratch.id, 1); relAdd(eventScratch.id, -6, '우리 당을 검찰에 고발'); eventScratch.real = GameState.current.risks.length && random() < 0.5 ? pick(GameState.current.risks) : null; eventScratch.t = eventScratch.real ? eventScratch.real.label : pick(FAKE_CHARGES); },
+    pre: () => { eventScratch.id = eventScratch.acc.id; amAtk('accuse', eventScratch.id, 1); relAdd(eventScratch.id, -6, '우리 당을 검찰에 고발'); eventScratch.real = riskStrikes() ? pick(GameState.current.risks) : null; eventScratch.t = eventScratch.real ? eventScratch.real.label : pick(FAKE_CHARGES); },
     body: () => `${party(eventScratch.id).name}이 <b>'${escapeHtml(eventScratch.t)}'</b> 의혹을 제기하며 우리 당을 검찰에 고발했습니다.`,
 
     ch: [{ t: '"근거 없는 정치 공세" 반박', run: () => { accuseOpen(); return '정면 반박했습니다. 이제 검찰의 시간입니다.'; } },
@@ -229,9 +229,9 @@ const EVENTS = [
     side: () => eventScratch.f ? '<h3>의혹 당사자</h3>' + evProf(eventScratch.f, partyColor(eventScratch.id), [`${partyName(eventScratch.id)} | ${eventScratch.f.pos === 'd' ? `${region(eventScratch.f).n} 지역구` : '비례대표'} 국회의원`, `출신 직업: ${eventScratch.f.job}`], ['국회의원']) + evTalk(eventScratch.f) : '',
     body: () => `${party(eventScratch.id).name} 중진 ${eventScratch.f ? `<b>${escapeHtml(eventScratch.f.name)}</b> ` : ''}의원의 공천헌금 의혹이 터졌습니다.`,
 
-    ch: [{ t: '강력 규탄 성명', s: '인지도↑', run: () => { party(eventScratch.id).rw -= 3 * atkMul(eventScratch.id); PlayerStanding.fame += 3; PlayerStanding.trust -= 1; relAdd(eventScratch.id, -8, '비리 의혹 규탄 성명'); return '규탄 성명이 크게 보도되었습니다.'; } },
+    ch: [{ t: '강력 규탄 성명', s: '인지도↑', run: () => { hitRival(); PlayerStanding.fame += 3; PlayerStanding.trust -= 1; relAdd(eventScratch.id, -8, '비리 의혹 규탄 성명'); return '규탄 성명이 크게 보도되었습니다.'; } },
       { t: '검찰에 고발한다', s: '수사 결과에 따라 갈림', run: () => { party(eventScratch.id).rw -= 1; PlayerStanding.fame += 1; relAdd(eventScratch.id, -15, '공천헌금 의혹 고발'); court.open({ t: `${party(eventScratch.id).name} 공천헌금`, guilty: random() < 0.6, mine: true, target: eventScratch.id }); return '검찰에 고발장을 냈습니다. 결과는 몇 주 뒤 나옵니다.'; } },
-      { t: '정치개혁 법안으로 대응', s: '신뢰↑', run: () => { party(eventScratch.id).rw -= 3 * atkMul(eventScratch.id); PlayerStanding.trust += 2; PlayerStanding.fame += 1; relAdd(eventScratch.id, -3, '비리 의혹을 개혁 법안으로 압박'); return '정책 정당 이미지가 강화되었습니다.'; } }] },
+      { t: '정치개혁 법안으로 대응', s: '신뢰↑', run: () => { hitRival(); PlayerStanding.trust += 2; PlayerStanding.fame += 1; relAdd(eventScratch.id, -3, '비리 의혹을 개혁 법안으로 압박'); return '정책 정당 이미지가 강화되었습니다.'; } }] },
   { id: 'fakenews', w: 3, cond: () => PlayerStanding.fame > 5, title: '가짜뉴스 확산',
     body: () => `${escapeHtml(player().name)} 대표가 해외 원정도박을 했다는 조작 영상이 SNS에 퍼지고 있습니다.`,
 
@@ -360,7 +360,7 @@ const EVENTS = [
   { id: 'japan', w: 1.2, cond: () => true, title: '교역국의 수출 규제', pre: () => (GameState.current.issue = 'econ'),
     body: () => '주요 교역국이 배터리 핵심 광물 수출을 갑자기 막았습니다. 시민들 사이에 그 나라 제품 불매운동이 번집니다.',
 
-    ch: [{ t: '불매운동 지지 선언', s: '인지도↑', run: () => { PlayerStanding.fame += 3; PlayerStanding.trust += party('P').ideo >= 0 ? 1 : -1; return '불매운동 지지를 선언했습니다.'; } },
+    ch: [{ t: '불매운동 지지 선언', s: '인지도↑', run: () => { PlayerStanding.fame += 3; leanTrust(); return '불매운동 지지를 선언했습니다.'; } },
       { t: '공급망 다변화 지원법 제안', s: '신뢰↑', run: () => { PlayerStanding.trust += 2; return '"감정보다 실력"이라는 메시지를 냈습니다.'; } }] },
   { id: 'medstrike', w: 1.2, cond: () => true, title: '의사 의무복무제 갈등', pre: () => (GameState.current.issue = 'welfare'),
     body: () => '신규 의사를 지역에서 5년간 의무 복무시키겠다는 정부 방침에 반발해 전공의들이 병원을 떠났습니다. 응급실이 마비되고 있습니다.',
@@ -371,7 +371,7 @@ const EVENTS = [
   { id: 'water', w: 1, cond: () => true, title: '이웃 나라 핵폐기물 시설', pre: () => (GameState.current.issue = 'climate'),
     body: () => '이웃 나라가 우리 바다와 마주한 해안에 사용후핵연료 저장시설을 짓기 시작했습니다. 수산물 기피로 수산업계가 직격탄을 맞았습니다.',
 
-    ch: [{ t: '건설 반대 장외 집회', s: '인지도↑', run: () => { PlayerStanding.fame += 3; PlayerStanding.trust += party('P').ideo >= 0 ? 1 : -1; return '장외 집회를 열었습니다.'; } },
+    ch: [{ t: '건설 반대 장외 집회', s: '인지도↑', run: () => { PlayerStanding.fame += 3; leanTrust(); return '장외 집회를 열었습니다.'; } },
       { t: '수산업계 지원책 제안', s: '신뢰↑', run: () => { PlayerStanding.trust += 2; return '어민 지원 대책을 냈습니다.'; } }] },
   { id: 'attack', w: 0.6, once: true, cond: () => PlayerStanding.fame > 10, title: '당 대표 피습',
     body: () => `${escapeHtml(player().name)} 대표가 시장 유세 중 군중 속에서 날아든 둔기에 머리를 맞았습니다. 다행히 생명에는 지장이 없습니다.`,
@@ -393,15 +393,15 @@ const EVENTS = [
     body: () => '당내 소신 발언을 한 의원에게 강성 지지층의 문자 폭탄이 쏟아지고 있습니다.',
 
     ch: [{ t: '지지층을 끌어안는다', s: '당원↑ 신뢰↓', run: () => { for (const r of regionList) region(r).addMembers(region(r).members * 0.05); PlayerStanding.trust -= 2; return '열성 당원들이 더 늘었습니다. 중도층은 고개를 젓습니다.'; } },
-      { t: '선을 긋는다', s: '신뢰↑ 당원↓', run: () => { for (const r of regionList) region(r).members = Math.round(region(r).members * 0.97); PlayerStanding.trust += 2; return '"다른 목소리도 존중해야 한다"고 밝혔습니다.'; } }] },
-  { id: 'mpResign', w: 2, cond: () => poolList().some(p => isMP(p) && !p.leader && (p.integ < 45 || p.rec.length)), title: '소속 의원 사퇴 압박',
-    pre: () => { eventScratch.p = pick(poolList().filter(p => isMP(p) && !p.leader && (p.integ < 45 || p.rec.length))); },
+      { t: '선을 긋는다', s: '신뢰↑ 당원↓', run: () => { for (const r of regionList) trimMembers(r); PlayerStanding.trust += 2; return '"다른 목소리도 존중해야 한다"고 밝혔습니다.'; } }] },
+  { id: 'mpResign', w: 2, cond: () => poolList().some(isShadyMP), title: '소속 의원 사퇴 압박',
+    pre: () => { eventScratch.p = pick(poolList().filter(isShadyMP)); },
     body: () => `${escapeHtml(eventScratch.p.name)} 의원을 둘러싼 의혹이 커지며 "책임지고 물러나라"는 요구가 거셉니다. 본인도 사퇴를 고민 중입니다. ${isPR(eventScratch.p) ? '비례대표 의원이 물러나면 명부 차순위가 승계합니다.' : '지역구 의원이 물러나면 그 지역구는 보궐선거를 치릅니다.'}`,
 
     ch: [{ t: '사퇴를 수용한다', s: '신뢰 조금↑', run: () => { PlayerStanding.trust += 1.5; mpOut(eventScratch.p, '의혹 책임 사퇴'); return `${eventScratch.p.name} 의원이 사퇴했습니다. 선거 탭에서 보궐선거 일정을 확인하세요.`; } },
       { t: '만류한다', s: '비용 3천만, 성공 50%', run: () => { spend(3e7, '활동'); if (succeeds(0.5)) { PlayerStanding.trust -= 0.5; return `${eventScratch.p.name} 의원이 마음을 돌렸습니다. 의혹은 계속 따라붙을 것입니다.`; } PlayerStanding.trust -= 1; mpOut(eventScratch.p, '의혹 책임 사퇴'); return `만류에도 ${eventScratch.p.name} 의원이 사퇴했습니다.`; } }] },
   { id: 'byelect', w: 1, cond: () => GameState.current.phase === 'reg', title: '당선무효 확정',
-    pre: () => { [eventScratch.k, eventScratch.from] = pick(regionList.flatMap(r => [...TR_IDS, 'O'].filter(id => (party(id).seatRec.d[r.k] || 0) > 0).map(id => [r.k, id]))); },
+    pre: () => { [eventScratch.k, eventScratch.from] = pick(regionList.flatMap(r => [...TR_IDS, 'O'].filter(id => (distWon(id, r.k)) > 0).map(id => [r.k, id]))); },
     body: () => `${region(eventScratch).n}의 ${party(eventScratch.from).label} 소속 지역구 의원이 선거법 위반으로 당선무효형을 확정받았습니다(공직선거법 제264조). 그 자리는 보궐(재선거)로 채웁니다.`,
     ch: [{ t: '확인', run: () => { const f = figList().find(x => x.pos === 'd' && x.party === eventScratch.from && x.k === eventScratch.k); if (f) figOut(f, '당선무효'); else ByElection.create(eventScratch.k, eventScratch.from, '당선무효'); return '선거 탭에서 보궐선거 일정을 확인하세요. 우리 당도 후보를 낼 수 있습니다.'; } }] },
 
@@ -409,8 +409,8 @@ const EVENTS = [
   { id: 'devscandal', w: 1.5, cond: () => opsKs().length > 0, title: '개발사업 특혜 의혹', pre: () => { eventScratch.k = pick(opsKs()); eventScratch.real = GameState.current.risks.find(r => r.pen.gov === eventScratch.k); wire(`${region(eventScratch).n} 도시개발 특혜 의혹 보도`, 'reg'); },
     body: () => `${region(eventScratch).n} 도시개발 사업에서 민간업자가 수천억 원을 챙겼다는 보도가 나왔습니다. 경쟁 정당이 우리 당 도지사를 고발했습니다.`,
 
-    ch: [{ t: '특검이라도 받겠다', s: '결백하면 신뢰↑', run: () => { trustAt(eventScratch.k, eventScratch.real ? 0 : 2); eventScratch.real ? court.exposeRisk(eventScratch.real) : court.open({ t: `${region(eventScratch).n} 개발 특혜`, guilty: false, pen: { money: -5e7, trust: -8, gov: eventScratch.k, note: `${region(eventScratch).title} 직 상실` } }); return '"한 점 부끄럼 없다"며 수사를 자청했습니다.'; } },
-      { t: '"정치 공세"라고 반박', run: () => { PlayerStanding.fame += 1; opsAdd(eventScratch.k, -3); eventScratch.real ? court.exposeRisk(eventScratch.real) : court.open({ t: `${region(eventScratch).n} 개발 특혜`, guilty: false, pen: { money: -5e7, trust: -8, gov: eventScratch.k, note: `${region(eventScratch).title} 직 상실` } }); return '의혹을 정면 반박했습니다.'; } }] },
+    ch: [{ t: '특검이라도 받겠다', s: '결백하면 신뢰↑', run: () => { trustAt(eventScratch.k, eventScratch.real ? 0 : 2); probeDevScandal(); return '"한 점 부끄럼 없다"며 수사를 자청했습니다.'; } },
+      { t: '"정치 공세"라고 반박', run: () => { PlayerStanding.fame += 1; opsAdd(eventScratch.k, -3); probeDevScandal(); return '의혹을 정면 반박했습니다.'; } }] },
   { id: 'jamboree', w: 1, cond: () => opsKs().length > 0, title: '국제행사 파행', pre: () => { eventScratch.k = pick(opsKs()); wire(`${region(eventScratch).n} 국제 청소년 행사 파행, 책임 공방`, 'reg'); },
     body: () => `${region(eventScratch).n}에서 열린 국제 청소년 행사가 폭염과 준비 부족으로 파행을 빚었습니다. 책임 공방이 시작됐습니다.`,
 
@@ -438,7 +438,7 @@ const EVENTS = [
   { id: 'faction', w: 3.5, cond: () => unityOn() ? party('P').unity < 75 : totalMembers() > 20000, title: '당내 계파 갈등',
     body: () => '공천 방식을 두고 주류와 비주류가 정면충돌했습니다.',
 
-    ch: [{ t: '통합 워크숍 개최', s: '비용 5천만 | 봉합될 수도, 공개 충돌로 번질 수도', run: () => { spend(5e7, '활동'); if (luck(0.55)) { PlayerStanding.trust += 2; uniAdd(5); return '밤샘 토론 끝에 갈등이 봉합되었습니다.'; } PlayerStanding.trust -= 2; for (const r of regionList) region(r).members = Math.round(region(r).members * 0.97); return '워크숍에서 고성이 오가는 장면이 그대로 보도됐습니다. 갈등이 오히려 커졌습니다.'; } },
+    ch: [{ t: '통합 워크숍 개최', s: '비용 5천만 | 봉합될 수도, 공개 충돌로 번질 수도', run: () => { spend(5e7, '활동'); if (luck(0.55)) { PlayerStanding.trust += 2; uniAdd(5); return '밤샘 토론 끝에 갈등이 봉합되었습니다.'; } PlayerStanding.trust -= 2; for (const r of regionList) trimMembers(r); return '워크숍에서 고성이 오가는 장면이 그대로 보도됐습니다. 갈등이 오히려 커졌습니다.'; } },
       { t: '비주류 징계', s: '당원 -8% | 계파가 있으면 결속↑, 비주류 충성↓', run: () => discipline() }] },
   { id: 'merge', w: 1.5, cond: () => GameState.current.phase === 'reg', title: '합당 제안', pre: () => (eventScratch.n = pick(['미래연합', '시민정치', '희망국민', '정의시민']) + '당'),
     body: () => `원외 소수정당 ${eventScratch.n}이 합당을 제안했습니다.`,
@@ -581,7 +581,7 @@ const XEV = {
     const gov = opsKs();
     gov.forEach(k => opsAdd(k, randomBetween(-4, 2))); // 우리 시·도도 피감기관
     const n = assembly.auditTargets().length;
-    info('국정감사 시작', `국회 국정감사가 시작됐습니다. 4주 동안 국회 탭 의회 활동에서 다른 당 단체장의 행정 실책을 추궁할 수 있습니다${n ? `(따질 거리 ${n}건)` : ''}. 다른 당도 우리 단체장의 행정 실책을 파고들 테니, 반박할지 사과할지 정해야 합니다.${gov.length ? ` 우리 당 단체장이 있는 ${gov.map(k => region(k).n).join('·')}도 피감기관이라 진땀을 뺐습니다.` : ''}`, false);
+    info('국정감사 시작', `국회 국정감사가 시작됐습니다. 4주 동안 국회 탭 의회 활동에서 다른 당 단체장의 행정 실책을 추궁할 수 있습니다${n ? `(따질 거리 ${n}건)` : ''}. 다른 당도 우리 단체장의 행정 실책을 파고들 테니, 반박할지 사과할지 정해야 합니다.${gov.length ? ` 우리 당 단체장이 있는 ${regionNames(gov)}도 피감기관이라 진땀을 뺐습니다.` : ''}`, false);
   },
 
   // 다른 당이 우리 단체장의 행정 실책을 추궁: 반박(역량·청렴 vs 상대 질의자 역량) 또는 사과
@@ -724,7 +724,7 @@ const XEV = {
     else { if (GameState.current.done[q.ek]) return; // 그 선거가 이미 끝났으면 없던 일로
       party(q.id).rw += 0.5; t = `${partyName(q.id)} 지도부 ${region(q).n} 총출동… 집중 공략 나서`; }
     press.report(q.kind === 'scandal' ? 'scandal' : 'hall', t);
-    const x = talkers().flatMap(p => p.talk || []).find(x => x.id === q.tid); if (x) x.hit = 1;
+    const x = allTalk().find(x => x.id === q.tid); if (x) x.hit = 1;
     const msg = `${q.who}에게 들었던 얘기가 현실이 됐습니다. ${t}`; addLog(msg); ScreenRequests.toast(msg);
   },
 
@@ -789,3 +789,11 @@ const govName = k => region(k).chief?.name || ''; // 단체장 이름(공석이�
 
 // 소식용 단체장 표기: "서울특별시장 홍길동(○○당)"
 const govWho = k => region(k).local.who;
+
+// 개발 특혜 의혹에 답한 뒤: 실제였으면 드러날 위험, 아니면 수사 개시
+function probeDevScandal() { eventScratch.real ? court.exposeRisk(eventScratch.real) : court.open({ t: `${region(eventScratch).n} 개발 특혜`, guilty: false, pen: { money: -5e7, trust: -8, gov: eventScratch.k, note: `${region(eventScratch).title} 직 상실` } }); }
+function isShadyMP(p) { return isMP(p) && !p.leader && (p.integ < 45 || p.rec.length); } // 사퇴 압박 대상이 될 의원
+function trimMembers(r) { region(r).members = Math.round(region(r).members * 0.97); } // 당원 3% 이탈
+function hitRival() { party(eventScratch.id).rw -= 3 * atkMul(eventScratch.id); } // 사건 상대 당의 지지 타격
+function leanTrust() { PlayerStanding.trust += party('P').ideo >= 0 ? 1 : -1; } // 진보·중도는 오르고 보수는 내림
+function unfiled(key) { const c = Calendar.camp(key); return !c || Election.filing(c) ? null : c; } // 아직 등록 전인 선거

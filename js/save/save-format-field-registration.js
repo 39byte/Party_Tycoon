@@ -13,8 +13,8 @@ SaveFormat.register('people', (rows, o) => {
   return m;
 }, o => { // 대화 내역의 출처 ref.person(uid)을 Person 참조로 이음. 저장소에 없는 번호는 칸을 버림(party·ik·d만 남음)
   for (const p of o.people.values()) if ('was' in p) { const q = refOf(o, p.was); if (q) p.was = q; else delete p.was; } // 원외 인사가 되기 전 명부 인물(was): 저장소에 없으면 칸을 버림
-  for (const p of o.people.values()) for (const t of Array.isArray(p.talk) ? p.talk : []) if (t?.ref && typeof t.ref === 'object' && 'person' in t.ref) { const q = refOf(o, t.ref.person); if (q) t.ref.person = q; else delete t.ref.person; }
-  for (const p of o.people.values()) for (const t of Array.isArray(p.talk) ? p.talk : []) if (t && typeof t.ab === 'number') { const q = refOf(o, t.ab); if (q) t.ab = q; else delete t.ab; } // 인물평 대상 ab: 번호 → Person(저장소에 없으면 칸을 버림), 대통령 직 키(문자열)는 그대로
+  for (const p of o.people.values()) for (const t of talkOf(p)) if (t?.ref && typeof t.ref === 'object' && 'person' in t.ref) { const q = refOf(o, t.ref.person); if (q) t.ref.person = q; else delete t.ref.person; }
+  for (const p of o.people.values()) for (const t of talkOf(p)) if (t && typeof t.ab === 'number') { const q = refOf(o, t.ab); if (q) t.ab = q; else delete t.ab; } // 인물평 대상 ab: 번호 → Person(저장소에 없으면 칸을 버림), 대통령 직 키(문자열)는 그대로
 }, m => [...m.values()].map(p => p.record(m)));
 
 // 진행 중 사건 S.inc[].person: 사건의 주인공(명부 또는 우리 인재풀 Person 참조, 저장 uid). 파티 루머엔 칸 없음. 저장소에 없거나 그 두 상자 밖이면 칸을 버림(보도일에 incReport가 조용히 치움)
@@ -27,7 +27,7 @@ SaveFormat.register('regions', (rec, o) => rec?.[regionList[0].k] instanceof Reg
 SaveFormat.register('parties', rec => rec?.P instanceof Party ? rec : Object.fromEntries([...['P', ...CORE_IDS, 'O'], ...Object.keys(rec || {}).filter(id => XIDS.includes(id))].map(id => [id, Party.fresh(id, rec?.[id] && typeof rec[id] === 'object' ? rec[id] : {})])), undefined, (m, o) => Object.fromEntries(Object.keys(m).map(id => [id, m[id].record(o)])));
 
 // 인물을 가리키는 칸은 메모리에선 Person 참조, 저장에선 uid(불러올 때 link가 이음. 저장소에 없거나 우리 인재풀을 떠난 번호는 버림)
-for (const key of ['pledges', 'prList']) SaveFormat.register(key, v => v, o => { o[key] = (Array.isArray(o[key]) ? o[key] : []).map(id => id == null || id === '' ? undefined : o.people.get(+id)).filter(p => p?.box === 'pool'); }, (v, o) => (v || []).filter(p => o.people.get(p.id) === p && p.box === 'pool').map(p => p.id));
+for (const key of ['pledges', 'prList']) SaveFormat.register(key, v => v, o => { o[key] = (Array.isArray(o[key]) ? o[key] : []).map(id => id == null || id === '' ? undefined : o.people.get(+id)).filter(p => p?.box === 'pool'); }, (v, o) => (v || []).filter(p => inPoolBox(o, p)).map(p => p.id));
 
 // 저장 ↔ 메모리: 사건·법안 기록 ↔ 종류별 인스턴스(kind로 클래스를 고름). 거부권 대기 큐 안의 법안도 같음. 사건의 고발 대상(acc.person)·법안의 발의 의원(sponsor)은 메모리에선 Person 참조, 저장에선 uid(저장소에 없으면 버림)
 const recs = v => (Array.isArray(v) ? v : []).filter(r => r && typeof r === 'object');
@@ -47,7 +47,7 @@ SaveFormat.register('cases', rows => recs(rows).map(r => r instanceof Case ? r :
 // 저장 ↔ 메모리: 공천 기록. 등록한 지역구 후보(reg.dist[])와 작성 중인 초안 자리(draft.reg[지역].slots[])의 district는 저장에선 선거구 번호(District.toJSON), 메모리에선 선거구 객체. 모르는 번호의 후보는 버림
 // 다른 당 공천 자리(c.slates[자리][당]·c.lists[당][], 보궐 포함)의 사람: 메모리에선 명부 Person 참조(person), 저장에선 uid. 저장소에 없거나 명부 밖이면 칸을 비워 발표일이 지난 자리는 새 사람으로 채움(rvFill·byeFill)
 const slotIn = (o, x) => { if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } };
-const mapV = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)])) : m;
+const mapV = (m, f) => m && typeof m === 'object' ? mapValues(m, f) : m;
 const listV = (a, f) => Array.isArray(a) ? a.map(f) : a;
 
 // 초안 후보(state 'draft')의 사람: 메모리 Person 참조(우리 인재풀) / 저장 uid(빈 자리 null). 저장소에 없거나 인재풀 밖이면 자리는 null(nomFill이 새 사람으로 채움), 비례 지정에선 빠짐
@@ -95,7 +95,7 @@ SaveFormat.register('elections', v => v && typeof v === 'object' ? v : {}, o => 
 }, (v, o) => mapV(v, c => campOut(o, c)));
 
 // 입장 대기 S.stand[]: 다른 당 지사 역점사업(kind 'rgov')의 발표자 person(명부 Person 참조, 저장 uid. 옛 fid). 저장소에 없거나 명부 밖이면 칸을 버려 이름 스냅숏 gn만 남음
-SaveFormat.register('stand', v => Array.isArray(v) ? v : [], o => { for (const x of o.stand) if (x && typeof x === 'object' && 'person' in x) { const f = refOf(o, x.person); if (f?.box === 'figs') x.person = f; else delete x.person; } }, (v, o) => v.map(x => refOut(o, x, 'person', FIGS)));
+SaveFormat.register('stand', v => Array.isArray(v) ? v : [], o => { for (const x of o.stand) slotIn(o, x); }, (v, o) => v.map(x => refOut(o, x, 'person', FIGS)));
 
 // 저장 ↔ 메모리: 언론사 기록 [{ name, hall, pres, gov, reg, scandal, head }] ↔ Outlet 인스턴스(소식은 News 하위 클래스). 기본 언론사 6곳은 항상 이 순서로 앞에 만듦(남이 만든 파일에 없어도. press.outlet이 번호로 고름), 모르는 이름은 뒤에 그대로
 SaveFormat.register('outlets', rec => { const rs = (Array.isArray(rec) ? rec : []).filter(r => r && typeof r === 'object' && typeof r.name === 'string'), has = n => rs.find(r => r.name === n && r), mk = r => r instanceof Outlet ? r : Outlet.from(r);
@@ -118,4 +118,7 @@ SaveFormat.register('assembly', Assembly.from, o => {
   for (const v of a.votes) if ('bill' in v) { const b = v.bill instanceof Bill ? v.bill : billsIn(o).find(x => x.id === v.bill); if (b) v.bill = b; else delete v.bill; }
   a.audQ = a.audQ.map(id => id == null || id === '' ? undefined : toPerson(o, id)).filter(p => p?.box === 'pool');
 }, (a, o) => ({ votes: a.votes.map(v => !('bill' in v) ? v : Object.fromEntries(Object.entries(v).flatMap(([k, x]) => k !== 'bill' ? [[k, x]] : billsIn(o).includes(x) ? [[k, x.id]] : []))), passed: a.passed, lawN: a.lawN, bills: a.bills, rdone: a.rdone, blun: a.blun, audW: a.audW,
-  audQ: a.audQ.filter(p => o.people.get(p.id) === p && p.box === 'pool').map(p => p.id), audT: a.audT, billOff: a.billOff, billSide: a.billSide, voteOff: a.voteOff, billNew: a.billNew }));
+  audQ: a.audQ.filter(p => inPoolBox(o, p)).map(p => p.id), audT: a.audT, billOff: a.billOff, billSide: a.billSide, voteOff: a.voteOff, billNew: a.billNew }));
+
+function inPoolBox(o, p) { return o.people.get(p.id) === p && p.box === 'pool'; }
+function talkOf(p) { return Array.isArray(p.talk) ? p.talk : []; }

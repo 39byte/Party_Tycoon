@@ -15,7 +15,8 @@
   // o: { fill(k), sel, label(k) → 둘째 줄, mark(k, x, y) → svg, click, aria(k), vb 보이는 범위 [x, y, w, h], cls }
   function map(o = {}) {
     const ks = Object.keys(MAP.d).sort((a, b) => METRO.includes(a) - METRO.includes(b) || (a === o.sel) - (b === o.sel));
-    const reg = k => `<path class="rg${k === o.sel ? ' sel' : ''}" d="${MAP.d[k]}" style="fill:${o.fill ? o.fill(k) : 'var(--land)'}"${o.click ? ` data-reg="${k}" role="button" tabindex="0" aria-pressed="${k === o.sel}" aria-label="${escapeHtml(o.aria ? o.aria(k) : NAMES[k])}"` : ''}><title>${escapeHtml(o.aria ? o.aria(k) : NAMES[k])}</title></path>`;
+    const label = k => escapeHtml(o.aria ? o.aria(k) : NAMES[k]);
+    const reg = k => `<path class="rg${k === o.sel ? ' sel' : ''}" d="${MAP.d[k]}" style="fill:${o.fill ? o.fill(k) : 'var(--land)'}"${o.click ? ` data-reg="${k}" role="button" tabindex="0" aria-pressed="${k === o.sel}" aria-label="${label(k)}"` : ''}><title>${label(k)}</title></path>`;
     const lab = k => { const [x, y] = LABEL_POSITIONS[k], m = METRO.includes(k), sub = o.label ? o.label(k) : '';
       return `<g class="ml${m ? ' sm' : ''}" transform="translate(${x} ${y})">${o.mark ? o.mark(k) : ''}<text y="${sub ? -6 : 10}">${NAMES[k]}</text>${sub ? `<text class="sub" y="${m ? 22 : 28}">${escapeHtml(sub)}</text>` : ''}</g>`; };
     return `<svg class="kmap${o.cls ? ' ' + o.cls : ''}" viewBox="${(o.vb || [40, 0, 980, 1560]).join(' ')}" role="group" aria-label="전국 지도">

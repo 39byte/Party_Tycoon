@@ -11,7 +11,7 @@ function regPoll(k) {
 }
 
 const vAvg = f => sum(regionList.map(r => f(r.k) * r.voters)) / VSUM;
-function poll() { const qs = Object.fromEntries(regionList.map(r => [r.k, regPoll(r.k)])); return Object.fromEntries(QIDS.map(id => [id, vAvg(k => qs[k][id])])); }
+function poll() { const qs = Object.fromEntries(regionList.map(r => [r.k, regPoll(r.k)])); return byParty(qs); }
 
 // S.support는 전국 값을 읽는 창구(저장 안 함). 다른 당의 전국 지지 무게는 RivalParty.rw(당 객체가 소유)
 function defSup(o) {
@@ -25,14 +25,14 @@ const POLL_N = 2500, POLL_POOL = 4;
 function pollTake() {
   const wk = Object.fromEntries(regionList.map(r => {
     const q = regPoll(r.k), c = Object.fromEntries(QIDS.map(id => [id, 0]));
-    for (let i = Math.max(1, Math.round(POLL_N * r.voters / VSUM)); i > 0; i--) { let x = random() * 100; c[QIDS.find(id => (x -= q[id]) < 0) ?? 'U']++; }
+    for (let i = pollSize(r); i > 0; i--) { let x = random() * 100; c[QIDS.find(id => (x -= q[id]) < 0) ?? 'U']++; }
     return [r.k, c];
   }));
 
   GameState.current.pubs = [...(GameState.current.pubs || []), wk].slice(-POLL_POOL);
   const pct = c => { const n = sum(QIDS.map(id => c[id])); return Object.fromEntries([...QIDS.map(id => [id, c[id] / n * 100]), ['n', n]]); };
   const now = Object.fromEntries(regionList.map(r => [r.k, pct(wk[r.k])]));
-  GameState.current.pub = { d: Clock.day, ...Object.fromEntries(QIDS.map(id => [id, vAvg(k => now[k][id])])),
+  GameState.current.pub = { d: Clock.day, ...byParty(now),
     reg: Object.fromEntries(regionList.map(r => [r.k, pct(Object.fromEntries(QIDS.map(id => [id, sum(GameState.current.pubs.map(w => w[r.k][id]))])))])) };
   pollTier();
 }
@@ -42,7 +42,7 @@ function pollTake() {
 function pollTier() {
   const ids = tierIds(), frac = c => { const n = sum(c); return c.map(x => x / n); };
   const draw = t => { let x = random(); const i = t.findIndex(p => (x -= p) < 0); return i < 0 ? 4 : i; };
-  const wk = Object.fromEntries(regionList.map(r => { const n = Math.max(1, Math.round(POLL_N * r.voters / VSUM));
+  const wk = Object.fromEntries(regionList.map(r => { const n = pollSize(r);
     return [r.k, Object.fromEntries(ids.map(id => { const c = [0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) c[draw(party(id).tier[r.k])]++; return [id, c]; }))]; }));
   GameState.current.tpubs = [...(GameState.current.tpubs || []), wk].slice(-POLL_POOL);
   GameState.current.pub.tier = {
@@ -172,7 +172,7 @@ function regDeadline(c) {
   if (c.type !== 'pres' && Election.filing(c).womenRatio >= 0.3) {
     // 여성추천보조금(정치자금법 제26조): 지역구 여성 30% 이상 추천 정당 간 의석·득표 비율로 배분(가정: 푸른내일당도 충족)
     const sP = seatTotal('P'), sC = seatTotal('C'), vP = party('P').lastVote || 0, vC = party('C').lastVote || 0;
-    const share = 0.5 * (sP + sC ? sP / (sP + sC) : 0) + 0.5 * (vP + vC ? vP / (vP + vC) : 0);
+    const share = 0.5 * shareOf(sP, sC) + 0.5 * shareOf(vP, vC);
     const w = LAW.voters * LAW.womenSubsidyUnit * share;
     if (w > 0) { earn(w, '보조금'); addLog(`여성추천보조금 ${formatWon(w)} 수령 (지역구 여성 후보 ${formatPercent(Election.filing(c).womenRatio, 0)}, 정치자금법 제26조).`, 'ok'); }
   }
@@ -214,7 +214,7 @@ function seatOrder(n = seatTotal) {
 
 function hemicycle(seats = seatTotal, vac = Math.max(0, assembly.vacancies())) {
   const total = LAW.totalSeats, rows = 8, INNER_RADIUS = 42, OUTER_RADIUS = 100, pts = [];
-  const radii = [...Array(rows)].map((_, i) => INNER_RADIUS + (OUTER_RADIUS - INNER_RADIUS) * i / (rows - 1)), sr = sum(radii);
+  const radii = [...Array(rows)].map((_, i) => lerpStep(INNER_RADIUS, OUTER_RADIUS, i, rows)), sr = sum(radii);
   const per = radii.map(r => Math.round(total * r / sr));
   per[rows - 1] += total - sum(per);
   radii.forEach((r, i) => { for (let j = 0; j < per[i]; j++) { const a = Math.PI * (1 - j / (per[i] - 1)); pts.push({ x: 110 + r * Math.cos(a), y: 106 - r * Math.sin(a), a }); } });
@@ -250,3 +250,6 @@ function raiseFunds(n) {
   return got;
 }
 
+function byParty(byRegionPoll) { return Object.fromEntries(QIDS.map(id => [id, vAvg(k => byRegionPoll[k][id])])); } // 지역별 조사 → 당별 전국 평균
+function pollSize(r) { return Math.max(1, Math.round(POLL_N * r.voters / VSUM)); } // 지역 표본 수
+function shareOf(a, b) { return a + b ? a / (a + b) : 0; }

@@ -192,7 +192,7 @@ async function pruneSaveDir(dir) {
   const files = [];
   for await (const [n, h] of dir.entries()) if (h.kind === 'file' && n.startsWith('정당키우기_') && n.endsWith('.json')) files.push({ n, t: (await h.getFile()).lastModified });
   files.sort((a, b) => a.t - b.t);
-  for (const f of files.slice(0, Math.max(0, files.length - SAVE_MAX))) await dir.removeEntry(f.n);
+  for (const f of overSaveMax(files)) await dir.removeEntry(f.n);
 }
 
 // 이 브라우저의 게임 데이터(진행 중 세이브·설정·자동 저장 목록·저장 폴더 지정)만 지우고 새로고침. 오프라인용 게임 파일 캐시, 같은 주소의 다른 사이트 데이터, 폴더에 저장된 파일은 그대로
@@ -219,7 +219,7 @@ async function saveToSlots() {
     await kvStore('readwrite', s => s.put({ k, name: saveName(k.slice(5)), party: party('P').name, data: SaveFormat.stringify(GameState.current) }, k));
     // ponytail: 정리할 때 세이브를 전부 읽음(정당 수 × SAVE_MAX개). 느려지면 정당 이름을 키에 넣어 범위로 읽기
     const ks = (await kvStore('readonly', s => s.getAll(SLOTS))).filter(x => slotParty(x) === party('P').name).map(x => x.k); // 키가 시각순으로 정렬됨
-    for (const old of ks.slice(0, Math.max(0, ks.length - SAVE_MAX))) await kvStore('readwrite', s => s.delete(old));
+    for (const old of overSaveMax(ks)) await kvStore('readwrite', s => s.delete(old));
   } catch (e) { ScreenRequests.toast('브라우저 저장 공간이 부족할 수 있습니다. 파일로 내보내 두세요.', 'sys', '자동 저장 실패'); }
 }
 
@@ -257,3 +257,4 @@ async function slotsModal() {
   });
 }
 
+function overSaveMax(list) { return list.slice(0, Math.max(0, list.length - SAVE_MAX)); } // 최근 SAVE_MAX개를 뺀 나머지

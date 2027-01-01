@@ -9,7 +9,7 @@ const govFig = k => { const p = region(k).chief; return p && figureById(p.id) ==
 
 // 무작위 인물(명부에 넣기 전 능력치만). x에 준 값은 그대로 씀
 function figSpec(pos, x = {}) {
-  const gender = x.gender || (x.name ? (FEMALE_NAMES.includes(x.name.slice(1)) ? 'F' : 'M') : random() < 0.22 ? 'F' : 'M'), integ = x.integ ?? Math.round(clamp(gauss() * 15 + 60, 10, 95));
+  const gender = x.gender || (x.name ? (genderByName(x.name)) : random() < 0.22 ? 'F' : 'M'), integ = x.integ ?? Math.round(clamp(gauss() * 15 + 60, 10, 95));
   const age = x.age || Math.round(randomBetween(40, 70)), wins = x.wins ?? (/^(d|pr|gov)$/.test(pos) ? clamp(Math.round((age - 40) / 8), 1, 4) : 0); // 처음부터 자리에 있던 사람은 나이만큼 당선 경력(1~4번)
   return { name: x.name || genName(gender, age), gender, age, job: x.job || pick(FIG_JOBS), ...(wins && { wins }),
     fame: x.fame ?? Math.round(randomBetween(pos === 'cand' ? 8 : 20, pos === 'gov' ? 60 : 45)), skill: x.skill ?? Math.round(randomBetween(40, 85)), integ, ...(x.rec ? { rec: x.rec, ban: !!x.ban } : genRec(integ, true)) };
@@ -67,7 +67,7 @@ function figSync(o) {
   }
 
   figList(o).filter(f => f.pos === 'gov' && o.regions[f.k].chief !== f).forEach(f => figDrop(o, f));
-  for (const r of Object.values(o.regions)) if (r.govParty && r.govParty !== 'P' && !(r.chief && figOf(o, r.chief.id) === r.chief)) r.chief = genFig(o, r.govParty, r.k, 'gov');
+  for (const r of Object.values(o.regions)) if (r.govParty && r.govParty !== 'P' && !(r.chief && chiefIsFig(o, r))) r.chief = genFig(o, r.govParty, r.k, 'gov');
   poolSync(o); rcabSync(o);
 }
 
@@ -86,7 +86,7 @@ function rcabSync(o) {
 function poolSync(o) {
   fpoolInit(o);
   for (const id of [...TR_IDS]) {
-    const room = Math.max(0, FPOOL - figList(o).filter(f => f.party === id && f.pos !== 'cand').length);
+    const room = Math.max(0, FPOOL - figList(o).filter(servingIn(id)).length);
     fpoolTrim(o, id, room);
     while (fpoolRows(id, o).length < room) fpoolAdd(o, id, { ...figSpec('cand'), home: figHome(id) });
   }

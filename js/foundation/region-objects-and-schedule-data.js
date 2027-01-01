@@ -12,13 +12,13 @@ const REG_FIELDS = ['members', 'chapter', 'leanNow', 'govParty', 'chief', 'ops',
 
 class Region extends Logic.Region {
   static fresh(k, rec = {}) { // 저장 기록(없거나 엉뚱해도 됨)에서 이 지역의 이번 게임 인스턴스를 만듦
-    const r = Object.create(regionByKey[k]), obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : undefined, num = x => Number.isFinite(x) ? x : undefined;
+    const r = Object.create(regionByKey[k]), obj = objOrNone, num = x => Number.isFinite(x) ? x : undefined;
     for (const f of REG_FIELDS) r[f] = undefined;
     r.members = num(rec.members) ?? 0; r.leanNow = num(rec.lean) ?? regionByKey[k].lean; r.chapter = rec.chapter ? true : undefined;
     r.govParty = typeof rec.govParty === 'string' ? rec.govParty : undefined; r.chief = num(rec.chief); r.ops = rec.ops === null ? null : num(rec.ops); // chief는 불러오는 동안은 uid(link가 Person으로 이음)
     r.gact = obj(rec.gact); r.auto = rec.auto ? true : undefined; r.seen = num(rec.seen);
     r.alert = rec.alert === 0 || rec.alert === 1 ? rec.alert : undefined; r.fac = Array.isArray(rec.fac) ? rec.fac.filter(x => typeof x === 'string') : undefined;
-    r.news = Array.isArray(rec.news) ? rec.news.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
+    r.news = Array.isArray(rec.news) ? rec.news.filter(isRecord) : [];
     return r;
   }
 
@@ -248,3 +248,5 @@ const PJ_N = { dev: '개발', care: '돌봄·복지', biz: '경제·일자리', 
 const PJ_ISSUE = { dev: 'region', care: 'welfare', biz: 'econ', safe: 'climate' }; // 전국 쟁점과 맞물리면 조금 유리
 const FAKE_CHARGES = ['당 대표 허위사실 공표', '당 회계 부정', '당원 명부 불법 활용', '후원금 유용'];
 
+function isRecord(x) { return x && typeof x === 'object' && !Array.isArray(x); } // 배열이 아닌 객체
+function objOrNone(x) { return isRecord(x) ? x : undefined; }

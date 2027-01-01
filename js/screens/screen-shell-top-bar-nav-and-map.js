@@ -85,7 +85,7 @@ function renderTop() {
 // 메뉴 탭에 붙는 숫자 알림. NAV_BADGE_SR: 화면 낭독기용 설명
 function navBadges() {
   const pend = Calendar.camps().filter(c => !Election.filing(c) && Clock.day <= regClose(c)).length + Calendar.byes().filter(ByElection.openForMe).length;
-  const cases = GameState.current.cases.filter(c => !c.mine).length;
+  const cases = otherCases().length;
   const unread = regionList.filter(r => !autoOn(r.k) && rUnread(r.k)).length; // 행정 자동화 중이면 지방 정부 탭 새 소식 알림 끔
   return { elec: GameState.current.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: GameState.current.stand.length, act: GameState.current.alerts.act.length, neg: GameState.current.alerts.neg.length, party: GameState.current.alerts.party.length, people: GameState.current.alerts.people.length, office: GameState.current.alerts.office.length };
 }
@@ -125,7 +125,7 @@ function renderPanel() {
 const SCENE_SUB = {
   home: () => GameState.current.phase === 'prep' ? `창당준비위원회 | 등록 기한 D-${Math.max(0, prepLeft())}` : `${IDEO[party('P').ideo]} 정당 | 대표 ${player().name}`,
   org: () => `시·도당 ${chaptersOk()}곳 | 당원 ${totalMembers().toLocaleString()}명`, act: () => `행동력 ${GameState.current.ap}/${apMax()} | 활동으로 인지도와 신뢰를 쌓으세요`,
-  people: () => `인재풀 ${poolList().length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? `${ne.name} D-${ne.day - Clock.day}` : '선거 일정'; },
+  people: () => `인재풀 ${poolList().length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? ddayLabel(ne) : '선거 일정'; },
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${GameState.current.cases.length}건`, party: () => `지지율 ${GameState.current.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
   pres: () => presidency.title(), fin: () => `보유 자금 ${formatWon(GameState.current.money)}`, law: () => '2026년 현행법 요약', log: () => `${turnNo()}턴째 소식`, guide: () => '목표: 대통령 배출', ach: () => `${ACHS.filter(([k]) => GameState.current.ach[k] != null).length}/${ACHS.length} 달성`,
 };
@@ -268,7 +268,7 @@ function bindPanel(panel) {
   bindElecPanel(panel);
   PANEL_BINDERS.forEach(bind => bind(panel)); // 탭 파일마다 자기 버튼을 여기 등록함
   panel.querySelector('[data-partyedit]')?.addEventListener('click', partyEdit);
-  bindAll(panel, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); });
+  bindPinfo(panel);
   bindAll(panel, '[data-negout]', b => negOutModal(+b.dataset.negout));
   const registerButton = panel.querySelector('#regParty'); if (registerButton) registerButton.onclick = registerParty;
 }
@@ -320,11 +320,11 @@ function leaderImg(file, done, modal) {
 
     const draw = () => {
       const s = baseScale * zoomLevel, w = image.width * s, h = image.height * s;
-      x = Math.min(0, Math.max(VIEW_SIZE - w, x)); y = Math.min(0, Math.max(VIEW_SIZE - h, y)); // 사진이 틀을 항상 꽉 채우게
+      x = keepInFrame(x, w); y = keepInFrame(y, h); // 사진이 틀을 항상 꽉 채우게
       pic.style.cssText = `width:${w}px;height:${h}px;transform:translate(${x}px,${y}px)`;
     };
 
-    const zoom = nz => { nz = Math.min(4, Math.max(1, nz)); const k = nz / zoomLevel; x = VIEW_SIZE / 2 - (VIEW_SIZE / 2 - x) * k; y = VIEW_SIZE / 2 - (VIEW_SIZE / 2 - y) * k; zoomLevel = nz; zoomRange.value = zoomLevel; draw(); }; // 틀 가운데 기준 확대
+    const zoom = nz => { nz = Math.min(4, Math.max(1, nz)); const k = nz / zoomLevel; x = zoomFromMid(x, k); y = zoomFromMid(y, k); zoomLevel = nz; zoomRange.value = zoomLevel; draw(); }; // 틀 가운데 기준 확대
     zoomRange.oninput = () => zoom(+zoomRange.value);
     cropView.onwheel = e => { e.preventDefault(); zoom(zoomLevel * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); };
 
@@ -362,7 +362,7 @@ class ProfileForm {
   photoField(who) {
     const cur = this.img;
     return `<div class="f">${this.photoLabel}<div class="imgpick">
-        <label><input type="radio" name="imgmode" value="def" ${cur ? '' : 'checked'}>${ART.face({ name: who.name, gender: who.gender, age: who.age }, party('P').color, 56)}<span>기본 그림</span></label>
+        <label><input type="radio" name="imgmode" value="def" ${cur ? '' : 'checked'}>${ART.face(faceOf(who), party('P').color, 56)}<span>기본 그림</span></label>
         <label><input type="radio" name="imgmode" value="up" ${cur ? 'checked' : ''}><span id="${this.id}Img">${cur ? this.imgTag(cur) : '<span class="face noimg">+</span>'}</span><span>사진 업로드</span></label>
         <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="${this.id}File" hidden aria-label="${this.photoLabel} 파일 고르기">
       </div><span class="imghint">.jpg, .png, .webp 지원<br>업로드 칸을 다시 누르면 다른 사진으로 바꿉니다.</span></div>`;
@@ -440,7 +440,7 @@ class PersonForm extends ProfileForm {
 function partyEdit() { new PartyForm().open(); }
 
 function personEdit(id) {
-  const p = poolList().find(x => x.id === id); if (p) new PersonForm(p).open();
+  const p = poolById(id); if (p) new PersonForm(p).open();
 }
 
 // 업적 탭: 달성한 업적과 날짜
@@ -454,7 +454,7 @@ const ACH_PROG = {
   caucus: () => [seatTotal('P'), 20, '석'], major: () => [seatTotal('P'), assembly.passNeed(), '석'], seat200: () => [seatTotal('P'), 200, '석'], laws10: () => [assembly.lawN, 10, '건'],
   govall: () => { const t = regionList.filter(r => region(r).govParty).length; return t ? [govCount('P'), t, '곳'] : null; },
   debt60: () => [GameState.current.negDays || 0, 60, '일'], rich: () => [Math.max(0, GameState.current.money), 1e11, '원'],
-  one: () => unityOn() ? [Math.round(party('P').unity), 98, ''] : null, rec3: () => [people({ kind: 'pool' }).filter(p => p.rec?.length).length, 3, '명'], hero: () => [Math.round(PlayerStanding.trust), 100, ''],
+  one: () => unityOn() ? [Math.round(party('P').unity), 98, ''] : null, rec3: () => [recordedPool().length, 3, '명'], hero: () => [Math.round(PlayerStanding.trust), 100, ''],
 };
 
 const achImg = k => `asset/ach_art/ach_${k}.webp`;
@@ -477,3 +477,7 @@ function pAch() {
 
 // 규칙 코드가 부탁하는 화면 일을 실제 함수에 이음(부를 때마다 이름으로 찾음: 테스트가 openModal을 바꿔 끼워 팝업을 모으는 것도 따라감)
 ScreenRequests.connect({ activityModal: k => ({ policy: () => policyModal(), accuse: () => accuseModal(), bill: () => billModal(), question: () => questionModal(), audit: () => auditModal(), talent: () => talentModal() })[k](), dealModal: (...a) => dealModal(...a), personInfo: k => personInfo(k), newGameModal: () => newGameModal(), settingsModal: (...a) => settingsModal(...a), toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), renderAll: () => renderAll(), renderTop: () => renderTop(), renderPanel: () => renderPanel(), sfx: n => Sound.sfx(n), checkAch: () => checkAch(), achToast: l => achToast(l), save: (...a) => save(...a), query: sel => $(sel) });
+
+function bindPinfo(root) { bindAll(root, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }); }
+function keepInFrame(v, size) { return Math.min(0, Math.max(VIEW_SIZE - size, v)); } // 사진이 틀을 항상 채우게
+function zoomFromMid(v, k) { return VIEW_SIZE / 2 - (VIEW_SIZE / 2 - v) * k; } // 틀 가운데를 기준으로 확대

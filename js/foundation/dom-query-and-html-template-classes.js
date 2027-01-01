@@ -59,7 +59,7 @@ const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg
 const face = (p, c, s = 44) => {
   const src = party('P')?.img && p.id === 0 ? party('P').img : p.img && okImg(p.img) ? p.img : '';
   if (src) return `<img class="face" src="${src}" width="${s}" height="${s}" alt="" style="box-shadow:0 0 0 1.5px ${c},0 2px 6px rgba(2,6,23,.22)">`;
-  return ART.face({ name: p.name, gender: p.gender || (FEMALE_NAMES.includes(p.name.slice(1)) ? 'F' : 'M'), age: p.age }, c, s);
+  return ART.face({ name: p.name, gender: p.gender || (genderByName(p.name)), age: p.age }, c, s);
 };
 
 let itipN = 0;
@@ -84,7 +84,8 @@ const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-[\
 function dosCard(p, o) {
   const stats = [['인지도', p.fame, '#4aa8f0'], ['역량', p.skill, '#34d399'], ['청렴', o.hide ? null : p.integ, '#f5c242'], ...(o.loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성도', loyShow(p), loyShow(p) < RISK ? '#f87171' : '#8b9cf4']] : []), ...(o.sw != null ? [['영향력', o.sw, '#c084fc']] : [])];
   const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
-  return `<div class="dp${o.cls ? ` ${o.cls}` : ''}"><div class="in"><div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${escapeHtml(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${o.bd || bdOf(p)}${bdImg(o.c, o.bd || bdOf(p)) ? ' bdi' : ''}" style="--pc:${o.c}${bdImg(o.c, o.bd || bdOf(p)) ? `;--img:url(${bdImg(o.c, o.bd || bdOf(p))})` : ''}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${escapeHtml(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${escapeHtml(rec)}</span>` : ''}</div>
+  const bd = o.bd || bdOf(p), img = bdImg(o.c, bd);
+  return `<div class="dp${o.cls ? ` ${o.cls}` : ''}"><div class="in"><div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${escapeHtml(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${bd}${img ? ' bdi' : ''}" style="--pc:${o.c}${img ? `;--img:url(${img})` : ''}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${escapeHtml(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${escapeHtml(rec)}</span>` : ''}</div>
     <h3 class="nm">${escapeHtml(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${escapeHtml(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${escapeHtml(o.fac)}</span>` : ''}</div>` : ''}</div>
     <div class="r"><div class="dhd">${o.edit || ''}${o.badge || ''}<div class="bio">${o.info.filter(Boolean).join(' | ')}</div></div>
       <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${escapeHtml(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
@@ -110,3 +111,18 @@ const stackBar = (label, parts, tail = '') => `<div class="ssbar" role="img" ari
 
 // 지지층 띠: 충성(파랑) | 우호(옅은 파랑) | 중립 | 적대(옅은 빨강) | 혐오(빨강). 당과 상관없이 같은 색
 const TIER_C = ['var(--loyal)', 'var(--friend)', 'transparent', 'color-mix(in srgb,var(--danger) 40%,transparent)', 'var(--danger)'];
+
+function mapValues(o, f) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)])); }
+function between(list, a, b) { return list.filter(x => x.d >= a && x.d <= b); } // 날짜(d)가 기간 안인 것
+function faceOf(p) { return { name: p.name, gender: p.gender, age: p.age }; } // 얼굴 그림에 쓰는 값
+function liList(texts) { return texts.map(x => `<li>${escapeHtml(x)}</li>`).join(''); }
+function bindTyped(input, go) { input.oninput = e => { if (!e.isComposing) go(); }; input.addEventListener('compositionend', go); } // 한글 조합이 끝난 뒤 검색
+function dotNames(xs) { return xs.map(x => x.n).join('·'); }
+function genderByName(name) { return FEMALE_NAMES.includes(name.slice(1)) ? 'F' : 'M'; }
+function lerpStep(a, b, i, n) { return a + (b - a) * i / (n - 1); } // a~b를 n칸으로 나눈 i번째
+function ddayLabel(e) { return `${e.name} D-${e.day - Clock.day}`; }
+function dotDate(t) { return `${t.getUTCMonth() + 1}.${t.getUTCDate()}`; }
+function clickClose() { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); }
+function jobTail(p) { return p.job ? ' | ' + escapeHtml(p.job) : ''; }
+function unwatchedFirst(k) { return GameState.current.watch[k] ? 0 : 1; } // 관심 표시한 것 먼저
+function negotiatorNote() { return `<p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>`; }

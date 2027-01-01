@@ -145,7 +145,7 @@ class Assembly {
     });
 
     this.submitRival();
-    bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
+    clampStanding();
     ScreenRequests.checkAch();
   }
 
@@ -157,12 +157,12 @@ class Assembly {
     // 역풍(정책 발표보다 느슨): 노선 밖 분야는 90일 안에 3번째부터, 헤드라인에 없는 분야는 조금만
     assembly.billOff = (assembly.billOff || []).filter(d => Clock.day - d < BILL_OFF_DAYS);
     if (f < 1) assembly.billOff.push(Clock.day);
-    const nOff = f < 1 ? assembly.billOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === issue || n.a?.includes(issue)), bad = [];
+    const nOff = f < 1 ? assembly.billOff.length : 0, stray = offHeadline(issue), bad = [];
     const o3 = 3 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
-    if (nOff >= o3) { bump(PlayerStanding, 'trust', -Math.min(4, nOff - o3 + 1)); bad.push('노선과 동떨어진 법안만 낸다는 지지층 반발이 나왔습니다.'); }
+    if (nOff >= o3) { offLineBacklash(nOff - o3); bad.push('노선과 동떨어진 법안만 낸다는 지지층 반발이 나왔습니다.'); }
 
     // 중도 정당: 90일 안에 한쪽 노선 법안이 반대쪽보다 3건 이상 많아지면 역풍(반대쪽 법안을 내면 상쇄)
-    const ln = party('P').ideo === 0 && difficulty().side ? issueSide(issue) : 0; // 신인·노련한 인사는 중도 쏠림 역풍 없음
+    const ln = centrist() ? issueSide(issue) : 0; // 신인·노련한 인사는 중도 쏠림 역풍 없음
     assembly.billSide = (assembly.billSide || []).filter(x => Clock.day - x.d < BILL_OFF_DAYS);
     if (ln) assembly.billSide.push({ d: Clock.day, s: ln });
     const nSide = ln ? sum(assembly.billSide.map(x => x.s * ln)) : 0;
@@ -181,13 +181,13 @@ class Assembly {
     if (!who && (this.rivalBills().length >= 4 || random() > 0.45)) return;
     const gov = !who && !presidency.ruling() && random() < 0.3, ids = [...TR_IDS], w = ids.map(id => seatTotal(id) + 2);
     let x = random() * sum(w); // 당이 정해져 있어도 random()은 늘 한 번 씀
-    const by = who || (gov ? presidency.party : ids.find((id, i) => (x -= w[i]) < 0));
+    const by = who || (gov ? presidency.party : pickAt(ids, w, x));
     const pool = RBILLS.filter(r => Math.abs(r.side - party(by).ideo) <= 1 && !(r.big && seatTotal(by) < 20) && !assembly.bills.some(b => b.t === r.t) && !presidency.vetoWait.some(w => w.b.t === r.t) && !assembly.rdone.some(x => x.t === r.t && Clock.day - x.d < RB_AGAIN));
     if (!pool.length) return;
 
     // 우리처럼 노선 궁합으로 고름: 궁합 높은 분야·노선 가까운 법안 위주, 궁합 낮은(<1) 분야는 드물게. 이번 주 헤드라인에 자주 나온 분야일수록 더(한 건당 +30%)
     const ide = party(by).ideo, hs = press.heads(), ws = pool.map(r => { const f = issueOf(r.issue).fit[Math.round(ide) + 1]; return f ** 4 * (f < 1 ? 0.3 : 1) * (1.2 - Math.abs(r.side - ide)) * (1 + 0.3 * hs.filter(n => n.i === r.issue).length); });
-    const r = pickWeighted(pool, ws) || pool[0], mp = mpList().find(m => m.party === by && (party(by).seatRec.d[m.k] || 0) > 0);
+    const r = pickWeighted(pool, ws) || pool[0], mp = mpList().find(m => m.party === by && distWon(by, m.k) > 0);
     const pop = clamp(0.5 + (r.issue === GameState.current.issue ? 0.05 : 0) + gauss() * 0.15, 0.15, 0.85), poll = Math.round(clamp(pop + gauss() * 0.05, 0.05, 0.95) * 100);
     const b = Object.assign(new RivalBill(), { id: ++GameState.current.seq, t: r.t, issue: r.issue, side: r.side, fx: r.fx, by, gov, mp: mp ? mp.name : genName('M', mp?.age ?? randomBetween(40, 65)), ...(mp && { sponsor: mp }), pop, poll, stance: 0, stage: 0, tries: 0, next: Clock.day + 21, lobbied: 0 });
     assembly.bills.push(b); assembly.billNew = 1; // 국회 탭 빨간 점
@@ -234,7 +234,7 @@ class Assembly {
       assembly.voteOff = (assembly.voteOff || []).filter(d => Clock.day - d < BILL_OFF_DAYS); assembly.voteOff.push(Clock.day);
       const nOff = assembly.voteOff.length;
       const o3 = 3 + difficulty().offPlus;
-      if (nOff >= o3) { bump(PlayerStanding, 'trust', -Math.min(4, nOff - o3 + 1)); this.news(b, `'${b.t}' 찬성 당론에 노선이 다른 법안만 밀어준다는 지지층 비판이 나왔습니다`); }
+      if (nOff >= o3) { offLineBacklash(nOff - o3); this.news(b, `'${b.t}' 찬성 당론에 노선이 다른 법안만 밀어준다는 지지층 비판이 나왔습니다`); }
     }
 
     relAdd(b.by, s * 6, `'${b.t}' ${s > 0 ? '찬성' : '반대'} 당론`);
@@ -248,7 +248,7 @@ class Assembly {
   recentBills() { return assembly.passed.slice().sort((a, b) => b.d - a.d).slice(0, 10).map(l => [l, this.voteOf(l.vid)]); }
 
   setStance(id, s) {
-    const b = assembly.bills.find(x => x.id === id);
+    const b = billById(id);
     if (!b || GameState.current.over || left || b.lobbied) return;
     if (b.pledge && s !== -1) { // 계파에 약속한 반대 당론을 뒤집음
       delete b.pledge; uniAdd(-10);
@@ -263,7 +263,7 @@ class Assembly {
   canLobby(b) { return b.by && b.stance && !b.lobbied && !left && GameState.current.ap >= 1 && GameState.current.money >= dCost(1e7); }
 
   lobby(id) {
-    const b = assembly.bills.find(x => x.id === id);
+    const b = billById(id);
     if (!b || !this.canLobby(b)) return;
     spend(1e7, '활동'); GameState.current.ap--; b.lobbied++; this.whip(b, 'P');
     const msg = `'${b.t}' 표 단속: 우리 당 의원들에게 ${b.stance > 0 ? '찬성' : '반대'} 당론을 지키라고 단속했습니다. (예상 찬성 ${Math.round(this.expectedYes(b))}표)`;
@@ -394,3 +394,7 @@ const billFit = k => issueOf(k).fit[party('P').ideo + 1];
 // 분야의 노선 쏠림(issueSide): 진보 궁합 − 보수 궁합이 0.15 이상이면 진보(1), −0.15 이하면 보수(−1), 아니면 0
 const issueSide = k => { const f = issueOf(k).fit, d = f[2] - f[0]; return d >= 0.15 ? 1 : d <= -0.15 ? -1 : 0; };
 
+function offLineBacklash(over) { bump(PlayerStanding, 'trust', -Math.min(4, over + 1)); } // 노선과 동떨어진 행보가 쌓이면 신뢰 하락
+function billById(id) { return assembly.bills.find(x => x.id === id); }
+function offHeadline(k) { return press.heads().some(n => n.i) && !press.heads().some(n => n.i === k || n.a?.includes(k)); } // 이번 주 헤드라인과 동떨어짐
+function centrist() { return party('P').ideo === 0 && difficulty().side; } // 중도 정당(난이도가 쏠림 역풍을 켬)

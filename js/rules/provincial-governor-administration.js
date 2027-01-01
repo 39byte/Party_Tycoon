@@ -88,7 +88,7 @@ class LocalGov {
     GameState.current.cd[`govern:${k}:${pj}`] = Clock.day + ACT.govern.cd; GameState.current.aap--;
     const pj_ = this.pjAdj(pj), pr = x => clamp(x + pj_, 0.05, 0.95), before = region(k).ops, need = this.designated.filter(x => pjHit(realOf(x), pj));
     const P = GOV_PROJ.find(p => p.k === pj), c = P.c, say = t => t.replace('{n}', n), [p0, up, dn] = PJ_BASE[c], dm = demMulK(k, c), ap = this.apt, ak = ap?.apt?.[c] || 0;
-    const pB = pr(p0), pOk = Logic.okP(c === 'care' || c === 'safe' ? clamp(pB + (player().skill - 55) / 200, 0.1, 0.92) : pB, difficulty().fail); // 돌봄·안전은 대표 역량 운(luck)을 탐
+    const pB = pr(p0), pOk = Logic.okP(c === 'care' || c === 'safe' ? skillOdds(pB) : pB, difficulty().fail); // 돌봄·안전은 대표 역량 운(luck)을 탐
     const gain = up * dm * Logic.styleMul(ap?.st) * (need.length ? 1.25 : 1), loss = dn * Logic.flopMul(ak, ap?.st), ok = random() < pOk; // 맞는 현안을 풀면 효과 1.25배
     let msg;
 

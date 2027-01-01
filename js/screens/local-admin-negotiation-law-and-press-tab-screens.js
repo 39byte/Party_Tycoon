@@ -46,7 +46,7 @@ const localAdmin = {
       out.push(region(c[0]).local.run(c[1], true));
     }
 
-    bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
+    clampStanding();
     out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
     if (out.length) toast(`${out.length}건 중 ${out.filter(r => r.ok).length}건 성공`, out.every(r => r.ok) ? 'ok' : out.some(r => r.ok) ? '' : 'bad', "행정 사업 자동 진행 결과");
   },
@@ -109,17 +109,17 @@ let gmapOpen = false; // 광역단체장 지도를 펼쳤는지
 function bannerItems() {
   const out = [], ne = nextElection(), camps = Calendar.camps();
   for (const c of camps) if (inCampaign(c)) out.push(['선거', `${c.name} 공식 선거운동기간 | 투표일 D-${c.day - Clock.day}`, 'elec', 'hot']);
-  if (ne && !out.length && ne.day - Clock.day <= 30) out.push(['선거', `${ne.name} D-${ne.day - Clock.day}`, 'elec', 'hot']);
+  if (ne && !out.length && ne.day - Clock.day <= 30) out.push(['선거', ddayLabel(ne), 'elec', 'hot']);
 
   if (GameState.current.phase === 'reg') {
     for (const c of camps) { const dl = regClose(c) - Clock.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
     for (const e of SCHED) { const st = e.day - LAW.nomDays - Clock.day; if (st > 0 && st <= 14 && !GameState.current.done[e.key]) out.push(['공천', `${e.name} 공천 시작 D-${st}`, 'elec', '']); }
   }
 
-  const regs = Calendar.byes().filter(ByElection.openForMe), soon = Calendar.byes().filter(b => !b.on && b.day - ByElection.nomDays(b) - Clock.day <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && Clock.day > ByElection.regDay(b) && b.day - Clock.day <= 30);
+  const regs = Calendar.byes().filter(ByElection.openForMe), soon = Calendar.byes().filter(b => !b.on && daysToNom(b) <= 14), vote = Calendar.byes().filter(b => !b.with && b.on && Clock.day > ByElection.regDay(b) && b.day - Clock.day <= 30);
   const bn = xs => xs.length === 1 ? ByElection.label(xs[0]).replace(' 보궐선거', '') + ' ' : '', cnt = xs => xs.length > 1 ? `${xs.length}곳 ` : '';
   if (regs.length) { const dl = Math.min(...regs.map(b => ByElection.regDay(b) - Clock.day)); out.push(['보궐', `${bn(regs)}보궐선거 ${cnt(regs)}후보 등록 마감 D-${dl}${regs.length > 1 ? '(가장 빠른 곳)' : ''}`, 'elec', dl <= 14 ? 'warn' : '']); }
-  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => b.day - ByElection.nomDays(b) - Clock.day))}`, 'elec', '']);
+  if (soon.length) out.push(['보궐', `${bn(soon)}보궐선거 ${cnt(soon)}공천 시작 D-${Math.min(...soon.map(b => daysToNom(b)))}`, 'elec', '']);
   if (vote.length) out.push(['보궐', `${bn(vote)}보궐선거 ${cnt(vote)}투표일 D-${Math.min(...vote.map(b => b.day - Clock.day))}`, 'elec', '']);
   if (presidency.ruling() && !presidency.acting && CAB.some(c => !presidency.member(c.k))) out.push(['내각', `내각 공석 ${CAB.filter(c => !presidency.member(c.k)).length}자리 | 청와대 탭에서 지명하세요`, 'pres', 'warn']);
   if (presidency.trial) out.push(['탄핵', '헌법재판소 대통령 탄핵심판 진행 중', 'office', 'warn']);
@@ -218,7 +218,7 @@ function pLog() {
     if (feedF === 'all' && b) parts.push(briefPills(b));
     if (on('news') && news.length) parts.push(`<h3 style="margin-top:12px">헤드라인</h3>${newsList(news)}`);
     for (const [c, n] of Object.entries(WIRE_C)) { // 법안 진행(ref 있는 국회 소식)이 먼저
-      const all = w.wire.filter(x => x.c === c), ns = c === 'hall' ? all.filter(x => x.ref != null).map(x => x.t) : [], ws = c === 'hall' ? all.filter(x => x.ref == null) : all;
+      const all = w.wire.filter(x => x.c === c), ns = c === 'hall' ? refTitles(all) : [], ws = c === 'hall' ? all.filter(x => x.ref == null) : all;
       if (on(c) && (ws.length || ns.length)) parts.push(`<h3 style="margin-top:12px">${n} 소식</h3>${ns.length ? noteList(ns) : ''}${ws.length ? timed(ws) : ''}`);
     }
     if (on('mine') && w.logs.length) parts.push(`<h3 style="margin-top:12px">우리 당 기록</h3>${timed(w.logs, true)}`);
@@ -240,7 +240,7 @@ function dealModal(target, title, intro, deals, reason) {
   ScreenRequests.openModal({
     title, wide: true,
     html: `${intro}
-      <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
+      ${negotiatorNote()}
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
       ${dealButtons(deals, reason, x => negOdds(x.k, target.party, target))}`,
     buttons: [{ t: '닫기' }],
@@ -281,7 +281,7 @@ function negCard() {
   if (GameState.current.phase !== 'reg') return `<div class="card"><h2>교섭</h2><p class="small muted">정식 정당으로 등록하면 다른 정당·의원·원외 인사와 교섭할 수 있습니다.</p></div>`;
 
   // 별(관심)을 켠 정당은 맨 왼쪽, 인물은 맨 위로. 같은 묶음 안에선 원래 순서
-  const live = liveMPs(), star = k => GameState.current.watch[k] ? 0 : 1;
+  const live = liveMPs(), star = unwatchedFirst;
 
   // 인물: 별 켠 사람 먼저(원래 순서), 나머지는 친분 높은 순 → 대화 많은 순
   const tn = m => talkTotal(m), byStarP = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)) || y.rel - x.rel || tn(y) - tn(x));
@@ -342,3 +342,5 @@ PANEL_BINDERS.push(panel => {
   bindAll(panel, '[data-autok]', b => { region(b.dataset.autok).auto = b.checked ? true : undefined; Sound.sfx('click'); save(); renderAll(); }, 'onchange');
   bindAll(panel, '[data-des]', b => toggleDes(+b.dataset.des));
 });
+
+function daysToNom(b) { return b.day - ByElection.nomDays(b) - Clock.day; } // 보궐 공천 시작까지 남은 날

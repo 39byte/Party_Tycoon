@@ -5,7 +5,7 @@ function poolCard(p, o = {}) {
   facInit(p);
   const uni = unityOn(), cab = presidency.postOf(p);
   return dosCard(p, { c: party('P').color, bd: cab ? 'blue' : undefined, info: basicInfo(p), roles: [roleLabel(p), cab?.n], post: titlesOf(p),
-    fac: difficulty().uni > 0 ? `${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}` : '', rec: p.rec, loy: uni, sw: sway(p), ...o });
+    fac: difficulty().uni > 0 ? `${FACS[p.fac]}${headMark(uni, p)}` : '', rec: p.rec, loy: uni, sw: sway(p), ...o });
 }
 
 // 다른 당 의원·인물(명부 fig)의 당직·계파
@@ -25,13 +25,13 @@ const talkHTML = (m, own) => `<h3 style="margin-top:14px">${own ? '들은 말' :
 function govInfo(k) {
   const p = region(k).chief; if (!p) return;
   const q = { ...p, fame: p.fame ?? 0, skill: p.skill ?? 50, home: p.home };
-  ScreenRequests.openModal({ title: p.name, html: p.id != null && person(p.id) ? poolCard(person(p.id), { extra: `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>` })
-    : dosCard(q, { c: party('P').color, bd: 'city', info: [escapeHtml(party('P').name), ...basicInfo(p)], roles: [region(k).title], rec: p.rec, hide: p.integ == null, extra: `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>` }), buttons: [{ t: '닫기' }] });
+  ScreenRequests.openModal({ title: p.name, html: p.id != null && person(p.id) ? poolCard(person(p.id), { extra: opsExtra(k) })
+    : dosCard(q, { c: party('P').color, bd: 'city', info: [escapeHtml(party('P').name), ...basicInfo(p)], roles: [region(k).title], rec: p.rec, hide: p.integ == null, extra: opsExtra(k) }), buttons: [{ t: '닫기' }] });
 }
 
 // 우리 당 인재 프로필
 function poolInfo(id) {
-  const p = poolList().find(x => x.id === id); if (!p) return;
+  const p = poolById(id); if (!p) return;
   const w = !p.leader && ptalkWhy(p);
   ScreenRequests.openModal({ title: p.name, wide: !p.leader, html: `${p.leader ? '' : `<div class="pi2"><div class="pi2t">${talkHTML(p, 1)}</div><div>`}${poolCard(p)}
       ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${escapeHtml(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${isFacHead(p) ? ', 계파 수장이라 결속↑ | 같은 계파 충성↑ | 다른 비주류 계파↓' : ''}${meetWhy(p) ? `<br><span class="warn">${escapeHtml(meetWhy(p))}</span>` : ''}</small></button>` : ''}${offerable(p) ? `<button class="btn" data-poffer ${offerWhy(p) ? 'disabled' : ''}>먼저 제안하기<small>정책·공천·당직 약속 | 반년에 한 번${offerWhy(p) && !meetWhy(p) ? `<br><span class="warn">${escapeHtml(offerWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
@@ -55,7 +55,7 @@ function personInfo(key) {
   const mp = key[0] === 'm', m = (mp ? mpList() : outList()).find(x => x.id === +key.slice(1)); if (!m) return;
   const c = mp ? partyColor(m.party) : m.party ? partyColor(m.party) : '#64748B', open = recOpen(m, mp);
 
-  ScreenRequests.openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [escapeHtml(mp ? party(m.party).label : m.party ? party(m.party).name : '무당적'), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(figureById(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(figureById(figOfTalk(m))) : {}) })}
+  ScreenRequests.openModal({ title: m.name, wide: true, html: `<div class="pi2"><div class="pi2t">${talkHTML(m)}</div><div>${dosCard(m, { c, bd: mp ? 'na' : 'hq', info: [escapeHtml(mp ? party(m.party).label : affName(m)), ...basicInfo({ ...m, job: mp || outK(m).pol ? talkJob(m) : '', home: undefined, k: undefined }), mp ? '' : `${region(m).n} 기반`], roles: [mp ? `${region(m).n} 지역구 국회의원` : m.title], rec: open ? m.rec : null, hide: !open, sw: rivSw(figureById(figOfTalk(m))), extra: `<div class="extra">개인 친분 ${REL_N(m.rel)} (${Math.round(m.rel)})</div>`, ...(mp ? figTags(figureById(figOfTalk(m))) : {}) })}
       ${open ? `<p class="tip">${mp ? '현직 국회의원이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)' : m.kind === 'exMin' ? '장관 인사청문 때 범죄경력이 제출돼 공개돼 있습니다(인사청문회법)' : '선거에 나갔던 인물이라 전과 기록이 공개돼 있습니다(공직선거법 제49조)'}.</p>`
         : '<p class="tip" style="margin-top:10px">청렴도와 전과는 영입한 뒤에 알 수 있습니다.</p>'}</div></div>`,
     buttons: [...(mp ? [{ t: '교섭 명단에서 빼기', fn: () => { if (figureById(m.id)) delete m.neg; else removeFrom(GameState.current, 'gone', m); ScreenRequests.toast(`${m.name} 의원 | 다시 넣으면 그동안의 친분이 이어집니다.`, '', '교섭 명단 제외'); ScreenRequests.renderAll(); } }]
@@ -96,7 +96,7 @@ function accuseModal(keep) {
             <p class="small ${warn ? 'warnt' : 'muted'}">${escapeHtml(warn || `불기소·무죄 시 역풍 | 근거 없는 고발 시 무고 맞고소(형법 제156조) 위험 | 상대 당보다 신뢰가 높을수록 기소·유죄의 파장이 큼${viewState.g === 'pres' ? ' | 대통령은 재직 중 기소되지 않아(헌법 제84조) 수사 결과 발표로 끝남' : ''}`)}</p></div>
             <div class="btns"><button class="btn" data-cancel>취소</button><button class="btn pri" data-go ${!entry || busy || !viewState.ch.length || blockReason('accuse') ? 'disabled' : ''}>고발장 제출</button></div></div></div>`;
 
-        box.querySelector('[data-cancel]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
+        box.querySelector('[data-cancel]').onclick = clickClose;
         bindAll(box, '[data-g]', b => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
         bindAll(box, '[data-t]', b => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
         bindAll(box, '[data-ch]', b => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
@@ -107,3 +107,5 @@ function accuseModal(keep) {
       draw();
     } });
 }
+
+function opsExtra(k) { return `<div class="extra">행정 지지도 ${Math.round(region(k).ops ?? 50)}</div>`; }

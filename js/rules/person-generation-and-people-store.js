@@ -283,12 +283,12 @@ const POSTS = [['sup', '최고위원', '앉힌 사람이 비주류·소장파면
 
 // 당직 자리는 인물 객체가 가짐(dpost = { p: 당 id, k: 자리 }). 자리의 주인은 그 당 상자(우리 인재풀 | 다른 당 명부)에서 찾음. 떠난 사람은 상자 밖이라 자리가 자동으로 빔
 const partyBox = id => id === 'P' ? poolList() : figList();
-const holderOf = (id, k) => partyBox(id).find(p => p.party === id && p.dpost?.p === id && p.dpost.k === k);
+const holderOf = (id, k) => partyBox(id).find(p => holdsPost(p, id) && p.dpost.k === k);
 const seat = (p, id, k) => { if (p) p.dpost = { p: id, k }; };
 const unseat = p => { if (p) delete p.dpost; };
-const clearPosts = id => { for (const p of partyBox(id)) if (p.party === id && p.dpost?.p === id && ['sup', 'sec', 'flr'].includes(p.dpost.k)) delete p.dpost; }; // 당직 3자리만(대표·상임고문은 그대로)
+const clearPosts = id => { for (const p of partyBox(id)) if (holdsPost(p, id) && ['sup', 'sec', 'flr'].includes(p.dpost.k)) delete p.dpost; }; // 당직 3자리만(대표·상임고문은 그대로)
 const postOf = k => { const p = holderOf('P', k); return p && (k !== 'flr' || isMP(p)) ? p : null; };
-const postOk = (k, p) => !p.leader && (k !== 'flr' || isMP(p)) && !['sup', 'sec', 'flr'].includes(p.dpost?.k); // 상임고문은 최고위원 등 자리에 앉을 수 있음(상임고문 표시는 덮어씀)
+const postOk = (k, p) => !p.leader && (k !== 'flr' || isMP(p)) && !topPost(p); // 상임고문은 최고위원 등 자리에 앉을 수 있음(상임고문 표시는 덮어씀)
 
 function postSet(k, id) {
   if (GameState.current.over || left || !unityOn()) return;
@@ -312,8 +312,8 @@ const postMul = (k, w) => { const p = unityOn() && postOf(k); return p ? 1 + (p.
 // 비주류 징계: 결속은 당장 오르지만 당원이 줄고 비주류 충성이 떨어지며, 숨긴 일이 제보될 수 있음
 function discipline() {
   for (const r of regionList) region(r).members = Math.round(region(r).members * 0.92);
-  PlayerStanding.trust -= 2; uniAdd(8); poolList().forEach(p => { if (p.fac === 2) bump(p, 'loy', -12); });
-  if (GameState.current.risks.length && random() < 0.5) { court.exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; }
+  PlayerStanding.trust -= 2; uniAdd(8); poolList().forEach(sulk);
+  if (riskStrikes()) { court.exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; }
   return '비주류 일부가 탈당했습니다.';
 }
 
@@ -338,7 +338,7 @@ function poolMeet(id) {
   if (head && meetRefused(p)) { ScreenRequests.closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
   bump(p, 'loy', g);
-  const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
+  const u = head ? +(facPull(sk, p) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
   const up = head ? facRally(p, g, poolList().filter(isMP)) : 0;
   const ripple = head ? ` | ${FACS[p.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}` : '';
   ScreenRequests.closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${ripple}${meetSay(p)}`);
@@ -360,13 +360,13 @@ function offerOpts(h) {
 }
 
 function offerModal(id) {
-  const h = person(id); if (!h || !offerable(h) || offerWhy(h) || GameState.current.over || left) return;
+  const h = offerTarget(id); if (!h) return;
   ScreenRequests.openModal({ title: `${h.name} 의원에게 제안`, html: `<p>무엇을 먼저 제안할까요? 행동력 1을 쓰고, 면담과 대기 시간을 함께 씁니다. 제안은 당 전체에서 반년에 한 번 할 수 있습니다.</p><div class="choices">${offerOpts(h).map(o => `<button class="btn" data-offer="${o.k}" ${o.why ? 'disabled' : ''}>${escapeHtml(o.t)}<small>${o.s}${o.why ? `<br><span class="warn">${o.why}</span>` : ''}</small></button>`).join('')}</div>`,
     buttons: [{ t: '닫기' }], onOpen: m => bindAll(m, '[data-offer]', b => { ScreenRequests.sfx('click'); facOffer(id, b.dataset.offer); }) });
 }
 
 function facOffer(id, k) {
-  const h = person(id); if (!h || !offerable(h) || offerWhy(h) || GameState.current.over || left) return;
+  const h = offerTarget(id); if (!h) return;
   const o = offerOpts(h).find(x => x.k === k); if (!o || o.why) return;
   GameState.current.ap--; h.mcd = Clock.day + 14; GameState.current.cd.offer = Clock.day + OFFER_CD;
   ScreenRequests.closeModal();
@@ -396,7 +396,7 @@ function meetSay(p) {
     (x => x && (w => ['인물 이야기', `${w.name} 의원이 요즘 탈당 얘기를 흘리고 다닌대요.`, w])(random() < tp ? x : pick(mps)))(mps.filter(x => x.loy < 35).sort((a, b) => a.loy - b.loy)[0]),
   ].filter(Boolean);
 
-  const seen = (p.talk || []).slice(-3).map(x => x.t), pool = says.filter(x => !seen.includes(x[1])), [k, t, w] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
+  const pool = freshSays(p, says), [k, t, w] = pick(pool.length ? pool : says); // 최근 3번 한 얘기는 되풀이하지 않음
   infoWho = w ? 'p' + w.id : null;
   pushCap(p.talk ??= [], { id: ++GameState.current.seq, d: Clock.day, k, t }, TALK_N);
   return `\n\n면담 중에 이런 얘기를 들었습니다.\n\n"${t}"`;
@@ -419,3 +419,16 @@ const POOL_MAX = 350;
 // 저장할 때 참조는 그 사람이 저장소에 있는 같은 객체이고 자리에 맞는 상자(box)에 있을 때만 남김(같은 인스턴스가 다른 상자로 옮겨 가면 그 자리의 참조는 낡은 것)
 const FIGS = /^figs$/;
 const refLive = (o, p, box) => o.people.get(p.id) === p && (!box || box.test(p.box));
+
+function offerTarget(id) { const h = person(id); return !h || !offerable(h) || offerWhy(h) || GameState.current.over || left ? null : h; } // 지금 제안할 수 있는 의원
+function freshSays(p, says) { const seen = (p.talk || []).slice(-3).map(x => x.t); return says.filter(x => !seen.includes(x[1])); } // 최근 3번 한 얘기는 되풀이하지 않음
+function recordedPool() { return people({ kind: 'pool' }).filter(p => p.rec?.length); } // 전과 있는 인재
+function sulk(p) { if (p.fac === 2) bump(p, 'loy', -12); } // 비주류는 불만이 쌓임
+function headMark(uni, p) { return uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''; }
+function holdsPost(p, id) { return p.party === id && p.dpost?.p === id; } // 그 당에서 당직을 맡음
+function topPost(p) { return ['sup', 'sec', 'flr'].includes(p.dpost?.k); } // 최고위원·사무총장·원내대표
+function facPull(sk, p) { return (1 + 3 * sk) * (1 - p.loy / 100); } // 역량이 크고 충성이 낮을수록 큼
+function servingIn(id) { return f => f.party === id && f.pos !== 'cand'; }
+function riskStrikes() { return GameState.current.risks.length && random() < 0.5; }
+function allTalk() { return talkers().flatMap(m => m.talk || []); }
+function poolById(id) { return poolList().find(x => x.id === id); }

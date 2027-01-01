@@ -36,7 +36,7 @@ function newState(form) {
 
 // 새 게임의 뼈대(newState의 S)에서 처음 값이 필요한 칸을 v3 한 판으로 채움(S === o). 옛 저장을 v3로 바꾸는 일은 legacy.js 몫이고, 여기는 빈 상태에서 시작하는 값만 정함
 function freshWorld(o) {
-  const cell = v => Object.fromEntries(regionList.map(r => [r.k, v]));
+  const cell = byRegion;
   defTrust(o); defFame(o); o.diag = { hist: [], ev: {} };
   for (const [id, t] of Object.entries(seedTier(o))) o.parties[id].tier = t;
   seedReg(o); defSup(o); pollTake(); // 지역 진짜 지지율·지지층 첫 분포, 첫 여론조사

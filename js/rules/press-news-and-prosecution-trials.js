@@ -55,8 +55,8 @@ const press = {
     return n;
   },
 
-  list(c) { return GameState.current.outlets.flatMap(o => o[c]).filter(n => !(n instanceof StanceNews)).sort((p, q) => p.d - q.d || p.id - q.id); }, // 분류 하나(날짜·번호 순, 기조 뉴스 제외)
-  all() { return GameState.current.outlets.flatMap(o => SaveFormat.PRESS_C.flatMap(c => o[c])).sort((p, q) => p.d - q.d || p.id - q.id); }, // 헤드라인을 뺀 모든 소식(기조 뉴스 포함)
+  list(c) { return GameState.current.outlets.flatMap(o => o[c]).filter(n => !(n instanceof StanceNews)).sort(byDateId); }, // 분류 하나(날짜·번호 순, 기조 뉴스 제외)
+  all() { return GameState.current.outlets.flatMap(o => SaveFormat.PRESS_C.flatMap(c => o[c])).sort(byDateId); }, // 헤드라인을 뺀 모든 소식(기조 뉴스 포함)
   items() { return press.all().filter(n => !(n instanceof StanceNews)); }, // 탭·브리핑에 나오는 소식(기조 뉴스는 안 나옴)
   find(id) { for (const o of GameState.current.outlets) for (const c of [...SaveFormat.PRESS_C, 'head']) { const n = o[c].find(x => x.id === id); if (n) return n; } return allNews().find(x => x.id === id); }, // 언론사 소식 → 지역 소식 순
 
@@ -91,7 +91,7 @@ function makeNews() {
     const t = h.replace(/\{r\}/g, () => { const r = pick(regionList.filter(x => x.allows(h))); k = r.k; return r.n; }).replace(/\{p\} 대통령/g, presidency.title()).replace(/\{a\}/g, party('A').name).replace(/\{b\}/g, party('B').name);
     return { t, k: k || (regionList.find(r => t.startsWith(r.n + ' ')) || {}).k }; };
   const hot = shuffle(NEWS[GameState.current.issue]).slice(0, random() < 0.4 ? 3 : 2).map(h => [h, GameState.current.issue]);
-  const cold = shuffle(ISSUES.filter(i => i.k !== GameState.current.issue)).slice(0, 2).map(i => [pick(NEWS[i.k]), i.k]);
+  const cold = shuffle(offIssues()).slice(0, 2).map(i => [pick(NEWS[i.k]), i.k]);
   // i: 헤드라인 분야(정책 발표 '뜬금없음' 판정)
   for (const [h, i] of shuffle([...hot, ...cold, [pick(NEWS.misc)]])) { const { t, k } = fill(h), o = pick(GameState.current.outlets); if (k) rnews(k, `${t} (${o.name})`); press.report('head', t, { outlet: o, i, a: ALSO[h] }); }
 }
@@ -325,7 +325,7 @@ class Court {
     const pinc = ch.rum.length && t.grp === 'pty' && GameState.current.inc.find(x => x.k === 'party' && x.party === t.party && ch.rum.some(r => r.test(x.d)));
     const real = !!inc || !!pinc || !!f?.news?.some(n => ch.inc.includes(n.k)) || random() < (100 - (t.integ ?? 55)) / 100 * 0.2;
     GameState.current.inc = GameState.current.inc.filter(x => x !== inc && x !== pinc); // 고발로 드러났으니 따로 보도되지 않음
-    for (const h of this.hints(t)) if (ch.k.includes(refCharge(h.ref)?.k)) talkers().flatMap(m => m.talk || []).forEach(x => { if (x.id === h.id) x.acc = 1; }); // 이 죄목으로 고발한 얘기(그 사람 얘기·당 차원 소문)는 다시 추천하지 않음
+    for (const h of this.hints(t)) if (ch.k.includes(refCharge(h.ref)?.k)) allTalk().forEach(x => { if (x.id === h.id) x.acc = 1; }); // 이 죄목으로 고발한 얘기(그 사람 얘기·당 차원 소문)는 다시 추천하지 않음
     const pres = t.grp === 'pres', c = this.open({ t: `${t.name} ${ch.n}`, guilty: real, mine: true, target: t.party, acc: { name: t.name, role: t.role, ch: ch.k, ...(t.ref instanceof Person ? { person: t.ref } : { ...(alive(t.person) && { person: t.person }), ...(t.ref instanceof Party && { party: t.ref }) }), pres: pres && presidency } });
     if (pres) c.ev *= 0.7; // 살아 있는 권력 수사는 더 조심스러움
     press.report('scandal', `${party('P').name}, ${t.role} ${t.name} '${ch.n}' 혐의로 검찰 고발`, { fx: () => { if (party(t.party)?.rel !== undefined) relAdd(t.party, -10, `${t.name} 고발`); } });
@@ -334,7 +334,7 @@ class Court {
   }
 
   // 숨긴 일 하나를 수사로 넘김(국정감사·내부 제보·고발)
-  exposeRisk(k = pick(GameState.current.risks)) { if (!k) return null; GameState.current.risks = GameState.current.risks.filter(x => x !== k); return this.open({ t: k.label, guilty: true, pen: k.pen }); }
+  exposeRisk(k = pick(GameState.current.risks)) { if (!k) return null; GameState.current.risks = GameState.current.risks.filter(x => x !== k); return this.open(guiltyCase(k)); }
 }
 
 const court = new Court();
@@ -352,7 +352,7 @@ let infoT = null; // 마지막 info 제목·좋고 나쁨(사건 결과를 수�
 
 function info(title, text, bad) {
   infoT = { title, bad };
-  bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
+  clampStanding();
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); ScreenRequests.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
   ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
@@ -384,3 +384,6 @@ const outShape = (o, m, kind) => ({ name: m.name, gender: m.gender, k: m.k, job:
 let accSt = null; // 발언자 정보를 보고 돌아와도 고르던 대상·죄목을 이어 감
 const accKey = m => outList().includes(m) ? 'o' + m.id : poolList().includes(m) ? 'p' + m.id : (m.neg ? 'm' : 'f') + m.id;
 
+function byDateId(p, q) { return p.d - q.d || p.id - q.id; }
+function guiltyCase(k) { return { t: k.label, guilty: true, pen: k.pen }; }
+function otherCases() { return GameState.current.cases.filter(c => !c.mine); } // 우리 당 밖 사건
