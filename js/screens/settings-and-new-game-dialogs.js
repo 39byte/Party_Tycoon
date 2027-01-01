@@ -68,7 +68,7 @@ function settingsModal(saveOnly) {
           document.removeEventListener('keydown', on, true); b.classList.remove('wait');
           if (e.key === 'Escape') return keyLabels();
           if (KEY_BAD.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) { keyLabels(); return toast('F11·Esc·Tab·Enter와 조합키(Ctrl 등)는 단축키로 쓸 수 없습니다.', 'bad', '단축키'); }
-          const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, me = b.dataset.kb, other = Object.keys(settings.keys).find(x => x !== me && settings.keys[x].toLowerCase() === k);
+          const k = keyOf(e), me = b.dataset.kb, other = Object.keys(settings.keys).find(x => x !== me && settings.keys[x].toLowerCase() === k);
           if (other) settings.keys[other] = settings.keys[me];
           settings.keys[me] = k; Sound.saveSet(); keyLabels();
         };

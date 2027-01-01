@@ -284,7 +284,7 @@ function actBtn(key, k, watch) {
   const short = { '행동력 소진': '행동력 없음', '행정 행동력 소진': '행동력 없음', '자금 부족': '자금 부족', '턴 진행 중': '진행 중', '게임 종료': '종료' }[w] || (cdT ? `${cdT}턴 뒤 가능` : offCamp ? '기간 외' : '불가');
   const label = w ? short : key === 'talent' && talOpen() ? '이어서 영입' : key === 'policy' ? '분야 선택' : '실행';
   let box = '';
-  if (key === 'fund') { const y = thisYear(), got = GameState.current.fund.year === y ? GameState.current.fund.raised : 0, cap = fundCap(), ey = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
+  if (key === 'fund') { const y = thisYear(), got = GameState.current.fund.year === y ? GameState.current.fund.raised : 0, cap = fundCap(), ey = electionYear(y);
     box = `<div class="fb-box"><div><span>${y}년 모금${ey ? ' (선거 해 2배)' : ''}</span><b class="g num">${formatWon(got)} / ${formatWon(cap)}</b></div><div class="fb-bar"><i style="width:${Math.min(100, got / cap * 100).toFixed(1)}%"></i></div></div>`; }
   if (key === 'tvad' && !offCamp) box = `<div class="fb-box"><div><span>이번 선거기간 방송 광고</span><b class="num">${Math.max(...activeCamps().map(c => c.tv || 0))} / ${difficulty().tv}회</b></div></div>`;
 

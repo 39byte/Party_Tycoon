@@ -109,6 +109,14 @@ const postDef = k => POSTS.find(x => x[0] === k); // 당직 [키, 이름, 설명
 const ownedUps = () => UPS.filter(u => GameState.current.up[u.k]); // 갖춘 당 시설
 
 const thisYear = () => Logic.dayToDate(Clock.day).getUTCFullYear();
+const upsCost = () => sum(ownedUps().map(u => u.m)); // 갖춘 시설의 월 유지비(난이도 배율 전)
+const addSeat = (id, k) => { party(id).seatRec.d[k] = (party(id).seatRec.d[k] || 0) + 1; }; // 지역구 의석 1석
+const moveSeat = (from, to, k) => { party(from).seatRec.d[k]--; addSeat(to, k); };
+const vacatePr = why => { party('P').seatRec.pr--; GameState.current.vacant.push({ id: ++GameState.current.seq, pr: 1, from: 'P', why, d0: Clock.day }); }; // 우리 비례 1석이 빔(승계 대기)
+const electionYear = y => SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
+const partDeadline = () => GameState.current.lastPart + 4 * 365; // 이날까지 선거에 안 나가면 등록 취소(정당법 제44조)
+const capAap = () => { GameState.current.aap = Math.min(GameState.current.aap, aapMax()); };
+const admRegion = () => R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k; // 선거 화면에서 고른 시·도
 const isAhead = e => e.day >= Clock.day && !GameState.current.done[e.key]; // 아직 치르지 않은 일정
 const regClose = c => c.day - LAW.regDeadline[c.type]; // 후보 등록 마감일
 const onCooldown = k => (GameState.current.cd[k] || 0) > Clock.day;

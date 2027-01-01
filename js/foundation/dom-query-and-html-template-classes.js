@@ -45,6 +45,7 @@ const okImg = u => u == null || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+
 // 출신 지역: 우리 인재는 home, 다른 당 인물은 지역구·출마 지역(k)
 const homeOf = p => p?.home ?? p?.k;
 const homeTxt = p => homeOf(p) && region(homeOf(p)) ? `${region(homeOf(p)).n} 출신` : '';
+const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key; // 단축키 비교용(글자는 소문자)
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 
 // 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작

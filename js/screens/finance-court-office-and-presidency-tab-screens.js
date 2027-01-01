@@ -17,7 +17,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 // 재정 탭 카드들이 함께 쓰는 값
 function finFigures() {
-  const share = subsidyFrac(), office = dCost(officeCost()), fac = sum(ownedUps().map(u => u.m)) * difficulty().upkeep;
+  const share = subsidyFrac(), office = dCost(officeCost()), fac = upsCost() * difficulty().upkeep;
   const quarterSubsidy = LAW.voters * LAW.subsidyUnit / 4 * share;
   return { share, quarterSubsidy, nextDue: nextSubsidy(), office, fac, monthlyOut: office + fac, dues: duesM() };
 }
@@ -49,7 +49,7 @@ function finSubsidyCard({ share: subsidyShare, quarterSubsidy, nextDue }) {
 }
 
 function finFundCard() {
-  const year = thisYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
+  const year = thisYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = electionYear(year);
   return `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : GameState.current.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
     <div class="fhead"><b class="num">${bigWon(raised, ` / ${formatWon(cap)}`)}</b><span class="pill ok">${formatPercent(raised / cap)}</span></div>
     <div class="fbox"><div class="pty-row"><span>올해 남은 모금 여력</span><b class="num pos">+${formatWon(cap - raised)} 가능</b></div>${new Bar(raised / cap * 100, 'var(--ok)')}

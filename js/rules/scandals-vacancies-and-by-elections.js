@@ -67,7 +67,7 @@ function prSucceed(p, why, noSucc) {
   const n = noSucc ? null : (GameState.current.prList || []).find(q => alive(q) && q !== p && !q.ban && !isMP(q) && !presLike(q));
   setPos(p, 'pool');
   if (n) { setPos(n, 'pr'); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. 비례 명부 차순위 ${n.name}이(가) 의원직을 승계했습니다.`, 'ok'); return n; }
-  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; GameState.current.vacant.push({ id: ++GameState.current.seq, pr: 1, from: 'P', why, d0: Clock.day }); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. ${noSucc ? '당선무효라 승계할 수 없어' : '승계할 후순위 후보가 없어'} 비례 의석이 비었습니다.`, 'bad'); }
+  if (party('P').seatRec.pr > 0) { vacatePr(why); addLog(`${p.name} 의원이 ${withRoParticle(why)} 의원직을 잃었습니다. ${noSucc ? '당선무효라 승계할 수 없어' : '승계할 후순위 후보가 없어'} 비례 의석이 비었습니다.`, 'bad'); }
   return null;
 }
 
@@ -84,7 +84,7 @@ function seatVoid(why, noSucc) {
   if (p) { mpOut(p, why, noSucc); return true; }
   const ks = Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0);
   if (ks.length) { ByElection.create(pick(ks), 'P', why); return true; }
-  if (party('P').seatRec.pr > 0) { party('P').seatRec.pr--; GameState.current.vacant.push({ id: ++GameState.current.seq, pr: 1, from: 'P', why, d0: Clock.day }); return true; }
+  if (party('P').seatRec.pr > 0) { vacatePr(why); return true; }
   return false;
 }
 
@@ -145,7 +145,7 @@ function rivCut(c, id, k, f) {
     if (rTitles({ party: id, id: f.id }).length) rNews(id, `공천 탈락 ${f.name} 의원 "결과 수용"`); // 수용 입장은 대표·당직·계파 수장만 기사로
     return;
   }
-  if (f.pos === 'd' && party(id).seatRec.d[f.k] > 0) { party(id).seatRec.d[f.k]--; party('O').seatRec.d[f.k] = (party('O').seatRec.d[f.k] || 0) + 1; f.party = 'O'; }
+  if (f.pos === 'd' && party(id).seatRec.d[f.k] > 0) { moveSeat(id, 'O', f.k); f.party = 'O'; }
   (c.rebels ??= []).push({ k, name: f.name, party: id });
   rNews(id, `공천 탈락 ${f.name} 의원 탈당… ${region(k).n}에서 무소속 출마`);
 }
@@ -366,7 +366,7 @@ function negMpModal(mid) {
       lose: () => { member.rel -= 2; return `${who}이(가) "당론을 거스를 수 없다"며 거절했습니다.`; } }] : []),
     { k: 'mpJoin', t: '입당(이적) 제안', d: '성공하면 그 지역구 의석이 우리 당으로 넘어옵니다. 상대 당이 불쾌해하고, 그 의원의 당내 영향력이 클수록 더 크게 반발합니다.', c: 3e7,
       win: () => {
-        party(member.party).seatRec.d[member.k]--; party('P').seatRec.d[member.k] = (party('P').seatRec.d[member.k] || 0) + 1;
+        moveSeat(member.party, 'P', member.k);
         const fg = figureById(member.id); delete member.neg; relAdd(member.party, -Math.round(15 * swMul(fg)), `${member.name} 의원 빼가기`);
         joinPool(member, { job: `전 ${pn_} 의원`, mov: 1, pos: 'd', k: member.k, home: member.k, ...talkKeep(member), ...aptKeep(fg || member) }, undefined, { ...member, age: fg?.age || member.age, wins: fg?.wins }); // 같은 인물이 인재풀로(사건·참조는 그대로)
         ScreenRequests.checkAch(); return `${who}이(가) 우리 당에 입당했습니다! 의석이 1석 늘었습니다.`;
@@ -414,12 +414,12 @@ function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표�
   GameState.current.inc = GameState.current.inc.filter(i => i.person !== p); // 우리 당 때 일은 떠나면 보도되지 않음(같은 Person이 명부·원외로 옮겨 가므로 미리 뺌)
   let f = null;
 
-  if (dk && party('P').seatRec.d[dk] > 0) { party('P').seatRec.d[dk]--; party(to).seatRec.d[dk] = (party(to).seatRec.d[dk] || 0) + 1; f = genFig(GameState.current, to, dk, 'd', x, p); }
+  if (dk && party('P').seatRec.d[dk] > 0) { moveSeat('P', to, dk); f = genFig(GameState.current, to, dk, 'd', x, p); }
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
   else if (pr && party('P').seatRec.pr > 0) { party('P').seatRec.pr--; party('O').seatRec.pr++; f = genFig(GameState.current, 'O', p.home || figHome('O'), 'pr', x, p); }
   else if (dk || pr) loseSeat(false);
 
-  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(GameState.current, 'O', gk, 'gov', x, p); region(gk).chief = f; GameState.current.aap = Math.min(GameState.current.aap, aapMax()); }
+  if (gk && region(gk).govParty === 'P') { region(gk).govParty = 'O'; f = genFig(GameState.current, 'O', gk, 'gov', x, p); region(gk).chief = f; capAap(); }
   keepIn(GameState.current, 'pool', q => q !== p); pgovSync(GameState.current);
   if (!wasTalk) return;
   if (f) { Object.assign(mpOf(GameState.current, f), tk); if (f.pos !== 'd') delete f.neg; }

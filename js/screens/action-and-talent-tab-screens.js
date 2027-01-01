@@ -1,7 +1,7 @@
 'use strict';
 
 function pAct() {
-  const n = ownedUps().length, upk = sum(ownedUps().map(u => u.m)) * difficulty().upkeep;
+  const n = ownedUps().length, upk = upsCost() * difficulty().upkeep;
   const camp = activeCamps().length, ks = ['online', 'policy', 'media', 'fund', ...(camp ? ['tvad'] : [])], ok = ks.filter(k => !blockReason(k)).length;
   return `<div class="card"><h2>전국 활동<span class="pill gold">행동력 ${GameState.current.ap} / ${apMax()}</span><span class="pill">보유 자금 <b class="num">${formatWon(GameState.current.money)}</b></span><span class="hq-hr"><span class="pill ok">실행 가능 ${ok}건</span></span></h2><div class="acts wide fbg${camp ? ' camp' : ''}">${ks.map(k => actBtn(k, undefined, true)).join('')}</div>
     <p class="tip">종 버튼으로 재사용 알림을 켜 둔 활동은 재사용 대기가 끝나면 메뉴의 '활동' 옆에 숫자로 알려 줍니다. 지역별 활동(당원 모집·봉사·유세)은 '조직·지역' 탭에 있습니다.</p></div>

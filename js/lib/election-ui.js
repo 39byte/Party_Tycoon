@@ -222,7 +222,7 @@ function evPres(camp) {
   const nom = new PresNom(camp), { registered, blackout: pollBlackout, deadlineDays, draft, over } = nom, unifiedId = uniId(camp);
   const ourCandidate = registered ? live(Election.presCand(camp)) : alive(PlayerNominator.at(camp, 'pres')?.person) ? PlayerNominator.at(camp, 'pres').person : null;
   const partyIds = ['P', ...Object.keys(Election.rivals(camp))].filter(id => id !== unifiedId).sort((a, b) => (b === presidency.party) - (a === presidency.party) || seatTotal(b) - seatTotal(a));
-  const shares = pubShares(), k = R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k, area = region(k);
+  const shares = pubShares(), k = admRegion(), area = region(k);
 
   const cards = partyIds.map((id, i) => {
     const col = party(id).faceColor, ours = id === 'P', x = Election.rivals(camp)[id], p = ours ? ourCandidate : (x && rvOut(x) ? figureById(x.person) : null);
@@ -270,7 +270,7 @@ function evGov(camp) {
 }
 
 function evGovMap(camp) {
-  const k = R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k, area = region(k), registered = !!Election.filing(camp), ourGov = govMine(camp, k), isRunning = govRun(camp, k), planned = PlayerNominator.run(camp, k), tier = PlayerNominator.tier(camp, k), ss = nomSlots(camp), si = ss.findIndex(([, , x]) => x === k);
+  const k = admRegion(), area = region(k), registered = !!Election.filing(camp), ourGov = govMine(camp, k), isRunning = govRun(camp, k), planned = PlayerNominator.run(camp, k), tier = PlayerNominator.tier(camp, k), ss = nomSlots(camp), si = ss.findIndex(([, , x]) => x === k);
   const cmap = id => id ? partyColor(id) : '#334155';
   const mapSvg = ART.map({ sel: k, click: true,
     fill: q => govMapMode === 'inc' ? cmap(region(q).govParty) : govMapMode === 'sup' ? `color-mix(in srgb,var(--party) ${Math.round(8 + clamp(region(q).pub() / 45, 0, 1) * 82)}%,#273244)` : govRun(camp, q) ? '#d97706' : '#263142',
@@ -285,7 +285,7 @@ function evGovMap(camp) {
 
   return `<div class="ev-split map-wide"><div class="well map-box"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small muted">지도를 눌러 시·도 선택</span>${pickGroup('seg', '지도 보기', [['run', '출마'], ['sup', '우리 지지'], ['inc', '현직 당']].map(([m, t]) => new Pick('govmap', m, t, govMapMode === m, '', 'aria-selected')))}</div><div class="map-stage">${mapSvg}</div><div class="map-legend">${legend}</div></div>
     <div style="display:flex;flex-direction:column;gap:12px"><div class="well pane-hd" style="margin-bottom:0"><div><h4>${escapeHtml(area.title)} ${area.govParty ? `<span class="pill" style="color:${partyColor(area.govParty)}">현직 ${escapeHtml(partyName(area.govParty))}</span>` : ''}${area.gact ? '<span class="pill warn">권한대행</span>' : ''}</h4><span class="xs muted num">선거인 약 ${Math.round(area.voters * 100)}만명 | 우리 지지 ${area.pub().toFixed(1)}%${govName(k) ? ` | 현직 ${escapeHtml(govName(k))} 행정지지도 ${Math.round(ops)}%` : ''}</span></div>
-      ${!registered && GameState.current.phase === 'reg' && Clock.day <= camp.day - LAW.regDeadline.gov ? `<label class="toggle"><input type="checkbox" data-camp="${camp.key}" data-k="${k}" data-f="run" ${planned ? 'checked' : ''}><span class="toggle-track"></span><span>${planned ? '출마 ON' : '미출마'}</span></label>` : ''}</div>
+      ${!registered && GameState.current.phase === 'reg' && Clock.day <= regClose(camp) ? `<label class="toggle"><input type="checkbox" data-camp="${camp.key}" data-k="${k}" data-f="run" ${planned ? 'checked' : ''}><span class="toggle-track"></span><span>${planned ? '출마 ON' : '미출마'}</span></label>` : ''}</div>
       ${isRunning && !evLocked(camp) ? `<div class="well" style="padding:11px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><span class="small muted">선거비용 (상한 ${formatWon(dCost(govLimit(k)))})</span>${pickGroup('seg', '광역단체장 선거비용', GOV_SPEND.map((s, i) => new Pick('evsp', i, `${s.n} ${formatWon(dCost(govLimit(k) * s.f))}`, tier === i, `data-camp="${camp.key}" data-k="${k}"`)))}</div>` : ''}
       <div><div class="xs muted" style="margin-bottom:6px;font-weight:700">우리 당 후보</div>${mine}</div>
       <div><div class="xs muted" style="margin-bottom:6px;font-weight:700">경쟁 정당 공천 현황 (누르면 프로필)</div><div class="rivals-box">${evRivals(camp, k) || '<div class="empty-box">경쟁 정당 공천 정보가 없습니다.</div>'}</div></div></div></div>`;
@@ -295,7 +295,7 @@ function evGovGrid(c) {
   const reg = !!Election.filing(c);
   return `<div class="gov-grid">${R_ADM.map(r => { const p = govMine(c, r.k), run = govRun(c, r.k);
     return `<div class="tile gov-card"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>${escapeHtml(r.n)} <span class="xs muted num">(${r.pub().toFixed(1)}%)</span></b>
-      ${!reg && Clock.day <= c.day - LAW.regDeadline.gov ? `<label class="toggle" aria-label="${escapeHtml(r.n)} 출마"><input type="checkbox" data-camp="${c.key}" data-k="${r.k}" data-f="run" ${PlayerNominator.run(c, r.k) ? 'checked' : ''}><span class="toggle-track"></span></label>` : `<span class="pill ${run ? 'ok' : ''}">${run ? '출마' : '불출마'}</span>`}</div>
+      ${!reg && Clock.day <= regClose(c) ? `<label class="toggle" aria-label="${escapeHtml(r.n)} 출마"><input type="checkbox" data-camp="${c.key}" data-k="${r.k}" data-f="run" ${PlayerNominator.run(c, r.k) ? 'checked' : ''}><span class="toggle-track"></span></label>` : `<span class="pill ${run ? 'ok' : ''}">${run ? '출마' : '불출마'}</span>`}</div>
       <div class="xs muted">${r.govParty ? `현직 ${escapeHtml(partyName(r.govParty))}${govName(r.k) ? ' ' + escapeHtml(govName(r.k)) : ''}` : '현직 없음'}${r.gact ? ' (권한대행)' : ''}</div>
       ${run && p ? `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:#141d27">${face(p, partyColor('P'), 30)}<div style="min-width:0;flex:1"><div class="small" style="font-weight:800">${escapeHtml(p.name)} <span class="xs gold num">${candPts(p)}</span></div><div class="xs muted num">${GOV_SPEND[PlayerNominator.tier(c, r.k)]?.n || ''}</div></div><button class="btn xs ghost" data-govfocus="${r.k}">상세</button></div>` : `<div class="xs muted" style="padding:10px 0">${run ? '인재 부족' : '출마하지 않음'}</div>`}</div>`; }).join('')}</div>`;
 }
@@ -387,7 +387,7 @@ function evNat(camp) {
 }
 
 function evNatDist(camp, pollBlackout) {
-  const k = R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k, area = region(k), tier = PlayerNominator.tier(camp, k), plannedCount = PlayerNominator.n(camp, k), spendOption = NAT_SPEND[tier], registered = !!Election.filing(camp);
+  const k = admRegion(), area = region(k), tier = PlayerNominator.tier(camp, k), plannedCount = PlayerNominator.n(camp, k), spendOption = NAT_SPEND[tier], registered = !!Election.filing(camp);
   const slots = nomSlots(camp), slotOf = dt => PlayerNominator.at(camp, dt.id), cand = dt => registered ? distCands(camp, k).find(x => x.district === dt) : null;
   let left;
 

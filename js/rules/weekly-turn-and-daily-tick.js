@@ -181,7 +181,7 @@ function settleMonthlyMoney() {
   earn(duesM(), '당비');
   raiseFunds(PlayerStanding.fame * PlayerStanding.fame * 1.5e4);
   spend(officeCost(), '운영비');
-  const upm = sum(ownedUps().map(u => u.m));
+  const upm = upsCost();
   if (upm) spend(upm, '시설', difficulty().upkeep); // 유지비는 난이도의 시설 유지비 배율(신인 인사는 없음)
 }
 
@@ -219,7 +219,7 @@ function stirScandals() {
 }
 
 function warnElectionAbsence() {
-  if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3.5 * 365) ScreenRequests.toast(`선거 미참여 경고: ${fdate(GameState.current.lastPart + 4 * 365)}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
+  if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3.5 * 365) ScreenRequests.toast(`선거 미참여 경고: ${fdate(partDeadline())}까지 선거에 참여하지 않으면 등록이 취소됩니다.`, 'bad');
 }
 
 function quarterly() {
@@ -507,7 +507,7 @@ const debInvited = id => id !== 'O' && (seatTotal(id) >= 5 || (party(id).lastVot
 
 // 토론 자리: [자리 키(득표 계산의 race와 같음), [[당, 후보]…]]
 function debRaces(c) {
-  if (c.type === 'pres') return [['pres', [...Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)).map(id => [id, figureById(Election.rivals(c)[id].person) || Election.rivals(c)[id]]), ...(Election.presCand(c) ? [['P', live(Election.presCand(c))]] : [])]]];
+  if (c.type === 'pres') return [['pres', [...Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)).map(id => [id, Election.rivalPerson(c, id)]), ...(Election.presCand(c) ? [['P', live(Election.presCand(c))]] : [])]]];
   return regionList.flatMap(r => (c.type === 'gov' ? [r] : r.districts).map(d => { // 자리 키: 지방선거는 지역 키, 총선은 선거구 번호
     const key = c.type === 'gov' ? r.k : d.id, slot = Election.slot(c, key) || {}, p = c.type === 'gov' ? Election.gov(c, r.k) : myDist(c, d);
     return [key, [...Object.keys(slot).filter(id => rvOut(slot[id])).map(id => [id, figureById(slot[id].person)]).filter(x => x[1]), ...(p ? [['P', live(p)]] : [])], r.k];

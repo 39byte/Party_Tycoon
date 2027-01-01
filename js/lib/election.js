@@ -41,6 +41,7 @@ const Election = {
   slots: c => c?.planned && c.type !== 'pres' ? Object.keys(c.slates).flatMap(k => { const s = Election.slot(c, k); return s ? [[k, s]] : []; }) : [],
   lists: c => others(c?.lists),
   rivals: c => c?.type === 'pres' ? others(c.slates?.pres) : undefined,
+  rivalPerson: (c, id) => figureById(Election.rivals(c)[id].person) || Election.rivals(c)[id], // 발표 전이면 자리 정보 그대로
 
   // 선거운동 효과: 전국(방송 광고) | 지역(거리 유세·네거티브) | 선거구(TV 토론)
   natFx: (c, id) => c?.fx?.[id]?.nat || 0,
@@ -63,7 +64,7 @@ const govLimit = k => 3e8 + region(k).voters * 4e8; // 시·도지사 선거비�
 const OFFICES = {
   mp: {
     law: 'nat', spend: () => NAT_SPEND,
-    seat: (id, k) => { party(id).seatRec.d[k] = (party(id).seatRec.d[k] || 0) + 1; },
+    seat: (id, k) => addSeat(id, k),
     vacate: (id, k) => { party(id).seatRec.d[k]--; },
     seatAll: g => { for (const id in g.seatsD) party(id).seatRec = { d: g.seatsD[id], pr: g.pr[id] || 0 }; }, // 총선: 당별 지역구·비례 의석을 통째로
     sit: (p, k) => setPos(p, 'd', k),
@@ -606,7 +607,7 @@ function simPres(camp) {
   for (const id of TR_IDS.slice(2)) if (Election.rivals(camp)[id] && unifiedId !== id) candidateIds.push(id);
   const cand = Election.presCand(camp);
   if (cand) candidateIds.push('P');
-  const candidateOf = id => id === 'P' ? live(cand) : figureById(Election.rivals(camp)[id].person) || Election.rivals(camp)[id];
+  const candidateOf = id => id === 'P' ? live(cand) : Election.rivalPerson(camp, id);
   const luck = Object.fromEntries(candidateIds.map(id => [id, Math.exp(gauss() * 0.07)])), votes = Object.fromEntries(candidateIds.map(id => [id, 0])), regs = {};
 
   for (const r of regionList) {
@@ -706,7 +707,7 @@ const APPLY = {
     // 당선자가 새 지사(같은 사람이 다시 되면 행정 지지도 유지, 우리 당은 우리 당 지사였을 때만 유지, 아니면 득표율에서 시작)
     for (const w of outcome.wins) { const r = region(w), f = w.id !== 'P' && figureById(w.person); OFFICES.gov.seat(w.id, w.k, f || undefined, w.id === 'P' ? (r.govParty === 'P' ? r.ops : undefined) ?? w.sh : f && r.chief === f ? r.ops : w.sh); }
     figElect(camp, 'gov', outcome.wins);
-    GameState.current.aap = Math.min(GameState.current.aap, aapMax());
+    capAap();
     OFFICES.gov.retire();
 
     if (Election.filing(camp)) {
@@ -724,7 +725,7 @@ const APPLY = {
   pres(camp, outcome) {
     let refund = 0;
     const winName = outcome.win === 'P' ? Election.presCand(camp).name : Election.rivals(camp)[outcome.win].name;
-    const candidateOf = id => id === 'P' ? live(Election.presCand(camp)) : figureById(Election.rivals(camp)[id].person) || Election.rivals(camp)[id];
+    const candidateOf = id => id === 'P' ? live(Election.presCand(camp)) : Election.rivalPerson(camp, id);
 
     // 기록: 맨 앞 전국(k 'nat'), 이어서 시·도별 개표
     const listRow = b => { const valid = sum(Object.values(b.v)); return outcome.ids.map(id => [id, candidateOf(id).name, Math.round(b.v[id] / valid * 1000) / 1000, raceProf(candidateOf(id)), b.v[id]]).sort((x, y) => y[2] - x[2]); };
@@ -868,7 +869,7 @@ const ByElection = {
       OFFICES.gov.retire(bye.k);
       OFFICES.gov.seat(winnerId, bye.k, winnerFigure || undefined, clamp(votes[winnerId] * 100, 5, 95)); // 명부 인물이 없으면 figSync가 채움
       if (winnerId === 'P') OFFICES.gov.sit(ourPerson, bye.k);
-      rgovSync(GameState.current); pgovSync(GameState.current); GameState.current.aap = Math.min(GameState.current.aap, aapMax());
+      rgovSync(GameState.current); pgovSync(GameState.current); capAap();
     } else OFFICES.mp.seat(winnerId, bye.k);
 
     const winner = winnerId === 'P' ? `${party('P').name} ${ourPerson.name}` : `${party(winnerId).label} ${winnerFigure?.name || ''}`;

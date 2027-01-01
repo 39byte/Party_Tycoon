@@ -48,7 +48,7 @@ function modalChoices() {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalOpen && $('#modalRoot').dataset.dismiss) closeModal();
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  const K = Sound.set.keys, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const K = Sound.set.keys, k = keyOf(e);
 
   if (modalOpen) {
     const n = ['c1', 'c2', 'c3', 'c4'].findIndex(c => K[c] === k), b = n >= 0 && modalChoices()[n];

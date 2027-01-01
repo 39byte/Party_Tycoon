@@ -225,7 +225,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
 }, true);
 
-document.addEventListener('keydown', e => { if ((e.key.length === 1 ? e.key.toLowerCase() : e.key) === Sound.set.keys.end && !$('#tut').hidden && !e.target.closest?.('#tut') && tutCur()?.at !== '#endTurn') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('keydown', e => { if ((keyOf(e)) === Sound.set.keys.end && !$('#tut').hidden && !e.target.closest?.('#tut') && tutCur()?.at !== '#endTurn') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => { if (e.target.closest?.('[data-tutre]') && GameState.current?.tut) { Object.assign(GameState.current.tut, { off: false, seq: 'main', i: 1, seen: {} }); tutKey = ''; save(); tutTick(); } });
 
 document.addEventListener('click', e => e.target.isConnected && document.querySelectorAll('details.dd[open]').forEach(d => d.contains(e.target) || d.removeAttribute('open'))); // 정렬 목록: 밖을 누르면 닫힘

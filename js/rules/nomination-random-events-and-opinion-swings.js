@@ -81,7 +81,7 @@ function defectOne() {
 
 function loseSeat(prSucceeds) {
   const d = party('P').seatRec.d, ks = Object.keys(d).filter(k => d[k] > 0);
-  if (ks.length) { const k = pick(ks); d[k]--; party('O').seatRec.d[k] = (party('O').seatRec.d[k] || 0) + 1; return true; }
+  if (ks.length) { const k = pick(ks); d[k]--; addSeat('O', k); return true; }
   if (party('P').seatRec.pr > 0 && !prSucceeds) { party('P').seatRec.pr--; party('O').seatRec.pr++; return true; }
   return false;
 }
@@ -627,7 +627,7 @@ const XEV = {
 
     // 탈당파가 새 당을 만듦(지지층을 탈당 비율의 1.5배쯤 떼어 감). 더 만들 수 없으면 무소속
     const nm = party(id).name, to = newParty(id, sum(fs.map(f => f.fame || 30)) / fs.length, clamp(fs.length / seatTotal(id) * 1.5, 0.1, 0.35)) || 'O', tn = to === 'O' ? '무소속' : party(to).name;
-    for (const f of fs) { party(id).seatRec.d[f.k]--; party(to).seatRec.d[f.k] = (party(to).seatRec.d[f.k] || 0) + 1; f.party = to; }
+    for (const f of fs) { moveSeat(id, to, f.k); f.party = to; }
     wire(`${nm} 비주류 의원 ${fs.length}명 집단 탈당… ${to === 'O' ? '내분 끝에 분당 수순' : `신당 ${tn} 창당`}`);
 
     showEvent({ title: `${nm} 분당`, body: () => `${escapeHtml(nm)}이 계파 갈등 끝에 쪼개졌습니다. 비주류 의원 ${fs.length}명(${fs.map(f => escapeHtml(f.name)).join(', ')})이 ${to === 'O' ? '무소속이' : `새 당 ${escapeHtml(tn)}을(를) 만들었습니다. 아직 자리를 못 잡은 지금이`} 됐습니다. 우리 당으로 데려올까요?`,
@@ -635,7 +635,7 @@ const XEV = {
         spend(fs.length * 1e8, '교섭'); relAdd(id, -20, `${nm} 탈당파 흡수`);
         const got = fs.filter(() => random() < 0.5);
         for (const f of got) {
-          party(to).seatRec.d[f.k]--; party('P').seatRec.d[f.k] = (party('P').seatRec.d[f.k] || 0) + 1; if (f.neg) dropTalk(f); // 교섭 명단 의원은 새 인재로 들어옴(명단에서 뺀 보관분만 있으면 원외 기록이 남음: 예전과 같음)
+          moveSeat(to, 'P', f.k); if (f.neg) dropTalk(f); // 교섭 명단 의원은 새 인재로 들어옴(명단에서 뺀 보관분만 있으면 원외 기록이 남음: 예전과 같음)
           joinPool(f, { job: `전 ${nm} 의원`, mov: 1, pos: 'd', k: f.k, home: f.k, ...talkKeep(f), ...aptKeep(f) }); // 교섭 명단 밖이어도 대화 내역이 있으면 같은 인스턴스가 이어 감(원외 사본 없음)
         }
         ScreenRequests.checkAch(); return got.length ? `${got.map(f => f.name).join(', ')} 의원이 우리 당에 들어왔습니다. 의석이 ${got.length}석 늘었습니다(비주류로 시작).` : '아무도 오지 않았습니다. 돈만 썼습니다.'; } },

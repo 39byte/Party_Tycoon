@@ -16,7 +16,7 @@ function pHome() {
     // 본부(시안): 당 이름·지지층 띠 | 지표 5칸 | 오른쪽 당 대표 프로필(두 줄 높이)
     const L_ = player(), ruling = presidency.ruling(), t = GameState.current.pub.tier.nat.P;
     const tile = (k, big, unit, go) => new Tile(k, `${big}${unit ? `<small>${unit}</small>` : ''}`, { go });
-    const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, Clock.day - GameState.current.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(GameState.current.lastPart + 4 * 365)}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
+    const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, Clock.day - GameState.current.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(partDeadline())}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
 
     top = `<div class="card hq" style="--pc:${ourParty.color}"><h2>중앙당 본부<span class="pill blue">${IDEO[ourParty.ideo]}</span><span class="pill ${ruling ? 'ok' : ''}">${ruling ? '집권 여당' : '야당'}</span><span class="hq-hr"><span class="pill">등록일 ${fdate(GameState.current.regDay)}</span><button class="btn sm" data-partyedit>당 정보 변경</button></span></h2>
       <div class="hq-top"><div class="hq-main"><div class="hq-id"><div class="hq-name">${SHIELD}<div><div class="hq-pn"><b>${escapeHtml(ourParty.name)}</b><span class="pill gold">지지율 <b class="num">${GameState.current.pub.P.toFixed(1)}%</b></span></div>${ourParty.slogan ? `<div class="muted">"${escapeHtml(ourParty.slogan)}"</div>` : ''}</div></div></div>

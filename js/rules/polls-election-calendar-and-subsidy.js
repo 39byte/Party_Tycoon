@@ -237,7 +237,7 @@ function subsidyFrac() {
 
 const fundCap = () => {
   const y = thisYear();
-  const elecYear = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
+  const elecYear = electionYear(y);
   return LAW.fundCap * (GameState.current.phase === 'prep' ? 0.5 : 1) * (elecYear ? 2 : 1) * difficulty().fundCap;
 };
 
