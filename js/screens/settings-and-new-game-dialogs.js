@@ -1,23 +1,28 @@
 'use strict';
+
 // ---------- 설정 ----------
 // 화면 설정 적용: 라이트/다크 테마, PC 화면 비율 고정(남는 곳은 검은 여백)
 const RATIOS = [['full', '전체 화면'], ['16/9', '16:9'], ['16/10', '16:10'], ['4/3', '4:3']];
+
 function applyView() {
   const h = document.documentElement, s = Sound.set;
   h.dataset.theme = s.theme === 'light' ? 'light' : 'dark';
   if (s.ratio === 'full') { delete h.dataset.ratio; h.style.removeProperty('--ratio'); } else { h.dataset.ratio = s.ratio; h.style.setProperty('--ratio', s.ratio); }
 }
+
 applyView(); // 첫 화면 전에 테마 적용(스크립트를 나누기 전엔 region-objects-and-schedule-data.js의 Sound 바로 뒤에서 불렀음)
 const SET_TABS = [['gfx', '그래픽'], ['snd', '사운드'], ['play', '게임플레이'], ['key', '단축키']];
 const KEY_ROWS = [['end', '턴 종료', '행동력을 다 쓴 뒤 다음 주로 넘깁니다.'], ['c1', '선택지 1', '팝업의 첫 번째 선택지'], ['c2', '선택지 2', '두 번째 선택지'], ['c3', '선택지 3', '세 번째 선택지'], ['c4', '선택지 4', '네 번째 선택지']];
 const KEY_BAD = ['F11', 'Escape', 'Tab', 'Enter', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Process', 'Dead', 'Unidentified', 'HangulMode', 'HanjaMode'];
 let setTab = 'gfx';
+
 // saveOnly: 상단바 저장 버튼. 칸은 모두 그려 두고(아래 연결 코드 공용) 보일 것만 고름
 function settingsModal(saveOnly) {
   Sound.sfx('click');
   const settings = Sound.set, cur = saveOnly ? 'save' : setTab;
   const seg = (id, opts, cur) => `<div class="chips seg" role="radiogroup" id="${id}">${opts.map(([v, n]) => `<button class="btn ${v === cur ? 'pri' : ''}" role="radio" aria-checked="${v === cur}" data-v="${v}">${n}</button>`).join('')}</div>`;
   const pane = (k, h) => `<div class="spane" role="tabpanel" id="sp-${k}" aria-labelledby="st-${k}" ${k === cur ? '' : 'hidden'}>${h}</div>`;
+
   openModal({
     title: saveOnly ? '저장' : '설정', html: `
       <div class="stabs" role="tablist" aria-label="설정 분류" ${saveOnly ? 'hidden' : ''}>${SET_TABS.map(([k, n]) => `<button role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === setTab}" tabindex="${k === setTab ? 0 : -1}" data-st="${k}">${n}</button>`).join('')}</div>
@@ -51,9 +56,11 @@ function settingsModal(saveOnly) {
       const segOn = (id, key) => modal.querySelectorAll(`#${id} [data-v]`).forEach(b => b.onclick = () => { settings[key] = b.dataset.v; Sound.saveSet(); applyView(); Sound.sfx('click'); modal.querySelectorAll(`#${id} [data-v]`).forEach(x => { x.classList.toggle('pri', x === b); x.setAttribute('aria-checked', x === b); }); });
       segOn('sRatio', 'ratio'); segOn('sTheme', 'theme');
       const keyLabels = () => { modal.querySelectorAll('[data-kb]').forEach(b => b.textContent = keyName(settings.keys[b.dataset.kb])); const et = $('#endTurn'); if (et) { et.title = `턴 종료 (${endKey()})`; et.setAttribute('aria-keyshortcuts', endKey()); } };
+
       modal.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => {
         if (b.classList.contains('wait')) return;
         b.classList.add('wait'); b.textContent = '키를 누르세요';
+
         const on = e => {
           if (!b.isConnected) return document.removeEventListener('keydown', on, true); // 기다리는 중에 창을 닫음
           if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; // 조합키만 눌렀으면 계속 기다림
@@ -65,8 +72,10 @@ function settingsModal(saveOnly) {
           if (other) settings.keys[other] = settings.keys[me];
           settings.keys[me] = k; Sound.saveSet(); keyLabels();
         };
+
         document.addEventListener('keydown', on, true);
       });
+
       modal.querySelector('#sKeyReset').onclick = () => { settings.keys = { ...KEYS0 }; Sound.saveSet(); keyLabels(); };
       modal.querySelector('#sBgm').onchange = e => { settings.bgm = e.target.checked; Sound.saveSet(); Sound.bgm(settings.bgm); };
       modal.querySelector('#sSong').onchange = e => { settings.song = +e.target.value; Sound.saveSet(); if (settings.bgm) Sound.bgm(true); };
@@ -91,8 +100,10 @@ function settingsModal(saveOnly) {
     },
   });
 }
+
 function newGameModal() {
   stopTurn();
+
   openModal({
     title: '정당 창당', dismiss: false, wide: true, html: `
     <p class="muted small">발기인 200명과 함께 중앙당창당준비위원회를 결성합니다. 6개월 안에 5개 이상 시·도당(각 당원 1,000명)을 만들어 선관위에 등록하세요.</p>
@@ -120,6 +131,7 @@ function newGameModal() {
     onOpen: m => {
       m.querySelector('#ldFile').onclick = () => $('#importFile').click();
       const f = m.querySelector('#ng');
+
       f.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f));

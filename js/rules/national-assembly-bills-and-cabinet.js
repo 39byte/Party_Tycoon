@@ -1,7 +1,9 @@
 'use strict';
+
 // ---------- 의회: 법안 발의 → 상임위 → 본회의 → 정부 이송(거부권) ----------
 // 법안·정책으로 바뀐 제도의 배율(후원금·보조금·수사)
 const fxMul = k => GameState.current.fx.filter(f => f.k === k && f.until > Clock.day).reduce((m, f) => m * f.m, 1);
+
 // 의원 한 명의 [찬성, 기권] 확률(나머지는 반대). 당론이 있으면 90%는 당론을 따르고 나머지는 자기 판단(billLean)대로 = 이탈표. 표 단속(b.whip)이 따르는 비율을 올림
 // 기권: 자기 판단이 당론과 어긋나면 절반은 반대표 대신 기권으로 피하고, 판단이 애매할수록(billLean 0.5 근처) 최대 15%가 기권
 // 당론: 발의 당은 찬성 | 우리 당은 stance | 다른 당은 본회의 상정 때 정한 b.lines(없으면 자유투표) | 우리 법안엔 우리 당 전원 찬성
@@ -14,6 +16,7 @@ class Bill {
   get pill() { return byPill(this.actor); }
   record(res) { return { t: this.t, d: Clock.day, by: this.actor, gp: presidency.party, res }; } // 최근 법안·표결 기록의 공통 부분
   toJSON() { const r = { kind: this.kind, ...this }; if (this.sponsor instanceof Person) r.sponsor = this.sponsor.id; return r; }
+
   // 의원 한 명의 [찬성, 기권] 확률(나머지는 반대). 당론이 있으면 90%는 당론을 따르고 나머지는 자기 판단(lean)대로 = 이탈표. 표 단속(whip)이 따르는 비율을 올림
   // 기권: 자기 판단이 당론과 어긋나면 절반은 반대표 대신 기권으로 피하고, 판단이 애매할수록(lean 0.5 근처) 최대 15%가 기권
   voteProb(id) {
@@ -23,10 +26,12 @@ class Bill {
     return line ? [1 - d + d * a * (1 - q), d * (a * q + (1 - a) / 2)] : [d * a / 2, d * (a / 2 + (1 - a) * q)];
   }
 }
+
 class OurBill extends Bill { // 우리 당 발의
   get kind() { return 'our'; } get mine() { return true; } get stanceable() { return false; } // 우리 법안엔 당론 버튼이 없음
   line(id) { return id === 'P' ? 1 : this.lines?.[id] ?? null; } // 1 찬성 | 0 반대 | null 자유투표
   voteProb(id) { return id === 'P' ? [1, 0] : super.voteProb(id); }
+
   lean(id) {
     const b = this, lob = b.plob?.[id] || 0; // plob: 교섭 탭 '법안 협조 요청'으로 그 의원의 당에만 붙는 찬성
     if (id === 'O') return clamp(0.45 + b.appeal + lob, 0.03, 0.95);
@@ -35,28 +40,35 @@ class OurBill extends Bill { // 우리 당 발의
     if (presidency.party === id) a -= 0.12; // 여당은 다른 당 법안에 소극적
     return clamp(a, 0.03, 0.95);
   }
+
   sub() { return ''; }
 }
+
 class RivalBill extends Bill { // 다른 당·정부 발의
   get kind() { return 'rival'; } get mine() { return false; } get stanceable() { return true; }
   get who() { return this.gov ? '정부' : partyName(this.by); }
   sponsorText(tail = '') { return this.gov ? '정부 제출' : `${escapeHtml(partyName(this.by))} ${escapeHtml(this.mp)} 의원${tail}`; } // 이름은 발의 당시 스냅숏 mp
   line(id) { return id === 'P' ? (this.stance ? +(this.stance > 0) : null) : id === this.by ? 1 : this.lines?.[id] ?? null; }
+
   lean(id) { // 노선·여론·여야 구도
     const b = this, ide = ideoOf(id);
     let a = 0.6 - 0.35 * Math.abs(ide - b.side) + (b.pop - 0.5) * 0.6;
     if (id !== b.by) { if (b.gov) a -= 0.1; else if (presidency.party === id) a -= 0.12; }
     return clamp(a, 0.03, 0.95);
   }
+
   sub() { return `${this.sponsorText()} | 여론 찬성 ${this.poll}% | `; }
 }
+
 const BILL_KINDS = { our: OurBill, rival: RivalBill };
+
 // 국회: 의석·정족수, 법안(발의·심사·표결·법률 확정·표 단속·당론), 대정부 질문, 국정감사. 상태(S.assembly)를 직접 듦(화면·창은 pOffice·billModal 등). 전역 assembly는 지금 게임의 S.assembly
 // 대통령의 거부권 판단·처리, 탄핵, 영수회담은 청와대(presidency) 몫
 // 저장 모양(record): votes(표결 기록, 법안 번호 참조) · passed(결과 기록) · lawN · bills(계류 법안) · rdone(다른 당 법안이 법률이 된 때) · blun(행정 실책 장부, 국정감사 거리)
 //   · audW(이번 국감 기간 [시작, 끝]) · audQ(이번 국감에 질의한 의원 Person, 저장 uid) · audT(이번 국감에 추궁한 단체장 지역 키) · billOff·billSide·voteOff(노선 역풍 집계) · billNew(국회 탭 빨간 점)
 class Assembly {
   votes = []; passed = []; lawN = 0; bills = []; rdone = []; blun = []; audW; audQ = []; audT = []; billOff = []; billSide = []; voteOff = []; billNew = 0;
+
   static from(r) { // 저장 기록 → 인스턴스(남이 만든 파일의 칸 모양을 바로잡음). 인물·법안 참조는 hydrate의 link가 이음
     const a = new Assembly(), L_ = x => Array.isArray(x) ? x.filter(e => e && typeof e === 'object') : [], N_ = x => Array.isArray(x) ? x.filter(Number.isFinite) : [];
     if (r instanceof Assembly) return r;
@@ -65,10 +77,13 @@ class Assembly {
       billOff: N_(r?.billOff), billSide: L_(r?.billSide), voteOff: N_(r?.voteOff), billNew: r?.billNew ? 1 : 0 });
     return a;
   }
+
   ourBills() { return assembly.bills.filter(b => !b.by); }
   rivalBills() { return assembly.bills.filter(b => b.by); }
+
   // 다른 당 당론: 상임위 통과(본회의 상정) 때 그 당 성향에 약간의 운을 더해 정함. 0.5 이상 찬성 | 0.3 이하 반대 | 그 사이(애매한 법안)는 자유투표
   partyLines(b) { return Object.fromEntries([...TR_IDS].filter(id => id !== b.by).map(id => { const a = billLean(b, id) + gauss() * 0.05; return [id, a >= 0.5 ? 1 : a <= 0.3 ? 0 : null]; })); }
+
   // 의결 정족수는 정원(300)이 아니라 재적의원(지금 의석을 가진 의원 수) 기준. 표결엔 모두 출석한다고 봄
   // 일반 의결: 재적 과반 출석·출석 과반 찬성(헌법 제49조) | 거부권 재의결: 출석 3분의 2 이상(제53조④) | 대통령 탄핵소추: 재적 3분의 2 이상(제65조②)
   size() { return sum(Object.keys(GameState.current.parties).map(seatTotal)); }
@@ -76,6 +91,7 @@ class Assembly {
   twoThirds() { return Math.ceil(this.size() * 2 / 3); }
   expectedYes(b) { return sum(['P', ...TR_IDS, 'O'].map(id => seatTotal(id) * billAgree(b, id))); }
   countYes(b) { return sum(['P', ...TR_IDS, 'O'].map(id => ayes(seatTotal(id), billAgree(b, id)))); }
+
   rollCall(b) {
     return ['P', ...TR_IDS, 'O'].flatMap(id => {
       const n = seatTotal(id), [p, q] = voteProb(b, id);
@@ -86,6 +102,7 @@ class Assembly {
       });
     });
   }
+
   // 의원 한 명의 찬성 확률: 당 확률 p에 우리 의원 이탈, 발의한 주요 상대 당의 결속·원내대표 역량을 반영
   memberYesProb(b, id, mp, p) {
     if (id === 'P' && !b.by && mp) return p - rebel(mp);
@@ -93,46 +110,57 @@ class Assembly {
     const unity = party(id).unity ?? 70;
     return p - (unity < 50 ? (50 - unity) / 50 * 0.2 : 0) + ((holderOf(id, 'flr')?.skill ?? 60) - 60) / 600;
   }
+
   // 본회의 표결 기록: 최근 20건(최근 통과 법안 상세 보기·본회의 표결 기록). 이름은 표결 당시 그대로 저장
   logVote(b, roll, res) { b.vid = ++GameState.current.seq; pushCap(assembly.votes, { id: b.vid, ...b.record(res), bill: b, need: this.passNeed(), lines: Object.fromEntries(['P', ...TR_IDS, 'O'].map(id => [id, billLine(b, id)])), roll }, SaveFormat.VOTES_MAX); }
+
   // 법안 진행 소식: 언론 국회 소식으로 내고(ref는 그 법안 번호) 문구가 결과를 담음. 법안이 끝나 사라져도 소식은 남음
   news(b, t) { press.report('hall', t, { ref: b.id }); }
+
   step() {
     assembly.bills = assembly.bills.filter(b => {
       if (Clock.day < b.next) return true;
       const roll = b.stage === 1 && this.rollCall(b), y = roll ? tally(roll, 1) : this.countYes(b);
+
       if (b.stage === 0) {
         if (random() < clamp((y / this.size() * 300 - 110) / 100, 0.05, 0.9)) { b.stage = 1; b.next = Clock.day + 14; b.lines = this.partyLines(b); this.news(b, `'${b.t}' 상임위원회 통과${b.by && seatTotal('P') ? ' | 2주 뒤 본회의, 당론을 정하세요' : ''}`); return true; }
         if (++b.tries >= 3) { if (b.issue === GameState.current.issue) PlayerStanding.trust -= 1; this.logResult(b, '상임위 폐기'); this.news(b, `'${b.t}' 상임위에서 끝내 계류, 사실상 폐기`); return false; }
         b.next = Clock.day + 28; this.news(b, `'${b.t}' 상임위 계류, 다음 달 재논의`); return true;
       }
+
       if (b.by) return this.voteRival(b, y, roll), false;
       if (y < this.passNeed()) { PlayerStanding.trust -= 0.5 + (b.issue === GameState.current.issue ? 1 : 0); this.logVote(b, roll, '부결'); this.logResult(b, '부결'); this.news(b, `'${b.t}' 본회의 부결 (찬성 ${y}표)`); return false; }
       let res = '가결';
+
       if (presidency.vetoesOurs(b)) {
         if (y < this.twoThirds()) { PlayerStanding.fame += 1; this.logVote(b, roll, '거부권 폐기'); this.logResult(b, '거부권 폐기'); this.news(b, `'${b.t}' 본회의 통과했으나 대통령 재의요구(거부권)로 폐기`); return false; }
         res = '재의결 가결'; this.news(b, `'${b.t}' 대통령 거부권 행사 → 국회 재의결 성립`);
       }
+
       this.logVote(b, roll, res);
       const hot = (b.issue === GameState.current.issue ? 1.6 : 1) * billFit(b.issue) / 1.3; // 밸런스: 궁합 최고(1.3)로 쟁점을 맞혀야 예전 쟁점 효과 1.6
       assembly.lawN++; this.logResult(b, res); PlayerStanding.trust += 1.5 * hot; PlayerStanding.fame += 1 * hot; GameState.current.buzz += 0.8 * hot;
       this.news(b, `'${b.t}' 본회의 통과, 법률 공포 (찬성 ${Math.round(y)}표)`); addLog(`'${b.t}' 국회 통과`, 'ok');
       return false;
     });
+
     this.submitRival();
     PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
     ScreenRequests.checkAch();
   }
+
   // 법안 발의: 비용·재사용 대기 → 노선 역풍 → 공동발의 서명 → 상임위 회부
   propose(issue, t) {
     const f = billFit(issue), hotI = issue === GameState.current.issue;
     spend(ACT.bill.c(), '활동'); GameState.current.cd.bill = Clock.day + ACT.bill.cd; GameState.current.ap--;
+
     // 역풍(정책 발표보다 느슨): 노선 밖 분야는 90일 안에 3번째부터, 헤드라인에 없는 분야는 조금만
     assembly.billOff = (assembly.billOff || []).filter(d => Clock.day - d < BILL_OFF_DAYS);
     if (f < 1) assembly.billOff.push(Clock.day);
     const nOff = f < 1 ? assembly.billOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === issue || n.a?.includes(issue)), bad = [];
     const o3 = 3 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
     if (nOff >= o3) { PlayerStanding.trust = clamp(PlayerStanding.trust - Math.min(4, nOff - o3 + 1), 0, 100); bad.push('노선과 동떨어진 법안만 낸다는 지지층 반발이 나왔습니다.'); }
+
     // 중도 정당: 90일 안에 한쪽 노선 법안이 반대쪽보다 3건 이상 많아지면 역풍(반대쪽 법안을 내면 상쇄)
     const ln = party('P').ideo === 0 && difficulty().side ? issueSide(issue) : 0; // 신인·노련한 인사는 중도 쏠림 역풍 없음
     assembly.billSide = (assembly.billSide || []).filter(x => Clock.day - x.d < BILL_OFF_DAYS);
@@ -146,6 +174,7 @@ class Assembly {
     PlayerStanding.fame += 0.5;
     info('법안 발의', `'${t}'을(를) 대표 발의했습니다. 상임위원회에 회부됩니다.${bad.length ? ' ' + bad.join(' ') : hotI ? ' 민심이 쏠린 쟁점이라 반응이 뜨겁습니다.' : ''}`, !!bad.length);
   }
+
   // 다른 당 의원·정부도 법안을 낸다
   // who를 주면(개원 직후 몰아서 발의) 확률·상한 없이 그 당이 냄
   submitRival(who) {
@@ -155,6 +184,7 @@ class Assembly {
     const by = who || (gov ? presidency.party : ids.find((id, i) => (x -= w[i]) < 0));
     const pool = RBILLS.filter(r => Math.abs(r.side - party(by).ideo) <= 1 && !(r.big && seatTotal(by) < 20) && !assembly.bills.some(b => b.t === r.t) && !presidency.vetoWait.some(w => w.b.t === r.t) && !assembly.rdone.some(x => x.t === r.t && Clock.day - x.d < RB_AGAIN));
     if (!pool.length) return;
+
     // 우리처럼 노선 궁합으로 고름: 궁합 높은 분야·노선 가까운 법안 위주, 궁합 낮은(<1) 분야는 드물게. 이번 주 헤드라인에 자주 나온 분야일수록 더(한 건당 +30%)
     const ide = party(by).ideo, hs = press.heads(), ws = pool.map(r => { const f = ISSUES.find(i => i.k === r.issue).fit[Math.round(ide) + 1]; return f ** 4 * (f < 1 ? 0.3 : 1) * (1.2 - Math.abs(r.side - ide)) * (1 + 0.3 * hs.filter(n => n.i === r.issue).length); });
     let y = random() * sum(ws);
@@ -164,8 +194,10 @@ class Assembly {
     assembly.bills.push(b); assembly.billNew = 1; // 국회 탭 빨간 점
     this.news(b, `${gov ? '정부' : `${partyName(by)} ${b.mp} 의원`}, '${r.t}' ${gov ? '국회 제출' : '대표발의'} (여론조사 찬성 ${poll}%)`);
   }
+
   // 국회 탭 '최근 법안'용: 어느 당이든 본회의·상임위 결과 최근 20건(res: 가결·재의결 가결·부결·거부권 폐기·상임위 폐기)
   logResult(b, res = '가결') { pushCap(assembly.passed, { ...b.record(res), vid: b.vid }, SaveFormat.PASSED_MAX); }
+
   // 다른 당 법안이 법률이 됨. 알림 문구를 돌려줌
   enact(b, y) {
     const who = b.who;
@@ -174,24 +206,30 @@ class Assembly {
     addLog(`${who} '${b.t}' 국회 통과${b.fx ? ` (${b.fx.n})` : ''}`);
     return `${who} '${b.t}' 본회의 통과 (찬성 ${Math.round(y)}표)${b.fx ? ` → ${b.fx.n}` : ''}`;
   }
+
   // 다른 당·정부 법안 본회의: 우리 당론은 신뢰(여론과 맞는지)와 발의 당과의 관계에, 통과되면 제도가 바뀜
   voteRival(b, y, roll) {
     const seats = seatTotal('P'), s = seats ? b.stance : 0, who = b.who;
+
     // 우리 대통령: 자동이면 반대 당론 법안이 3분의 2 미만일 때 행사, 직접이면 반대 당론·노선과 어긋나는 법안마다 물어봄
     const ask = presidency.asksVeto(b, y, s);
     let pass = y >= this.passNeed();
+
     if (ask) { this.logVote(b, roll, '가결'); presidency.vetoWait.push({ b, y }); GameState.current.queue.push({ ev: 'veto', id: b.id }); this.news(b, `${who} '${b.t}' 본회의 통과 (찬성 ${Math.round(y)}표) | 정부 이송, 공포 또는 거부권을 결정하세요`); }
     else if (presidency.autoVetoes(b, y, s)) { this.logVote(b, roll, '가결'); this.news(b, presidency.veto(b)); pass = false; }
     else if (pass && presidency.vetoesRival(b, y)) {
       pass = false; this.logVote(b, roll, '거부권 폐기'); this.logResult(b, '거부권 폐기'); this.news(b, `${who} '${b.t}' 본회의 통과했으나 대통령이 거부권 행사로 폐기`);
     } else { this.logVote(b, roll, pass ? '가결' : '부결'); if (!pass) this.logResult(b, '부결'); }
+
     if (pass && !ask) this.news(b, this.enact(b, y));
     else if (y < this.passNeed()) { party(b.by).rw -= 0.3; this.news(b, `${who} '${b.t}' 본회의 부결 (찬성 ${Math.round(y)}표)`); }
     if (!s) return; // 자유투표: 신뢰·관계·지지층 효과 없음
     PlayerStanding.trust += s * (b.pop - 0.5) * 6;
+
     // 지지층: 여론과 맞는 당론은 적대·혐오층을 끌어오고, 노선과 맞는 당론은 충성·우호층과 함께 적대·혐오층도 굳힘(Logic.tierVote)
     const dist = Math.abs(party('P').ideo - b.side), op = clamp(s * (b.pop - 0.5) * 2, 0, 1), ln = clamp(s * (1 - dist), 0, 1);
     for (const r of regionList) { const t = tierOf('P', r.k); if (t) party('P').tier[r.k] = Logic.tierVote(t, op, ln); }
+
     // 노선이 다른 법안에 90일 안에 3번째 찬성부터 지지층 비판(법안 발의 역풍과 같은 규칙)
     if (s > 0 && dist >= 1) {
       assembly.voteOff = (assembly.voteOff || []).filter(d => Clock.day - d < BILL_OFF_DAYS); assembly.voteOff.push(Clock.day);
@@ -199,13 +237,17 @@ class Assembly {
       const o3 = 3 + difficulty().offPlus;
       if (nOff >= o3) { PlayerStanding.trust = clamp(PlayerStanding.trust - Math.min(4, nOff - o3 + 1), 0, 100); this.news(b, `'${b.t}' 찬성 당론에 노선이 다른 법안만 밀어준다는 지지층 비판이 나왔습니다`); }
     }
+
     relAdd(b.by, s * 6, `'${b.t}' ${s > 0 ? '찬성' : '반대'} 당론`);
     if (Math.abs(y - this.passNeed()) < seats) { PlayerStanding.fame += 1; this.news(b, `우리 당 ${seats}석이 '${b.t}' 표결의 캐스팅보트였습니다`); }
   }
+
   // 본회의 표결 기록 한 건(id): 당별 찬성·반대·기권·이탈 집계와 의원별 표결(당론과 다르게 던진 표는 빨간 글씨)
   voteOf(id) { return id != null && assembly.votes.find(v => v.id === id); }
+
   // 최근 법안 10건: 결과 기록(assembly.passed, 오래된 순)을 최신순으로. 옛 저장 파일의 부결·폐기 표결은 불러올 때 이미 합쳐 둠(savefmt.js)
   recentBills() { return assembly.passed.slice().sort((a, b) => b.d - a.d).slice(0, 10).map(l => [l, this.voteOf(l.vid)]); }
+
   setStance(id, s) {
     const b = assembly.bills.find(x => x.id === id);
     if (!b || GameState.current.over || left || b.lobbied) return;
@@ -216,9 +258,11 @@ class Assembly {
     }
     b.stance = s; ScreenRequests.renderAll();
   }
+
   // 표 단속(다른 당 법안): 당론을 정한 뒤 법안마다 한 번, 우리 의원의 당론 이탈을 줄임(따르는 비율 90% → 98%)
   whip(b, id) { b.whip ??= {}; b.whip[id] = (b.whip[id] || 0) + 0.08; }
   canLobby(b) { return b.by && b.stance && !b.lobbied && !left && GameState.current.ap >= 1 && GameState.current.money >= dCost(1e7); }
+
   lobby(id) {
     const b = assembly.bills.find(x => x.id === id);
     if (!b || !this.canLobby(b)) return;
@@ -226,13 +270,16 @@ class Assembly {
     const msg = `'${b.t}' 표 단속: 우리 당 의원들에게 ${b.stance > 0 ? '찬성' : '반대'} 당론을 지키라고 단속했습니다. (예상 찬성 ${Math.round(this.expectedYes(b))}표)`;
     ScreenRequests.toast(msg); addLog(msg); ScreenRequests.sfx('ok'); ScreenRequests.renderAll();
   }
+
   vacancies() { return LAW.totalSeats - sum(['P', ...TR_IDS, 'O'].map(seatTotal)); } // 국회 공석(보궐 대기 포함)
+
   question(k, mp) {
     const c = CAB.find(x => x.k === k), m = presidency.minister(k), opp = !presidency.ruling(), mul = c.is.includes(GameState.current.issue) ? 1.5 : 1, pp = presidency.party;
     if (!m) return;
     ScreenRequests.closeModal(); GameState.current.ap--; GameState.current.cd.question = Clock.day + ACT.question.cd;
     const who = `${c.n} ${m.name}`;
     let msg, ok = random() < qOdds(mp, m);
+
     if (ok) {
       PlayerStanding.fame = clamp(PlayerStanding.fame + 1.5 * mul, 0, 100); pFame(mp, 2 * mul);
       if (opp) {
@@ -245,9 +292,11 @@ class Assembly {
       if (opp) { presidency.apprAdd(0.5); msg = `${mp.name} 의원이 준비 부족으로 ${who}에게 역공을 당했습니다.`; }
       else { presidency.apprAdd(-0.5); msg = `${mp.name} 의원과 ${who}이(가) 엇박자를 냈습니다. "여당 내 혼선"이라는 지적이 나옵니다.`; }
     }
+
     ScreenRequests.sfx(ok ? 'ok' : 'bad'); ScreenRequests.toast(msg, ok ? 'ok' : 'bad'); addLog(msg, ok ? '' : 'bad');
     ScreenRequests.checkAch(); ScreenRequests.renderAll();
   }
+
   auditWindow() {
     const prev = SCHED.filter(e => e.day <= Clock.day).at(-1)?.day ?? 0, next = SCHED.find(e => e.day > Clock.day)?.day;
     if (assembly.audW?.[0] > prev) return assembly.audW; // 이번 선거 사이에 이미 열린 국감: 일정이 바뀌어도(궐위 대선 등) 다시 열리지 않음
@@ -255,8 +304,10 @@ class Assembly {
     const a = prev + Math.round((next - prev) * 0.6 - AUDIT_DAYS / 2);
     return [a, a + AUDIT_DAYS];
   }
+
   auditOpen() { const w = this.auditWindow(); return !!w && Clock.day >= w[0] && Clock.day < w[1]; }
   auditTargets() { return assembly.blun.filter(b => !b.used && b.p !== 'P' && region(b).govParty === b.p); }
+
   // 국정감사: 행정 실책을 짚으면 방어 측은 반박 또는 사과. 반박은 질의자 역량 vs 방어자 역량·청렴(65:35)
   // 사과: 방어 측 신뢰도 −1·행정 지지도 −1 / 반박 성공: 공격 측 신뢰도 −0.5(방어자가 15 이상 앞서면 15%로 역공: −2) / 반박 실패: 방어 측 신뢰도 −3·행정 지지도 −3
   resolveAudit(b, atk, att, def, rebut) {
@@ -268,13 +319,16 @@ class Assembly {
     if (b.p === 'P' ? succeeds(o) : random() < audRebP(atk, o)) { if (def - att >= 15 && random() < 0.15) { tr(atk, -2); return 'back'; } tr(atk, -0.5); return 'ok'; }
     tr(b.p, -3); ops(-3); return 'fail';
   }
+
   auditAskers() { return qAskers().filter(p => !assembly.audQ?.includes(p)); } // 질의자는 국감 한 번에 한 번씩만
+
   // 우리가 추궁할 단체장별 묶음: 실책 1건 늘 때마다 방어력 −5. 이번 국감에 이미 추궁한 단체장(assembly.audT)은 빠짐
   auditGroups() {
     const m = {};
     this.auditTargets().filter(b => !assembly.audT?.includes(b.k)).forEach(b => (m[b.k] ||= []).push(b));
     return Object.entries(m).map(([k, bs]) => ({ k, bs: bs.reverse(), def: Math.max(0, audDef(audDp(bs[0])) - 5 * (bs.length - 1)) })).sort((a, b) => a.def - b.def); // 방어력 낮을수록 공세 성공률 높음
   }
+
   // 우리가 추궁: 상대 단체장(AI)은 audPick 확률로 반박을 고름(공세 성공 상한은 난이도별 atkCap)
   audit(k, mp) {
     const g = this.auditGroups().find(x => x.k === k); if (!g) return;
@@ -284,17 +338,21 @@ class Assembly {
     const r = this.resolveAudit(b, 'P', mp.skill, def, random() < audPick(odds));
     g.bs.forEach(x => x.used = 1); // 그 단체장의 실책은 한꺼번에 따짐
     let msg;
+
     if (r === 'sorry') { PlayerStanding.fame = clamp(PlayerStanding.fame + 1, 0, 100); pFame(mp, 1.5); msg = `${mp.name} 의원의 국감 질의에 ${who}이(가) 행정 실책을 인정하고 사과했습니다.`; }
     else if (r === 'fail') { PlayerStanding.fame = clamp(PlayerStanding.fame + 2, 0, 100); PlayerStanding.trust = clamp(PlayerStanding.trust + 0.5, 0, 100); pFame(mp, 2.5); msg = `${mp.name} 의원의 송곳 질의에 ${who}의 반박이 무너졌습니다. 그 당 신뢰도가 크게 흔들립니다.`; }
     else if (r === 'back') { if (d) pFame(d, 2); msg = `${who}이(가) 조목조목 반박하며 ${mp.name} 의원의 준비 부족을 꼬집었습니다. 역공을 당해 우리 당 신뢰도가 떨어졌습니다.`; }
     else msg = `${who}이(가) 차분히 반박해 ${mp.name} 의원의 질의가 힘을 잃었습니다.`;
+
     const good = r === 'sorry' || r === 'fail';
     wire(`[국정감사] ${msg}`, 'hall'); ScreenRequests.sfx(good ? 'ok' : 'bad'); ScreenRequests.toast(msg, good ? 'ok' : 'bad'); addLog(msg, good ? '' : 'bad');
     ScreenRequests.checkAch(); ScreenRequests.renderAll();
   }
+
   // 국감 질의자: 그 당 의원 중 역량 상위 15명 중 무작위(의원이 없으면 null)
   pickAuditor(id) { const top = figList().filter(f => f.party === id && (f.pos === 'd' || f.pos === 'pr')).sort((a, b) => b.skill - a.skill).slice(0, 15); return top.length ? pick(top) : null; }
   auditParties() { return TR_IDS.filter(id => figList().some(f => f.party === id && (f.pos === 'd' || f.pos === 'pr'))); }
+
   // 다른 당의 추궁: 국정감사 기간 턴마다 ① 우리 행정 실책이 있으면 50%로 한 건(우리가 반박/사과 선택) ② 다른 당끼리도 50%로 한 건(AI끼리 결판, 소식으로만)
   auditByRivals() {
     if (!this.auditOpen()) return;
@@ -302,6 +360,7 @@ class Assembly {
     if (b && ids.length && random() < 0.5) GameState.current.queue.push({ ev: 'auditHit', bid: b.id, id: pick(ids) });
     if (random() < 0.5) this.auditAmongRivals();
   }
+
   // 다른 당끼리: 실책 낸 당이 아닌 의석 있는 당이 추궁, 방어 단체장(AI)은 audPick 확률로 반박(공세 성공 상한 80%)
   auditAmongRivals() {
     const ids = this.auditParties(), xs = this.auditTargets().filter(x => ids.some(id => id !== x.p)); if (!xs.length) return;
@@ -311,12 +370,15 @@ class Assembly {
     wire(`[국정감사] ${{ sorry: `${by} 추궁에 ${who} 행정 실책 사과`, fail: `${by} 송곳 질의… ${who} 반박 무너져`, back: `${who}, ${by}에 역공… "준비 안 된 국감"`, ok: `${who}, ${by} 추궁에 차분히 반박` }[r]}`, 'hall');
   }
 }
+
 Object.defineProperty(globalThis, 'assembly', { configurable: true, get: () => GameState.current.assembly }); // 지금 게임의 국회
 const billLine = (b, id) => b.line(id), voteProb = (b, id) => b.voteProb(id), billLean = (b, id) => b.lean(id);
 const billAgree = (b, id) => voteProb(b, id)[0];
 const LINE_N = l => l == null ? '자유투표' : l ? '찬성' : '반대';
+
 // 표결은 의원 한 명씩 찬반을 정해 더함(같은 당 의원은 노선·여론·관계·로비 등 같은 요인으로 찬성 확률이 정해짐). assembly.expectedYes는 화면용 기댓값
 const ayes = (n, p) => { let k = 0; for (let i = 0; i < n; i++) if (random() < p) k++; return k; };
+
 // 본회의 기명 표결: [이름, 지역(비례), 당, 찬성 1·반대 0·기권 -1]. 우리 당은 인재 중 현직 의원, 다른 당은 인물 명부. 명부가 의석보다 적으면 '이름 미상'으로 채움
 // 기권도 출석이라 가결엔 여전히 재적 과반 찬성이 필요(헌법 제49조)
 const mpArea = x => x.pos === 'pr' ? '비례' : region(x).n;
@@ -329,6 +391,7 @@ const pctT = x => `${Math.round(x * 100)}%`;
 const voteSum = v => `찬성 ${tally(v.roll, 1)} | 반대 ${tally(v.roll, 0)} | 기권 ${tally(v.roll, -1)}`;
 const BILL_OFF_DAYS = 90; // 법안은 노선 밖 연속 발의를 보는 기간이 정책 발표(45일)보다 김
 const billFit = k => ISSUES.find(x => x.k === k).fit[party('P').ideo + 1];
+
 // 분야의 노선 쏠림(issueSide): 진보 궁합 − 보수 궁합이 0.15 이상이면 진보(1), −0.15 이하면 보수(−1), 아니면 0
 const issueSide = k => { const f = ISSUES.find(x => x.k === k).fit, d = f[2] - f[0]; return d >= 0.15 ? 1 : d <= -0.15 ? -1 : 0; };
 

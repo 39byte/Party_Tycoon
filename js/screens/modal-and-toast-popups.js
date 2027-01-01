@@ -1,7 +1,9 @@
 'use strict';
+
 // ---------- 모달·토스트 ----------
 let modalOpener = null;
 const setBgInert = on => document.querySelectorAll('#top,.app').forEach(e => e.toggleAttribute('inert', on)); // 모달 뒤 화면은 키보드·포인터·스크린리더 모두 막음
+
 // 팝업 배너 그림(asset/popup/): 제목에 맞는 첫 항목. img를 직접 주면 그게 우선, img: '' 이면 그림 없음
 const POP_IMG = [
   [/TV 토론/, 'pres_debate'], [/^집권 성공/, 'ending_victory'], [/헌법재판소/, 'impeachment_court'], [/비상계엄/, 'martial_law'],
@@ -12,6 +14,7 @@ const POP_IMG = [
   [/남북 정상회담/, 'inter_korean_summit'], [/경제 위기|수출 규제/, 'economic_crisis'], [/감염병|의무복무/, 'health_crisis'],
   [/집중호우|대형 참사/, 'disaster_scene'], [/당 대표 피습/, 'leader_attack'], [/계파 갈등|문자 폭탄|의원 탈당|분당|집단 탈당|비주류의 요구/, 'party_turmoil'],
 ];
+
 function openModal({ title, tip, html, buttons = [], wide, dismiss = true, onOpen, tut, img }) {
   if (!modalOpen) modalOpener = document.activeElement;
   modalOpen = true; setBgInert(true);
@@ -29,25 +32,31 @@ function openModal({ title, tip, html, buttons = [], wide, dismiss = true, onOpe
   (m.querySelector('[autofocus]') || m.querySelector('button:not(.info),input,select'))?.focus({ preventScroll: true }); // (i)는 건너뜀: 포커스되면 설명이 바로 펼쳐짐
   m.scrollTop = root.querySelector('.scrim').scrollTop = 0; m.querySelectorAll('.tblwrap,.log').forEach(e => e.scrollTop = 0); // 팝업은 항상 맨 위부터
 }
+
 function closeModal() { $('#modalRoot').innerHTML = ''; modalOpen = false; setBgInert(false); renderAll(); if (modalOpener?.isConnected) modalOpener.focus({ preventScroll: true }); modalOpener = null; if (left || turnStart) turnTimer = setTimeout(runTurn, 90); }
+
 // 팝업 선택지 1~4번 단축키 대상: 본문 선택지(.choices)가 있으면 그것, 없으면 아래 버튼줄
 function modalChoices() {
   const m = $('#modalRoot .modal'); if (!m) return [];
   const c = m.querySelectorAll('.choices .btn');
   return [...(c.length ? c : m.querySelectorAll(':scope>.btns [data-b]'))].slice(0, 4);
 }
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalOpen && $('#modalRoot').dataset.dismiss) closeModal();
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const K = Sound.set.keys, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
   if (modalOpen) {
     const n = ['c1', 'c2', 'c3', 'c4'].findIndex(c => K[c] === k), b = n >= 0 && modalChoices()[n];
     if (b && !b.disabled) { e.preventDefault(); b.click(); }
     return;
   }
+
   if (!GameState.current) return;
   if (k === K.end && !/BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); endTurn(); }
 });
+
 // 알림: 굵은 제목(무슨 일인지) + 아랫줄 설명. 제목을 안 주면 '제목: 설명' 꼴에서 떼고, 그것도 없으면 종류 이름
 function toast(msg, type = '', head) {
   const [ico, dh] = { ok: ['i-star', '완료'], bad: ['i-bolt', '경고'], sys: ['i-bell', '시스템'] }[type] || ['i-bell', '알림'];
@@ -58,6 +67,7 @@ function toast(msg, type = '', head) {
   const close = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 160); };
   sentWrap(el); el.querySelector('.tx').onclick = close; el.querySelector('.tbar').onanimationend = close;
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(() => el.remove(), 7000); // 애니메이션이 꺼지면 막대 종료 신호가 없음
+
   // 위쪽 끝을 상단 배너(선거 등) 위쪽 끝에, 배너가 없으면 사이드 메뉴 '본부' 버튼 위쪽 끝에 맞춤(휴대폰처럼 메뉴가 아래 탭바면 CSS 기본값)
   const bn = $('#banner'), nb = (bn && !bn.hidden ? bn.querySelector('.bn') || bn : $('nav button'))?.getBoundingClientRect(); $('#toasts').style.top = !matchMedia('(max-width:640px)').matches && nb && nb.top > 0 && nb.top < innerHeight / 2 ? nb.top + 'px' : '';
   $('#toasts').appendChild(el);

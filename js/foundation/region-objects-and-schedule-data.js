@@ -1,5 +1,6 @@
 'use strict';
 const { LAW } = Logic;
+
 // ---------- 지역 객체 ----------
 // 지리·선거구 같은 고정값은 logic.js Logic.Region. 게임마다 달라지는 상태(당원·시도당·성향·단체장·행정 지지도 …)는 S.regions[k]가 직접 들고 있음:
 // Region.fresh가 정적 인스턴스(regionList·regionByKey)를 prototype으로 하는 새 인스턴스를 만들고, 상태는 그 인스턴스의 own 필드. region(k)가 그 인스턴스를 돌려줌(저장 형식은 doc/save-v3.md).
@@ -8,6 +9,7 @@ const { LAW } = Logic;
 // 단체장 인물 chief: 우리 당은 인재풀 사람(box pool)이거나 인재풀 밖 지사(공모 당선·권한대행, box govs), 다른 당·무소속은 명부 사람(box figs) | gact 권한대행 { d0, why } | auto 행정 사업 자동화 | seen 지역 소식을 마지막으로 연 날 | alert 새 소식 알림(1 켬·0 끔·없으면 기본) | fac 최근 성공한 행정 사업 키
 // news 지역 소식 배열(소식 객체들, 최대 REGION_NEWS_MAX건)
 const REG_FIELDS = ['members', 'chapter', 'leanNow', 'govParty', 'chief', 'ops', 'gact', 'auto', 'seen', 'alert', 'fac', 'news'];
+
 class Region extends Logic.Region {
   static fresh(k, rec = {}) { // 저장 기록(없거나 엉뚱해도 됨)에서 이 지역의 이번 게임 인스턴스를 만듦
     const r = Object.create(regionByKey[k]), obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : undefined, num = x => Number.isFinite(x) ? x : undefined;
@@ -19,47 +21,57 @@ class Region extends Logic.Region {
     r.news = Array.isArray(rec.news) ? rec.news.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
     return r;
   }
+
   record() { // 저장 기록. 키 순서는 항상 같고 값이 없는 칸은 빠짐
     const r = { members: this.members, chapter: this.chapter ? true : undefined, lean: this.leanNow, govParty: this.govParty, chief: this.chief instanceof Person ? this.chief.id : this.chief, ops: this.ops, gact: this.gact, auto: this.auto ? true : undefined, seen: this.seen, alert: this.alert, fac: this.fac, news: this.news?.length ? this.news : undefined };
     for (const f in r) if (r[f] === undefined) delete r[f];
     return r;
   }
+
   get distOrder() { return [...this.districts].sort((a, b) => dFac('P', b) - dFac('P', a)); } // 우리 선거구 순서(선거구 객체): 우리 당 배율이 높은 선거구부터. 자동 배치·초안이 n곳 낼 때 앞에서 n곳을 고름
   pub(id = 'P') { return GameState.current.pub.reg[this.k][id]; } // 발표된 여론조사 지지율
   get local() { return GOVS[this.k]; } // 지방 정부 객체(지역마다 하나)
   get memCap() { return Math.round(this.voters * 1e6 * party('P').sup[this.k] / 100 * difficulty().memJoin); } // 난이도마다 지지자 중 입당 상한(배후 세력 30%)
   addMembers(n) { const m = this.members || 0; if (n > 0) n *= difficulty().good; this.members = Math.max(m, Math.min(m + Math.round(n), this.memCap)); return this.members - m; } // 당원 늘리기는 모두 여기로. 실제로 늘어난 수를 돌려줌
 }
+
 for (const f of REG_FIELDS) Object.defineProperty(Region.prototype, f, { // 정적 인스턴스에서 읽고 쓰면 지금 게임의 지역으로, 게임 인스턴스는 처음 쓸 때 own 필드가 됨
   get() { const v = regionByKey[this.k] === this ? GameState.current?.regions?.[this.k]?.[f] : undefined; return f === 'leanNow' ? v ?? this.lean : v; },
   set(v) { if (regionByKey[this.k] === this) GameState.current.regions[this.k][f] = v; else Object.defineProperty(this, f, { value: v, writable: true, enumerable: true, configurable: true }); },
 });
+
 const regionList = Logic.REGIONS.map(d => new Region(d));
 const regionByKey = Object.fromEntries(regionList.map(r => [r.k, r]));
 const DIST = Object.fromEntries(regionList.flatMap(r => r.districts.map(d => [d.id, d]))); // 선거구 고유 번호 → 선거구 객체(후보·득표 기록은 자리가 아니라 이 번호로 선거구를 가리킴)
+
 // 지역 값은 덕 타이핑으로 읽음: 타입을 따지지 않고 k(지역 키)가 있으면 그 지역. 지역 키 글자 | Region | 인물·보궐선거·지역 소식·당선 기록 등
 // 전국 자리(지역 키 '', 대선): 선거인 수·이름 같은 지역 값을 그대로 읽는 Region 서브클래스. 선거구·의석이 없고 시·도를 도는 regionList·regionByKey에는 넣지 않음(게임 상태도 없음)
 class Nation extends Region {
   constructor() { super({ k: '', n: '전국', title: '전국', seats: 0, voters: LAW.voters / 1e6, lean: 0, c: 0, r: 0, to: LAW.turnout.pres, sw: 0, dists: [] }); }
 }
+
 const NATION = new Nation();
 const region = x => { const k = x?.k ?? x; return k === '' ? NATION : GameState.current?.regions?.[k] ?? regionByKey[k]; }; // 게임 중엔 그 지역의 이번 게임 인스턴스
+
 // 지역 키 목록(지역 순서): 우리 당 단체장이 있는 지역 | 다른 당·무소속 단체장이 있는 지역
 const opsKs = () => regionList.filter(r => region(r).govParty === 'P').map(r => r.k), rgovKs = () => regionList.filter(r => region(r).govParty && region(r).govParty !== 'P').map(r => r.k);
 const regSet = (o, f, m) => { for (const k in o.regions) o.regions[k][f] = m[k]; }; // 지역마다 한 칸을 {지역: 값}으로 통째로 바꿈(없는 지역은 비움)
 const BASE_SCHED = Logic.schedule(40);
 let SCHED = BASE_SCHED;
+
 // 선거 템포: 실제 법정 주기(총선·지방선거 4년, 대선 5년)보다 빠르게 — 총선·지방선거·대선 모두 2년 주기. 세 선거가 총선 → 지선 → 대선 순으로 돌아가며 약 243일(8개월)마다 하나씩 열림(Logic.cadence). 대선은 단임(헌법 제70조)
 // 일정 = 실제 일정(tempoFrom 전) + 이미 치렀거나 공천 중인 선거(o.done·o.elections 키, 날짜 고정) + 기준 선거 o.schedBase 뒤로 이어지는 순환.
 // 기준이 저장돼 있어 다시 계산해도 날짜가 흔들리지 않음. 새 게임은 첫 총선이 시작 365일째
 const SCHED_NAME = { nat: n => `제${n}대 국회의원선거`, pres: n => `제${n}대 대통령선거`, gov: n => `제${n}회 전국동시지방선거` }, SCHED_N0 = { nat: 23, pres: 23, gov: 9 };
 const schedKeys = o => [...new Set([...Object.keys(o.done || {}), ...Object.keys(o.elections || {})])].flatMap(k => { const m = /^(nat|gov|pres)(\d+)$/.exec(k); return m ? [{ type: m[1], day: +m[2] }] : []; });
+
 function rebuildSched(o) {
   const a = o.tempoFrom ?? 0, past = BASE_SCHED.filter(e => e.day < a), have = new Set(past.map(e => e.key)), early = new Set(o.presEarly || []), ev = [...past];
   const add = (type, day) => { const key = type + day; if (day >= a && !have.has(key)) { have.add(key); ev.push({ type, day, key }); } };
   schedKeys(o).forEach(e => add(e.type, e.day));
   early.forEach(d => add('pres', d)); // 대통령 궐위 → 60일 안에 보궐 대선(헌법 제68조)
   Logic.cadence(o.schedBase.day, o.schedBase.type, 24, o.rot).forEach(e => add(e.type, e.day));
+
   // 궐위 보궐 대선 뒤 1년 안의 정기 대선은 없앰(새 임기가 1년 이상 가도록). 이미 치른 것과 보궐 대선 자체는 둠
   const out = ev.filter(e => !(e.type === 'pres' && !early.has(e.day) && !o.done?.[e.key] && [...early].some(d => e.day > d && e.day < d + 365)));
   out.sort((x, y) => x.day - y.day);
@@ -67,6 +79,7 @@ function rebuildSched(o) {
   for (const e of out) if (!e.name) e.name = SCHED_NAME[e.type](n[e.type]++) + (e.type === 'pres' && early.has(e.day) ? ' (궐위)' : '');
   SCHED = out;
 }
+
 // 옛 일정(총선·지선 2년, 대선 3년)으로 진행 중이던 저장 파일을 세 선거 순환으로 옮김: 마지막으로 치렀거나 공천 중인 선거를 기준으로 하되, 첫 새 선거가 지금부터 공천 기간(nomDays) 뒤가 되게 함
 function schedBaseFor(o) {
   const a = o.tempoFrom ?? 0, kept = schedKeys(o).filter(e => e.day >= a).sort((x, y) => x.day - y.day);
@@ -75,10 +88,13 @@ function schedBaseFor(o) {
   let j = 1; while (Logic.cadence(last.day, last.type, j, rot).at(-1).day < o.day + LAW.nomDays) j++;
   return j === 1 ? { type: last.type, day: last.day } : { type: rot[(i0 + j - 1) % 3], day: last.day + Math.round((j - 1) * Logic.CYCLE / 3) };
 }
+
 const SAVE_KEY = 'party-tycoon-save-v4', OLD_SAVE_KEYS = ['party-tycoon-save-v3', 'party-tycoon-save-v2', 'party-tycoon-save-v1'] /* 형식 3·2·1 저장: 읽기만 하고 지우지 않음(옛 버전으로 돌아가도 안전). 새 키가 없을 때만 읽음 */, SET_KEY = 'party-tycoon-settings';
+
 // 게임 데이터(PARTY_DEF·RECORDS·SUR·NAMES·CORPS·OUT_KIND·ADM_FOLLOW·CAB·TALK_KEYS·FIG_JOBS·AP·INC)는 data.js
 const { PARTY_DEF, RECORDS, SUR, NAMES, CORPS, OUT_KIND, ADM_FOLLOW, CAB, TALK_KEYS, FIG_JOBS, AP: START_ACTION_POINTS, PCOLORS } = GameData;
 const IDEO = { '-1': '보수', '0': '중도', '1': '진보' };
+
 const ISSUES = [
   { k: 'econ', n: '경제·일자리', fit: [1.15, 1.1, 1.0] }, { k: 'house', n: '부동산·주거', fit: [1.0, 1.1, 1.0] },
   { k: 'welfare', n: '복지·돌봄', fit: [0.8, 1.0, 1.25] }, { k: 'security', n: '안보·외교', fit: [1.3, 1.0, 0.8] },
@@ -86,12 +102,15 @@ const ISSUES = [
   { k: 'region', n: '지역균형발전', fit: [1.05, 1.1, 1.05] }, { k: 'reform', n: '정치개혁', fit: [0.9, 1.25, 1.05] },
   { k: 'order', n: '법치·치안', fit: [1.25, 1.0, 0.8] }, { k: 'tax', n: '감세·규제혁신', fit: [1.1, 1.05, 0.9] },
 ]; // 보수·진보 모두 궁합 매우 좋음 2·좋음 3·보통 2·낮음 3
+
 const JOBS = [
   { n: '변호사', f: 18, s: 62 }, { n: '대학교수', f: 15, s: 64 }, { n: '시민운동가', f: 12, s: 55 }, { n: '전직 고위공무원', f: 14, s: 63 },
   { n: '기업인', f: 16, s: 58 }, { n: '언론인', f: 22, s: 60 }, { n: '의사', f: 12, s: 57 }, { n: '청년활동가', f: 8, s: 50 },
   { n: '노동운동가', f: 10, s: 54 }, { n: '예비역 장성', f: 14, s: 58 }, { n: '방송인', f: 35, s: 48 }, { n: '전직 지방의원', f: 10, s: 56 },
 ];
+
 const FEMALE_NAMES = NAMES.flatMap(n => n.f);
+
 // 주간 뉴스: 핵심 쟁점은 직접 알려주지 않고 헤드라인 빈도로 드러남. {r} 지역, {p} 대통령, {a}{b} 경쟁 정당
 const NEWS = {
   econ: ['원·달러 환율 1,450원 돌파… 수입물가 비상', '{r} 산업단지 공장 가동률 역대 최저', '청년 체감실업률 20% 육박, "취업 포기" 늘어', '자영업 폐업 신고 역대 최대… 골목상권 한숨', '반도체 수출 석 달째 감소, 무역적자 확대', '기준금리 동결에도 대출 이자 부담 여전'],
@@ -106,6 +125,7 @@ const NEWS = {
   tax: ['"세금 폭탄" 근로소득세 부담 10년 새 두 배', '{r} 기업들 "규제 때문에 공장 못 짓는다"', '법인세율 OECD 상위권… 해외 이전 기업 늘어', '상속세 부담에 가업 승계 포기 속출', '신산업 규제 샌드박스 신청 1년째 표류', '{r} 소상공인 "인허가 서류만 수십 장"'],
   misc: ['{a}, 차기 지도부 선출 앞두고 계파 신경전', '{b} 원내대표 "민생 법안 처리 협조하라"', '{p} 대통령 해외 순방길 올라', '프로야구 주말 관중 역대 최다', '{r} 지역 축제 성황, 관광객 수십만 명', '여야 원내대표 회동 또 결렬', 'K-콘텐츠 해외 수출 사상 최대', '{p} 대통령 국정 지지율 주간 조사 발표'],
 };
+
 // 언론사 6곳의 이름은 SaveFormat.OUTLET_NAMES(savefmt.js)에 있음. 언론사 객체는 S.outlets(Outlet)
 const BILLS = {
   econ: ['소상공인 영업중단 보상 기금법', '하도급 기술자료 보호법', '골목상권 대형점 출점 조정법', '플랫폼 노동자 보호법', '업종별 최저임금 차등 시범법'], house: ['깡통전세 세입자 보증금 선지급법', '청년·신혼부부 공공주택 확대법', '월세 세액공제 확대법', '노후 단지 정비 요건 완화법', '빈집 활용 촉진법'],
@@ -114,6 +134,7 @@ const BILLS = {
   region: ['인구감소지역 정주 지원법', '농어촌 교통 기본권법', '공공기관 2차 이전 특별법', '지역 거점 대학 육성법', '지방 의료원 지원법'], reform: ['국회의원 불체포특권 폐지법', '정치자금 투명성 강화법', '국회 특수활동비 공개법', '공천 투명화 및 상향식 공천법', '국회의원 겸직 금지 강화법'],
   order: ['스토킹 가해자 전자감독 확대법', '마약 범죄 처벌 강화법', '전화금융사기 은행 배상 책임법', '디지털 성범죄 처벌 강화법', '112 출동 체계 개선법'], tax: ['근로소득세 물가연동제 도입법', '신산업 규제 특례법', '가업 승계 상속세 공제 확대법', '법인세 최고세율 인하법', '소상공인 인허가 간소화법'],
 };
+
 // 다른 당·정부가 내는 법안. side: 노선(-1 보수 ~ 1 진보). fx: 통과되면 바뀌는 제도(k: funds 후원금, subsidy 보조금, probe 정당 수사)
 const RBILLS = [
   { t: '주식 양도차익 비과세 확대법', issue: 'econ', side: -1 }, { t: '전 국민 지역화폐 바우처 지급법', issue: 'econ', side: 1 },
@@ -138,8 +159,10 @@ const RBILLS = [
   { t: '중범죄 피의자 얼굴 공개 확대법', issue: 'order', side: -1 }, { t: '경찰 수사 인권 보호법', issue: 'order', side: 1 },
   { t: '종합소득세 최고세율 인하법', issue: 'tax', side: -1 }, { t: '초과이윤 사회기여금 도입법', issue: 'tax', side: 1 },
 ];
+
 // 통과된 다른 당 법안은 국회 임기(4년)가 지나면 다시 발의될 수 있음(개정·재추진)
 const RB_AGAIN = 4 * 365;
+
 // 대통령 정책(행정부). pop: 여론 반응 기댓값. fx는 days 동안, on은 즉시 우리에게 미치는 영향
 const GOV_POL = [
   { t: '가계대출 총량 규제 강화', issue: 'house', pop: 0.5 }, { t: '전 국민 긴급재난지원금 지급', issue: 'econ', pop: 0.7 },
@@ -153,9 +176,11 @@ const GOV_POL = [
   { t: '정치후원금 세액공제 축소', issue: 'reform', pop: 0.45, fx: { k: 'funds', m: 0.85, days: 365, n: '후원금 모금 −15% (1년)' } },
   { t: '지방교부세 감액', issue: 'region', pop: 0.4, hit: '우리 당 시·도 행정 지지도 −4', on: () => { for (const k of opsKs()) opsAdd(k, -4); } },
 ];
+
 // 다른 당 광역단체장 역점사업: [이름, 분야]. 성패는 그 지사의 분야 역량
 const RGOV_PROJ = [['신공항 유치', 'dev'], ['광역급행철도 조기 착공', 'dev'], ['메가시티 행정통합', 'dev'], ['대규모 산업단지 조성', 'biz'], ['관광 레저 특구 개발', 'biz'],
   ['청년 기본수당 도입', 'care'], ['공공 산후조리원 확충', 'care'], ['도립 의료원 신설', 'care'], ['무상 버스 시범 운행', 'care']];
+
 // 행정 사업: 분야(c)마다 현안에 맞춘 세부 사업. 성공률·효과·후속 보도는 분야 단위, 현안 해결은 세부 사업 단위
 // ok/no: 결과 문구({n} 지역 이름)
 const GOV_PROJ = [
@@ -170,20 +195,27 @@ const GOV_PROJ = [
   { k: 'trans', c: 'dev', n: '교통망 확충', ok: '{n} 교통망 확충 공사가 순조롭게 착공했습니다. 행정 지지도가 크게 올랐습니다.', no: '{n} 교통 사업이 노선 갈등으로 지연되고 있습니다.' },
   { k: 'urban', c: 'dev', n: '도시 재생·신도시', ok: '{n} 도시 재생 사업이 순조롭게 착공했습니다. 행정 지지도가 크게 올랐습니다.', no: '{n} 개발사업이 주민 반발로 지연되고 있습니다.' },
 ];
+
 const PJC = Object.fromEntries(GOV_PROJ.map(p => [p.k, p.c])); // 세부 사업 → 분야
+
 // 지역별 최근 성공한 행정 사업(지방 정부 탭 '공급'). region(k).fac = 사업 키 배열, 최근 FAC_N건만(오래된 사업은 공급에서 빠져 비중이 다시 움직임)
 const FAC_N = 6; // 짧을수록 공급 단계가 빨리 바뀜
 const facAdd = (k, pj) => { const a = (region(k).fac ??= []); a.push(pj); a.splice(0, a.length - FAC_N); };
+
 // 분야별 [기본 성공률, 성공 시 행정 지지도 +, 실패 시 −]. 성공 폭은 수요·공급 배율(Logic.demMul, 포화면 음수)을 곱함. 상승분은 예전 값(7 | 3.5 | 8 | 2) ÷ 2.6
 const PJ_BASE = { dev: [0.65, 2.7, 3], care: [0.75, 1.35, 2], biz: [0.5, 3.1, 1], safe: [0.7, 0.75, 1] };
+
 // 분야 설명(행정 사업 창)
 const PJ_D = { care: '대체로 지지도가 오르지만, 예산 집행이 꼬이면 역풍을 맞습니다.', safe: '작은 성과를 노립니다. "형식적"이라는 비판을 받을 수도 있습니다.', biz: '반반의 확률로 큰 성과를 냅니다.', dev: '성공하면 행정 지지도가 크게 오르지만 실패할 수 있습니다. 개발업자들이 몰려듭니다.' };
+
 // 지역 소식(지방 정부 탭). {n} 지역 이름
 const RNEWS = ['{n}, 청년 인구 유출 5년째 이어져', '{n} 전통시장 매출 회복세', '{n} 광역철도 예비타당성조사 통과', '{n} 산업단지 가동률 70%대로 떨어져', '{n} 응급실 의사 부족으로 야간 진료 축소',
   '{n} 지방의회, 내년 예산안 두고 여야 공방', '{n} 관광객 역대 최대 기록', '{n} 농가, 이상기후로 작황 부진', '{n} 소멸 위기 시·군 늘어', '{n} 신축 아파트 미분양 증가', '{n} 시내버스 노선 개편에 주민 반발',
   '{n} 지역 대학 신입생 미달 사태', '{n} 지역 축제에 주말 인파 몰려', '{n}, 이차전지 기업과 투자협약 체결', '{n} 공공기관 이전 유치전 가열', '{n} 출생아 수 반등', '{n} 상수도관 노후로 단수 사고'];
+
 const OUT_ROLES = ['exMP', 'localOpp', 'exMin', 'exGov', 'civil', 'minorParty', 'labor', 'tuber'].map(k => [k, OUT_KIND[k].fame]);
 const outK = m => OUT_KIND[m?.kind] || {};
+
 // 지역 현안: pj 맞는 세부 사업(대응하면 성공률·효과↑, 방치하면 지사 책임론), bad 그 분야 사업에 악재(성공률↓). m 동네(미시) 사건
 const RISSUE = [
   { pj: 'med', m: 1, t: '{n} {d} 소아과 "오픈런"… 진료 대기 3시간' }, { pj: 'child', m: 1, t: '{n} {d} 맘카페 "어린이집 대기만 1년" 글에 공감 수천 개' },
@@ -204,12 +236,14 @@ const RISSUE = [
   { bad: 'dev', t: '{n} 건설 자재값 급등에 공사 중단 속출' }, { bad: 'biz', t: '{n} 대기업 투자 계획 줄줄이 보류' },
   { bad: 'care', t: '{n} 복지 예산 집행률 저조, 감사 지적' }, { bad: 'safe', m: 1, t: '{n} {d} 안전 점검 업체 서류 조작 적발' },
 ];
+
 // 동네 소식(현안 없음)
 const RMICRO = ['{n} {d} 주민 마라톤에 3천 명 참가', '{n} {d} 동네 빵집, 전국 맛집 순위 올라', '{n} {d} 폐교가 청년 창업 공간으로', '{n} {d} 골목 벽화마을에 주말 나들이객 북적',
   '{n} {d} 버스 기사, 쓰러진 승객 살려 화제', '{n} {d} 70대 만학도, 고교 졸업장 받아', '{n} {d} 주민센터 "나눔 냉장고" 운영 1년', '{n} {d} 야시장 개장 첫 주 5만 명 방문',
   '{n} {d} 반려견 놀이터 놓고 주민 찬반 갈려', '{n} {d} 마을버스 노선 폐지 앞두고 주민 반발', '{n} {d} 고등학생들이 만든 앱, 지역 축제 길잡이로', '{n} {d} 오래된 목욕탕, 동네 문화공간으로',
   '{n} {d} 공원 맨발길에 어르신들 "좋다"', '{n} {d} 학교 급식 노동자 처우 개선 요구', '{n} {d} 주차난에 이웃 간 다툼 잦아', '{n} {d} 30년 된 동네 서점 문 닫아',
   '{n} {d} 외국인 주민 위한 한국어 교실 북적', '{n} {d} 하천 산책로 벚꽃 개화, 상춘객 몰려', '{n} {d} 청년 농부들 스마트팜 첫 수확', '{n} {d} 층간소음 갈등 중재 센터 문 열어'];
+
 const PJ_N = { dev: '개발', care: '돌봄·복지', biz: '경제·일자리', safe: '안전' };
 const PJ_ISSUE = { dev: 'region', care: 'welfare', biz: 'econ', safe: 'climate' }; // 전국 쟁점과 맞물리면 조금 유리
 const FAKE_CHARGES = ['당 대표 허위사실 공표', '당 회계 부정', '당원 명부 불법 활용', '후원금 유용'];

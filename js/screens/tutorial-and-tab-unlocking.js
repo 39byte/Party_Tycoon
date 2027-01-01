@@ -1,8 +1,10 @@
 'use strict';
+
 // ---------- 튜토리얼 ----------
 // 새 게임(S.tut 있음)에서만: 조건을 채우기 전엔 탭을 숨기고, 열릴 때 사용법을 짚어 줌. 예전 세이브는 S.tut이 없어 모든 탭이 열려 있음
 const LOCK = { elec: () => GameState.current.phase === 'reg', neg: () => GameState.current.phase === 'reg', court: () => GameState.current.phase === 'reg' || GameState.current.cases.length > 0, office: () => seatTotal('P') > 0, pres: () => seatTotal('P') > 0 || presidency.ruling(), admin: () => govCount('P') > 0, cab: () => presidency.ruling() && !presidency.acting, uni: () => unityOn() }; // uni: 계파가 생길 때(20석) 당내 정치 안내 // cab: 탭이 아니라 집권 때 내각 안내만 줄 세움
 const tabOk = k => k === 'pres' || !GameState.current?.tut || !LOCK[k] || !!GameState.current.tut.open[k]; // 청와대 탭은 처음부터 열람 가능(활동은 버튼마다 조건). LOCK.pres는 활동 안내 시점
+
 // 한 번 열린 탭은 계속 열림. 열리면 그 탭 안내를 줄 세움
 function tutUnlock() {
   if (!GameState.current?.tut) return;
@@ -11,8 +13,10 @@ function tutUnlock() {
     GameState.current.tut.q.push(k); // 튜토리얼을 건너뛰었어도 새 탭 안내는 첫 단계에서 볼지 고름
   }
 }
+
 // 단계: at = 비출 요소(선택자나 함수, 없으면 화면 가운데), tab = 이 탭으로 옮겨서 보여 줌, tap = 그 요소를 직접 눌러야 넘어감, until = 이 조건이 되면 넘어감
 const navTabSelector = k => `#nav [data-tab="${k}"]`, closestOf = (s, c) => () => $(s)?.closest(c);
+
 const TUT = {
   main: [
     { intro: 1, t: '정당 키우기에 오신 것을 환영합니다', get d() { return '당신은 막 창당준비위원회를 꾸린 신생 정당의 대표입니다. 정식 정당 등록 → 선거 승리 → <b>대통령 배출</b>이 최종 목표예요. 화면을 하나씩 짚으며 무엇을 눌러야 하는지 차근차근 알려 드릴게요. 이미 해 본 게임이라면 건너뛰어도 됩니다.' + `<br><br><b>${difficulty().n}</b>: ${difficulty().tip}`; } },
@@ -51,6 +55,7 @@ const TUT = {
     { at: '#endTurn', tap: 1, until: () => Clock.day > GameState.current.tut.d0, t: '턴 종료', d: `행동력을 다 썼으니 턴 종료(${endKey()})를 누르세요. 7일이 흐르며 여론이 움직이고 사건이 벌어진 뒤, 주간 브리핑으로 결과를 알려 줍니다.`, do: '턴 종료를 눌러 첫 주를 넘겨 보세요.' },
     { t: '튜토리얼 완료!', d: '이제 매 턴 <b>당원 모집 → 시·도당 창당 → 정당 등록</b>을 목표로 움직이세요. 등록하면 선거·교섭·법원 탭이 열리고, 새 기능이 열릴 때마다 다시 안내해 드립니다. 튜토리얼은 가이드 탭에서 다시 볼 수 있어요.' },
   ],
+
   tal: [
     { modal: 1, at: '#modalRoot .modal > div > p', t: '인재 영입 창', d: '후보 25명이 나왔습니다. 재사용 대기(2턴)가 끝나기 전엔 창을 닫아도 남은 후보를 <b>행동력·탐색비 없이</b> 이어서 영입할 수 있어요.' },
     { modal: 1, at: () => { const b = $('#modalRoot [data-tsort="skill"]'); if (b) b.closest('details').open = true; return b; }, tap: 1, t: '정렬', d: '정렬 목록에서 인지도·역량·청렴·가격 순을 고를 수 있습니다. 같은 기준을 다시 누르면 순서가 뒤집혀요.', do: '목록에서 역량을 눌러 역량이 높은 순으로 정렬해 보세요.' },
@@ -59,11 +64,13 @@ const TUT = {
     { modal: 1, at: '#modalRoot [data-all]', t: '남은 후보 모두 영입', d: '자금이 넉넉하면 한 번에 다 데려올 수 있습니다. 인재풀은 최대 350명이고, 영입한 사람은 인재 탭에서 볼 수 있어요.' },
     { modal: 1, at: '#modalRoot [data-close]', tap: 1, t: '창 닫기', d: '필요한 만큼 영입했으면 닫습니다. 영입한 인재는 선거 때 공천하거나, 집권하면 장관으로 지명할 수 있어요.', do: '닫기를 눌러 보세요.' },
   ],
+
   elec: [
     { intro: 1, at: navTabSelector('elec'), t: '선거 탭이 열렸습니다', d: '정식 정당이 되어 선거에 후보를 낼 수 있게 됐습니다! 사용법을 안내해 드릴까요?' },
     { tab: 'elec', at: '#main .card', t: '공천과 후보 등록', d: '선거일이 다가오면 여기서 지역구 공천과 비례대표 명부를 짜고 후보를 등록합니다. <b>등록 기한을 넘기면 출마할 수 없어요.</b> 비례 명부는 여성 50%·홀수 순번 여성이 원칙이고, <b>자동 배치</b>로 한 번에 채울 수도 있어요. 당선 가능성이 높은 사람(당선 우선)과 역량·청렴이 높은 사람(능력 우선) 중 기준을 고릅니다.' },
     { tab: 'elec', t: '선거운동', d: '공식 선거운동기간엔 행동력이 1 늘고, 조직·지역 탭의 거리 유세와 활동 탭의 방송 광고가 열립니다. 정해진 날엔 TV 토론도 열려요. 4년간 총선·지방선거에 한 번도 나가지 않으면 등록이 취소되니 주의하세요.' },
   ],
+
   neg: [
     { intro: 1, at: navTabSelector('neg'), t: '교섭 탭이 열렸습니다', d: '다른 정당·의원·원외 인사와 협상할 수 있습니다. 사용법을 안내해 드릴까요?' },
     { tab: 'party', at: '#main .ptygrid', t: '정당 교섭', d: '다른 정당과의 교섭은 <b>정당 탭</b>에 있습니다. 왼쪽 목록에서 다른 당을 고르면 오른쪽 정보 위쪽에 교섭 버튼이 나와요. 교섭 버튼으로 회동·법안 공조를 제안해요. 행동력 1을 쓰고, 성공률은 대표 역량·노선 차이·관계(막대)에 따라 달라집니다. 옆의 별을 켜면 그 당이 맨 앞으로 오고, 다시 교섭할 수 있게 되면 메뉴의 \'정당\' 옆에 숫자로 알려 줍니다.' },
@@ -71,19 +78,23 @@ const TUT = {
     { tab: 'neg', at: '#main .split > .card:nth-child(2)', t: '재야인사', d: '의석은 없지만 <b>지지 선언</b>을 받으면 인지도와 지역 당원이 늘고, <b>영입</b>하면 선거에 내보낼 인재가 됩니다.' },
     { tab: 'neg', at: '#main [data-dirmgr="mp"]', t: '교섭 인물 추가·제거', d: '인물 명부를 열어 교섭 명단을 고칩니다. 지역구 의원과 재야인사는 이름을 눌러 명단에 넣거나 뺄 수 있어요. 이름·소속·지역으로 검색할 수 있고, 명단에 없는 재야인사는 3턴마다 새 인물로 바뀝니다.' },
   ],
+
   court: [
     { intro: 1, at: navTabSelector('court'), t: '법원 탭이 열렸습니다', d: '고발과 수사·재판을 다룹니다. 사용법을 안내해 드릴까요?' },
     { tab: 'court', at: closestOf('#main [data-act="accuse"]', '.card'), t: '고발', d: '교섭에서 들은 의혹을 근거로 상대를 고발합니다. 기소·유죄가 나오면 상대 당이 타격을 입지만, 불기소·무죄면 <b>우리 당이 역풍</b>을 맞아요. 우리 쪽 사람이 수사받게 되면 옆 칸에 진행 상황이 나오고 단계마다 대응을 고르게 됩니다.' },
   ],
+
   office: [
     { intro: 1, at: navTabSelector('office'), t: '국회 탭이 열렸습니다', d: '첫 국회의원을 배출했습니다! 이제 의회에서 싸울 수 있어요. 사용법을 안내해 드릴까요?' },
     { tab: 'office', at: closestOf('#main [data-act="bill"]', 'section'), t: '의회 활동', d: '법안 발의(본회의 과반 통과), 대정부 질문, 선거 사이에 열리는 국정감사에 참여합니다. 민심이 쏠린 쟁점의 법안일수록 통과 효과가 커요.' },
     { tab: 'office', at: '#main .billsplit > section:first-child', t: '법안과 당론', d: '다른 당·정부 법안엔 찬성·반대·자유투표로 당론을 정하고, 표 단속으로 우리 의원 이탈을 막습니다. 예상 찬성 막대가 통과선을 넘는지 보세요.' },
   ],
+
   pres: [
     { intro: 1, at: navTabSelector('pres'), t: '청와대 활동이 열렸습니다', d: '이제 청와대 탭에서 영수회담 같은 활동을 할 수 있습니다. 사용법을 안내해 드릴까요?' },
     { tab: 'pres', at: '#main .presbox', t: '대통령과 국정 지지율', d: '국정 지지율은 임기 말로 갈수록 떨어지고 여당 지지율에 영향을 줍니다. 야당이면 영수회담을 제안할 수 있고, 집권하면 내각을 지명하고 다른 당 법안의 공포·거부를 고릅니다.' },
   ],
+
   cab: [
     { intro: 1, at: navTabSelector('pres'), t: '우리 당 대통령이 취임했습니다', d: '정권을 잡았습니다! 이제 청와대에서 <b>내각</b>을 꾸리고 국정을 이끌어야 해요. 내각이 비어 있으면 국정 지지율이 깎이니 먼저 사용법을 안내해 드릴까요?' },
     { tab: 'pres', at: '#main .presbox', t: '국정 지지율', d: '대선 득표율에서 출발해 <b>우리 당 지지율 + 같은 성향 다른 정당 지지율의 80%</b> 언저리로 움직입니다. 임기가 지날수록 레임덕으로 내려가고, 대통령·내각 역량, 신뢰도, 사건에 따라 오르내려요. 국정 지지율이 떨어지면 여당인 우리 당 지지율도 함께 끌려 내려갑니다.' },
@@ -94,6 +105,7 @@ const TUT = {
     { tab: 'pres', at: closestOf('#main [data-vetoauto]', 'label'), t: '공포와 거부권', d: '우리 당이 반대 당론을 정한 법안이 국회를 통과하면 공포할지 거부권을 쓸지 고릅니다. 거부하면 국회가 다시 통과시키려면 3분의 2가 필요해요. 매번 고르기 번거로우면 자동 처리를 켜 두세요.' },
     { tab: 'pres', t: '교체·해임과 개각 요구', d: '장관 카드의 교체·해임 버튼으로 언제든 사람을 바꿀 수 있습니다. 입각한 인재는 인지도와 역량이 오르니 다음 선거 후보로 키우기에도 좋아요. 국정 지지율이 취임 때보다 크게 떨어지면 <b>개각 요구</b>가 터지니, 쟁점 담당 장관부터 역량 높은 사람으로 채워 두세요.' },
   ],
+
   uni: [
     { intro: 1, at: navTabSelector('home'), t: '당내 정치가 시작됐습니다', d: '의석이 교섭단체(20석)를 넘자 당 안에 <b>주류·소장파·비주류</b> 계파가 생겼습니다. 사용법을 안내해 드릴까요?' },
     { tab: 'home', at: '#facCard', t: '당내 결속', d: '당이 얼마나 하나로 뭉쳐 있는지입니다. 당이 클수록, 지지율이 빠질수록, 노선과 동떨어진 정책·법안을 낼수록 매달 내려갑니다. 선거에서 이기면 오릅니다.' },
@@ -102,6 +114,7 @@ const TUT = {
     { tab: 'home', at: '#watchCard', t: '요주의 인물', d: '다른 계파의 수장처럼 늘 지켜봐야 할 사람과, 충성이 낮아 이탈표·탈당이 걱정되는 의원을 위험한 순으로 보여 줍니다. 한 명씩 챙기기보다 계파 수장을 면담하면 효과가 계파 전체에 퍼집니다.' },
     { tab: 'home', t: '결속이 무너지면', get d() { return `결속이 50 아래면 우리 법안 표결에서 이탈표가 나오고 공개 비판으로 신뢰가 깎입니다.${difficulty().split ? ' 30 아래면 집단 탈당 위협이, 15 아래면 <b>분당</b>이 일어나 비주류가 새 당을 만듭니다.' : ''} 총선 60일 뒤엔 전당대회가 열려 대표가 바뀔 수도 있어요. 공천에서 현역을 빼거나 비주류 몫을 적게 주면 결속이 떨어집니다.`; } },
   ],
+
   admin: [
     { intro: 1, at: navTabSelector('admin'), t: '지방 정부 탭이 열렸습니다', d: '광역단체장을 배출했습니다! 이제 그 지역 살림을 맡아 역점사업을 펼칠 수 있어요. 사용법을 안내해 드릴까요?' },
     { tab: 'admin', at: '#stats [data-s=aap]', t: '행정 행동력', d: '단체장이 있으면 일반 행동력과 따로 <b>행정 행동력</b>을 받습니다. 우리 당 단체장 1명이면 1, 2명마다 1씩 늘고(2~3명 2, 4~5명 3), 한 지역에 몰아 써도 됩니다. 사업비는 도 예산이라 당 자금은 들지 않아요. 일반 행동력처럼 다음 턴으로 넘어가지 않습니다.' },
@@ -114,8 +127,10 @@ const TUT = {
     { tab: 'admin', t: '실패하면', d: '사업이 실패하면 행정 지지도가 깎입니다(개발이 가장 크고, 돌봄·복지가 다음). <b>특기 분야에서 실패하면</b> 기대가 컸던 만큼 최대 2배로 비판받아요. 밀어붙이는 추진형 지사는 성과도 실패도 크고, 신중형은 오르내림이 작습니다. 실패한 사업은 <b>행정 실책</b>으로 남아 국정감사에서 다른 당의 추궁거리가 되고, 몇 주 뒤 후속 보도로 새 현안이 생기기도 합니다.' },
   ],
 };
+
 // 지금 위치: 팝업 안내(sub)가 있으면 그쪽, 없으면 본 안내(seq). 진행 중인 안내가 없으면 줄 선 새 탭 안내를 꺼냄
 const tutAt = () => GameState.current.tut.sub ? ['sub', 'si'] : ['seq', 'i'];
+
 function tutCur() {
   const s = GameState.current?.tut; if (!s) return null;
   if (s.sub) return TUT[s.sub][s.si];
@@ -123,11 +138,13 @@ function tutCur() {
   if (s.seq == null && s.q.length) { s.seq = s.q.shift(); s.i = 0; }
   return TUT[s.seq]?.[s.i] || null;
 }
+
 // 팝업을 처음 열 때 한 번(튜토리얼을 건너뛰었으면 안 함)
 function tutOpen(k) {
   const s = GameState.current.tut; if (!s || s.off || s.seen?.[k]) return;
   (s.seen ??= {})[k] = 1; s.sub = k; s.si = 0; save();
 }
+
 // 화면 갱신은 0.15초 주기에 맡김(누른 버튼의 원래 동작이 먼저 돌게)
 function tutStep(d) {
   const s = GameState.current.tut, [a, b] = tutAt();
@@ -135,6 +152,7 @@ function tutStep(d) {
   if (s[b] >= TUT[s[a]].length) { s[a] = null; if (a === 'seq' && !s.q.length) Sound.sfx('ok'); }
   save();
 }
+
 function tutSkip() {
   const s = GameState.current.tut, [a] = tutAt();
   if (s.seq === 'main' && a === 'seq') { s.off = true; s.q = [];
@@ -142,7 +160,9 @@ function tutSkip() {
     toast(`매 턴(1주) 행동력 ${START_ACTION_POINTS}만큼 활동하고 '턴 종료'(${endKey()})를 누르세요. 막히면 '가이드' 탭을 보세요.`, 'sys', '게임 시작'); }
   s[a] = null; save(); tutTick();
 }
+
 let tutKey = '', tutTgt = null;
+
 // ponytail: 0.15초마다 위치를 다시 잼(탭을 다시 그리면 요소가 바뀌어서). 느려지면 ResizeObserver로
 function tutTick() {
   const box = $('#tut'), step = tutCur();
@@ -154,28 +174,33 @@ function tutTick() {
   const target = typeof step.at === 'function' ? step.at() : step.at ? $(step.at) : null, tap = !!(step.tap && target && !target.disabled), key = `${name + idx}|${tap}`;
   tutTgt = target; box.hidden = false;
   const hole = box.querySelector('.tut-hole'), bub = box.querySelector('.tut-bub');
+
   if (key !== tutKey) {
     tutKey = key;
     fillTutBubble(bub, step, { name, idx, total: steps.length, tap });
     hole.classList.toggle('tap', tap);
     if (first) { target?.scrollIntoView({ block: 'center', inline: 'center' }); (tap ? target : bub.querySelector('[data-tut="1"]'))?.focus({ preventScroll: true }); }
   }
+
   const targetRect = target?.getBoundingClientRect();
   placeTutHole(hole, targetRect);
   const [x, y] = tutBubbleSpot(targetRect, bub.offsetWidth, bub.offsetHeight);
   bub.style.left = x + 'px'; bub.style.top = y + 'px';
 }
+
 function fillTutBubble(bub, step, { name, idx, total, tap }) {
   const steps = TUT[name];
   const last = idx === total - 1, main = name === 'main';
   bub.innerHTML = `<div class="tut-n">${main ? '튜토리얼' : name === 'tal' ? '인재 영입 안내' : '새 기능 안내'} | ${idx + 1}/${total}</div><h3 id="tutT">${step.t}</h3><p>${step.d}</p>${tap ? `<p class="tut-do">▶ ${step.do}</p>` : ''}
       <div class="btns">${last && main ? '' : `<button class="btn tut-skip" data-tut="skip">${main ? '튜토리얼 건너뛰기' : step.intro ? '건너뛰기' : '이 안내 닫기'}</button>`}${idx && !step.intro && !steps[idx - 1].intro ? '<button class="btn" data-tut="-1">이전</button>' : ''}${tap ? '' : `<button class="btn pri" data-tut="1">${step.intro ? (main ? '튜토리얼 시작' : '안내 보기') : last ? '완료' : '다음'}</button>`}</div>`;
 }
+
 function placeTutHole(hole, targetRect) {
   const viewWidth = innerWidth, viewHeight = innerHeight;
   hole.classList.toggle('none', !targetRect);
   Object.assign(hole.style, targetRect ? { left: targetRect.left - 6 + 'px', top: targetRect.top - 6 + 'px', width: targetRect.width + 12 + 'px', height: targetRect.height + 12 + 'px' } : { left: viewWidth / 2 + 'px', top: viewHeight / 2 + 'px', width: 0, height: 0 });
 }
+
 // 말풍선: 아래 → 위 → 오른쪽 → 왼쪽, 다 안 되면 화면 아래. 돌려주는 것 [x, y]
 function tutBubbleSpot(targetRect, bubbleWidth, bubbleHeight) {
   const viewWidth = innerWidth, viewHeight = innerHeight, gap = 14;
@@ -187,8 +212,10 @@ function tutBubbleSpot(targetRect, bubbleWidth, bubbleHeight) {
   }
   return [x, y];
 }
+
 setInterval(tutTick, 150);
 addEventListener('scroll', () => GameState.current && tutTick(), true);
+
 // 튜토리얼 중엔 말풍선·팝업·비춘 요소(눌러야 하는 단계만) 말고는 누를 수 없음
 document.addEventListener('click', e => {
   if ($('#tut').hidden) return;
@@ -197,6 +224,7 @@ document.addEventListener('click', e => {
   if (st?.tap && tutTgt?.contains(e.target)) { if (!st.until) tutStep(1); return; }
   e.preventDefault(); e.stopPropagation();
 }, true);
+
 document.addEventListener('keydown', e => { if ((e.key.length === 1 ? e.key.toLowerCase() : e.key) === Sound.set.keys.end && !$('#tut').hidden && !e.target.closest?.('#tut') && tutCur()?.at !== '#endTurn') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => { if (e.target.closest?.('[data-tutre]') && GameState.current?.tut) { Object.assign(GameState.current.tut, { off: false, seq: 'main', i: 1, seen: {} }); tutKey = ''; save(); tutTick(); } });
 

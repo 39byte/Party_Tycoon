@@ -6,6 +6,7 @@
 html{color-scheme:dark}
 html,body{margin:0}
 body{color:var(--fg);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;word-break:keep-all;overflow-wrap:break-word}
+
 /* 여러 문장 글: 문장 단위로 줄을 바꾸고, 한 줄에 안 들어가는 문장만 띄어쓰기에서 바꿈 (sentWrap) */
 .sent{display:inline-block}
 button,input,select{font:inherit;color:inherit;accent-color:var(--primary2)}
@@ -22,6 +23,7 @@ h3{font-size:15px;font-weight:700}
 /* 상단 HUD: 늘 어두운 상황판. 자원 수치는 아이콘 달린 캡슐 */
 .top{position:sticky;top:0;z-index:20;color:var(--on-hud);display:flex;flex-wrap:wrap;align-items:center}
 .brand{display:flex;align-items:center;min-width:0;letter-spacing:-.01em}
+
 /* 정당 문장(엠블럼): 당 색 방패 */
 .chip{width:26px;height:30px;flex:none;background:var(--party);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
 .stats{display:flex;flex-wrap:wrap;flex:1}
@@ -37,6 +39,7 @@ h3{font-size:15px;font-weight:700}
 .ib[aria-pressed="true"]{background:var(--primary)}
 .top .ib{border-color:var(--hud-line);color:var(--on-hud)}
 .top .ib:hover{background:rgba(255,255,255,.12)}
+
 /* 턴 종료: 화면의 단 하나뿐인 금색 메인 버튼 */
 
 .top #endTurn:hover:not(:disabled){filter:brightness(1.06)}
@@ -46,6 +49,7 @@ h3{font-size:15px;font-weight:700}
 
 /* layout */
 .app{display:grid;grid-template-columns:196px 1fr;min-height:calc(100dvh - 58px)}
+
 /* 메뉴: HUD와 같은 어두운 사이드바, 현재 탭은 금색 테두리 판 */
 nav{padding:12px 10px;display:flex;flex-direction:column;gap:3px;color:var(--on-hud)}
 nav button{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;cursor:pointer;text-align:left}
@@ -57,10 +61,12 @@ nav :focus-visible{outline-color:var(--gold)}
 nav .badge.ndot{min-width:0;width:9px;height:9px;padding:0;border-radius:50%}
 nav .badge{margin-left:auto;color:#f87171;font-weight:800;border:1px solid currentColor;border-radius:5px;background:color-mix(in srgb,currentColor 12%,#11161f);font-size:11px;min-width:20px;text-align:center;padding:0 6px;box-shadow:0 0 0 2px var(--hud)}
 main{min-width:0}
+
 /* 메뉴 묶음 구분선(연하게). 읽을거리 묶음은 위를 더 띄움. 좁은 화면(가로·하단 메뉴)에선 숨김 */
 .navsep{border:0;border-top:1px solid rgba(255,255,255,.1);margin:6px 8px}
 .navsep.wide{margin-top:22px}
 @media (max-width:900px){.navsep{display:none}}
+
 /* 넓은 화면: 메뉴를 2열 정사각 카드로, 본문을 스크롤해도 메뉴는 제자리 */
 @media (min-width:901px){
   nav{display:grid;grid-template-columns:1fr 1fr;align-content:start;position:sticky;top:var(--top-h,58px);align-self:start;height:calc(100dvh - var(--top-h,58px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
@@ -71,29 +77,37 @@ main{min-width:0}
   nav .navsep{grid-column:1/-1;margin:4px 8px}
   nav .navsep.wide{margin-top:14px}
 }
+
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+
 /* 좌우 분할: 한 칸이 360px보다 좁아지면 한 줄로 쌓임 */
 .stack{display:flex;flex-direction:column;min-width:0} .stack>.card{margin-top:0!important;margin-bottom:0!important}
 @media (max-width:900px){.home>.stack{display:contents}}
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));align-items:start;container-type:inline-size}
+
 /* 좌우로 나뉠 만큼 넓을 때만(360×2+14) 오른쪽 칸이 스크롤을 따라옴. 상단바 높이(--top-h)는 JS가 맞춤. 화면보다 길면 칸 안에서 스크롤 */
 @container (min-width:734px){.split>.follow{position:sticky;top:calc(var(--top-h,58px) + 12px);max-height:calc(100dvh - var(--top-h,58px) - 24px);overflow:auto;overscroll-behavior:contain}}
+
 /* 패널: 윗변 띠 + 제목 앞 금색 표식으로 게임 창처럼 */
 .card{position:relative;padding:14px 16px;min-width:0}
+
 /* 파란 윗선은 탭 맨 윗줄 카드에만(markLead가 .lead를 붙임) */
 
 .card>h2:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-2px -16px 12px;padding:0 16px 10px}
 .card>h2:first-child::before{content:"";flex:none;transform:rotate(45deg)}
+
 @media (max-width:900px){
   .app{grid-template-columns:1fr}
   nav{flex-direction:row;flex-wrap:wrap;border-bottom:1px solid var(--hud-line);padding:6px}
   nav button{flex:1 1 18%;justify-content:center;padding:8px 4px;font-size:13px}
   .grid{grid-template-columns:1fr} 
 }
+
 @media (max-width:600px){
   .stats{order:3;flex-basis:100%}
   .brand{flex:1}
 }
+
 /* 모바일: 하단 탭바 한 줄, 전체 탭을 좌우 스크롤 */
 @media (max-width:640px){
   nav{position:fixed;left:0;right:0;bottom:0;z-index:30;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-bottom:0}
@@ -131,6 +145,7 @@ main{min-width:0}
 .audrow{grid-column:1/-1;display:grid} /* 국회 의회 활동: 국정감사 카드는 첫 줄을 가로지름 */
 @media (max-width:1180px){.acts.wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.acts.wide{grid-template-columns:1fr}}
+
 /* 당 시설·조직: 1행 4열(좁으면 2열·1열) */
 .acts.ups{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:1180px){.acts.ups{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -152,6 +167,7 @@ main{min-width:0}
 .upc:not(.on):not(.poor) .upc-ft .btn.pri{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
 .act .bell{min-width:30px;height:30px;padding:0;margin-left:auto;border-radius:8px}
 .act .bell .ic{width:16px;height:16px}
+
 /* 종(알림) 버튼: 윤곽선·배경 없이 아이콘만. 켜짐 = 진한 종, 꺼짐 = 회색 종 + 사선 */
 .ib.bell,.ib.bell[aria-pressed="true"]{position:relative}
 .ib.bell[aria-pressed="true"]{color:var(--ink)} .ib.bell[aria-pressed="true"] .ic{stroke-width:2.6}
@@ -160,6 +176,7 @@ main{min-width:0}
 .ib.bell:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .act .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
 .act .why{font-size:12.5px;color:var(--warn)}
+
 /* 기본 카드: 같은 줄 카드끼리 제목·설명·실행 버튼·비용·사유 줄을 맞춤(subgrid) → 설명 길이가 달라도 실행 버튼 높이가 같음 */
 .acts:not(.wide):not(.ups)>.act{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:6px;align-content:start}
 .act p{margin:0;font-size:13px;color:var(--muted)}
@@ -175,11 +192,14 @@ main{min-width:0}
 .mapwrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
 @media (max-width:900px){.mapwrap{grid-template-columns:1fr}}
 .mapwrap>*{min-width:0}
+
 /* 지도·지역 정보 카드가 각각 한 화면(상단 바 아래)에 들어가게: 지도는 화면 높이에 맞춰 줄이고, 지역 카드는 칸을 촘촘히 */
 .mapwrap .kmap{max-height:max(320px,calc(100dvh - 300px))}
+
 /* 2단일 때 지도 카드 높이 = 지역 정보 카드 높이: 지도 카드는 자기 내용으로 줄 높이를 키우지 않고(contain:size) 남는 높이를 지도가 채움 */
 @media (min-width:901px){.mapwrap{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)} .mapwrap>.card:last-child{min-height:min(600px,calc(100dvh - 115px))} .mapwrap>.card:first-child{contain:size;display:flex;flex-direction:column} .mapwrap .mapbox{flex:1;min-height:240px} .mapwrap .kmap{height:100%;max-height:none}}
 .mapwrap .kv th,.mapwrap .kv td{padding:4px 8px}
+
 /* 지역 활동 카드: 카드 수와 카드 폭에 맞춰 칸 수를 정함(빈 칸 없게). 2칸일 때 홀수 개면 마지막 카드는 한 줄 전체 */
 .mapwrap>.card:last-child{container-type:inline-size}
 .mapwrap .acts{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -187,6 +207,7 @@ main{min-width:0}
 @container (min-width:560px){.mapwrap .acts.n3{grid-template-columns:repeat(3,minmax(0,1fr))} .mapwrap .acts.n3>.act:last-child{grid-column:auto}}
 @container (min-width:760px){.mapwrap .acts.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .mapwrap .act{padding:10px 12px}
+
 /* 지역 정보(시안): 머리 알약 | 지표 4칸 | 정당별 지지율 · 의원 분포·지지층 두 판 */
 .mapwrap .ideo{color:var(--ic);border-color:color-mix(in srgb,var(--ic) 50%,transparent);background:color-mix(in srgb,var(--ic) 14%,transparent)}
 .mapwrap .pill.gold{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent)}
@@ -198,6 +219,7 @@ main{min-width:0}
 .rgsub{margin-top:4px;padding-top:12px;border-top:1px solid var(--border)}
 .rgtl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 6px;font-size:12.5px}.rgtl>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:700}.rgtl b{color:var(--fg)} /* 계층 이름을 계층 색으로(띠 색과 짝), 퍼센트는 흰 글씨 */
 .rgdist{margin-top:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.rgdist>summary{cursor:pointer;font-weight:700}
+
 /* 펼친 선거구 목록은 아래 내용 위에 겹쳐 띄움(카드·지도 칸 높이가 늘지 않게), 길면 안에서 스크롤 */
 .rgdist{position:relative}.rgdd{position:absolute;z-index:5;left:-1px;right:-1px;bottom:calc(100% - 6px);max-height:min(360px,60dvh);overflow:auto;padding:10px 14px;border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--surface2);box-shadow:0 -12px 24px rgba(2,6,23,.45)}.rgdist[open]{border-radius:0 0 10px 10px}
 .maplg{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:6px 14px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:color-mix(in srgb,var(--surface) 88%,transparent)}.maplg i{grid-column:1/-1;height:6px;border-radius:99px}
@@ -210,6 +232,7 @@ td.r,th.r{text-align:right}
 .tblwrap{overflow-x:auto}
 input[type=number],select,input[type=text]{min-height:34px;padding:4px 8px}
 input[type=number]{width:70px}
+
  /* 공천 표: 열 너비 고정(자동 배치로 내용이 바뀌어도 구분선이 안 움직임) */
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
@@ -230,6 +253,7 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .empty{color:var(--muted);font-size:14px;padding:16px 0;text-align:center}
+
 /* 업적 탭: 위 달성률·최근 달성 | 아래 왼쪽 분류, 오른쪽 그림 카드 2열 */
 .ach .pill.gold{color:var(--on-gold);background:var(--gold);border-color:var(--gold);font-weight:800}
 .ach-f{margin-left:auto;display:flex;gap:6px}.ach-f .btn{min-height:34px;font-size:13.5px}.ach-f .btn.pri,.ach-cat.on{border-color:var(--gold)}.ach-f .btn.pri{background:var(--gold);color:var(--on-gold)}
@@ -256,6 +280,7 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .check .st.done{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
 .check .st.bad{background:var(--danger);border-color:var(--danger);color:#fff}
 .check li>.btn{margin-left:auto;min-height:32px;padding:4px 12px;flex:none}
+
 /* 가이드(시안): 위 왼쪽 지금 할 일 | 오른쪽 빠른 검색, 아래 백과사전(왼쪽 목차 | 오른쪽 고른 항목) */
 .gd{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:stretch}
 .gd .card{margin:0;display:flex;flex-direction:column;gap:12px}.gd .card>h2:first-child{margin-bottom:0}.gd .gd-r{margin-left:auto}
@@ -297,6 +322,7 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .negcell .btn{white-space:nowrap}
 .tcnt{display:inline-block;margin-left:4px;color:#f87171;font-size:11px;font-weight:800;border:1px solid currentColor;border-radius:5px;background:color-mix(in srgb,currentColor 12%,#11161f);min-width:18px;text-align:center;padding:0 5px;vertical-align:middle}
 .btn .dot{width:8px;height:8px;border-radius:50%;background:var(--danger);flex:none} /* 새 소식 알림 */
+
 /* 상단 배너: 선거 같은 큰 일정 */
 /* 상단 배너: HUD 아래 속보 띠 */
 .banner{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin:0 -16px -8px;padding:6px 16px;border-top:1px solid var(--hud-line);background:rgba(0,0,0,.22)}
@@ -310,14 +336,17 @@ label.f>span.h{font-weight:400;color:var(--muted);font-size:12px}
 .meter{display:flex;align-items:center;gap:8px}.meter .bar{flex:1}
 .tierbar{position:relative;display:flex;height:10px;margin-top:6px;border-radius:99px;overflow:hidden;background:var(--surface2);box-shadow:inset 0 1px 2px rgba(2,6,23,.25)}
 .tierbar i{display:block;height:100%}
+
 /* 10% 눈금(연한 회색), 50%는 진하게. 계층 색 위에서도 보이게 맨 위 층에 */
 .tierbar::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - 1px),rgba(241,245,249,.95) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(203,213,225,.6) calc(10% - 1px) 10%)}
+
 /* 마우스를 올리거나 포커스하면 바로 계층 비율(툴팁 상자는 .tipbox 재사용, 위치는 placeTip) */
 .tierw{position:relative}.tierw .tierbar{cursor:help}
 .tierw:hover .tipbox,.tierw:focus-within .tipbox{visibility:visible;opacity:1;transition:none}
 
 /* modal & toast */
 .scrim{position:fixed;inset:0;backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:50;animation:fade .18s ease-out}
+
 /* 모달: 남색 제목 띠가 달린 게임 대화창 */
 .modal{max-width:560px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;padding:0 20px 20px;animation:pop .2s cubic-bezier(.2,.9,.3,1.2)}
 .btn.nomb{min-height:0;padding:3px 10px;font-size:12.5px;white-space:nowrap}
@@ -325,6 +354,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .dslots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px;max-height:56vh;overflow:auto;margin-top:8px}
 .dslot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:10px;min-width:0}.dslot>div{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.dslot select{width:100%}.dslot>.dsl-st{flex-basis:100%;gap:6px}
 .modal.wide{max-width:860px}.modal.xwide{max-width:1240px}
+
 /* 주간 브리핑: 헤드라인 뉴스 | 정치 뉴스 좌우로, 좁으면 위아래로 */
 .bsplit{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}
 .bsplit>section+section{border-left:1px solid var(--border);padding-left:20px}
@@ -342,19 +372,23 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .choices{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .choices .btn{justify-content:flex-start;text-align:left;flex-direction:column;align-items:flex-start;font-weight:600}
 .choices .btn small{font-weight:400;color:var(--muted)}
+
 /* 창 안 2단(정책 발표: 헤드라인 | 정책 분야). 좁은 화면에선 위아래로 */
 .split2{display:grid;grid-template-columns:1fr 1fr;margin-top:12px} .split2>div{min-width:0;padding:0 14px} .split2>div:first-child{padding-left:0} .split2>div+div{border-left:1px solid var(--border);padding-right:0}
 .split2 h3{font-size:14px;margin:0 0 8px} .split2 .choices{margin-top:0}
 .choices.g2{display:grid;grid-template-columns:1fr 1fr}
+
 /* 행정 사업 창: 분야 2열. 분야마다 subgrid로 제목·설명·버튼 줄을 옆 열과 같은 높이로 맞춤(--n 줄 = 제목+설명+버튼 최대 개수) */
 .pjgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px;margin-top:12px}.pjgrid>div{display:grid;grid-row:span var(--n);grid-template-rows:subgrid;row-gap:8px}.pjgrid .choices{display:contents}.pjgrid h3,.pjgrid p{margin:0}
 @media (max-width:640px){.split2{grid-template-columns:1fr;gap:14px}.split2>div{padding:0}.split2>div+div{border-left:0;border-top:1px solid var(--border);padding-top:14px}}
+
 /* 정책 발표: 궁합 설명이 줄바꿈되지 않게 창을 넓히고, 좁으면 위아래로, 더 좁으면 선택지 1열 */
 .modal.polm{max-width:980px}
 @media (max-width:1040px){.split2.pol{grid-template-columns:1fr;gap:14px}.split2.pol>div{padding:0}.split2.pol>div+div{border-left:0;border-top:1px solid var(--border);padding-top:14px}}
 @media (min-width:1041px){.split2.bill>div:first-child{position:sticky;top:0;align-self:start}} /* 법안 발의: 헤드라인이 스크롤을 따라옴 */
 @media (max-width:540px){.choices.g2,.pjgrid{grid-template-columns:1fr}}
 .toasts{position:fixed;right:16px;top:16px;display:flex;flex-direction:column;gap:8px;z-index:60;width:min(400px,calc(100vw - 32px))}
+
 /* 알림: HUD색 판 + 상태 아이콘(종류 제목) + 닫기 + 남은 시간 막대. 마우스를 올리면 멈춤 */
 .toast{--tc:#60A5FA;position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--hud2);color:var(--on-hud);padding:12px 8px 15px 14px;font-size:15px;line-height:1.5;overflow:hidden;animation:tin .22s cubic-bezier(.2,.9,.3,1)}
 .toast.bad{--tc:#F87171} .toast.ok{--tc:#4ADE80} .toast.sys{--tc:#9CA3AF}
@@ -395,8 +429,10 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .swatches input:checked+span{border-color:var(--fg)}
 .swatches input:focus-visible+span{outline:3px solid var(--ring);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
 /* (i) 설명 버튼과 툴팁 */
 .tip{font-size:13px;color:var(--muted)}
+
 /* 지방 정부 탭 단체장 카드: 직명·이름이 한 줄씩 들어가게 초상·버튼을 줄임 */
 .gov .who{gap:7px} .gov .face{width:36px;height:36px;border-radius:10px}
 .gt{flex:1;min-width:0;line-height:1.3}.gt .small{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt h3{overflow-wrap:anywhere}
@@ -410,6 +446,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .bills .btns .btn{min-height:34px;padding:4px 12px}
 .billh{display:flex;align-items:flex-start;gap:10px}.billh>div{flex:1;min-width:0}.billh>.btn{flex:none;min-height:34px;padding:4px 12px}
 .btns .push{margin-left:auto}
+
 /* 카드 제목 오른쪽 끝: 스위치 | (i) */
 .h2r{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
 .ralerts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 24px;margin-top:12px}.ralerts .sw{justify-content:space-between}
@@ -436,13 +473,16 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
   --gnd:#16301F; --gnd2:#1F4A2D; --other:#475569;
   --sea:#18212B; --land:#354152; --map-line:#18212B;
 }
+
 /* 탭 장면: 위쪽 그림 띠 + 왼쪽 제목 */
 .scene{position:relative;height:72px;overflow:hidden;margin-bottom:14px;background:var(--sky1)}
+
 /* 그림은 오른쪽 아래에 맞춰 통째로 줄여 넣고(잘림 없음), 빈 왼쪽은 하늘·땅 색으로 이어 줌 */
 .scene::before{content:"";position:absolute;left:0;right:0;bottom:0;height:12%;background:var(--gnd);border-top:2px solid var(--gnd2)}
 
 
 .scene-t{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;padding:6px 10px;color:#fff}
+
 /* 제목은 그림 위 단색 반투명 판에 */
 /* 그림띠가 낮아서 제목과 부제를 한 줄로 */
 .scene-t>div{align-self:flex-start;display:flex;align-items:baseline;gap:10px;max-width:100%;padding:4px 12px}
@@ -450,6 +490,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .scene-t h1::before{content:"";transform:rotate(45deg);flex:none}
 .scene-t p{margin:0;min-width:0;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:600px){.scene{height:54px;margin-bottom:10px}.scene-t{padding:4px 6px}.scene-t>div{padding:3px 8px;gap:8px}.scene-t h1{font-size:14.5px}.scene-t p{font-size:11px}}
+
 /* 전국 지도 */
 .kmap{display:block;width:100%;height:auto;max-height:min(76vh,780px);margin:0 auto;background:var(--sea);border-radius:12px}
 .kmap .rg{stroke:var(--map-line);stroke-width:2.5;stroke-linejoin:round;cursor:pointer;transition:filter .15s}
@@ -466,10 +507,13 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .kmap .mk{stroke:var(--surface);stroke-width:2}
 .negbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .negbar .filters{margin-top:0}
+
 /* 원내 의원·원외 인사 표: 친분 막대를 같은 길이로 */
 .rel .bar{flex:none;width:96px}
+
 /* 표 폭이 좁으면(2단 배치·휴대폰) 인물 정보는 한 줄 통째로, 친분·버튼은 그 아래 줄로 */
 .ppl{container-type:inline-size}
+
 @container (max-width:520px){
   .ppl thead{display:none}
   .ppl tr,.negl .ppl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who btn" "rel btn";align-items:center;column-gap:10px;height:auto;padding:8px 0;border-bottom:1px solid var(--border)}
@@ -479,7 +523,9 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
   .ppl td:last-child{grid-area:btn}
   .ppl .rel .bar{width:min(140px,100%)}
 }
+
 .rel .meter{white-space:nowrap}
+
 /* 정당 탭: 위 의석 분포 띠 | 좌 정당 목록 | 우 고른 정당 상세(지표 4칸 + 여론 분포 + 지지율 추이). 좁으면 목록이 위로 가서 좌우로 넘김 */
 .ptygrid{display:grid;gap:16px;grid-template-columns:280px minmax(0,1fr);align-items:start}
 .ptylist{list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}
@@ -488,6 +534,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .pt1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;font-size:16px}.pt1 .pq{margin-left:auto;font-size:17px}.ptytile.on .pq,.ptytile.me .pq{color:var(--pc)}
 .pt2{display:flex;justify-content:space-between;gap:8px;font-size:13px}.ptytile .bar{height:5px}
 .ptytile .shield{flex:none;width:18px;height:20px;fill:var(--pc)}
+
 /* 목록 타일 윤곽선을 그 당 색으로: 여당은 굵게, 법안 공조 중은 얇게(둘 다면 여당 표시) */
 .ptytile.ruling{border:3px solid var(--pc);padding:10px 14px 10px 12px} .ptytile.allied{border:2px solid var(--pc);padding:11px 15px 11px 13px}
 @media (max-width:720px){.ptygrid{grid-template-columns:minmax(0,1fr)}.ptylist{display:flex;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.ptylist li{flex:0 0 min(230px,75%);scroll-snap-align:start}}
@@ -495,6 +542,7 @@ input[type=checkbox][data-f=run]{width:24px;height:24px;cursor:pointer;accent-co
 .ptygrid .pill.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 50%,transparent);background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .ptygrid .ideo{color:var(--ic);border-color:color-mix(in srgb,var(--ic) 50%,transparent);background:color-mix(in srgb,var(--ic) 14%,transparent)}
 .pty-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px}
+
 /* 상세: 머리(큰 방패·이름·교섭) | 지표 4칸 | 여론 분포 · 지지율 추이 두 판 */
 .pty{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
 .pdh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--border)}.pdh .shield{flex:none;width:40px;height:44px;fill:var(--pc)}
@@ -520,6 +568,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 @media (max-width:520px){.tdist{flex-direction:column;align-items:stretch}.donut{align-self:center}}
 .tlist li>span>i,.plg i,.tlg i,.sslg i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .tlg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-left:auto;padding:4px 10px;border:1px solid var(--border);border-radius:8px;font-weight:500}.tlg span,.sslg span{display:inline-flex;align-items:center;gap:4px}
+
 /* 재정 탭: 위 지표 3카드 | 아래 월별 장부(2/3) · 예정 일정·숨긴 일(1/3) */
 .fin{display:grid;gap:14px}.fin .grid{align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}.fin .grid.fbot{grid-template-columns:minmax(0,2fr) minmax(330px,1fr)}
 @media (max-width:1300px){.fin .grid.fbot{grid-template-columns:minmax(0,1fr)}}
@@ -545,6 +594,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .fok{display:flex;align-items:center;gap:14px}.fok .fico{width:44px;height:44px;border-radius:10px;background:color-mix(in srgb,var(--fc) 18%,transparent)}.fok .fico svg{width:22px;height:22px}
 .fhid{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-left:4px solid var(--rc);border-radius:10px;background:var(--surface2)}.fhid .bar{height:5px}
 @media (max-width:1000px){.fsum,.fpair{grid-template-columns:1fr}}
+
 /* 법원 탭: 위 고발(좁게) | 진행 중 사건(넓게), 아래 종결 내역 표 */
 .court{display:grid;gap:14px}.court .grid.ctop{grid-template-columns:minmax(330px,3fr) minmax(0,5fr);align-items:stretch}
 @media (max-width:1100px){.court .grid.ctop{grid-template-columns:minmax(0,1fr)}}
@@ -566,6 +616,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .ctbl th:nth-child(1){width:130px}.ctbl th:nth-child(3){width:90px}.ctbl th:nth-child(4){width:210px}.ctbl th:nth-child(5){width:200px}
 .ctbl td:nth-child(2){overflow-wrap:anywhere}.ctbl td:last-child .pill{white-space:normal}
 .cdate{display:inline-block;padding:2px 10px;color:#e3b95a;font-weight:800;border:1px solid currentColor;border-radius:5px;background:color-mix(in srgb,currentColor 12%,#11161f);font-size:13px}
+
 /* 고발장 제출 창: 구분 탭 | 왼쪽 대상 목록(1) · 오른쪽 대상·죄목·들은 얘기(2) | 아래 비용·제출 */
 .accm{display:grid;gap:14px}.accm .pill.ok,.accm .pill.gold,.accm .pill.blue{border-color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 14%,transparent)}
 .accm .pill.gold{color:var(--gold)}.accm .pill.blue{color:var(--accent)}.accm .pill>i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
@@ -585,11 +636,13 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 @media (max-width:640px){.acchs>li{flex-direction:column;align-items:stretch}.acchs>li>.dirp{flex:none}}
 .acctags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .accf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--border)}.accf p{margin:6px 0 0}.accf .warnt{color:var(--warn)}.accf .btns{margin:0}
+
 /* 국회 의석 분포 띠 */
 .seatstrip{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2)}
 .sslg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
 .ssbar{position:relative;display:flex;height:10px;border-radius:99px;overflow:hidden}.ssbar i{display:block;min-width:2px}
 .ssbar b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg)}
+
 /* 청와대(시안): 대통령(초상·지표 3칸·지지율 추이·거부권/영수회담) | 내각(총리 한 줄 + 장관 2열). 좁으면 위아래로 */
 .presgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:stretch}
 .presgrid>.card{display:flex;flex-direction:column;gap:14px}.presgrid>.card>h2:first-child{margin-bottom:0} /* 위·옆 음수 여백(머리띠)은 공통 그대로 */
@@ -607,10 +660,12 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 [data-zc]{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}[data-zc]:active{cursor:grabbing}
 .apprc>svg{position:absolute;inset:0;width:100%;height:100%}
 .presft.ppan{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}.presft>span{display:inline-flex;align-items:center;gap:8px}
+
 /* 역량·청렴: 이름 수치 / 막대 */
 .cstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .presbox .cstats{padding:4px 0 0;border:0;background:none}
 .cstat{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;font-size:13px;font-weight:700}.cstat>span{color:var(--muted)}.cstat .bar{grid-column:1/-1;height:6px}
+
 /* 내각 칸 */
 .cabg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1}
 .cabs{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
@@ -622,6 +677,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .cabs.pm .cabw{flex-direction:row;flex-wrap:wrap;align-items:center}.cabs.pm .who{flex:1;min-width:200px}.cabs.pm .cstats{flex:0 1 320px}.cabs.pm .cabb{margin:0 0 0 auto}
 .cabnone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:140px;padding:16px;border:1px dashed var(--border);border-radius:10px;text-align:center}
 @media (max-width:600px){.cabg{grid-template-columns:minmax(0,1fr)}}
+
 /* 법령집: 종이 지면·명조체·조문 번호 칸 */
 
 :root{--paper:#1E1C18;--ink:#E9E3D6;--ink2:#ADA392;--rule:#3B362D;--spine:#5A5040}
@@ -655,10 +711,12 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .kmap.zoomed:active{cursor:grabbing}
 .mapnote{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
 .mapnote .grad{display:inline-block;width:90px;height:10px;border-radius:99px;vertical-align:-1px;margin:0 6px;border:1px solid var(--border)}
+
 /* 인물 초상 */
 .face{flex:none;border-radius:14px;box-shadow:0 2px 6px rgba(2,6,23,.22)}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
 .who>div{min-width:0}
+
 /* 인재 카드 */
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--primary2);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
@@ -666,10 +724,12 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .pager{justify-content:center;margin:14px 0 0}.pager .btn{min-width:32px}.pager .btn[aria-label]{font-size:16px;line-height:1}
 .pager .btn{border-color:transparent;box-shadow:none}.pager .btn:not(.pri):not(:disabled):hover{background:var(--surface2)} /* 쪽 버튼은 윤곽선 없이 */
 .psort{margin:0;grid-column:1}
+
 /* 작은 필터 버튼(인재 정렬·지역 소식 지역·원내 의원 소속): 같은 크기·간격 */
 .filters .btn{white-space:nowrap}.filters .btn .num{margin-left:4px;opacity:.65;font-weight:600}.chips{gap:4px}.chips:not(.psort){margin-bottom:14px}.follow .chips{margin-bottom:22px}.chips .btn,.btn.sm{min-height:28px;padding:2px 9px;font-size:12px}.filters.chips{margin-bottom:0}
 .phead{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;margin-bottom:14px}.phead h2{margin:0}.pact{display:flex;align-items:center;gap:10px;grid-column:2;grid-row:1/3;align-self:end} /* 영입 버튼 아래끝을 정렬 버튼과 맞춤 */.pact p{margin:0;max-width:280px;text-align:right}
 .pcard{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px}
+
 /* 본부(시안): 위 본부 카드(당 이름·지지층 띠 | 지표 5칸 | 오른쪽 대표 프로필) · 아래 왼쪽 당내 정치, 오른쪽 선거·뉴스 */
 .hqg{grid-template-columns:minmax(0,1fr) minmax(300px,360px);align-items:start}.hqg>.card:first-child{grid-column:1/-1;margin:0}
 .hqg .card{margin:0;display:flex;flex-direction:column;gap:14px}.hqg .card>h2:first-child{margin-bottom:0}
@@ -688,6 +748,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 @media (max-width:1200px){.hq-top{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1000px){.hq .ptiles{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
 @media (max-width:900px){.hqg{grid-template-columns:minmax(0,1fr)}}
+
 /* 당내 정치 */
 .hq-fac{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:14px}
 .hq-uv{display:flex;align-items:baseline;gap:8px}.hq-uv>b{font-size:34px;line-height:1}.hq-uni .bar,.hq-dist .fac-dist{height:10px}
@@ -709,6 +770,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .hq-pledge{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--gold)}
 @media (max-width:1100px){.hq-fac{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){.hq-posts{grid-template-columns:minmax(0,1fr)}}
+
 /* 선거·뉴스 */
 .hq-els,.hq-news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .hq-els li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}.hq-els li>div{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -721,6 +783,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .pcard .who h3{display:flex;flex-wrap:wrap;gap:6px;align-items:center} /* 직책 없어도 자리 유지 */
 .pstat{display:grid;grid-template-columns:auto 1fr 28px;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
 .pstat b{text-align:right;color:var(--fg)}
+
 /* 교섭 인물 사진: 누르면 능력치 팝업 */
 /* 지방 정부: 도정 상황실 HUD / 좌 지사 목록 | 가운데 집무실·도시 판 | 우 지역 소식 */
 .admgrid{display:grid;gap:14px;grid-template-columns:290px minmax(0,1fr) minmax(0,340px);align-items:start}
@@ -742,6 +805,7 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .admfac{margin:4px 0 0}.isswrap{min-height:210px}.isswrap>p{margin:0}@media (max-width:720px){.isswrap{min-height:300px}}
 .pjds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 16px;margin-top:8px}
 .pjds>div{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:7px;background:var(--surface2);font-size:13px}
+
 /* 수요·공급 단계 칩: 공백 하늘 | 부족 하양 | 보통 초록 | 과잉 주황 | 포화 빨강(라이트·다크 같은 색) */
 .dsc,.pill.dsc{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--dsb);color:var(--dsf);border:1px solid var(--dsl,var(--dsb))}
 .ds0{--dsb:#7DD3FC;--dsf:#0C4A6E}.ds1{--dsb:#FFFFFF;--dsf:#1F2937;--dsl:#CBD5E1}.ds2{--dsb:#15803D;--dsf:#FFFFFF}.ds3{--dsb:#C2410C;--dsf:#FFFFFF}.ds4{--dsb:#B91C1C;--dsf:#FFFFFF}
@@ -771,11 +835,13 @@ button.ptile{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointe
 .pcard .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;font-size:12.5px}
 .leader{display:flex;gap:14px;align-items:center;margin-bottom:10px}
 .leader .face{border-radius:18px}
+
 /* ---------- UI 리메이크 레이어 (game-ui-frontend): 상황실 분위기·터치·모바일 시트 ---------- */
 
 body{background:
   radial-gradient(1200px 500px at 85% -10%,rgba(75,115,230,.14),transparent 60%),
   var(--bg);background-attachment:fixed}
+
 .brand #pname{letter-spacing:-.02em;text-shadow:0 1px 0 rgba(0,0,0,.35)}
 .stat{transition:border-color .2s,background .2s}
 
@@ -786,19 +852,24 @@ body{background:
 .act:focus-within{border-color:var(--primary2)}
 .btn.pri:focus-visible,.top #endTurn:focus-visible{outline-offset:3px}
 .scrim{background:rgba(10,14,20,.72)}
+
 /* 터치 화면: 눌러야 하는 것은 44px 이상 */
 @media (pointer:coarse){
   .btn{min-height:44px} 
   .btn.nomb,.pcard .foot .btn.danger{min-height:36px}
 }
+
 /* hover가 없는 화면에서는 hover 전용 효과를 끔 */
 @media (hover:none){.act:hover{transform:none;box-shadow:none;border-color:var(--border)}}
+
 /* 휴대폰: 팝업을 엄지가 닿는 아래쪽 시트로 */
 @media (max-width:640px){
   .scrim{place-items:end center;padding:0}
   .modal{max-height:calc(100dvh - 24px);padding-bottom:calc(20px + env(safe-area-inset-bottom));animation:sheet .24s cubic-bezier(.2,.9,.3,1)}
 }
+
 @keyframes sheet{from{opacity:.4;transform:translateY(28px)}}
+
 /* 튜토리얼: 화면을 어둡게 덮고 가리킬 요소만 뚫어 비춤(hole의 큰 그림자), 옆에 말풍선 */
 #tut{position:fixed;inset:0;z-index:900;pointer-events:none}
 #tut[hidden]{display:none}
@@ -815,6 +886,7 @@ body{background:
 .tut-bub .btns .btn{min-height:44px}
 .tut-bub .tut-skip{margin-right:auto;background:none;border:0;box-shadow:none;color:var(--muted);text-decoration:underline;padding:7px 4px}
 @media (prefers-reduced-motion:reduce){.tut-hole{transition:none}.tut-hole.tap{animation:none}}
+
 /* ===== 의전 스킨: 국회·의전실 분위기 =====
    건메탈 바탕(asset/remake 시안 배경색) + 각진 청회색 단선(안쪽 면보다 밝되 한 단계 낮춘 --leaf) + 부드러운 그림자 + 아이보리 제목.
    당 색은 요약 아이콘·선택 토글에. html[data-ap="0"](행동력 소진), html[data-camp](선거운동 중)은 renderTop이 붙임 */
@@ -840,12 +912,15 @@ body{background:
 @media (hover:hover){
   .btn:hover:not(:disabled),.ib:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px);box-shadow:var(--lift),var(--soft)}
 }
+
 .btn:active:not(:disabled),.ib:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
 .btn:disabled,.ib:disabled{opacity:.5;filter:saturate(.4);transform:none;box-shadow:none;cursor:not-allowed}
+
  /* 행동력이 없어 못 누르는 버튼 */
 .ib[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 22%,var(--surface2));color:var(--ivory);border-color:var(--gold)}
 .ib.bell,.ib.bell[aria-pressed="true"]{border:0;box-shadow:none;background:none}
 .top .ib{background:var(--hud2)}
+
 /* 턴 종료: 금색 명판. 행동력을 다 쓰면 은은하게 빛나 끝낼 때임을 알림 */
 
 .top #endTurn:hover:not(:disabled){background:#E2C07A;transform:translateY(-1px)}
@@ -853,17 +928,21 @@ body{background:
 .top #endTurn:disabled{border-color:var(--leaf2)}
 @keyframes apglow{50%{box-shadow:0 1px 0 rgba(0,0,0,.3),0 0 0 3px rgba(216,180,106,.35)}}
 @media (prefers-reduced-motion:no-preference){html[data-ap="0"] .top #endTurn:not(:disabled){animation:apglow 2.4s ease-in-out infinite}}
+
 /* 당 색 연동: 상단 요약 캡슐, 교섭 즐겨찾기 별 */
 :root{--on-party:#fff;--party-lt:color-mix(in srgb,var(--party) 62%,#fff)}
 .stat .ic{background:color-mix(in srgb,var(--party) 24%,transparent);color:var(--party-lt)}
 .ib.fav[aria-pressed="true"],.ib.fav[aria-pressed="true"] .ic{color:var(--party-lt)}
 .ib.fav[aria-pressed="true"] .ic{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--party) 60%,transparent))}
+
 /* 별 켜짐/꺼짐은 배경·윤곽선 없이 별의 채움만으로(위의 .ib 눌림·호버 스킨을 덮음) */
 .ib.fav:is(:hover,:active,[aria-pressed]){background:none;border:0;box-shadow:none;transform:none}
 .ib.fav[aria-pressed="false"]{color:var(--muted)}
 .ib.fav{min-width:28px;padding:0 2px} .negcell{gap:2px}
+
 /* 지방 정부 단체장 분류 토글: 버튼 글자는 줄바꿈하지 않고, 좁으면 자동화 스위치 글자가 줄어듦 */
 .admside>.chips .btn{white-space:nowrap;flex:none}.admside>.chips .admauto{min-width:0;margin-left:auto;font-size:11px}
+
 /* 메뉴: 현재 탭은 은은한 금빛 면 + 아래 금줄 */
 
 nav button{transition:background .2s,border-color .2s,color .2s}
@@ -878,6 +957,7 @@ nav button[aria-current="page"]{border-color:var(--leaf)}
 .card>h2:first-child::before,.modal>h2::before,.scene-t h1::before{width:7px;height:7px;background:none;border:1.5px solid var(--gold);box-shadow:none}
 .scene{border:1px solid var(--leaf);border-radius:var(--rd);box-shadow:var(--soft)}
 .scene-t>div{border:1px solid var(--leaf);border-radius:var(--rd);background:rgba(22,30,39,.84);box-shadow:none}
+
 /* 그림띠: 윤곽선 없이 본문 위·양옆 가득, 아래·왼쪽으로 번지며 본문 뒤로 이어짐 */
 .scene.pic{border:0;box-shadow:none;border-radius:0;background:none;overflow:visible}
 .scene.pic::before{display:block;content:"";z-index:-1;position:absolute;--mp:clamp(10px,2vw,22px);left:calc(-1*var(--mp));right:calc(-1*var(--mp));top:calc(-1*var(--mp));height:auto;background:var(--art) center var(--y,50%)/cover;-webkit-mask-image:linear-gradient(180deg,#000 18%,rgba(0,0,0,.6) 45%,rgba(0,0,0,.25) 72%,transparent),linear-gradient(90deg,transparent,rgba(0,0,0,.5) 18%,#000 45%);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,#000 18%,rgba(0,0,0,.6) 45%,rgba(0,0,0,.25) 72%,transparent),linear-gradient(90deg,transparent,rgba(0,0,0,.5) 18%,#000 45%);mask-composite:intersect}
@@ -893,17 +973,21 @@ input[type=number],select,input[type=text]{background:var(--hud);border-radius:v
 .bar{border:1px solid var(--leaf2);height:12px}
 .bar>i{box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
 /* 화면 비율·본문 폭에 따른 배치 */
 main{container:main/inline-size;padding:clamp(10px,2vw,22px)}
 .grid,.stack,.split,.pcards{gap:var(--gap)}
+
 @container main (max-width:520px){
   .card{padding:10px 12px}.card>h2:first-child{margin:-10px -12px 10px;padding:8px 12px 8px}
   .btn{min-height:44px}.pcards{grid-template-columns:1fr}
 }
+
 @media (min-aspect-ratio:16/9) and (min-width:901px){
   .app{grid-template-columns:clamp(176px,13vw,240px) 1fr}
   .scene{height:clamp(72px,10vh,104px)}
 }
+
 @media (max-aspect-ratio:4/5) and (min-width:901px){
   .app{grid-template-columns:clamp(150px,17vw,196px) 1fr}
 }
@@ -922,17 +1006,20 @@ main{container:main/inline-size;padding:clamp(10px,2vw,22px)}
 .krow.snd{display:grid;grid-template-columns:110px minmax(0,150px) minmax(0,1fr);gap:8px 12px}.krow.snd>label{display:flex;align-items:center;gap:6px;cursor:pointer}.krow.snd>input[type=range]{grid-column:3;width:100%}
 @media (max-width:640px){.krow.snd{grid-template-columns:auto minmax(0,1fr)}.krow.snd>input[type=range]{grid-column:1/-1}}
 .kbind{min-width:96px;font-variant-numeric:tabular-nums}.kbind.wait{border-color:var(--gold);color:var(--gold)}
+
 /* 팝업 선택지 단축키 번호 */
 .ck{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-right:7px;border:1px solid var(--leaf);border-radius:3px;background:var(--hud);color:var(--on-hud-muted);font:700 11px/1 var(--font)}
 .choices .btn .ck{position:absolute;top:8px;right:8px;margin:0}
 @media (hover:hover){.choices .btn:has(.ck){position:relative;padding-right:40px}}
 @media (hover:none){.ck{display:none}} /* 터치 전용 기기는 키보드가 없음 */
+
 /* PC 화면 비율 고정: 고른 비율보다 넓은 창이면 가운데에 두고 양옆을 검게 */
 @media (min-width:901px){
   html[data-ratio]{background:#000}
   html[data-ratio] body{--cw:min(100vw,calc(100dvh * var(--ratio)));max-width:var(--cw);min-height:100dvh;margin-inline:auto;box-shadow:0 0 0 1px var(--leaf2)}
   html[data-ratio] .toasts{right:calc((100vw - var(--cw)) / 2 + 16px)}
 }
+
 /* 라이트 모드: 본문 색 변수만 밝게(상단 상황판·메뉴·팝업 제목줄은 건메탈 유지) */
 html[data-theme="light"]{
   color-scheme:light;
@@ -945,10 +1032,12 @@ html[data-theme="light"]{
   --sea:#D6E7F6; --land:#F4F1E8; --map-line:#FFFFFF;
   --paper:#FBF7EE; --ink:#2B2620; --ink2:#6B6155; --rule:#DCD2BF; --spine:#B9A98A;
 }
+
 html[data-theme="light"] body{background:radial-gradient(1200px 500px at 85% -10%,rgba(47,85,200,.10),transparent 60%),var(--bg);background-attachment:fixed}
 html[data-theme="light"] :is(.card>h2:first-child,.lawtoc b){color:var(--fg)}
 html[data-theme="light"] main :is(input[type=number],select,input[type=text]),html[data-theme="light"] .modal :is(input[type=number],select,input[type=text]){background:var(--surface);color:var(--fg);box-shadow:inset 0 1px 2px rgba(15,23,42,.12)}
 html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
+
 /* 그림 칸 배경: 당 색 노을 위에 건물 */
 .dp .photo.bd{background:var(--b) center bottom/cover no-repeat,radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--pc,var(--party)) 55%,#fff),var(--pc,var(--party)) 48%,color-mix(in srgb,var(--pc,var(--party)) 45%,#10141c))}
 .bd-hq{--b:var(--b-hq)}.bd-na{--b:var(--b-na)}.bd-blue{--b:var(--b-blue)}.bd-city{--b:var(--b-city)}
@@ -956,6 +1045,7 @@ html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
 .dp .photo.bdi{background:var(--img) center bottom/cover no-repeat,#10141c} /* 우리 당 색 생성 배경(노을·SVG 건물 없음) */
 .dp .photo .face[src*="cut-"]{top:12%;height:88%;object-fit:contain;object-position:50% 100%}
 .dp .photo:has(~.rec)::after{content:"";position:absolute;inset:0;background:linear-gradient(225deg,#10141cf2 14%,transparent 40%);pointer-events:none}
+
 /* 활동 카드(asset 시안 '풀블리드 일러스트'): 남색 판 오른쪽에 그림이 깔리고 왼쪽으로 그라데이션으로 녹아듦 | 아래 어두운 띠에 비용·행동력·재사용과 실행 버튼. 테마와 무관한 고정 색 */
 .act.fb{--fbg:#1b2433;--fgold:#e2b553;--fgreen:#4ade80;--fred:#f87171;position:relative;isolation:isolate;display:flex;flex-direction:column;gap:0;grid-row:auto;padding:0;min-width:0;overflow:hidden;color:#e8edf5;background:var(--fbg);border:1.5px solid #2c3646;border-radius:12px;box-shadow:0 8px 18px -12px rgba(0,0,0,.7)}
 .acts:not(.wide):not(.ups)>.act.fb{display:flex;grid-row:auto}
@@ -984,12 +1074,14 @@ html[data-theme="light"] .scrim{background:rgba(15,23,42,.45)}
 .act.fb .btn.run,html[data-theme="light"] .act.fb .btn.run{margin-left:auto;min-width:84px;min-height:36px;padding:4px 16px;font-size:14px;font-weight:900;white-space:nowrap;color:#241d16;background:var(--fgold);border:1.5px solid #10141c;border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.18)}
 .act.fb .btn.run:hover:not(:disabled){background:#efc463}
 html[data-ap] main .act.fb .btn.run:disabled,.act.fb .btn.run:disabled{opacity:1;color:#aab4c4;background:#2a3445;border-color:#3a465a;box-shadow:none}
+
 /* 전국 활동: 평소 2×2 | 선거운동기간엔 방송 광고가 오른쪽 열에 2행 높이로 붙음 */
 .acts.wide.fbg{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .acts.fbg>.act{min-height:170px}
 .acts.wide.fbg.camp{grid-template-columns:repeat(3,minmax(0,1fr))}.acts.fbg.camp>[data-k="tvad"]{grid-column:3;grid-row:1/span 2}
 @media (max-width:1180px){.acts.wide.fbg.camp{grid-template-columns:repeat(2,minmax(0,1fr))}.acts.fbg.camp>[data-k="tvad"]{grid-column:1/-1;grid-row:auto}}
 @media (max-width:720px){.acts.wide.fbg,.acts.wide.fbg.camp{grid-template-columns:1fr}.acts.fbg>.act{min-height:150px}}
+
 /* 인물 카드: 8:5 고정. 안의 크기는 모두 카드 폭(cqi) 비례라 어느 폭에서도 같은 모양(270px에서 1px ≈ .37cqi) */
 .dp{container-type:inline-size;min-width:0;width:100%;max-width:420px;align-self:start;justify-self:center}
 .dp .in{--edge:#0c1018;--gilt:#c9a24a;--ln:#2e394b;display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);grid-template-rows:100%;gap:2.6cqi;aspect-ratio:8/5;padding:2.4cqi 2.6cqi 2cqi;position:relative;color:#e6eaf1;background:linear-gradient(180deg,#1f2735,#171d28);border:1px solid var(--ln);border-radius:2.6cqi;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 6px 14px -8px rgba(0,0,0,.6)} /* 시안 '다크 강철 완전 통일': 한 톤 남색 판 */
@@ -1024,6 +1116,7 @@ html[data-ap] main .act.fb .btn.run:disabled,.act.fb .btn.run:disabled{opacity:1
 .dp .acts2 .talk{color:#1b1508;background:linear-gradient(180deg,#d9b25a,#c09440);border:1px solid #8a6a2a;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 .dp .acts2 .fire{color:#ff8a8a;background:#4a1c24;border:1px solid #7f2a33}
 .dp .acts2 button:hover:not(:disabled){filter:brightness(1.1)}.dp .acts2 button:disabled{opacity:.5;cursor:not-allowed}
+
 /* 인재 탭(시안): 머리 수용량·토글 | 2줄 필터 | 카드 3열(이탈 위험만 빨간 사면 윤곽선) | 리스트 표 */
 .ptab .phead{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ptab .pact{margin-left:auto;align-self:center}
 .pcap{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border:1px solid var(--border);border-radius:8px;background:#11161f}.pcap .bar{width:80px;height:6px;margin:0}
@@ -1053,25 +1146,31 @@ html[data-ap] main .act.fb .btn.run:disabled,.act.fb .btn.run:disabled{opacity:1
 .dp .acts2 .fire:disabled{color:#8a6a70;background:#262a33;border-color:#363c48}
 .modal .dp{max-width:520px;margin:0 auto 4px} /* 팝업에서는 창 폭을 채움 */
 @media (pointer:coarse){.act.fb .btn.run{min-height:44px}.act.fb .ib.bell{width:44px;height:44px}.dp .acts2 button{position:relative}.dp .acts2 button::after{content:"";position:absolute;inset:-8px 0}} /* 카드 비율을 지키려고 누르는 영역만 넓힘 */
+
 /* ---------- 버튼 그림체: 서류철 카드와 같은 짙은 윤곽선 + 아랫면 그늘. 강철(기본) | 금색(주 버튼·선택됨) | 종이+붉은 테(위험). 테마와 무관한 고정 색 ---------- */
 .btn,.ib:not(.bell,.fav){--fg:#eef1f5;--muted:#b9c2cf;--ok:#4ade80;--warn:#fbbf24;--danger:#ff8a85;color:var(--fg);background:#354052;border:2px solid #10141c;border-radius:7px;box-shadow:inset 0 0 0 1px #525d72,inset 0 -3px 0 rgba(0,0,0,.22);font-weight:700}
 .btn.pri,.btn[aria-pressed="true"],.ib:not(.bell,.fav)[aria-pressed="true"],.top #endTurn{--fg:#241d16;--muted:#4a3a1c;--ok:#14532d;--warn:#6b3206;--danger:#7f1d1d;color:#241d16;background:#c99d4a;border:2px solid #10141c;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
 .btn.danger{--fg:#93292b;--muted:#6f4a3a;color:#93292b;background:#f0e5c9;border:2px solid #93292b;box-shadow:0 0 0 1px #10141c,inset 0 -3px 0 rgba(0,0,0,.12)}
+
 /* 본부 해임·징계 버튼(시안): 어두운 붉은 바탕 + 붉은 글씨 */
 .hqg .btn.danger{--fg:#f87171;color:#f87171;background:#3a1f26;border:2px solid #10141c;box-shadow:inset 0 0 0 1px #8a3a3f,inset 0 -3px 0 rgba(0,0,0,.25)}
 .hqg .btn.danger:hover:not(:disabled){color:#fca5a5;background:#4a252d;border-color:#10141c;box-shadow:inset 0 0 0 1px #b24a50,inset 0 -3px 0 rgba(0,0,0,.25)}
+
 @media (hover:hover){
   .btn:hover:not(:disabled),.ib:not(.bell,.fav):hover:not(:disabled){border-color:#10141c;background:#414d62;box-shadow:inset 0 0 0 1px var(--gilt,#c99d4a),inset 0 -3px 0 rgba(0,0,0,.22)}
   .btn.pri:hover:not(:disabled),.btn[aria-pressed="true"]:hover:not(:disabled),.ib:not(.bell,.fav)[aria-pressed="true"]:hover:not(:disabled),.top #endTurn:hover:not(:disabled){background:#dcb25c;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
   .btn.danger:hover:not(:disabled){border-color:#93292b;background:#fff4da;box-shadow:0 0 0 1px #10141c}
 }
+
 .top #endTurn:disabled{color:var(--on-hud-muted);background:var(--hud2);box-shadow:none}
 html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 .sloganrow .ib:not(.bell,.fav),.sloganrow .ib:not(.bell,.fav):hover:not(:disabled){color:inherit;background:none;border:0;box-shadow:none}
 .pager .btn:not(.pri),.pager .btn:not(.pri):hover:not(:disabled){color:var(--muted);background:none;border-color:transparent;box-shadow:none}
 @media (min-width:641px){.pi2:has(.dp){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}} /* 대화 | 프로필: 프로필 쪽을 넓게 */
+
 /* 인재 탭: 한 줄 최대 4장. 창이 좁아도 카드가 190px까지 줄며 4열 유지 */
 .pcards:has(.dp){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(190px,calc((100% - 30px) / 4))),1fr));gap:10px;align-items:start}
+
 /* ---------- 상단바(asset/remake/상단바 시안): 문장+당명 | 채색 아이콘 현황 칸 | 설정 · 저장 · 턴 종료 ---------- */
 .top{background:#232c39;border-bottom:3px solid #10141c;box-shadow:inset 0 1px 0 #46536a,inset 0 -1px 0 #46536a,0 3px 10px rgba(0,0,0,.35);gap:8px 14px;padding:7px 14px}
 .brand{gap:9px;font-size:21px;font-weight:800}
@@ -1087,6 +1186,7 @@ html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
 .top .ib:not(.bell,.fav){width:46px;height:46px;min-width:46px;padding:0;border-radius:9px}
 .top .ib .hic{width:28px;height:28px}
 .top #endTurn{min-height:46px;padding:6px 22px;border-radius:9px;font-size:18px;font-weight:800}
+
 @media (max-width:640px){
   .brand{font-size:17px}.brand .emb{width:30px;height:30px}
   .stats{justify-content:stretch}
@@ -1098,6 +1198,7 @@ html[data-ap="0"] main .btn.pri:disabled{border-color:#e0524f}
   .top .ib:not(.bell,.fav){width:44px;height:44px;min-width:44px}
   .top #endTurn{padding:6px 12px;font-size:15px}
 }
+
 /* ---------- 사이드바(asset/remake/사이드바 시안): 윤곽선 없는 건메탈 타일, 현재 탭은 호박빛. 탭 구성·아이콘은 그대로 ---------- */
 nav{background:#232c39;border-right:3px solid #10141c;box-shadow:inset -1px 0 0 #46536a}
 nav button{color:#f0e5c9;background:none;border:0;border-radius:10px;box-shadow:none;font-weight:700}
@@ -1110,14 +1211,17 @@ nav .navsep{border-top:2px solid #10141c;box-shadow:0 1px 0 #46536a}
 @media (min-width:901px){nav{gap:5px}}
 @media (max-width:900px){nav button .ic{width:24px;height:24px}}
 @media (max-width:640px){nav{gap:4px;border-right:0;border-top:3px solid #10141c;box-shadow:inset 0 1px 0 #46536a}nav button .ic{width:22px;height:22px}}
+
 /* ---------- 정보 표시 UI(asset/remake/정보 시안): 짙은 강철 틀 + 제목 띠 + 어두운 속지 + 윤곽선 칸. 라이트 테마에서도 고정 색 ---------- */
 main .card,.modal{--fg:#e8ebf0;--muted:#aeb8c6;--surface:#222b38;--surface2:#2c3748;--border:#414d62;--leaf:#414d62;--leaf2:#374256;--ok:#4ade80;--warn:#fbbf24;--danger:#f87171;--accent:#38bdf8;--primary2:#7391c9;--loyal:#7db4ff;--friend:#3d6fd6;--ring:#7aa2ff;color:var(--fg)}
 main .card,main .card.lead,.modal{background:#1b232f;border:6px solid #333d52;border-radius:12px;outline:2px solid #0b0e14;box-shadow:inset 0 0 0 2px #0b0e14,inset 0 0 0 3px #4a556b,0 6px 16px rgba(0,0,0,.35)}
 main .card>h2:first-child,.modal>h2{background:#333d52;color:#f6ecd4;border-bottom:2px solid #0b0e14;border-radius:0;box-shadow:0 3px 0 -2px #4a556b} /* 밝은 선은 양옆 2px씩 줄여 속지 테두리(안쪽 밝은 선)와 맞물리게 */
 main .card>h2:first-child::before,.modal>h2::before{width:9px;height:9px;background:#d9ab4e;border:1.5px solid #0b0e14;box-shadow:none}
+
 /* 시안 판 규칙(모든 탭): 파인 칸 #161f28 + 검은 테두리 + 바깥 가는 밝은 선 | 솟은 판(목록 항목·정보판) #202a36 + 검은 테두리 + 안쪽 가는 밝은 선 | 막대 바탕 #10141d.
    색·테두리는 변수로 바꿔서 당 색·선택·경고 같은 명시 테두리는 그대로 이김. 자식은 원래 변수로 되돌림(안쪽 버튼·구분선이 같이 어두워지지 않게) */
 main .card :is(.rgdist,.ach-box,.ach-cat,.achc,.gd-steps li,.gd-side,.gd-pan,.crop,.ptile,.ppan,.fbox,.fhid,.fsch li,.ctip,.ccase,.accl,.accbox,.seatstrip,.cabs,.hq-post,.hq-watch li,.hq-els li,.hq-news li,.ptytile,.admtile,.pty)>*{--surface2:#2c3748;--surface:#222b38;--border:#414d62}
+
 main .card :is(.rgdist,.ach-box,.ach-cat,.achc,.gd-steps li,.gd-side,.gd-pan,.crop,.ptile,.ppan,.fbox,.fhid,.fsch li,.ctip,.ccase,.accl,.accbox,.seatstrip,.cabs,.hq-post,.hq-watch li,.hq-els li,.hq-news li){--surface2:#161f28;--border:#060b15;box-shadow:0 0 0 1px #2c3441}
 main .card :is(.ptytile,.admtile,.pty){--surface2:#202a36;--surface:#2a3546;--border:#0b0e14;box-shadow:inset 0 0 0 1px #2c3442}
 main .card .pty{background:#202a36;border-width:2px;box-shadow:inset 0 0 0 1px #343d4c} main .card .bar{background:#10141d}
@@ -1137,6 +1241,7 @@ main .pcard,.modal .pcard,.modal .lawnote{background:var(--surface);border:1.5px
 .dp .acts2>:only-child{grid-column:1/-1}
 .dp button.photo{display:block;width:100%;height:100%;padding:0;cursor:pointer}
 .split2 .dp{max-width:420px}
+
 /* ===== 선거 탭(#main .ev): 목업 doc/elec_remake_mockup.html 이식. 전부 .ev 아래로 한정(다른 탭과 충돌 방지) ===== */
 #main .ev{--fg:#e8ebf0;--muted:#aeb8c6;--border:#414d62;--ok:#4ade80;--warn:#fbbf24;--danger:#f87171;--accent:#38bdf8;--violet:#C084FC;--gilt:#c9a24a;--party-lt:color-mix(in srgb,var(--party) 62%,#fff);--well-bg:#161f28;--well-bd:#060b15;--well-rim:#2c3441;--tile-bg:#202a36;--tile-bd:#0b0e14;--tile-rim:#2c3442;color:var(--fg);display:flex;flex-direction:column;gap:14px;min-width:0}
 #main .ev .num{font-variant-numeric:tabular-nums}

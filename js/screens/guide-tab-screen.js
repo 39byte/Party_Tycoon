@@ -1,4 +1,5 @@
 'use strict';
+
 // ---------- 가이드 ----------
 // 현재 상태에서 급한 일부터: [문구, 이동할 탭, 경고 여부]
 function nextSteps() {
@@ -8,6 +9,7 @@ function nextSteps() {
   if (GameState.current.money >= 0 && !blockReason('fund') && fundCap() > (GameState.current.fund.year === Logic.dayToDate(Clock.day).getUTCFullYear() ? GameState.current.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
   if (GameState.current.grace != null) out.push([`정당 등록요건 미달: ${fdate(GameState.current.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
   if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(GameState.current.lastPart + 4 * 365)}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
+
   if (GameState.current.phase === 'prep') {
     const ok = chaptersOk(), ready = regionList.filter(r => !region(r).chapter && region(r).members >= LAW.chapterMembers);
     if (ok >= LAW.minChapters) out.push(['시·도당 요건을 채웠습니다. 본부 탭에서 정당 등록을 신청하세요.', 'home']);
@@ -16,10 +18,12 @@ function nextSteps() {
       out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${LAW.prepDays - Clock.day}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', LAW.prepDays - Clock.day < 45]);
     }
   }
+
   if (GameState.current.phase === 'reg') for (const c of Calendar.camps()) {
     const dl = c.day - LAW.regDeadline[c.type] - Clock.day;
     if (!Election.filing(c) && dl >= 0) out.push([`${c.name}: 후보자 등록 마감까지 ${dl}일. 선거 탭에서 공천하세요.`, 'elec', dl < 14]);
   }
+
   const caseCount = GameState.current.cases.filter(c => !c.mine).length;
   if (caseCount) out.push([`수사·재판 중인 사건이 ${caseCount}건 있습니다. 단계마다 대응을 고르게 됩니다.`, 'court', true]);
   const vote = assembly.rivalBills().filter(b => b.stage === 1 && !b.stance).length;
@@ -30,25 +34,31 @@ function nextSteps() {
   if (govTargets.length) out.push([newsCount ? `우리 당 지사 지역에 지정한 현안이 ${newsCount}건 있습니다. 제대로 짚었다면 맞는 역점사업으로 대응할 때 효과가 큽니다.` : `${govTargets.map(k => region(k).n).join('·')} 행정 역점사업을 펼칠 수 있습니다.`, 'admin']);
   if (activeCamps().length) out.push(['공식 선거운동기간입니다. 거리 유세(조직·지역)와 방송 광고(활동)로 득표력을 올리세요.', 'act']);
   if (GameState.current.phase === 'reg' && subsidyFrac() > 0 && !GameState.current.up.inst && difficulty().inst) out.push(['보조금을 받는 정당은 정책연구소를 두어야 합니다. 활동 탭에서 설립하세요.', 'act']);
+
   if (!out.length && GameState.current.phase === 'reg') {
     const ne = nextElection();
     out.push([ne ? `다음 선거는 ${ne.name}(D-${ne.day - Clock.day})입니다. 선거일 ${LAW.nomDays}일 전에 공천이 열리니 그때까지 당원·인지도·인재를 키우세요.` : '당원·인지도·인재를 키우세요.', 'act']);
   }
+
   out.push([GameState.current.ap ? `이번 턴 행동력이 ${GameState.current.ap} 남았습니다. 다 쓰면 '턴 종료'(${endKey()})를 누르세요.` : `행동력을 다 썼습니다. '턴 종료'(${endKey()})를 누르세요.`, '']);
   return out;
 }
+
 function pGuide() {
   const tabNames = Object.fromEntries(TABS.map(([k, n]) => [k, n]));
+
   // 백과사전 항목: gh(분류)로 묶고 sec(제목, 본문, {tag 오른쪽 위 배지, top 본문 위 카드, go 아래 이동 탭})로 모음
   const sections = []; let grp = '';
   const setGroup = g => (grp = g, ''), sec = (t, body) => (sections.push({ g: grp, t, body, ...sectionMeta[t] }), '');
   const thr = (n, t, d, c, l) => `<div class="gd-thr ${c}"><div><b>결속 ${n} 미만</b><span class="pill ${c}">${l}</span></div><h4>${t}</h4><p>${d}</p></div>`;
+
   const sectionMeta = {
     '1단계: 창당 (6개월)': { go: ['org', 'home'] }, '여론: 인지도·신뢰·지지율': { go: ['act'] }, '자금': { go: ['fin'] }, '선거와 공천': { go: ['elec'] },
     '사건과 제안': { go: ['fin'] }, '수사와 재판': { go: ['court'] }, '교섭': { go: ['party', 'neg'] }, '탄핵과 조기 대선': { go: ['pres'] },
     '의회·행정 활동': { go: ['office', 'admin'] }, '다른 당과 정부의 움직임': { go: ['office', 'pres'] },
     '당내 정치 · 계파 · 당직': difficulty().uni ? { tag: '20석 이상 해금', go: ['home', 'people'], top: `<div class="gd-thrs">${thr(50, '이탈표 · 공개 비판', '충성도가 낮은 의원부터 우리 법안에 이탈표를 던지고 신뢰가 깎입니다.', 'gold', '주의')}${difficulty().split ? thr(30, '집단 탈당 예고', '비주류 수장이 탈당을 예고하며 자금·최고위원·공천 약속을 요구합니다.', 'warn', '위험') + thr(15, '분당 발생', '비주류가 집단 탈당해 새 당을 만들고 의석이 갈립니다.', 'bad', '치명') : ''}</div>` } : {},
   };
+
   void `
     ${setGroup('기본')}
     ${sec('목표 & 난이도 규칙', `<p>창당준비위원회에서 시작해 정식 정당으로 등록하고, 국회의원선거·지방선거·대통령선거를 거쳐 <b>대통령을 배출</b>하면 집권 엔딩입니다. 엔딩 뒤에도 과반 의석과 재집권에 도전하며 계속할 수 있습니다.</p>
@@ -165,12 +175,14 @@ function pGuide() {
       <li>4년간 국회의원선거·지방선거에 한 번도 참여하지 않음</li>
       <li>자금이 마이너스인 채로 ${difficulty().broke}일 경과</li></ul>`)}
     ${sec('조작', `<ul><li>${escapeHtml(endKey())}: 턴 종료, 팝업에서 ${escapeHtml(['c1', 'c2', 'c3', 'c4'].map(c => keyName(Sound.set.keys[c])).join('·'))}: 선택지 고르기 (설정 → 단축키에서 바꿈)</li><li>오른쪽 위 톱니 버튼: 화면, 소리, 게임플레이, 단축키</li><li>오른쪽 위 저장 버튼: 저장 파일 내보내기·불러오기, 새 게임</li><li>자동 저장은 매 턴이 끝날 때 됩니다. 크롬·엣지는 설정에서 고른 폴더의 save/에도 저장합니다. 저장 파일을 불러오거나 자동 저장분으로 이어하면 난이도 확인 창이 떠 난이도를 바꿀 수 있습니다(시작 자금은 다시 주지 않음).</li><li>인물 카드: 전과가 있으면 사진 오른쪽 위에 빨간 천칭이 뜨고, 올리거나 누르면 내역이 보입니다. 계파는 교섭단체가 되기 전에도 카드에서 볼 수 있습니다.</li><li>인재 탭: 기본·인지도·역량·청렴·영향력·충성 순 정렬, 직책(국회의원·단체장·내각·당직·무직책)·계파 분류, 이름 검색. 카드의 연필 버튼으로 이름과 사진을 바꾸고, 사진은 드래그·확대로 영역을 잘라 넣습니다.</li></ul>`)}`;
+
   const query = guideQ.trim(), hit = s => !query || (s.t + s.body.replace(/<[^>]+>/g, '')).includes(query);
   const cur = sections.find(s => s.t === guideSec && hit(s)) || sections.find(hit) || sections[0];
   const step = ([t, go, bad], i) => `<li><span class="st ${bad ? 'bad' : ''}">${bad ? '!' : i + 1}</span><div>${escapeHtml(t)}</div>${go ? `<button class="btn ${bad ? 'pri' : ''}" data-go="${go}">${tabNames[go]} →</button>` : ''}</li>`, all = nextSteps();
   const steps = all.slice(0, 3).map(step).join('') + (all.length > 3 ? `<li class="gd-more"><details><summary>나머지 ${all.length - 3}건 더 보기</summary><ul class="gd-steps">${all.slice(3).map((x, i) => step(x, i + 3)).join('')}</ul></details></li>` : '');
   const nav = [...new Set(sections.map(s => s.g))].map(g => `<div class="gd-grp" ${sections.some(s => s.g === g && hit(s)) ? '' : 'hidden'}><div class="gd-gl">${g}</div>${sections.map((s, i) => s.g === g ? `<button class="gd-nav" data-gsec="${i}" ${s === cur ? 'aria-current="true"' : ''} ${hit(s) ? '' : 'hidden'}>${s.t}</button>` : '').join('')}</div>`).join('');
   const pan = sections.map((s, i) => `<section class="gd-pan" id="gp${i}" ${s === cur ? '' : 'hidden'}><div class="gd-ph"><h3>${s.t}</h3>${s.tag ? `<span class="pill blue">${s.tag}</span>` : ''}</div>${s.top || ''}<div class="gd-body">${s.body}</div>${s.go ? `<div class="gd-ft">${s.go.map(k => `<button class="btn" data-go="${k}">${tabNames[k]} 탭으로 이동 →</button>`).join('')}</div>` : ''}</section>`).join('');
+
   return `<div class="gd">
   <div class="card gd-todo"><h2>지금 할 일 <span class="pill gold">초보자 가이드</span><span class="pill gd-r">현재 상황 맞춤</span></h2><ul class="gd-steps">${steps}</ul></div>
   <div class="card gd-find"><h2>가이드 빠른 검색${GameState.current.tut ? '<button class="btn pri gd-r" data-tutre>튜토리얼 다시 보기</button>' : ''}</h2>
@@ -181,14 +193,17 @@ function pGuide() {
     <div class="gd-split"><div class="gd-side" role="navigation" aria-label="백과사전 항목">${nav}<p class="small muted" id="gnone" ${sections.some(hit) ? 'hidden' : ''}>'${escapeHtml(query)}'에 맞는 항목이 없습니다.</p></div><div class="gd-main">${pan}</div></div></div>
   </div>`;
 }
+
 // 가이드 검색어·고른 항목(다시 그려도 유지). 검색은 다시 그리지 않고 목차만 거름(입력 칸 포커스 유지)
 let guideQ = '', guideSec = '';
 const GUIDE_TAGS = [['당내결속', '결속'], ['핵심쟁점', '쟁점'], ['신뢰도곡선', '신뢰도'], ['여성추천보조금', '여성추천보조금'], ['선거비보전', '돌려받'], ['숨긴일', '숨긴 일'], ['거부권', '거부권'], ['행정수요공급', '수요·공급']];
+
 function guideShow(i) {
   document.querySelectorAll('.gd-pan').forEach(p => p.hidden = p.id !== 'gp' + i);
   document.querySelectorAll('[data-gsec]').forEach(b => b.toggleAttribute('aria-current', b.dataset.gsec === String(i)));
   guideSec = $(`[data-gsec="${i}"]`)?.textContent || guideSec;
 }
+
 function guideFilter(q, jump) { // jump: 지금 항목이 걸러지지 않았어도 첫 결과로
   guideQ = q; q = q.trim();
   let first = null;
@@ -199,10 +214,13 @@ function guideFilter(q, jump) { // jump: 지금 항목이 걸러지지 않았어
   const on = $('[data-gsec][aria-current]');
   if (first && (jump || !on || on.hidden)) guideShow(first.dataset.gsec);
 }
+
 document.addEventListener('input', e => { if (e.target.id === 'gq') guideFilter(e.target.value); });
+
 document.addEventListener('click', e => {
   const s = e.target.closest?.('[data-gsec]'), t = e.target.closest?.('[data-gtag]');
   if (s) guideShow(s.dataset.gsec);
   if (t) { const v = t.getAttribute('aria-pressed') ? '' : t.dataset.gtag; $('#gq').value = v; guideFilter(v, !!v); }
 });
+
 Object.assign(TAB_PAGES, { guide: pGuide });
