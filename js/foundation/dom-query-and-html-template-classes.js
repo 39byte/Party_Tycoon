@@ -7,7 +7,8 @@ const bindAll = (root, sel, fn, type = 'onclick') => root.querySelectorAll(sel).
 class Pick {
   constructor(attr, value, label, on, extra = '', state = 'aria-pressed') { Object.assign(this, { attr, value, label, on, extra, state }); }
   look() { return ''; } // 묶음(.seg)이 모양을 정함
-  toString() { return `<button${this.look()} data-${this.attr}="${this.value}"${this.extra && ' ' + this.extra} ${this.state}="${this.on}">${this.label}</button>`; } // 출력 문자열은 test_elec.js가 글자 그대로 비교함
+  lock(off) { if (off) this.tail = ' disabled'; return this; } // 못 누름: 상태 속성 뒤에 붙임
+  toString() { return `<button${this.look()} data-${this.attr}="${this.value}"${this.extra && ' ' + this.extra} ${this.state}="${this.on}"${this.tail || ''}>${this.label}</button>`; } // 출력 문자열은 test_elec.js가 글자 그대로 비교함
 }
 
 class Chip extends Pick { // 알약 버튼: 켜지면 강조색
