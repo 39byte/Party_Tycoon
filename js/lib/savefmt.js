@@ -59,17 +59,21 @@
     if (!Array.isArray(save.outlets)) save.outlets = OUTLET_NAMES.map(blankOutlet);
     const briefs = Array.isArray(save.briefs) ? save.briefs.filter(b => b && typeof b === 'object') : [];
     if (!('wire' in save) && !('news' in save) && !briefs.some(b => 'news' in b || 'notes' in b)) return;
+
     const validOutlets = save.outlets.filter(x => x && typeof x === 'object' && typeof x.name === 'string');
     const outlet = name => validOutlets.find(x => x.name === name) || (validOutlets.push(blankOutlet(name)), validOutlets.at(-1));
     for (const n of OUTLET_NAMES) outlet(n);
+
     const items = []; let order = 0; // 날짜 → 종류(헤드라인 0 < 법안 진행 1 < 소식 2) → 원래 순서로 정렬해 번호를 매김
     const addItem = (d, kind, box, arr, x) => items.push({ d, kind, ord: order++, box, arr, x });
+
     const byText = t => outlet(OUTLET_NAMES[outletIdx(t)]), day0 = d => Number.isFinite(d) ? d : 0;
     const heads = (d, ns) => { for (const n of list(ns)) if (typeof n.h === 'string') addItem(d, 0, outlet(typeof n.s === 'string' ? n.s : OUTLET_NAMES[0]), 'head', { t: n.h, ...(n.i && { i: n.i }), ...(Array.isArray(n.a) && n.a.length && { a: n.a }) }); };
     const signature = ns => JSON.stringify(list(ns).map(n => [n.s, n.h])), lastSig = briefs.length ? signature(briefs.at(-1).news) : null; // 지우기 전의 마지막 브리핑 헤드라인
     for (const b of briefs) { heads(day0(b.d), b.news); for (const t of Array.isArray(b.notes) ? b.notes : []) if (typeof t === 'string') addItem(day0(b.d), 1, byText(t), 'hall', { t }); delete b.news; delete b.notes; }
     if (Array.isArray(save.news) && signature(save.news) !== lastSig) heads(Math.floor(day0(save.day) / WEEK) * WEEK, save.news); // 이번 주 헤드라인(마지막 브리핑과 같으면 이미 담김)
     for (const x of list(save.wire)) if (typeof x.t === 'string') addItem(day0(x.d), 2, byText(x.t), PRESS_C.includes(x.c) ? x.c : 'hall', { t: x.t });
+
     items.sort((p, q) => p.d - q.d || p.kind - q.kind || p.ord - q.ord);
     for (const e of items) e.box[e.arr].push({ id: ++save.seq, d: e.d, ...e.x });
     save.outlets = validOutlets; delete save.wire; delete save.news;
@@ -177,10 +181,12 @@
     if (!camp || typeof camp !== 'object') return camp;
     if (camp.slates) return camp.draft ? draftUp({ ...camp, slates: { ...camp.slates } }) : camp;
     const { reg, rv, rvp, rivals, boost, rn, rb, db, unifyAsked, ...e } = camp;
+
     const effects = { P: { nat: boost?.nat || 0, region: { ...boost?.reg } } }, effectsOf = id => effects[id] ??= {};
     for (const id in rn || {}) effectsOf(id).nat = rn[id];
     for (const id in rb || {}) effectsOf(id).region = { ...rb[id] };
     for (const race in db || {}) for (const id in db[race]) (effectsOf(id).race ??= {})[race] = db[race][id];
+
     if (rv) e.planned = true;
     e.slates = {}; e.lists = { ...rvp }; e.filings = {}; e.fx = effects;
     for (const k in rv || {}) e.slates[k] = { ...rv[k] };

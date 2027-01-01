@@ -258,14 +258,18 @@ function tick() {
   Clock.day++;
   const dt = Logic.dayToDate(Clock.day);
   daily(); incReport();
+
   GameState.current.pending = GameState.current.pending.filter(p => { if (Clock.day >= p.d) { earn(p.amt, '보전·반환'); addLog(`${p.t} ${formatWon(p.amt)} 입금`, 'ok'); ScreenRequests.sfx('cash'); return false; } return true; });
   GameState.current.later = GameState.current.later.filter(x => Clock.day < x.d || (GameState.current.queue.push(x.q), false));
   timeline();
+
   if (dt.getUTCDate() === 1) monthly(dt);
   if ([1, 4, 7, 10].includes(dt.getUTCMonth()) && dt.getUTCDate() === 15) quarterly();
   checkGameOver(); if (GameState.current.over) return; // 끝난 게임 위에서 남은 일과가 돌지 않게
+
   const aw = assembly.auditWindow();
   if (aw && Clock.day === aw[0] && assembly.audW?.[0] !== aw[0]) { assembly.audW = aw; assembly.audQ = []; assembly.audT = []; if (seatTotal('P') > 0) GameState.current.queue.push({ ev: 'audit' }); } // 시작한 국감 기간은 고정
+
   if (Clock.day % TURN === 0) { rivalWeek(); assembly.auditByRivals(); }
   if (!modalOpen && !GameState.current.queue.length && random() < 1 / 12) randomEvent(); // 평균 12일에 한 번
   const nOff = seatTotal('P') + govCount('P') * 3; // 소속 의원·단체장이 스스로 움직임

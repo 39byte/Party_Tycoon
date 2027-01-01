@@ -682,6 +682,7 @@ const APPLY = {
   nat(camp, outcome) {
     let refund = 0, psum;
     if (!Election.filing(camp)) settlePledges(new Set());
+
     const before = seatTotal('P'), seatsBefore = Object.fromEntries(['P', ...TR_IDS].map(id => [id, seatTotal(id)]));
     OFFICES.mp.seatAll(outcome); setVotes(GameState.current, outcome.pv); ByElection.clear(camp);
     markCrisis(seatsBefore);
@@ -691,6 +692,7 @@ const APPLY = {
     if (assembly.bills.length) addLog(`국회 임기 만료로 계류 법안 ${assembly.bills.length}건이 자동 폐기되었습니다.`);
     assembly.bills = [];
     if (Election.filing(camp)) refund = seatOurWinners(camp, outcome);
+
     const seatsNow = seatTotal('P');
     GameState.current.buzz += (seatsNow - before) / 8;
     psum = partyOrder().map(id => [id, sum(Object.values(party(id).seatRec.d)), party(id).seatRec.pr, outcome.pv[id] || 0]);

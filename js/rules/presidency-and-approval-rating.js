@@ -215,11 +215,13 @@ class Presidency {
     if (ok) this.hit(8); else if (!this.ruling()) party(presidency.party).rw += 3;
     if (yes != null) PlayerStanding.trust += (ok === yes ? 2 : -2);
     if (!ok) return info('헌법재판소: 탄핵 기각', `헌법재판소가 탄핵소추를 기각했습니다. ${this.title()}이 직무에 복귀합니다.`, false);
+
     const fallen = this.title();
     this.end(true);
     let day = Clock.day + 53; while (Logic.dayToDate(day).getUTCDay() !== 3) day++; // 60일 안의 수요일
     GameState.current.presEarly.push(day); rebuildSched(GameState.current);
     for (const c of Calendar.camps()) if (!SCHED.some(e => e.key === c.key)) Calendar.close(c.key); // 밀려난 정기 대선 공천은 취소
+
     const pm = this.minister('pm'), vg = random() < 0.3 ? 'F' : 'M', va = Math.round(randomBetween(55, 70)); // 권한대행은 내각 총리(없으면 가상 인물 vg·va). 능력치·특기도 총리 것
     const ex = alive(presidency.person) && presidency.person; if (ex) { setPos(ex, 'expres'); ex.wasPres = 1; } // 파면된 우리 당 대통령
     Object.assign(presidency, { person: undefined, sus: [], name: pm?.name ?? genName(vg, va), acting: true, job: pm?.job ?? '전직 고위공무원', gender: pm?.gender ?? (pm ? null : vg), age: pm?.age ?? (pm ? null : va), fame: pm?.fame ?? null, skill: pm?.skill ?? null, integ: pm?.integ ?? null, ...(pm ? aptKeep(pm) : { apt: null, st: null }) });

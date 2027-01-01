@@ -97,12 +97,14 @@ function renderPanel() {
   if (currentTab === 'office') assembly.billNew = 0;
   if (al && al.length) { fresh = [...fresh, ...al]; GameState.current.alerts[currentTab] = []; }
   shownTab = currentTab;
+
   main.innerHTML = sceneHead() + TAB_PAGES[currentTab]();
   main.scrollTop = y; main.querySelectorAll('.follow').forEach((e, i) => e.scrollTop = fy[i] || 0);
   main.querySelectorAll('[data-go]').forEach(b => b.hidden = !tabOk(b.dataset.go)); // 아직 안 열린 탭으로 가는 버튼은 숨김
   tipify(main); sentWrap(main); fitAppr();
   markLead();
   bindPanel(main);
+
   main.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { achCat = +b.dataset.acat; renderAll(); });
   main.querySelectorAll('[data-afilt]').forEach(b => b.onclick = () => { achFilt = b.dataset.afilt; renderAll(); });
 }

@@ -235,15 +235,18 @@
   function mergeGJ(save) {
     if (!save.members || save.members.gwangju == null) return;
     const GWANGJU = 'gwangju', JEONNAM = 'jeonnam', mergeSum = x => { if (x && GWANGJU in x) { x[JEONNAM] = (x[JEONNAM] || 0) + x[GWANGJU]; delete x[GWANGJU]; } }, keep = x => { if (x && GWANGJU in x) { if (!(JEONNAM in x)) x[JEONNAM] = x[GWANGJU]; delete x[GWANGJU]; } };
+
     mergeSum(save.members); for (const id in save.seats) mergeSum(save.seats[id].d);
     keep(save.chapters); keep(save.rseen);
     for (const x of [save.gov, save.rgov, save.ops, save.pgov]) if (x) delete x[GWANGJU];
     for (const c of Object.values(save.camps || {})) { if (c.draft?.reg) delete c.draft.reg[GWANGJU]; if (c.reg?.dist) delete c.reg.dist[GWANGJU]; if (c.reg?.gov) delete c.reg.gov[GWANGJU]; }
     for (const k in save.cd || {}) if (k.includes(':' + GWANGJU)) delete save.cd[k];
+
     const fixKey = x => { if (x && x.k === GWANGJU) x.k = JEONNAM; };
     for (const a of [save.mps, save.outs, save.rnews, save.rcur, save.rdes, save.queue]) a?.forEach(fixKey);
     save.later?.forEach(x => fixKey(x.q));
     if (save.party?.home === GWANGJU) save.party.home = JEONNAM;
+
     const RENAMES = { '국회의원(광주)': '국회의원(전남광주)', '국회의원(전남)': '국회의원(전남광주)', '광주 시·도지사': '', '전남 시·도지사': '전남광주 시·도지사' };
     save.pool?.forEach(p => { if (p.role in RENAMES) p.role = RENAMES[p.role]; });
     save.log?.push({ d: save.day, t: '광주광역시와 전라남도가 전남광주통합특별시로 통합되었습니다(2026.7.1 출범). 두 지역의 당원·의석을 합쳤고, 단체장·시·도당은 전남 쪽을 이어받았습니다.', c: '' });

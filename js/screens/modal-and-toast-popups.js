@@ -20,11 +20,14 @@ function openModal({ title, tip, html, buttons = [], wide, dismiss = true, onOpe
   modalOpen = true; setBgInert(true);
   const root = $('#modalRoot');
   img ??= POP_IMG.find(([re]) => re.test(title))?.[1];
+
   root.innerHTML = `<div class="scrim"><div class="modal ${wide ? 'wide' : ''} ${wide === 'x' ? 'xwide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">${escapeHtml(title)}${tip ? infoTip(tip) : ''}</h2>${img ? `<img class="pimg" src="asset/popup/${img}.jpg" alt="">` : ''}<div>${html}</div>${buttons.length ? `<div class="btns" style="margin-top:16px;justify-content:flex-end">${buttons.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''}" data-b="${i}">${escapeHtml(b.t)}</button>`).join('')}</div>` : ''}</div></div>`;
   const m = root.querySelector('.modal');
+
   root.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const bt = buttons[+b.dataset.b]; Sound.sfx('click'); closeModal(); if (bt.fn) bt.fn(); });
   if (dismiss) root.querySelector('.scrim').onclick = ev => { if (ev.target === ev.currentTarget) closeModal(); };
   root.dataset.dismiss = dismiss ? '1' : '';
+
   sentWrap(m);
   if (onOpen) onOpen(m);
   modalChoices().forEach((b, i) => { const k = Sound.set.keys['c' + (i + 1)]; b.insertAdjacentHTML('afterbegin', `<kbd class="ck" aria-hidden="true">${escapeHtml(keyName(k))}</kbd>`); b.setAttribute('aria-keyshortcuts', keyName(k)); });

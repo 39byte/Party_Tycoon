@@ -33,9 +33,11 @@ function blockReason(key, k) {
   const a = ACT[key], cdk = key + (k ? ':' + k : '');
   if (GameState.current.over) return '게임 종료';
   if (left) return '턴 진행 중';
+
   if (key === 'talent' && talOpen()) return ''; // 이번에 뽑은 후보는 재사용 대기 동안 무료로 이어서 영입(행동력 없어도)
   if (key === 'govern') { if (autoOn(k)) return '자동화 중: 턴을 끝낼 때 진행'; if (GameState.current.aap < 1) return '행정 행동력 소진'; }
   else if (GameState.current.ap < 1) return '행동력 소진';
+
   if (a.camp && !activeCamps().length) return '공식 선거운동기간에만 가능 (사전선거운동 금지, 공직선거법 제254조)';
   if (key === 'tvad' && activeCamps().every(c => (c.tv || 0) >= difficulty().tv)) return `이번 선거기간 방송 광고 ${difficulty().tv}회를 모두 썼습니다`;
   if (a.seat && !seatTotal('P')) return '국회 의석이 있어야 합니다';
@@ -50,6 +52,7 @@ function blockReason(key, k) {
   if (key === 'chapter') { if (region(k).chapter) return '이미 등록된 시·도당'; if (region(k).members < LAW.chapterMembers) return `당원 ${region(k).members.toLocaleString()} / 1,000명 필요 (정당법 제18조)`; }
   if (key === 'talent' && poolList().length >= POOL_MAX) return `인재풀이 가득 찼습니다 (최대 ${POOL_MAX}명)`;
   if (key === 'fund') { const y = Logic.dayToDate(Clock.day).getUTCFullYear(); if (GameState.current.fund.year === y && GameState.current.fund.raised >= fundCap()) return '연간 모금한도 도달 (정치자금법 제12조)'; }
+
   if ((GameState.current.cd[cdk] || 0) > Clock.day) return `${Math.ceil((GameState.current.cd[cdk] - Clock.day) / TURN)}턴 후 다시 가능`;
   if (a.c() > 0 && GameState.current.money < dCost(a.c())) return '자금 부족';
   return '';
