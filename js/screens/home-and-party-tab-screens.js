@@ -306,7 +306,4 @@ Object.assign(TAB_PAGES, { home: pHome, party: pParty, org: pOrg });
 PANEL_BINDERS.push(panel => {
   bindAll(panel, '[data-rescat]', b => { resCat = b.dataset.rescat; renderAll(); });
   bindAll(panel, '[data-dirmgr]', b => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
-  bindAll(panel, '[data-dircat]', b => { dirCat = b.dataset.dircat; dirPage = 0; renderAll(); });
-  bindAll(panel, '[data-dirpar]', b => { dirPar = b.dataset.dirpar; dirPage = 0; renderAll(); });
-  bindAll(panel, '[data-dpage]', b => { dirPage = +b.dataset.dpage; renderAll(); panel.querySelector('.dircard')?.scrollIntoView({ block: 'nearest' }); });
 });
