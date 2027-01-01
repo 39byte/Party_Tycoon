@@ -9,7 +9,7 @@ function nomAutoAsk(key) {
   ScreenRequests.openModal({ title: '자동 배치', html: mode + (c.type !== 'nat' ? '' : fs('지역구', opt('spread', 'focus', '가망 없는 선거구 포기', `당선 가능성 ${NOM_HOPE * 100}% 미만인 선거구엔 내지 않고 승산 높은 선거구에 몰아서`) + opt('spread', 'fill', '승산 높은 선거구부터, 남으면 전부', '승산 높은 선거구부터 채우고, 인재가 남으면 가망 낮은 곳에도 냄') + opt('spread', 'even', '최대한 균등하게', '지역마다 한 자리씩 돌아가며 고르게(가망 낮은 곳도 냄)') + '<p class="small muted">판세는 지역 여론조사에 선거구 성향(22대 총선 결과)을 곱해 봅니다. 고른 선거구 안에선 센 후보를 접전 선거구에 보내 당선 기대 수가 가장 많게 맞춥니다.</p>')
       + fs('현직 추천', `<label style="display:block;margin:6px 0"><input type="checkbox" name="incGov" ${nomPref.incGov ? 'checked' : ''}> <b>현직 광역단체장도 추천</b> <span class="small muted">등록하면 단체장직을 사직하고 권한대행 체제가 됩니다(단체장 보궐선거는 임기가 1년 이상 남았을 때만).</span></label>`)
       + fs('인재 우선순위', opt('first', 'pr', '비례 우선', `비례 명부 추천 ${prRec(c).n}명을 먼저 채우고 남는 인재로 지역구`) + opt('first', 'dist', '지역구 우선', '지역구에 먼저 내고 남는 인재로 비례 명부(추천 수까지)'))),
-    onOpen: m => { m.querySelectorAll('input[type=radio]').forEach(i => i.onchange = () => { nomPref[i.name] = i.value; }); m.querySelectorAll('input[type=checkbox]').forEach(i => i.onchange = () => { nomPref[i.name] = i.checked; }); },
+    onOpen: m => { bindAll(m, 'input[type=radio]', i => { nomPref[i.name] = i.value; }, 'onchange'); bindAll(m, 'input[type=checkbox]', i => { nomPref[i.name] = i.checked; }, 'onchange'); },
     buttons: [{ t: '취소' }, { t: '배치', pri: true, fn: () => nomAuto(key) }] });
 }
 

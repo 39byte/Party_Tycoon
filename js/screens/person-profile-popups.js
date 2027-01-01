@@ -84,11 +84,11 @@ function accuseModal(keep) {
           <div><div class="acctags"><span class="cdate num">${shortDate(h.d)}</span>${rc ? `<span class="pill blue">${escapeHtml(rc.n)}</span>` : ''}${h.pty ? '<span class="pill">당 차원 소문</span>' : ''}</div><p>"${escapeHtml(h.t)}"</p></div></li>`; };
         const warn = (busy && '이미 수사 중인 대상입니다.') || (!viewState.ch.length && '죄목을 고르세요.') || blockReason('accuse');
 
-        box.innerHTML = `<div class="accm"><div class="filters chips" role="group" aria-label="대상 구분">${GROUP_LABELS.map(([k, n]) => `<button class="btn${viewState.g === k ? ' pri' : ''}" data-g="${k}" aria-pressed="${viewState.g === k}">${n} <span class="num">${targets.filter(x => x.grp === k).length}</span></button>`).join('')}</div>
+        box.innerHTML = `<div class="accm"><div class="filters chips" role="group" aria-label="대상 구분">${GROUP_LABELS.map(([k, n]) => new Chip('g', k, `${n} <span class="num">${targets.filter(x => x.grp === k).length}</span>`, viewState.g === k)).join('')}</div>
           <div class="accb"><section class="accl">${sec('의심 목록 (제보 확보)', list.filter(x => x.n), 'gold')}${sec('전체 목록 (제보 없음)', list.filter(x => !x.n))}${list.length ? '' : '<p class="empty">이 구분에 고발할 수 있는 사람이 없습니다.</p>'}</section>
           <section class="accr">${entry ? `<div class="accbox acchd">${face(who(entry), party(entry.party).faceColor, 64)}<div><b>${escapeHtml(entry.name)}</b> <span class="pill"><i style="background:${partyColor(entry.party)}"></i>${escapeHtml(party(entry.party).label)}</span><div class="muted">${escapeHtml(entry.role)}</div></div>${heads.length ? `<span class="pill gold">관련 제보 ${heads.length}건</span>` : ''}</div>
             <div class="accbox"><div class="pty-row"><b>적용 죄목 선택</b><span class="small muted">복수 선택 가능 | 제보 관련 죄목 자동 선택됨</span></div>
-              <div class="filters chips" role="group" aria-label="죄목">${CHARGES.map(x => `<button class="btn${viewState.ch.includes(x.k) ? ' pri' : ''}" data-ch="${x.k}" aria-pressed="${viewState.ch.includes(x.k)}" title="${x.law}">${x.n}</button>`).join('')}</div>
+              <div class="filters chips" role="group" aria-label="죄목">${CHARGES.map(x => new Chip('ch', x.k, x.n, viewState.ch.includes(x.k), `title="${x.law}"`)).join('')}</div>
               ${viewState.ch.length ? `<p class="acclaw"><b>적용 법조:</b> ${escapeHtml(chMix(viewState.ch).law)}</p>` : ''}</div>
             <div class="accbox"><div class="pty-row"><b>${escapeHtml(entry.name)}에 대해 들은 얘기 (입수 제보)</b><span class="small muted">친분이 두터울수록 신빙성↑</span></div>
               ${heads.length ? `<ul class="acchs">${heads.map(hint).join('')}</ul>` : '<p class="small muted" style="margin:0">들은 얘기가 없습니다. 근거 없이 고발하면 불기소될 가능성이 높습니다.</p>'}</div>` : ''}</section></div>
@@ -97,10 +97,10 @@ function accuseModal(keep) {
             <div class="btns"><button class="btn" data-cancel>취소</button><button class="btn pri" data-go ${!entry || busy || !viewState.ch.length || blockReason('accuse') ? 'disabled' : ''}>고발장 제출</button></div></div></div>`;
 
         box.querySelector('[data-cancel]').onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.closeModal(); };
-        box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
-        box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
-        box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
-        box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = ScreenRequests.query('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
+        bindAll(box, '[data-g]', b => { viewState.g = b.dataset.g; viewState.key = ''; draw(); });
+        bindAll(box, '[data-t]', b => { viewState.key = b.dataset.t; viewState.ch = null; draw(); });
+        bindAll(box, '[data-ch]', b => { const k = b.dataset.ch; viewState.ch = viewState.ch.includes(k) ? viewState.ch.filter(x => x !== k) : [...viewState.ch, k]; draw(); });
+        bindAll(box, '[data-hi]', b => { if (!b.dataset.hi) return; personInfo(b.dataset.hi); const cl = ScreenRequests.query('#modalRoot .btns .btn:last-child'); if (cl) cl.addEventListener('click', () => setTimeout(() => accuseModal(1))); });
         box.querySelector('[data-go]').onclick = () => { ScreenRequests.closeModal(); court.accuse(entry, viewState.ch); };
       };
 

@@ -225,7 +225,7 @@ function negModal(id) {
       ${w ? `<p class="warn small">${w}</p>` : ''}
       <div class="choices">${deals.map((x, i) => { const o = negOdds(x.k, id); return `<button class="btn" data-deal="${i}" ${w || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(o)}</small></button>`; }).join('')}</div>`,
     buttons: [{ t: '닫기' }],
-    onOpen: m => m.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x, negOdds(x.k, id)); }),
+    onOpen: m => bindAll(m, '[data-deal]', b => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x, negOdds(x.k, id)); }),
   });
 }
 

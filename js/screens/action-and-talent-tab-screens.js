@@ -60,13 +60,13 @@ function pPeople() {
         <td>${escapeHtml(roleLabel(p) || '공직 없음')}${post ? ` <span class="pill gold">${escapeHtml(post)}</span>` : ''}</td>${facOn ? `<td><span class="pill ${FCLR[p.fac] || ''}">${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}</span></td>` : ''}
         ${gradeCell(p.fame)}${gradeCell(p.skill)}${gradeCell(p.integ)}${gradeCell(sway(p))}${uni ? gradeCell(loyShow(p)) : ''}<td>${badge(p)}</td><td class="r"><div class="pmg">${pFoot(p, uni, cands, risky(p))}</div></td></tr>`; }).join('')}</tbody></table></div>`;
 
-  const cnt = f => all.filter(f).length, chip = (attr, k, n, on, c) => `<button class="btn${on ? ' pri' : ''}" data-${attr}="${k}" aria-pressed="${on}">${n}${c != null ? ` <b class="num">${c}</b>` : ''}</button>`;
+  const cnt = f => all.filter(f).length, chip = (attr, k, n, on, c) => new Chip(attr, k, `${n}${c != null ? ` <b class="num">${c}</b>` : ''}`, on);
   const blockedReason = blockReason('talent'), recruit = `<button class="btn pri" data-act="talent" ${blockedReason ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
 
   return `<div class="card ptab"><div class="phead"><h2>인재풀</h2><span class="pcap"><b class="num">${all.length} / ${POOL_MAX}</b>${new Bar(all.length / POOL_MAX * 100)}</span>${warnN ? `<span class="pill bad">충성 주의 ${warnN}명</span>` : ''}
       <div class="pact">${blockedReason ? `<p class="small warn">${escapeHtml(blockedReason)}</p>` : ''}<div class="pview" role="group" aria-label="보기 방식">${[['card', '카드 3열'], ['list', '리스트 표']].map(([k, n]) => `<button type="button" data-pview="${k}" aria-pressed="${pView === k}">${n}</button>`).join('')}</div>${talOpen() ? `<span class="pill">${Math.max(1, Math.ceil((GameState.current.tal.until - Clock.day) / TURN))}턴 후 갱신</span>` : ''}${recruit}<button class="ib bell" style="width:40px;padding:0" data-watch="talent" aria-pressed="${!!GameState.current.watch.talent}" aria-label="재영입 알림" title="재영입 알림 ${GameState.current.watch.talent ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button></div></div>
     <div class="pfbar"><div class="pfrow"><span class="pfl">직책</span><div class="filters psort chips" role="group" aria-label="직책 분류">${chip('pinc', '', '전체', !P_INC.some(([x]) => talentRoleFilter[x]), all.length)}${P_INC.map(([k, n, f]) => chip('pinc', k, n, !!talentRoleFilter[k], cnt(f))).join('')}</div>
-        <div class="pfr"><details class="dd"${talentSortOpen ? ' open' : ''}><summary class="btn" aria-label="인재 정렬">정렬: ${P_SORT.find(([k]) => k === pSort)[1]}${pSort === 'def' ? '' : pDir > 0 ? ' ▲' : ' ▼'}</summary><div class="ddm" role="group" aria-label="정렬 기준">${P_SORT.filter(([k]) => k !== 'loy' || uni).map(([k, n]) => `<button class="btn${pSort === k ? ' pri' : ''}" data-psort="${k}" aria-pressed="${pSort === k}">${n}${pSort === k && k !== 'def' ? (pDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div></details>
+        <div class="pfr"><details class="dd"${talentSortOpen ? ' open' : ''}><summary class="btn" aria-label="인재 정렬">정렬: ${P_SORT.find(([k]) => k === pSort)[1]}${pSort === 'def' ? '' : pDir > 0 ? ' ▲' : ' ▼'}</summary><div class="ddm" role="group" aria-label="정렬 기준">${P_SORT.filter(([k]) => k !== 'loy' || uni).map(([k, n]) => new Chip('psort', k, `${n}${pSort === k && k !== 'def' ? (pDir > 0 ? ' ▲' : ' ▼') : ''}`, pSort === k)).join('')}</div></details>
         <label class="psearch"><input type="search" aria-label="이름·지역 검색" data-psearch value="${escapeHtml(talentSearch)}" placeholder="🔍 이름 · 지역 검색" autocomplete="off"></label></div></div>
       <div class="pfrow">${facOn ? `<span class="pfl">계파</span><div class="filters psort chips" role="group" aria-label="계파">${chip('pfac', '', '전체', pFac == null)}${FACS.map((n, f) => chip('pfac', f, n, pFac === f, cnt(p => p.fac === f))).join('')}</div>` : ''}
         <div class="pfr"><span class="pfl">빠른 필터</span><div class="filters psort chips" role="group" aria-label="빠른 필터">${P_QF.filter(x => !x[3] || uni).map(([k, n]) => chip('pqf', k, n, !!talentQuickFilter[k])).join('')}</div></div></div></div>
@@ -104,7 +104,7 @@ function questionModal() {
     buttons: [{ t: '취소' }], onOpen: el => {
       const sel = el.querySelector('[data-qmp]'), mp = () => xs.find(p => p.id === +sel.value);
       sel.onchange = () => el.querySelectorAll('[data-qodds]').forEach(b => b.textContent = Math.round(qOdds(mp(), { skill: +b.dataset.qodds }) * 100));
-      el.querySelectorAll('[data-qk]').forEach(b => b.onclick = () => assembly.question(b.dataset.qk, mp()));
+      bindAll(el, '[data-qk]', b => assembly.question(b.dataset.qk, mp()));
     } });
 }
 
@@ -119,7 +119,7 @@ function auditModal() {
     buttons: [{ t: '취소' }], onOpen: el => {
       const sel = el.querySelector('[data-amp]'), mp = () => xs.find(p => p.id === +sel.value);
       sel.onchange = () => el.querySelectorAll('[data-aodds]').forEach(b => b.textContent = Math.round(audAtkP(mp().skill, +b.dataset.aodds) * 100));
-      el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => assembly.audit(b.dataset.ab, mp()));
+      bindAll(el, '[data-ab]', b => assembly.audit(b.dataset.ab, mp()));
     } });
 }
 
@@ -128,7 +128,7 @@ function policyModal() {
   ScreenRequests.openModal({
     title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
     buttons: [{ t: '취소' }],
-    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-issue]').forEach(b => b.onclick = () => announcePolicy(ISSUES.find(x => x.k === b.dataset.issue), fit)),
+    onOpen: m => bindAll((m.classList.add('polm'), m), '[data-issue]', b => announcePolicy(ISSUES.find(x => x.k === b.dataset.issue), fit)),
   });
 }
 
@@ -244,7 +244,7 @@ function billModal() {
     title: '법안 발의', html: `<p class="small muted">상임위 심사(3주)와 본회의(2주)를 거칩니다. 재적의원 ${assembly.size()}명의 과반인 찬성 ${assembly.passNeed()}표가 필요하고, 다른 당 의원들은 노선과 법안 성격에 따라 찬반을 정합니다. 민심이 쏠린 쟁점의 법안은 반응이 ${!offOn() ? '큽니다.' : `크고, ${difficulty().stray ? '이번 주 헤드라인에 없는 분야나 ' : ''}노선과 먼 분야를 거듭 발의하면 역풍을 맞습니다.`}${party('P').ideo === 0 && difficulty().side ? ' 중도 정당은 한쪽 노선 법안만 거듭 내도 역풍을 맞습니다.' : ''}${seatTotal('P') < 10 && difficulty().cosign ? ' 우리 당 의원이 10명 미만이라 다른 당 의원의 공동발의 서명을 받아야 합니다.' : ''}</p>
       <div class="split2 pol bill"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발의할 법안</h3>${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">${i.n} <small class="muted">노선 궁합 ${FIT_N(fit(i))}</small></summary><div class="choices g2">${BILLS[i.k].map(t => `<button class="btn" data-bill="${i.k}|${escapeHtml(t)}" ${assembly.bills.some(x => x.t === t) ? 'disabled' : ''}>${escapeHtml(t)}${assembly.bills.some(x => x.t === t) ? '<small>계류 중</small>' : ''}</button>`).join('')}</div></details>`).join('')}</div></div>`, wide: true,
     buttons: [{ t: '취소' }],
-    onOpen: m => (m.classList.add('polm'), m).querySelectorAll('[data-bill]').forEach(b => b.onclick = () => {
+    onOpen: m => bindAll((m.classList.add('polm'), m), '[data-bill]', b => {
       const [issue, t] = b.dataset.bill.split('|');
       ScreenRequests.closeModal(); assembly.propose(issue, t);
     }),
@@ -254,19 +254,19 @@ function billModal() {
 Object.assign(TAB_PAGES, { act: pAct, people: pPeople });
 
 PANEL_BINDERS.push(panel => {
-  panel.querySelectorAll('[data-pedit]').forEach(b => b.onclick = () => personEdit(+b.dataset.pedit));
-  panel.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => fire(+b.dataset.fire));
+  bindAll(panel, '[data-pedit]', b => personEdit(+b.dataset.pedit));
+  bindAll(panel, '[data-fire]', b => fire(+b.dataset.fire));
 
   // 인재 이름 검색: 입력할 때마다 다시 그리고 입력창 포커스·커서를 되살림. 한글 조합 중에는 다시 그리지 않음(조합이 깨짐)
   const searchBox = panel.querySelector('[data-psearch]');
   if (searchBox) { const go = () => { const at = searchBox.selectionStart; talentSearch = searchBox.value; pPage = 0; renderPanel(); const n = $('#main [data-psearch]'); n?.focus(); n?.setSelectionRange(at, at); };
     searchBox.oninput = e => { if (!e.isComposing) go(); }; searchBox.addEventListener('compositionend', go); }
-  panel.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => { const k = b.dataset.pinc; if (k) talentRoleFilter[k] = !talentRoleFilter[k]; else for (const x in talentRoleFilter) delete talentRoleFilter[x]; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-pinc]', b => { const k = b.dataset.pinc; if (k) talentRoleFilter[k] = !talentRoleFilter[k]; else for (const x in talentRoleFilter) delete talentRoleFilter[x]; pPage = 0; renderAll(); });
   panel.querySelector('details.dd')?.addEventListener('toggle', e => talentSortOpen = e.target.open);
-  panel.querySelectorAll('[data-psort]').forEach(b => b.onclick = () => { talentSortOpen = true; const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pth]').forEach(b => b.onclick = () => { const k = b.dataset.pth; pDir = k === pSort ? -pDir : -1; pSort = k; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pview]').forEach(b => b.onclick = () => { pView = b.dataset.pview; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pfac]').forEach(b => b.onclick = () => { pFac = b.dataset.pfac === '' ? null : +b.dataset.pfac; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-pqf]').forEach(b => b.onclick = () => { const k = b.dataset.pqf; talentQuickFilter[k] = !talentQuickFilter[k]; pPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-ppage]').forEach(b => b.onclick = () => { pPage = +b.dataset.ppage; renderAll(); panel.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
+  bindAll(panel, '[data-psort]', b => { talentSortOpen = true; const k = b.dataset.psort; pDir = k === pSort ? -pDir : k === 'def' ? 1 : -1; pSort = k; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-pth]', b => { const k = b.dataset.pth; pDir = k === pSort ? -pDir : -1; pSort = k; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-pview]', b => { pView = b.dataset.pview; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-pfac]', b => { pFac = b.dataset.pfac === '' ? null : +b.dataset.pfac; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-pqf]', b => { const k = b.dataset.pqf; talentQuickFilter[k] = !talentQuickFilter[k]; pPage = 0; renderAll(); });
+  bindAll(panel, '[data-ppage]', b => { pPage = +b.dataset.ppage; renderAll(); panel.querySelector('.phead')?.scrollIntoView({ block: 'nearest' }); });
 });

@@ -112,7 +112,7 @@ function showEvent(e) {
   ScreenRequests.openModal({
     title: e.title, dismiss: false, wide: !!side,
     html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
-    onOpen: m => m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    onOpen: m => bindAll(m, '[data-c]', b => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
       PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
       addLog(`[${e.title}] ${msg}`); ScreenRequests.sfx('click');

@@ -94,7 +94,7 @@ function pParty() {
       <div class="pdpan">
         <section class="ppan"><div class="pty-row"><b>${escapeHtml(partyName(id))} 여론 분포</b>${GameState.current.pub.tier.nat[id] ? `<span class="small"><b class="pos">긍정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][0] + GameState.current.pub.tier.nat[id][1]) * 100)}%</span></b> | <b class="neg">부정 <span class="num">${Math.round((GameState.current.pub.tier.nat[id][3] + GameState.current.pub.tier.nat[id][4]) * 100)}%</span></b></span>` : ''}</div>${tierDist(id)}
           <div class="pty-ft"><div><div class="pty-row"><span class="muted">인지도</span><b class="num">${fame.toFixed(1)}</b></div>${new Bar(fame, 'var(--accent)')}</div><div><div class="pty-row"><span class="muted">신뢰도</span><b class="num">${tr.toFixed(1)}</b></div>${new Bar(tr, 'var(--warn)')}</div></div></section>
-        <section class="ppan ptychart"><div class="pty-row"><b>정당 지지율 추이 (주별)</b>${seen(id) ? `<span class="seg" role="group" aria-label="곡선 강조"><button data-ptyhl="1" aria-pressed="${ptyHl}">${escapeHtml(partyName(id))} 강조</button><button data-ptyhl="" aria-pressed="${!ptyHl}">전체 동일</button></span>` : ''}</div>
+        <section class="ppan ptychart"><div class="pty-row"><b>정당 지지율 추이 (주별)</b>${seen(id) ? pickGroup('seg', '곡선 강조', [new Pick('ptyhl', '1', `${escapeHtml(partyName(id))} 강조`, ptyHl), new Pick('ptyhl', '', '전체 동일', !ptyHl)], '', 'span') : ''}</div>
           ${pollBlackout ? '<p class="small warn" style="margin:0">선거일 전 6일부터 여론조사 공표 금지 기간입니다(공직선거법 제108조). 우리 당 내부조사만 표시합니다.</p>' : ''}
           <div data-zc="poll" data-ban="${pollBlackout ? 1 : ''}" data-hl="${hl}" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${pollChart(pollBlackout, hl)}</div>
           <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}><i style="background:${partyColor(x)}"></i>${escapeHtml(partyName(x))} <b class="num">${support[x].toFixed(1)}%</b></span>`).join('')}${pollBlackout ? '' : `<span class="muted">무당 ${support.U.toFixed(1)}%</span>`}<span class="muted">매주 ${formatNumber(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
@@ -116,10 +116,10 @@ const DIR_CAT = [['mp', '국회의원'], ['gov', '광역단체장'], ['min', '�
 function openDir() {
   openModal({ title: '교섭 인물 추가·제거', wide: true, html: `<div class="dircard">${dirCard()}</div>`, buttons: [{ t: '닫기', pri: true }], onOpen: m => {
     const again = () => { Sound.sfx('click'); openDir(); };
-    m.querySelectorAll('[data-dircat]').forEach(b => b.onclick = () => { dirCat = b.dataset.dircat; dirPage = 0; again(); });
-    m.querySelectorAll('[data-dirpar]').forEach(b => b.onclick = () => { dirPar = b.dataset.dirpar; dirPage = 0; again(); });
-    const bind = () => { m.querySelectorAll('[data-dpage]').forEach(b => b.onclick = () => { dirPage = +b.dataset.dpage; again(); });
-      m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }); };
+    bindAll(m, '[data-dircat]', b => { dirCat = b.dataset.dircat; dirPage = 0; again(); });
+    bindAll(m, '[data-dirpar]', b => { dirPar = b.dataset.dirpar; dirPage = 0; again(); });
+    const bind = () => { bindAll(m, '[data-dpage]', b => { dirPage = +b.dataset.dpage; again(); });
+      bindAll(m, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }); };
     bind();
 
     // 검색: 결과 부분만 다시 그려 입력창(한글 조합 중)을 건드리지 않음
@@ -149,7 +149,7 @@ function dirRes() {
 function dirCard() {
   const po = [...TR_IDS, 'O'], cats = DIR_CAT.filter(([k]) => (k === 'out') === (dirMode === 'out')); // 정계 인사 쪽은 재야인사를, 재야인사 쪽은 그 밖을 뺌
   if (!cats.some(([k]) => k === dirCat)) dirCat = cats[0][0];
-  const [xs, res] = dirRes(), chip = (at, v, n, on) => `<button class="btn${on ? ' pri' : ''}" data-${at}="${v}" aria-pressed="${on}">${n}</button>`;
+  const [xs, res] = dirRes(), chip = (at, v, n, on) => new Chip(at, v, n, on);
   return `<h2>인물 명부 <span class="pill dircnt">${xs.length}명</span></h2>
     <label class="psearch" style="margin-bottom:8px">인물 검색 <input type="search" data-dirq value="${escapeHtml(dirQ)}" placeholder="이름·소속·지역" autocomplete="off"></label>
     ${cats.length > 1 ? `<div class="filters chips" role="group" aria-label="인물 분류">${cats.map(([k, n]) => chip('dircat', k, n, dirCat === k)).join('')}</div>` : ''}
@@ -301,9 +301,9 @@ function upCard(u) {
 Object.assign(TAB_PAGES, { home: pHome, party: pParty, org: pOrg });
 
 PANEL_BINDERS.push(panel => {
-  panel.querySelectorAll('[data-rescat]').forEach(b => b.onclick = () => { resCat = b.dataset.rescat; renderAll(); });
-  panel.querySelectorAll('[data-dirmgr]').forEach(b => b.onclick = () => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
-  panel.querySelectorAll('[data-dircat]').forEach(b => b.onclick = () => { dirCat = b.dataset.dircat; dirPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-dirpar]').forEach(b => b.onclick = () => { dirPar = b.dataset.dirpar; dirPage = 0; renderAll(); });
-  panel.querySelectorAll('[data-dpage]').forEach(b => b.onclick = () => { dirPage = +b.dataset.dpage; renderAll(); panel.querySelector('.dircard')?.scrollIntoView({ block: 'nearest' }); });
+  bindAll(panel, '[data-rescat]', b => { resCat = b.dataset.rescat; renderAll(); });
+  bindAll(panel, '[data-dirmgr]', b => { Sound.sfx('click'); dirMode = dirCat = b.dataset.dirmgr; dirPage = 0; openDir(); });
+  bindAll(panel, '[data-dircat]', b => { dirCat = b.dataset.dircat; dirPage = 0; renderAll(); });
+  bindAll(panel, '[data-dirpar]', b => { dirPar = b.dataset.dirpar; dirPage = 0; renderAll(); });
+  bindAll(panel, '[data-dpage]', b => { dirPage = +b.dataset.dpage; renderAll(); panel.querySelector('.dircard')?.scrollIntoView({ block: 'nearest' }); });
 });

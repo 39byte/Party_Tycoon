@@ -118,7 +118,7 @@ function pCourt() {
   const live = `<div class="card"><h2>진행 중인 수사·재판<span class="pill warn">${cases.length}건</span><span class="cpills"><span class="pill ok">공세 ${own}</span><span class="pill bad">피수사 ${cases.length - own}</span></span></h2>
     ${cases.length ? `${own < cases.length ? `<ul class="ccases">${cases.filter(c => !c.mine).map(card).join('')}</ul>` : ''}${own ? `<ul class="ccases cscroll">${cases.filter(c => c.mine).map(card).join('')}</ul>` : ''}` : '<p class="small muted">진행 중인 사건이 없습니다.</p>'}</div>`; // 우리가 수사받는 사건은 스크롤 밖 맨 위에 고정
   const log = [...(GameState.current.caseLog || [])].reverse(), nOk = log.filter(x => !x.bad).length, shown = log.filter(x => courtF === 'all' || (courtF === 'bad') === x.bad);
-  const fb = (k, t) => `<button class="btn sm${courtF === k ? ' pri' : ''}" data-courtf="${k}" aria-pressed="${courtF === k}">${t}</button>`;
+  const fb = (k, t) => Object.assign(new Chip('courtf', k, t, courtF === k), { base: 'btn sm' });
   const res = x => { const k = CASE_K[x.k] ?? x.k, core = x.res.replace(/^(판결|검찰 처분): /, '').replace(/^(고발|고소·고발) 사건 /, '');
     return `${escapeHtml(core)} | ${x.bad ? (k === '당 수사' ? '우리 당 타격' : '역풍') : k === '당 수사' ? '방어 성공' : '상대 타격'}`; };
   const row = x => { const k = CASE_K[x.k] ?? x.k; return `<tr><td><span class="cdate num">${shortDate(x.end)}</span></td><td><b>${escapeHtml(x.t)}</b></td><td><span class="pill ${k === '당 수사' ? 'warn' : 'blue'}">${k}</span></td>
@@ -136,7 +136,7 @@ function pOffice() {
   const seats = seatTotal('P');
 
   // 법안 한 건: 제목·정보 / 예상 찬성 막대 / 당론·협상 버튼을 위아래로(반쪽 폭에도 들어가게)
-  const bill = b => { const y = assembly.expectedYes(b), st = (s, t) => `<button class="btn${b.stance === s ? ' pri' : ''}" data-stance="${b.id}|${s}" aria-pressed="${b.stance === s}" ${left || b.lobbied ? 'disabled' : ''}>${t}</button>`;
+  const bill = b => { const y = assembly.expectedYes(b), st = (s, t) => new Chip('stance', `${b.id}|${s}`, t, b.stance === s, left || b.lobbied ? 'disabled' : '');
     // 다른 당 법안: 당론 버튼 왼쪽, 표 단속은 오른쪽 끝
     const lob = `<button class="btn" data-lobby="${b.id}" ${assembly.canLobby(b) ? '' : 'disabled'} data-n="표 단속">표 단속${b.lobbied ? ' 완료' : ''}</button>`;
     return `<li><div class="billh"><div>${b.pill} <b>${escapeHtml(b.t)}</b><div class="small muted">${b.sub()}${ISSUES.find(i => i.k === b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${escapeHtml(b.fx.n)}</b>` : ''}</div></div></div>
@@ -220,7 +220,7 @@ const resPill = r => { const ok = /가결/.test(r); return `<span class="pill" s
 function talkModal() {
   const T = presidency.agendas();
   ScreenRequests.openModal({ title: '영수회담 제안', img: '', html: `<p>${presidency.titleHtml()}에게 회담을 제안합니다. 행동력 1을 쓰고, 수락 가능성은 <b class="num">${Math.round(presidency.talkOdds() * 100)}%</b>입니다. 어떤 의제로 만날까요?</p><div class="choices">${Object.keys(T).map(k => `<button class="btn" data-talk="${k}" ${T[k].off ? 'disabled' : ''}>${T[k].t}<small>${escapeHtml(T[k].d)}</small></button>`).join('')}</div>`,
-    buttons: [{ t: '취소' }], onOpen: m => m.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => presidency.talk(b.dataset.talk)) });
+    buttons: [{ t: '취소' }], onOpen: m => bindAll(m, '[data-talk]', b => presidency.talk(b.dataset.talk)) });
 }
 
 // 자동 임명: 빈자리마다 (역량 − 청문 난항 위험) 1순위를 지명하고, 장관 청문이 난항이면 철회. 총리는 우리 인재로 넉넉히(+10표) 가결될 것 같지 않으면 표가 더 나올 협치 총리를 세움
@@ -246,7 +246,7 @@ function cabPick(k) {
   ScreenRequests.openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
     ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="dplist">${xc.map(({ id, p }) => `<div class="dpi">${otherCard(p, id, `<button type="button" class="talk" data-xpm="${id}">지명</button>`)}${expT(p, id)}</div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
     ${xs.length ? `<div class="dplist">${xs.map(p => `<div class="dpi">${poolCard(p, { foot: `<button type="button" class="talk" data-cabnom="${p.id}">지명</button>` })}${pm ? expT(p, 'P') : hearT(p)}</div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
-    buttons: [{ t: '취소' }], onOpen: m => { m.querySelectorAll('[data-cabnom]').forEach(b => b.onclick = () => presidency.nominate(k, +b.dataset.cabnom)); m.querySelectorAll('[data-xpm]').forEach(b => b.onclick = () => presidency.nominate(k, null, b.dataset.xpm)); } });
+    buttons: [{ t: '취소' }], onOpen: m => { bindAll(m, '[data-cabnom]', b => presidency.nominate(k, +b.dataset.cabnom)); bindAll(m, '[data-xpm]', b => presidency.nominate(k, null, b.dataset.xpm)); } });
 }
 
 // 내각 카드: 우리 당 집권이면 지명·해임·자동 임명, 다른 당 집권이면 그 당 내각을 보여 줌
@@ -301,13 +301,13 @@ function rollModal(vid) {
 Object.assign(TAB_PAGES, { pres: pPres, office: pOffice, court: pCourt, fin: pFin });
 
 PANEL_BINDERS.push(panel => {
-  panel.querySelectorAll('[data-courtf]').forEach(b => b.onclick = () => { courtF = b.dataset.courtf; Sound.sfx('click'); renderPanel(); });
-  panel.querySelectorAll('[data-roll]').forEach(b => b.onclick = () => rollModal(+b.dataset.roll));
+  bindAll(panel, '[data-courtf]', b => { courtF = b.dataset.courtf; Sound.sfx('click'); renderPanel(); });
+  bindAll(panel, '[data-roll]', b => rollModal(+b.dataset.roll));
   panel.querySelector('[data-seatd]')?.addEventListener('toggle', e => seatOpen = e.target.open);
-  panel.querySelectorAll('[data-ptyhl]').forEach(b => b.onclick = () => { ptyHl = !!b.dataset.ptyhl; Sound.sfx('click'); renderPanel(); });
-  panel.querySelectorAll('[data-ptysel]').forEach(b => b.onclick = () => { ptySel = b.dataset.ptysel; Sound.sfx('click'); renderPanel(); });
-  panel.querySelectorAll('[data-cabpick]').forEach(b => b.onclick = () => cabPick(b.dataset.cabpick));
-  panel.querySelectorAll('[data-cabfire]').forEach(b => b.onclick = () => cabFire(b.dataset.cabfire));
+  bindAll(panel, '[data-ptyhl]', b => { ptyHl = !!b.dataset.ptyhl; Sound.sfx('click'); renderPanel(); });
+  bindAll(panel, '[data-ptysel]', b => { ptySel = b.dataset.ptysel; Sound.sfx('click'); renderPanel(); });
+  bindAll(panel, '[data-cabpick]', b => cabPick(b.dataset.cabpick));
+  bindAll(panel, '[data-cabfire]', b => cabFire(b.dataset.cabfire));
   panel.querySelectorAll('[data-cabauto]').forEach(b => b.onclick = cabAuto);
   const yeongsuButton = panel.querySelector('[data-yeongsu]'); if (yeongsuButton) yeongsuButton.onclick = talkModal;
   const autoVetoBox = panel.querySelector('[data-vetoauto]'); if (autoVetoBox) autoVetoBox.onchange = () => presidency.setAutoVeto(autoVetoBox.checked);

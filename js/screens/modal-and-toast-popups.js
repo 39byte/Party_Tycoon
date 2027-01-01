@@ -24,7 +24,7 @@ function openModal({ title, tip, html, buttons = [], wide, dismiss = true, onOpe
   root.innerHTML = `<div class="scrim"><div class="modal ${wide ? 'wide' : ''} ${wide === 'x' ? 'xwide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">${escapeHtml(title)}${tip ? infoTip(tip) : ''}</h2>${img ? `<img class="pimg" src="asset/popup/${img}.jpg" alt="">` : ''}<div>${html}</div>${buttons.length ? `<div class="btns" style="margin-top:16px;justify-content:flex-end">${buttons.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''}" data-b="${i}">${escapeHtml(b.t)}</button>`).join('')}</div>` : ''}</div></div>`;
   const m = root.querySelector('.modal');
 
-  root.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const bt = buttons[+b.dataset.b]; Sound.sfx('click'); closeModal(); if (bt.fn) bt.fn(); });
+  bindAll(root, '[data-b]', b => { const bt = buttons[+b.dataset.b]; Sound.sfx('click'); closeModal(); if (bt.fn) bt.fn(); });
   if (dismiss) root.querySelector('.scrim').onclick = ev => { if (ev.target === ev.currentTarget) closeModal(); };
   root.dataset.dismiss = dismiss ? '1' : '';
 

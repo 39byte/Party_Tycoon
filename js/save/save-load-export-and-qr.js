@@ -251,8 +251,8 @@ async function slotsModal() {
     html: list.length ? `<p class="small muted">정당마다 최신순, 최근 ${SAVE_MAX}개. 불러오면 지금 진행 상황은 이 세이브로 바뀝니다.</p>${slotGroupsHtml(list)}` : '<p>아직 자동 저장된 세이브가 없습니다. 턴을 종료하면 저장됩니다.</p>',
     buttons: [{ t: '닫기', pri: true }],
     onOpen: m => {
-      m.querySelectorAll('[data-ld]').forEach(b => b.onclick = () => loadText(list[b.dataset.ld].data));
-      m.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shareSlot(list[b.dataset.sh]));
+      bindAll(m, '[data-ld]', b => loadText(list[b.dataset.ld].data));
+      bindAll(m, '[data-sh]', b => shareSlot(list[b.dataset.sh]));
     },
   });
 }

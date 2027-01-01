@@ -85,7 +85,7 @@ function renderNav() {
   const nav = $('#nav'), vis = TABS.filter(([k]) => tabOk(k));
   const badge = navBadges();
   nav.innerHTML = vis.map(([k, n, ic], i) => `<button data-tab="${k}" ${currentTab === k ? 'aria-current="page"' : ''}>${icon(ic)}${n}${badge[k] ? `<span class="badge">${NAV_BADGE_SR[k] ? `<span class="sr">${NAV_BADGE_SR[k]}</span>` : ''}${badge[k]}</span>` : k === 'office' && assembly.billNew && currentTab !== 'office' ? '<span class="badge ndot"><span class="sr">새 법안 발의</span></span>' : ''}</button>${k in NAV_SEP || vis[i + 1]?.[0] === 'log' ? `<hr class="navsep${NAV_SEP[k] ?? ' wide'}">` : ''}`).join(''); // 숨긴 탭 뒤 구분선은 '소식' 앞으로
-  nav.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { currentTab = b.dataset.tab; Sound.sfx('click'); renderPanel(); renderNav(); nav.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); $('#main').focus({ preventScroll: true }); });
+  bindAll(nav, '[data-tab]', b => { currentTab = b.dataset.tab; Sound.sfx('click'); renderPanel(); renderNav(); nav.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); $('#main').focus({ preventScroll: true }); });
 }
 
 function renderPanel() {
@@ -105,8 +105,8 @@ function renderPanel() {
   markLead();
   bindPanel(main);
 
-  main.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { achCat = +b.dataset.acat; renderAll(); });
-  main.querySelectorAll('[data-afilt]').forEach(b => b.onclick = () => { achFilt = b.dataset.afilt; renderAll(); });
+  bindAll(main, '[data-acat]', b => { achCat = +b.dataset.acat; renderAll(); });
+  bindAll(main, '[data-afilt]', b => { achFilt = b.dataset.afilt; renderAll(); });
 }
 
 // 탭 맨 위 장면 그림 + 제목
@@ -204,7 +204,7 @@ function mapZoom(svg, modal) {
   const toSvgPoint = (cx, cy) => { const v = get(), r = svg.getBoundingClientRect(), s = scale(); return [v[0] + (cx - r.left - (r.width - v[2] / s) / 2) * s, v[1] + (cy - r.top - (r.height - v[3] / s) / 2) * s]; };
   const zoomAt = (f, cx, cy) => { const v = get(), [px, py] = toSvgPoint(cx, cy); apply([px - (px - v[0]) / f, py - (py - v[1]) / f, v[2] / f, v[3] / f]); };
   const mid = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  modal.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => b.dataset.zoom === 'reset' ? apply(BASE_VIEWBOX) : zoomAt(b.dataset.zoom === 'in' ? 1.5 : 1 / 1.5, ...mid()));
+  bindAll(modal, '[data-zoom]', b => b.dataset.zoom === 'reset' ? apply(BASE_VIEWBOX) : zoomAt(b.dataset.zoom === 'in' ? 1.5 : 1 / 1.5, ...mid()));
 
   // 전체 보기에서 휠을 아래로 굴리면 페이지가 스크롤되게 둠
   svg.addEventListener('wheel', e => { if (!mapVB && e.deltaY > 0) return; e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
@@ -230,12 +230,12 @@ function mapZoom(svg, modal) {
 
 function bindPanel(panel) {
   panel.querySelector('[data-disc]')?.addEventListener('click', discModal);
-  panel.querySelectorAll('[data-loyavg]').forEach(b => b.onclick = () => { Sound.set.loyAvg = b.dataset.loyavg === '1'; Sound.saveSet(); ScreenRequests.renderPanel(); });
-  panel.querySelectorAll('[data-post]').forEach(b => b.onclick = () => { const k = b.dataset.post; postSet(k, +panel.querySelector(`[data-postsel="${k}"]`)?.value); });
+  bindAll(panel, '[data-loyavg]', b => { Sound.set.loyAvg = b.dataset.loyavg === '1'; Sound.saveSet(); ScreenRequests.renderPanel(); });
+  bindAll(panel, '[data-post]', b => { const k = b.dataset.post; postSet(k, +panel.querySelector(`[data-postsel="${k}"]`)?.value); });
   const zoomMap = panel.querySelector('.kmap.zoom'); if (zoomMap) mapZoom(zoomMap, panel);
 
   // 행정 사업은 사업 고르는 창에 비용이 따로 나오므로 확인 창 없이
-  panel.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { const key = b.dataset.act, k = b.dataset.k;
+  bindAll(panel, '[data-act]', b => { const key = b.dataset.act, k = b.dataset.k;
     if (key === 'govern' || (key === 'talent' && talOpen())) return doAct(key, k); // 이어서 영입은 비용 없음
     confirmCost(`${k ? region(k).n + ' ' : ''}${ACT[key].n}`, ACT[key].c(), '행동력', () => doAct(key, k)); });
 
@@ -245,19 +245,19 @@ function bindPanel(panel) {
     if (!(b instanceof HTMLButtonElement)) b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); b.onclick(); $(`#main [data-reg="${selReg}"]`)?.focus(); } };
   });
 
-  panel.querySelectorAll('[data-up]').forEach(b => b.onclick = () => buyUp(b.dataset.up));
-  panel.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => { const k = b.dataset.watch; GameState.current.watch[k] = !GameState.current.watch[k]; save(); renderPanel(); });
-  panel.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { currentTab = b.dataset.go; renderAll(); });
-  panel.querySelectorAll('[data-lobby]').forEach(b => b.onclick = () => confirmCost(b.dataset.n, 1e7, '행동력', () => assembly.lobby(+b.dataset.lobby)));
-  panel.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => { const x = GameState.current.stand[+b.dataset.stand]; if (x && !GameState.current.over) showEvent(standEv(x)); });
-  panel.querySelectorAll('[data-stance]').forEach(b => b.onclick = () => { const [id, s] = b.dataset.stance.split('|'); assembly.setStance(+id, +s); });
-  panel.querySelectorAll('[data-neg]').forEach(b => b.onclick = () => negModal(b.dataset.neg));
-  panel.querySelectorAll('[data-negmp]').forEach(b => b.onclick = () => negMpModal(+b.dataset.negmp));
+  bindAll(panel, '[data-up]', b => buyUp(b.dataset.up));
+  bindAll(panel, '[data-watch]', b => { const k = b.dataset.watch; GameState.current.watch[k] = !GameState.current.watch[k]; save(); renderPanel(); });
+  bindAll(panel, '[data-go]', b => { currentTab = b.dataset.go; renderAll(); });
+  bindAll(panel, '[data-lobby]', b => confirmCost(b.dataset.n, 1e7, '행동력', () => assembly.lobby(+b.dataset.lobby)));
+  bindAll(panel, '[data-stand]', b => { const x = GameState.current.stand[+b.dataset.stand]; if (x && !GameState.current.over) showEvent(standEv(x)); });
+  bindAll(panel, '[data-stance]', b => { const [id, s] = b.dataset.stance.split('|'); assembly.setStance(+id, +s); });
+  bindAll(panel, '[data-neg]', b => negModal(b.dataset.neg));
+  bindAll(panel, '[data-negmp]', b => negMpModal(+b.dataset.negmp));
   bindElecPanel(panel);
   PANEL_BINDERS.forEach(bind => bind(panel)); // 탭 파일마다 자기 버튼을 여기 등록함
   panel.querySelector('[data-partyedit]')?.addEventListener('click', partyEdit);
-  panel.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { Sound.sfx('click'); personInfo(b.dataset.pinfo); });
-  panel.querySelectorAll('[data-negout]').forEach(b => b.onclick = () => negOutModal(+b.dataset.negout));
+  bindAll(panel, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); });
+  bindAll(panel, '[data-negout]', b => negOutModal(+b.dataset.negout));
   const registerButton = panel.querySelector('#regParty'); if (registerButton) registerButton.onclick = registerParty;
 }
 
@@ -427,7 +427,7 @@ function pAch() {
   const prog = k => { const p = !done(k) && ACH_PROG[k]?.(); if (!p) return ''; const [c, g, u] = p, f = u === '원' ? formatWon : v => v.toLocaleString();
     return `<div class="achc-p"><div class="bar"><i style="width:${Math.min(100, Math.max(0, c / g * 100))}%"></i></div><b>${f(c)} / ${f(g)}${u === '원' ? '' : u}</b></div>`; };
 
-  return `<div class="card ach"><h2>업적 · 명예의 전당 <span class="pill gold">${n} / ${ACHS.length} 달성</span><span class="ach-f">${[['all', '전체'], ['done', '달성'], ['todo', '미달성']].map(([v, t]) => `<button class="btn${achFilt === v ? ' pri' : ''}" data-afilt="${v}" aria-pressed="${achFilt === v}">${t}</button>`).join('')}</span></h2>
+  return `<div class="card ach"><h2>업적 · 명예의 전당 <span class="pill gold">${n} / ${ACHS.length} 달성</span><span class="ach-f">${[['all', '전체'], ['done', '달성'], ['todo', '미달성']].map(([v, t]) => new Chip('afilt', v, t, achFilt === v)).join('')}</span></h2>
     <div class="ach-top"><div class="ach-box"><div class="ach-rate">전체 업적 달성률<b>${pct(ACHS).toFixed(1)}%</b><span>(${n} / ${ACHS.length})</span></div><div class="bar ach-rbar"><i style="width:${pct(ACHS)}%"></i></div></div>
       <div class="ach-box"><b class="small muted">최근 달성한 업적</b>${recent.length ? `<div class="ach-rec">${recent.map(([k, t]) => `<div><img src="${achImg(k)}" alt=""><div><b>${t}</b><small>${day(GameState.current.ach[k])} 달성</small></div></div>`).join('')}</div>` : '<p class="small muted">아직 달성한 업적이 없습니다.</p>'}</div></div>
     <div class="ach-main"><div class="ach-cats">${cats.map(([c, l], i) => `<button class="ach-cat${i === ci ? ' on' : ''}" data-acat="${i}" aria-pressed="${i === ci}"><span>${c}<i>${cnt(l)} / ${l.length}</i></span><div class="bar"><i style="width:${pct(l)}%"></i></div></button>`).join('')}</div>

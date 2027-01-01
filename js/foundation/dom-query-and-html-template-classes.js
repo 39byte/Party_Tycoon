@@ -1,5 +1,30 @@
 'use strict';
 const $ = s => document.querySelector(s);
+// root 안에서 sel에 맞는 요소마다 처리기를 하나 붙임. fn(요소, 이벤트)
+const bindAll = (root, sel, fn, type = 'onclick') => root.querySelectorAll(sel).forEach(el => el[type] = e => fn(el, e));
+
+// 고름 버튼: 누를 data 속성과 켜짐 상태(aria)를 함께 들고 태그 하나를 만듦. look()이 모양, extra는 덧붙일 속성
+class Pick {
+  constructor(attr, value, label, on, extra = '', state = 'aria-pressed') { Object.assign(this, { attr, value, label, on, extra, state }); }
+  look() { return ''; } // 묶음(.seg)이 모양을 정함
+  toString() { return `<button${this.look()} data-${this.attr}="${this.value}"${this.extra && ' ' + this.extra} ${this.state}="${this.on}">${this.label}</button>`; } // 출력 문자열은 test_elec.js가 글자 그대로 비교함
+}
+
+class Chip extends Pick { // 알약 버튼: 켜지면 강조색
+  base = 'btn';
+  look() { return ` class="${this.base}${this.on ? ' pri' : ''}"`; }
+}
+
+class TabPick extends Pick { // 하위 탭
+  constructor(attr, value, label, on, extra = '') { super(attr, value, label, on, extra, 'aria-selected'); }
+  look() { return ' role="tab"'; }
+}
+
+// 이름표가 앞에 붙은 알약 묶음(공천 후보 고르기의 거르기·정렬 줄)
+const labeledChips = (name, items) => pickGroup('filters psort chips', name, [`<span class="small muted" style="align-self:center">${name}</span>`, ...items], 'style="margin-bottom:6px"');
+
+// 고름 버튼 묶음. items는 Pick이나 HTML 조각
+const pickGroup = (cls, name, items, extra = '', tag = 'div') => `<${tag} class="${cls}" role="group" aria-label="${name}"${extra && ' ' + extra}>${items.join('')}</${tag}>`;
 
 // UI 템플릿 클래스: toString()이 HTML을 돌려주므로 `${new Bar(..)}`처럼 템플릿 문자열에 그대로 끼워 씀
 class Bar { // 가로 막대. pct는 0~100으로 잘리고, null이면 빈 막대

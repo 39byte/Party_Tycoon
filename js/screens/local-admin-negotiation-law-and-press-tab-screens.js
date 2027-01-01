@@ -76,7 +76,7 @@ const localAdmin = {
     const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${escapeHtml(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
       faceButton(`g${x}`, region(x).chief, party('P').color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${escapeHtml(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
     const oTile = x => { const g = region(x), n = govName(x); return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${escapeHtml(partyName(g.govParty))}</span><b>${escapeHtml(n)}${dot(x)}</b></span></span>${meter(g.ops, partyColor(g.govParty))}`, faceButton(`f${g.chief?.id}`, govFig(x), partyColor(g.govParty), n)); };
-    const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', others.length]].map(([x, n, c]) => `<button class="btn${admSide === x ? ' pri' : ''}" data-admside="${x}" aria-pressed="${admSide === x}" ${c ? '' : 'disabled'}>${n} ${c}</button>`).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
+    const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', others.length]].map(([x, n, c]) => new Chip('admside', x, `${n} ${c}`, admSide === x, c ? '' : 'disabled')).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
       ${(admSide === 'P' ? govs : others).length ? `<ul class="admlist follow">${admSide === 'P' ? govs.map(pTile).join('') : others.map(oTile).join('')}</ul>` : '<p class="small muted">광역단체장이 없습니다.</p>'}<button class="admnew" data-admnew hidden aria-label="새 소식이 나온 지역으로 스크롤" title="새 소식이 나온 지역 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>`;
 
     // 가운데: 고른 지역의 집무실(단체장·행정 지지도·행동) + 우리 당 지역 정보 + 사업별 수요·공급 + 그 지역 현안
@@ -133,7 +133,7 @@ function renderBanner() {
   const h = bannerItems().map(([tag, t, go, cls, fo]) => `<button class="bn ${cls}" data-bgo="${go}"${fo ? ` data-bfo="${fo}"` : ''}><b>${tag}</b><span>${escapeHtml(t)}</span></button>`).join('');
   const el = $('#banner'); if (el.bannerHtml === h) return; // 매 틱 다시 그리지 않음(클릭 씹힘 방지)
   el.bannerHtml = h; el.innerHTML = h; el.hidden = !h;
-  el.querySelectorAll('[data-bgo]').forEach(b => b.onclick = () => { currentTab = b.dataset.bgo; Sound.sfx('click'); renderAll();
+  bindAll(el, '[data-bgo]', b => { currentTab = b.dataset.bgo; Sound.sfx('click'); renderAll();
     const f = b.dataset.bfo && $(`main ${b.dataset.bfo}`); if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } }); // 이슈 배너: 현장 방문 버튼으로
 }
 
@@ -229,7 +229,7 @@ function pLog() {
   const cnt = { news: GameState.current.outlets.reduce((a, o) => a + o.head.length, 0), local: allNews().length, mine: GameState.current.log.length, ...Object.fromEntries(Object.keys(WIRE_C).map(c => [c, press.list(c).length])) }; // 분류 칩의 개수 배지(언론사에 남아 있는 소식 수)
 
   return `<div class="card"><h2>소식</h2><p class="tip">턴마다 브리핑, 헤드라인, 국회·청와대·지방 정부·지역·논란·의혹 소식, 우리 당 기록을 모았습니다. 지방 정부에는 직접·자동화로 펼친 행정 사업과 후속 보도, 단체장 직무 평가가, 지역 소식에는 지역에서 터진 사고·의혹과 화제가 된 소식이 모입니다. 지난 헤드라인을 이어 보면 민심의 흐름이 보입니다.</p>
-    <div class="filters chips" role="group" aria-label="언론 분류">${FEED_F.map(([k, n]) => `<button class="btn${feedF === k ? ' pri' : ''}" data-feed="${k}" aria-pressed="${feedF === k}">${n}${cnt[k] != null ? ` <b class="num">${cnt[k]}</b>` : ''}</button>`).join('')}</div></div>
+    <div class="filters chips" role="group" aria-label="언론 분류">${FEED_F.map(([k, n]) => new Chip('feed', k, `${n}${cnt[k] != null ? ` <b class="num">${cnt[k]}</b>` : ''}`, feedF === k)).join('')}</div></div>
     ${GameState.current.stand.length ? `<section class="card" style="margin-top:14px"><h2>입장 대기 <span class="small muted">${GameState.current.stand.length}건</span></h2><p class="tip">미뤄 둔 발표입니다. 기한 턴이 끝날 때까지 입장을 안 내면 '입장 없음'으로 처리됩니다.</p><ul class="log">${GameState.current.stand.map((x, i) => `<li><time>${fdate(x.turn ? (x.turn - 1) * TURN : Clock.day)}</time><span>${x.kind === 'pol' ? '대통령 정책 발표' : `${region(x).n} 지사 역점사업`}: <b>${escapeHtml(x.t)}</b> <span class="small muted">${x.turn + STAND_TURNS - 1}턴까지</span></span> <button class="btn pri" data-stand="${i}">입장 정하기</button></li>`).join('')}</ul></section>` : ''}
     ${feedF === 'local' ? localNewsFeed() : cards.slice(0, feedN).join('') || '<div class="card" style="margin-top:14px"><p class="empty">아직 소식이 없습니다.</p></div>'}
     ${feedF !== 'local' && cards.length > feedN ?`<button class="btn" data-feedmore="1" style="margin-top:14px;width:100%">이전 소식 더 보기 (${cards.length - feedN}턴 남음)</button>` : ''}`;
@@ -244,7 +244,7 @@ function dealModal(target, title, intro, deals, reason) {
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
       <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, target.party, target))}</small></button>`).join('')}</div>`,
     buttons: [{ t: '닫기' }],
-    onOpen: el => el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x, negOdds(x.k, target.party, target), target); }),
+    onOpen: el => bindAll(el, '[data-deal]', b => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x, negOdds(x.k, target.party, target), target); }),
   });
 }
 
@@ -292,7 +292,7 @@ function negCard() {
     ${infoTip(`<p class="tip">협상가: ${escapeHtml(player().name)} 대표(역량 ${player().skill})</p><p class="tip">결과는 대표 역량, 상대와의 노선 차이, 그동안의 관계에 따라 달라집니다. 별 버튼을 켠 인물은 맨 위로 올라오고, 다시 교섭할 수 있게 되면 메뉴의 '교섭' 옆에 숫자로 알려 줍니다. 다른 정당과의 교섭은 '정당' 탭에 있습니다.</p>`)}
     ${left || GameState.current.ap < 1 ? `<span class="small warn">${left ? '턴 진행 중에는' : '행동력이 남지 않아 이번 턴에는'} 교섭할 수 없습니다.</span>` : ''}</div>`;
   const [mpShow, mq, mn] = negPage(mps, mpPage), [outShow, oq, on] = negPage(outs, outPage); mpPage = mq; outPage = oq;
-  const chips = (at, cur, xs, mgr) => `<div class="filters chips" role="group" aria-label="소속 필터">${xs.map(([k, n]) => `<button class="btn${cur === k ? ' pri' : ''}" data-${at}="${k}" aria-pressed="${cur === k}">${escapeHtml(n)}</button>`).join('')}<button class="btn" data-dirmgr="${mgr}" style="margin-left:auto">교섭 인물 추가·제거</button></div>`;
+  const chips = (at, cur, xs, mgr) => `<div class="filters chips" role="group" aria-label="소속 필터">${xs.map(([k, n]) => new Chip(at, k, escapeHtml(n), cur === k)).join('')}<button class="btn" data-dirmgr="${mgr}" style="margin-left:auto">교섭 인물 추가·제거</button></div>`;
 
   // 좌: 원내 의원 / 우: 원외 인사. 폭이 좁으면 위아래로 쌓임. 같은 틀(필터·5줄 표·쪽 넘김)이라 인원과 상관없이 높이가 같음
   return `<div class="stack">${head}<div class="split">
@@ -309,13 +309,13 @@ function negCard() {
 Object.assign(TAB_PAGES, { admin: () => localAdmin.tab(), neg: pNeg, law: pLaw, log: pLog });
 
 PANEL_BINDERS.push(panel => {
-  panel.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feedF = b.dataset.feed; feedN = 12; renderAll(); });
-  panel.querySelectorAll('[data-feedmore]').forEach(b => b.onclick = () => { feedN += 12; renderAll(); });
+  bindAll(panel, '[data-feed]', b => { feedF = b.dataset.feed; feedN = 12; renderAll(); });
+  bindAll(panel, '[data-feedmore]', () => { feedN += 12; renderAll(); });
   panel.querySelector('[data-gmapd]')?.addEventListener('toggle', e => { if (gmapOpen !== e.target.open) { gmapOpen = e.target.open; renderPanel(); } });
-  panel.querySelectorAll('[data-negf]').forEach(b => b.onclick = () => { negF = b.dataset.negf; mpPage = 0; renderPanel(); });
-  panel.querySelectorAll('[data-outf]').forEach(b => b.onclick = () => { outF = b.dataset.outf; outPage = 0; renderPanel(); });
-  panel.querySelectorAll('[data-mppage]').forEach(b => b.onclick = () => { mpPage = +b.dataset.mppage; renderPanel(); });
-  panel.querySelectorAll('[data-outpage]').forEach(b => b.onclick = () => { outPage = +b.dataset.outpage; renderPanel(); });
+  bindAll(panel, '[data-negf]', b => { negF = b.dataset.negf; mpPage = 0; renderPanel(); });
+  bindAll(panel, '[data-outf]', b => { outF = b.dataset.outf; outPage = 0; renderPanel(); });
+  bindAll(panel, '[data-mppage]', b => { mpPage = +b.dataset.mppage; renderPanel(); });
+  bindAll(panel, '[data-outpage]', b => { outPage = +b.dataset.outpage; renderPanel(); });
   const admList = panel.querySelector('.admlist'), admNewButton = panel.querySelector('[data-admnew]');
 
   if (admList && admNewButton) { // 가려진 새 소식 카드 찾기: 세로 목록은 아래, 가로 목록(모바일)은 오른쪽
@@ -325,10 +325,10 @@ PANEL_BINDERS.push(panel => {
     admList.addEventListener('scroll', upd, { passive: true }); requestAnimationFrame(upd);
     admNewButton.onclick = () => tg?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 
-  panel.querySelectorAll('[data-admsel]').forEach(b => b.onclick = () => { admSel = b.dataset.admsel; Sound.sfx('click'); renderPanel(); renderNav(); });
-  panel.querySelectorAll('[data-admside]').forEach(b => b.onclick = () => { admSide = b.dataset.admside; renderPanel(); });
+  bindAll(panel, '[data-admsel]', b => { admSel = b.dataset.admsel; Sound.sfx('click'); renderPanel(); renderNav(); });
+  bindAll(panel, '[data-admside]', b => { admSide = b.dataset.admside; renderPanel(); });
 
-  panel.querySelectorAll('[data-ralert]').forEach(b => b.onclick = () => openModal({ title: '지역 소식 알림 설정',
+  bindAll(panel, '[data-ralert]', b => openModal({ title: '지역 소식 알림 설정',
     html: `<div class="btns"><button class="btn sm" data-rall="1">전체 켜기</button><button class="btn sm" data-rall="">전체 끄기</button></div><p class="small muted" style="margin-top:10px">끈 지역은 새 소식이 나와도 지역 버튼의 점과 지방 정부 탭 배지를 띄우지 않습니다. 직접 바꾸지 않은 지역은 우리 당 단체장이 있는 곳만 켜집니다.</p><div class="ralerts">${R_ADM.map(r => `<label class="sw">${r.n}<input type="checkbox" role="switch" data-ralk="${r.k}" ${rAlert(r.k) ? 'checked' : ''}></label>`).join('')}</div>`,
     buttons: [{ t: '닫기', pri: true }],
     onOpen: md => {
@@ -337,7 +337,7 @@ PANEL_BINDERS.push(panel => {
       md.querySelectorAll('[data-rall]').forEach(b => b.onclick = () => { const on = !!b.dataset.rall; md.querySelectorAll('[data-ralk]').forEach(c => { c.checked = on; set(c.dataset.ralk, on); }); done(); });
     } }));
 
-  panel.querySelectorAll('[data-autogov]').forEach(b => b.onchange = () => { regSet(GameState.current, 'auto', b.checked ? Object.fromEntries(opsKs().map(k => [k, true])) : {}); Sound.sfx('click'); save(); renderAll(); });
-  panel.querySelectorAll('[data-autok]').forEach(b => b.onchange = () => { region(b.dataset.autok).auto = b.checked ? true : undefined; Sound.sfx('click'); save(); renderAll(); });
-  panel.querySelectorAll('[data-des]').forEach(b => b.onclick = () => toggleDes(+b.dataset.des));
+  bindAll(panel, '[data-autogov]', b => { regSet(GameState.current, 'auto', b.checked ? Object.fromEntries(opsKs().map(k => [k, true])) : {}); Sound.sfx('click'); save(); renderAll(); }, 'onchange');
+  bindAll(panel, '[data-autok]', b => { region(b.dataset.autok).auto = b.checked ? true : undefined; Sound.sfx('click'); save(); renderAll(); }, 'onchange');
+  bindAll(panel, '[data-des]', b => toggleDes(+b.dataset.des));
 });

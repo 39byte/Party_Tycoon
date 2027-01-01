@@ -356,7 +356,7 @@ function info(title, text, bad) {
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); ScreenRequests.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
   ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
-    onOpen: m => m.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); ScreenRequests.personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
+    onOpen: m => bindAll(m, '[data-pinfo]', b => { ScreenRequests.sfx('click'); ScreenRequests.personInfo(b.dataset.pinfo); }) }); // 빈 줄(\n\n)은 문단 나눔
 }
 
 // ---------- 퇴임 후 수사 ----------

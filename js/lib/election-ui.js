@@ -49,7 +49,7 @@ function byeModal(byeId) {
     html: `<p class="small muted">선거일 ${fdate(bye.day)}${bye.with ? ` | ${escapeHtml(ByElection.joint(bye).name)}와 같은 날` : ''} | 후보 등록 마감 ${fdate(ByElection.regDay(bye))}. 기탁금 ${formatWon(depositOf(40))}${govBye ? '' : '(청년 감액)'} + 선거운동비. 득표율 15% 이상이면 전액, 10% 이상이면 절반을 돌려받습니다. 보궐선거는 투표율이 낮아 후보 개인의 힘이 크게 작용합니다.${govBye ? ' 권한대행 체제라 현직 프리미엄은 없습니다.' : ''}</p>
       <fieldset style="border:1px solid var(--border);border-radius:8px"><legend class="small">후보 (후보 점수 순)</legend><div style="max-height:34vh;overflow:auto">${pool.map(p => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byep" value="${p.id}" ${p.id === personId ? 'checked' : ''}> <b>${escapeHtml(p.name)}</b> <span class="small muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세 | 역량 ${Math.round(p.skill)} | 청렴 ${Math.round(p.integ)} | 인지도 ${Math.round(p.fame)} | 점수 ${candPts(p)}${homeOf(p) === bye.k ? ' | 지역 출신(+3%)' : ''}${p.rec.length ? ` | 전과 ${p.rec.length}` : ''}</span>${ByElection.forced(bye, p) ? ` <span class="pill warn">등록 시 ${FORCED_TXT[ByElection.forced(bye, p)]}</span>` : ''}</label>`).join('')}</div></fieldset>
       <fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">선거운동비</legend>${spends.map((x, i) => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byes" value="${i}" ${i === spendIndex ? 'checked' : ''}> <b>${x.n}</b> <span class="small muted">${formatWon(dCost(x.c))}${x.b ? ` | 득표력 +${Math.round(x.b * 100)}%` : ''}</span></label>`).join('')}</fieldset>`,
-    onOpen: m => { m.querySelectorAll('input[name=byep]').forEach(i => i.onchange = () => { personId = +i.value; }); m.querySelectorAll('input[name=byes]').forEach(i => i.onchange = () => { spendIndex = +i.value; }); },
+    onOpen: m => { bindAll(m, 'input[name=byep]', i => { personId = +i.value; }, 'onchange'); bindAll(m, 'input[name=byes]', i => { spendIndex = +i.value; }, 'onchange'); },
     buttons: [{ t: '취소' }, { t: '등록', pri: true, fn: () => byeReg(bye, personId, spendIndex) }] });
 }
 
@@ -60,7 +60,7 @@ function byeReport(rs) {
   Sound.sfx(rs.some(x => x.won) ? 'win' : 'click');
   if (rs.length === 1) return resultModal(rs[0].res);
   openModal({ title: `보궐선거 개표 결과 (${rs.length}곳)`, wide: true, html: `${byeSummary(rs, true)}<p class="small muted">상세 보기를 누르면 후보별 득표를 볼 수 있습니다. 나중에는 '선거' 탭의 지난 선거 결과에서 볼 수 있습니다.</p>`, buttons: [{ t: '확인', pri: true }],
-    onOpen: m => m.querySelectorAll('[data-bres]').forEach(b => b.onclick = () => resultModal(rs[+b.dataset.bres].res)) });
+    onOpen: m => bindAll(m, '[data-bres]', b => resultModal(rs[+b.dataset.bres].res)) });
 }
 
 // ----- 보궐·공석 화면 -----
@@ -200,12 +200,12 @@ function evPres(camp) {
   const rows = ['P', ...TR_IDS].filter(id => id !== unifiedId).map(id => [id, region(k).pub(id)]).sort((a, b) => b[1] - a[1]), total = sum(rows.map(x => x[1])) || 1;
   const head = `<h2>${escapeHtml(camp.name)} | 대선 후보 공천·대진표 <span class="pill gold num">D-${daysLeft}</span><span class="pill ${registered ? 'ok' : 'warn'}">${registered ? '등록 완료' : `등록 마감 D-${Math.max(0, daysLeft - deadlineDays)}`}</span>${pollBlackout ? `<span class="pill bad">공표 금지 (D-${LAW.pollBan})</span>` : ''}${registered && inCampaign(camp) ? '<span class="pill ok">공식 선거운동 | 행동력 +1</span>' : ''}
     <span class="h2-r">${!registered && GameState.current.phase === 'reg' && Clock.day <= camp.day - deadlineDays ? `<button class="btn sm ghost" data-nomauto="${camp.key}">${evIc('i-bolt')}최적 후보 추천</button><button class="btn sm pri" data-register="${camp.key}">${evIc('i-check')}대선 후보 등록 신청</button>` : registered ? `<span class="xs ok num">등록 완료 | 사용 ${formatWon(Election.filing(camp).cost)}</span>` : '<span class="xs bad">등록 기간 종료</span>'}</span></h2>`;
-  const strip = !evLocked(camp) ? `<div class="well nom-strip" style="justify-content:space-between"><div class="ns-item"><span>선거비용</span><b class="num ${over ? 'bad' : 'gold'}">${formatWon(draft.cost)}</b><span class="xs muted num">/ 보유 ${formatWon(GameState.current.money)} (기탁금 ${formatWon(draft.deposits)} + 경선 관리비 5,000만원)</span></div><div class="seg" role="group" aria-label="선거비용">${PRES_SPEND.map((s, i) => `<button data-evsp="${i}" data-camp="${camp.key}" aria-pressed="${PlayerNominator.tier(camp) === i}">${s.n} ${formatWon(dCost(s.c))} (+${Math.round(s.b * 100)}%)</button>`).join('')}</div></div>` : '';
+  const strip = !evLocked(camp) ? `<div class="well nom-strip" style="justify-content:space-between"><div class="ns-item"><span>선거비용</span><b class="num ${over ? 'bad' : 'gold'}">${formatWon(draft.cost)}</b><span class="xs muted num">/ 보유 ${formatWon(GameState.current.money)} (기탁금 ${formatWon(draft.deposits)} + 경선 관리비 5,000만원)</span></div>${pickGroup('seg', '선거비용', PRES_SPEND.map((s, i) => new Pick('evsp', i, `${s.n} ${formatWon(dCost(s.c))} (+${Math.round(s.b * 100)}%)`, PlayerNominator.tier(camp) === i, `data-camp="${camp.key}"`)))}</div>` : '';
   const alerts = (over && !evLocked(camp) ? `<div class="alert-strip bad">${evIc('i-alert')}<span>예상 비용(${formatWon(draft.cost)})이 보유 자금(${formatWon(GameState.current.money)})을 넘습니다. 선거비용 단계를 낮추세요.</span></div>` : '')
     + (!registered ? errors.filter(e => !/고르세요/.test(e) && !/비용/.test(e)).map(e => `<div class="alert-strip bad">${evIc('i-alert')}<span>${escapeHtml(e)}</span></div>`).join('') : '')
     + (pollBlackout ? `<div class="alert-strip bad">${evIc('i-alert')}<span>공직선거법 제108조에 따라 선거일 ${LAW.pollBan}일 전부터 여론조사 결과 공표가 금지됩니다. 남은 기간 거리 유세와 방송 광고로 막판 결집에 힘쓰세요.</span></div>` : '');
   const mapCard = `<section class="card"><h2>16개 시·도 판세 지도 <span class="h2-r"><span class="pill ${pollBlackout ? 'bad' : 'gold'}">${pollBlackout ? '공표 금지' : '지역 1위 정당 색 | 우리 %'}</span></span></h2><div class="map-box" style="padding:0"><div class="map-stage">${mapSvg}</div>
-    <div class="well" style="padding:11px 13px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><b>${escapeHtml(area.n)}</b><span class="xs muted">유세 보정 +${Math.round(Election.regFx(camp, 'P', k) * 100)}%</span>${pollBlackout ? '' : `<div class="seg" role="group" aria-label="지도 보기">${[['lead', '1위 정당'], ['sup', '우리 지지']].map(([m, t]) => `<button data-presmap="${m}" aria-selected="${presMap === m}">${t}</button>`).join('')}</div>`}</div>
+    <div class="well" style="padding:11px 13px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><b>${escapeHtml(area.n)}</b><span class="xs muted">유세 보정 +${Math.round(Election.regFx(camp, 'P', k) * 100)}%</span>${pollBlackout ? '' : pickGroup('seg', '지도 보기', [['lead', '1위 정당'], ['sup', '우리 지지']].map(([m, t]) => new Pick('presmap', m, t, presMap === m, '', 'aria-selected')))}</div>
       ${pollBlackout ? '<p class="xs warn">여론조사 공표 금지 기간에는 지역별 지지율이 숨겨집니다.</p>' : `<div style="display:flex;flex-direction:column;gap:5px">${rows.map(([id, v]) => `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="min-width:68px"><span class="pdot" style="background:${partyColor(id)}"></span>${escapeHtml(partyName(id))}</span><div class="bar" style="flex:1"><i style="width:${(v / total * 100).toFixed(1)}%;background:${partyColor(id)}"></i></div><b class="num" style="min-width:40px;text-align:right">${v.toFixed(1)}%</b></div>`).join('')}</div>`}</div></div></section>`;
   const room = `<section class="card" style="display:flex;flex-direction:column;gap:14px"><h2>TV 토론 | 캠페인 상황실</h2><div><div class="xs muted" style="font-weight:800;margin-bottom:7px">법정 TV 토론 일정 (${KINDS.pres.debates.length}회)</div>${evDebHtml(camp)}</div>
     <div class="well" style="padding:12px 14px;display:flex;flex-direction:column;gap:7px"><b class="small">연대 전략</b><p class="xs muted">${unifiedId ? `${escapeHtml(partyName(unifiedId))}이(가) 후보를 사퇴하고 우리 당 ${ourCandidate ? escapeHtml(ourCandidate.name) + ' ' : ''}후보 지지를 선언했습니다. 지지층 상당수가 결집했습니다.` : '소수정당이 후보 단일화를 제안해 오면 수락해 지지층을 모을 수 있습니다.'}</p></div>
@@ -234,7 +234,7 @@ function evGov(camp) {
   const alerts = (over && !evLocked(camp) ? `<div class="alert-strip bad">${evIc('i-alert')}<span>예상 공천 비용(${formatWon(draft.cost)})이 보유 자금(${formatWon(GameState.current.money)})을 넘습니다. 출마 지역이나 선거비용 단계를 줄이거나 자동 배치를 쓰세요.</span></div>` : '')
     + (forced.length ? `<div class="alert-strip warn">${evIc('i-alert')}<span>현직 국회의원 <b>${forced.map(([p]) => escapeHtml(p.name)).join(', ')}</b>이(가) 단체장 후보로 배치돼 있습니다. 등록하면 바로 의원직을 사직하고 지역구 보궐선거가 열립니다.</span></div>` : '')
     + (!registered ? errors.filter(e => !/1명 이상|1곳 이상|고르세요/.test(e) && !/비용/.test(e)).map(e => `<div class="alert-strip bad">${evIc('i-alert')}<span>${escapeHtml(e)}</span></div>`).join('') : '');
-  const tabs = `<div class="subtabs" role="tablist">${[['map', '지도 | 시·도별 공천 대진'], ['grid', `16개 시·도 일람 <span class="scnt num">${govCount}/${R_ADM.length}</span>`]].map(([k, t]) => `<button role="tab" data-govtab="${k}" aria-selected="${govTab === k}">${t}</button>`).join('')}</div>`;
+  const tabs = `<div class="subtabs" role="tablist">${[['map', '지도 | 시·도별 공천 대진'], ['grid', `16개 시·도 일람 <span class="scnt num">${govCount}/${R_ADM.length}</span>`]].map(([k, t]) => new TabPick('govtab', k, t, govTab === k)).join('')}</div>`;
   const head = `<h2>${escapeHtml(camp.name)} <span class="pill gold num">D-${daysLeft}</span><span class="pill ${registered ? 'ok' : 'warn'}">${registered ? '등록 완료' : `등록 마감 D-${Math.max(0, daysLeft - deadlineDays)}`}</span>${registered && inCampaign(camp) ? '<span class="pill ok">공식 선거운동 | 행동력 +1</span>' : ''}${pollBlackout ? '<span class="pill bad">공표 금지</span>' : ''}
     <span class="h2-r">${!registered && GameState.current.phase === 'reg' && Clock.day <= camp.day - deadlineDays ? `<button class="btn sm ghost" data-nomauto="${camp.key}">${evIc('i-bolt')}자동 배치</button><button class="btn sm pri" data-register="${camp.key}">${evIc('i-check')}후보자 등록 신청</button>` : registered ? `<span class="xs ok num">등록 ${Election.filing(camp).count}곳 | 사용 ${formatWon(Election.filing(camp).cost)}</span>` : '<span class="xs bad">등록 기간 종료</span>'}</span></h2>`;
   return `<section class="card">${head}${strip}${alerts}${tabs}${govTab === 'grid' ? evGovGrid(camp) : evGovMap(camp)}</section>`;
@@ -254,10 +254,10 @@ function evGovMap(camp) {
     : isRunning ? `<div class="my-slot empty" style="padding:16px"><div class="cand-info"><b class="bad">인재 부족 (빈 자리)</b><span class="xs muted">남는 인재가 없습니다. 후보를 고르거나 출마를 취소하세요.</span></div>${!evLocked(camp) && si >= 0 ? `<button class="btn sm pri" data-evpick="${camp.key}:${k}:${si}">후보 고르기</button>` : ''}</div>`
     : `<div class="my-slot empty" style="padding:16px"><div class="cand-info"><b class="muted">${escapeHtml(area.title)} 미출마</b><span class="xs muted">${registered ? '이번 선거에 후보를 내지 않았습니다.' : "출마를 켜면 우리 당 후보를 공천해 출마합니다."}</span></div></div>`;
 
-  return `<div class="ev-split map-wide"><div class="well map-box"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small muted">지도를 눌러 시·도 선택</span><div class="seg" role="group" aria-label="지도 보기">${[['run', '출마'], ['sup', '우리 지지'], ['inc', '현직 당']].map(([m, t]) => `<button data-govmap="${m}" aria-selected="${govMapMode === m}">${t}</button>`).join('')}</div></div><div class="map-stage">${mapSvg}</div><div class="map-legend">${legend}</div></div>
+  return `<div class="ev-split map-wide"><div class="well map-box"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small muted">지도를 눌러 시·도 선택</span>${pickGroup('seg', '지도 보기', [['run', '출마'], ['sup', '우리 지지'], ['inc', '현직 당']].map(([m, t]) => new Pick('govmap', m, t, govMapMode === m, '', 'aria-selected')))}</div><div class="map-stage">${mapSvg}</div><div class="map-legend">${legend}</div></div>
     <div style="display:flex;flex-direction:column;gap:12px"><div class="well pane-hd" style="margin-bottom:0"><div><h4>${escapeHtml(area.title)} ${area.govParty ? `<span class="pill" style="color:${partyColor(area.govParty)}">현직 ${escapeHtml(partyName(area.govParty))}</span>` : ''}${area.gact ? '<span class="pill warn">권한대행</span>' : ''}</h4><span class="xs muted num">선거인 약 ${Math.round(area.voters * 100)}만명 | 우리 지지 ${area.pub().toFixed(1)}%${govName(k) ? ` | 현직 ${escapeHtml(govName(k))} 행정지지도 ${Math.round(ops)}%` : ''}</span></div>
       ${!registered && GameState.current.phase === 'reg' && Clock.day <= camp.day - LAW.regDeadline.gov ? `<label class="toggle"><input type="checkbox" data-camp="${camp.key}" data-k="${k}" data-f="run" ${planned ? 'checked' : ''}><span class="toggle-track"></span><span>${planned ? '출마 ON' : '미출마'}</span></label>` : ''}</div>
-      ${isRunning && !evLocked(camp) ? `<div class="well" style="padding:11px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><span class="small muted">선거비용 (상한 ${formatWon(dCost(govLimit(k)))})</span><div class="seg" role="group" aria-label="광역단체장 선거비용">${GOV_SPEND.map((s, i) => `<button data-evsp="${i}" data-camp="${camp.key}" data-k="${k}" aria-pressed="${tier === i}">${s.n} ${formatWon(dCost(govLimit(k) * s.f))}</button>`).join('')}</div></div>` : ''}
+      ${isRunning && !evLocked(camp) ? `<div class="well" style="padding:11px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><span class="small muted">선거비용 (상한 ${formatWon(dCost(govLimit(k)))})</span>${pickGroup('seg', '광역단체장 선거비용', GOV_SPEND.map((s, i) => new Pick('evsp', i, `${s.n} ${formatWon(dCost(govLimit(k) * s.f))}`, tier === i, `data-camp="${camp.key}" data-k="${k}"`)))}</div>` : ''}
       <div><div class="xs muted" style="margin-bottom:6px;font-weight:700">우리 당 후보</div>${mine}</div>
       <div><div class="xs muted" style="margin-bottom:6px;font-weight:700">경쟁 정당 공천 현황 (누르면 프로필)</div><div class="rivals-box">${evRivals(camp, k) || '<div class="empty-box">경쟁 정당 공천 정보가 없습니다.</div>'}</div></div></div></div>`;
 }
@@ -289,7 +289,7 @@ function evBye() {
 
   const registerHtml = ourEntry ? mine : ByElection.openForMe(bye) ? (pool.length ? `<div class="well" style="padding:13px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><h4 style="font-size:14.5px;color:var(--ivory);margin:0">우리 당 후보 등록</h4><span class="xs muted">후보 점수 상위 ${Math.min(40, pool.length)}명 | 기탁금 ${formatWon(dCost(Logic.deposit(kind, 40)))}${govBye ? '' : '(청년 감액)'}</span></div>
       <div class="bye-pick-list" style="max-height:300px;overflow:auto" role="radiogroup" aria-label="보궐선거 후보">${pool.slice(0, 40).map(p => { const f = ByElection.forced(bye, p); return `<div class="bye-cand-opt ${p.id === byePick ? 'sel' : ''}" role="radio" aria-checked="${p.id === byePick}" tabindex="0" data-byepick="${p.id}">${face(p, partyColor('P'), 34)}<div class="cand-info"><div class="cand-name"><b>${escapeHtml(p.name)}</b><span class="xs muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세</span>${f ? `<span class="pill bad">등록 시 ${escapeHtml(FORCED_TXT[f])}</span>` : ''}${homeOf(p) === bye.k ? '<span class="pill ok">지역 출신</span>' : ''}</div><div class="cand-stats num"><span>인지 ${Math.round(p.fame)}</span><span>역량 ${Math.round(p.skill)}</span><span>청렴 ${Math.round(p.integ)}</span>${p.rec?.length ? `<span class="bad">전과 ${p.rec.length}</span>` : ''}</div></div><span class="score-chip num">${candPts(p)}</span></div>`; }).join('')}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid #2b3649"><div class="seg" role="group" aria-label="선거운동비">${spends.map((s, i) => `<button data-byesp="${i}" aria-pressed="${byeSp === i}">${s.n} ${formatWon(dCost(s.c))}</button>`).join('')}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid #2b3649">${pickGroup('seg', '선거운동비', spends.map((s, i) => new Pick('byesp', i, `${s.n} ${formatWon(dCost(s.c))}`, byeSp === i)))}
       <div style="display:flex;align-items:center;gap:10px"><span class="small num">총 <b class="${total > GameState.current.money ? 'bad' : 'gold'}">${formatWon(total)}</b> <span class="xs muted">(기탁금 ${formatWon(deposit)})</span></span><button class="btn pri" data-byereg="${bye.id}" ${total > GameState.current.money ? 'disabled' : ''}>${forced ? '사직 확인 후 등록' : '후보 등록 확정'}</button></div></div></div>` : '<div class="empty-box">출마시킬 수 있는 인재가 없습니다.</div>')
     : GameState.current.phase !== 'reg' ? '<div class="empty-box">후보를 내려면 먼저 정당 등록을 마쳐야 합니다.</div>' : Clock.day > ByElection.regDay(bye) ? '<div class="empty-box">후보 등록이 마감됐습니다. 이번에는 후보를 내지 않았습니다.</div>' : `<div class="empty-box">공천은 ${fdate(bye.day - ByElection.nomDays(bye))}부터 시작합니다.</div>`;
 
@@ -353,7 +353,7 @@ function evNat(camp) {
   const alerts = (over && !evLocked(camp) ? `<div class="alert-strip bad">${evIc('i-alert')}<span>예상 공천 비용(${formatWon(draft.cost)})이 보유 자금(${formatWon(GameState.current.money)})을 넘습니다. 출마 수나 선거비용 단계를 낮추거나 자동 배치를 쓰세요.</span></div>` : '')
     + (forced.length ? `<div class="alert-strip warn">${evIc('i-alert')}<span>현직 <b>${forced.map(([p]) => escapeHtml(p.name)).join(', ')}</b>이(가) 후보에 들어 있습니다. 등록하면 바로 사직합니다(광역단체장은 권한대행 체제).</span></div>` : '')
     + (registered ? '' : errors.filter(e => !/1명 이상|1곳 이상|고르세요/.test(e) && !/비용/.test(e)).map(e => `<div class="alert-strip bad">${evIc('i-alert')}<span>${escapeHtml(e)}</span></div>`).join(''));
-  const tabs = `<div class="subtabs" role="tablist">${[['dist', `지역구 공천 | 대진 <span class="scnt num">${districtCount}곳</span>`], ['pr', `비례대표 명부 <span class="scnt num">${prCount}/${LAW.prSeats}</span>`], ['ov', '전체 판세 | 선거운동']].map(([k, t]) => `<button role="tab" data-nattab="${k}" aria-selected="${natTab === k}">${t}</button>`).join('')}</div>`;
+  const tabs = `<div class="subtabs" role="tablist">${[['dist', `지역구 공천 | 대진 <span class="scnt num">${districtCount}곳</span>`], ['pr', `비례대표 명부 <span class="scnt num">${prCount}/${LAW.prSeats}</span>`], ['ov', '전체 판세 | 선거운동']].map(([k, t]) => new TabPick('nattab', k, t, natTab === k)).join('')}</div>`;
   const body = natTab === 'pr' ? evNatPr(camp, draft, prRecommend, pollBlackout) : natTab === 'ov' ? evNatOv(camp, expD, expP, pollBlackout) : evNatDist(camp, pollBlackout);
   const head = `<h2>${escapeHtml(camp.name)} <span class="pill gold num">D-${daysLeft}</span><span class="pill ${registered ? 'ok' : 'warn'}">${registered ? '등록 완료' : `등록 마감 D-${Math.max(0, daysLeft - deadlineDays)}`}</span>${inCamp ? '<span class="pill ok">공식 선거운동 | 행동력 +1</span>' : ''}${pollBlackout ? '<span class="pill bad">공표 금지</span>' : ''}
     <span class="h2-r">${!registered && GameState.current.phase === 'reg' && Clock.day <= camp.day - deadlineDays ? `<button class="btn sm ghost" data-nomauto="${camp.key}">${evIc('i-bolt')}자동 배치</button><button class="btn sm pri" data-register="${camp.key}">${evIc('i-check')}후보자 등록 신청</button>` : registered ? `<span class="xs ok num">등록 ${registered ? Election.filing(camp).count : 0}명 | 사용 ${formatWon(Election.filing(camp).cost)}</span>` : '<span class="xs bad">등록 기간 종료</span>'}</span></h2>`;
@@ -385,8 +385,8 @@ function evNatDist(camp, pollBlackout) {
 
   const shownCount = registered ? distCands(camp, k).length : plannedCount;
   const ctrl = evLocked(camp) ? '' : `<div class="pane-ctrl"><div style="display:flex;align-items:center;gap:6px"><span class="xs muted">출마 수</span><div class="num-step"><button data-evn="-1" data-camp="${camp.key}" data-k="${k}" aria-label="출마 수 줄이기" ${plannedCount <= 0 ? 'disabled' : ''}>−</button><span class="num">${plannedCount}/${area.seats}</span><button data-evn="1" data-camp="${camp.key}" data-k="${k}" aria-label="출마 수 늘리기" ${plannedCount >= area.seats ? 'disabled' : ''}>+</button></div></div>
-    <div class="seg" role="group" aria-label="선거비용">${NAT_SPEND.map((s, i) => `<button data-evsp="${i}" data-camp="${camp.key}" data-k="${k}" aria-pressed="${tier === i}">${s.n} ${formatWon(dCost(s.c))}</button>`).join('')}</div></div>`;
-  return `<div class="ev-split"><div class="left-pane"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="small muted">16개 시·도 선택</span><div class="seg" role="group" aria-label="보기 방식">${[['list', '목록'], ['map', '한국 지도']].map(([m, t]) => `<button data-natleft="${m}" aria-selected="${natMode === m}">${t}</button>`).join('')}</div></div>${left}</div>
+    ${pickGroup('seg', '선거비용', NAT_SPEND.map((s, i) => new Pick('evsp', i, `${s.n} ${formatWon(dCost(s.c))}`, tier === i, `data-camp="${camp.key}" data-k="${k}"`)))}</div>`;
+  return `<div class="ev-split"><div class="left-pane"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="small muted">16개 시·도 선택</span>${pickGroup('seg', '보기 방식', [['list', '목록'], ['map', '한국 지도']].map(([m, t]) => new Pick('natleft', m, t, natMode === m, '', 'aria-selected')))}</div>${left}</div>
     <div><div class="well pane-hd"><div><h4>${escapeHtml(area.n)} 지역구 <span class="pill gold num">우리 지지 ${area.pub().toFixed(1)}%</span></h4><span class="xs muted num">전체 ${area.seats}석 | 출마 ${shownCount}곳 | 1곳당 비용 ${formatWon(dCost(spendOption.c))} (득표력 +${Math.round(spendOption.b * 100)}%)</span></div>${ctrl}</div>
       <div class="race-list">${races}</div>${pages > 1 ? `<div data-rvpgk="${pageKey}">${pager(page, pages, 'rvpg', '선거구 쪽 이동')}</div>` : ''}</div></div>`;
 }
@@ -406,7 +406,7 @@ function evNatPr(camp, draft, prRecommend, pollBlackout) {
   const simulation = pollBlackout ? `<div class="alert-strip warn">${evIc('i-alert')}<span>공표 금지 기간이라 여론조사 기반 비례 의석 예상을 보여 드리지 않습니다.</span></div>`
     : `<div class="well" style="padding:13px"><h4 style="font-size:14px;color:var(--ivory);margin-bottom:8px">준연동형 비례 ${LAW.prSeats}석 예상 (최신 여론 기준)</h4><div class="tblwrap"><table class="etbl"><thead><tr><th>정당</th><th class="r">비례 득표 가중</th><th class="r">예상 비례</th></tr></thead><tbody>${partyIds.slice().sort((a, b) => (alloc[b] || 0) - (alloc[a] || 0)).map(id => `<tr ${id === 'P' ? 'style="background:color-mix(in srgb,var(--party) 12%,transparent)"' : ''}><td><span class="pdot" style="background:${partyColor(id)}"></span><b>${escapeHtml(partyName(id))}</b></td><td class="r num">${(prWeight(camp, id, shares)).toFixed(1)}</td><td class="r num"><b>${alloc[id] || 0}석</b></td></tr>`).join('')}</tbody></table></div><p class="xs muted" style="margin-top:8px">봉쇄조항 3% 미만 정당은 배분에서 빠집니다. 지역구 당선이 많은 정당은 비례를 덜 받는 준연동형(상한 ${LAW.prSeats}석)입니다.</p></div>`;
   const rivalIds = Object.keys(Election.lists(camp)).filter(id => id !== 'P'), rivalPick = rivalIds.includes(evPrP) ? evPrP : rivalIds[0];
-  const rival = rivalPick ? `<div class="well" style="padding:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h4 style="font-size:14px;color:var(--ivory)">타당 비례대표 명부</h4><div class="seg" role="group" aria-label="정당 선택">${rivalIds.map(id => `<button data-evprp="${id}" aria-selected="${id === rivalPick}">${escapeHtml(partyName(id))}</button>`).join('')}</div></div><div class="reg-list" style="max-height:440px;overflow:auto">${Election.lists(camp)[rivalPick].map((x, i) => { const f = rvOut(x) && figureById(x.person); return f ? `<button class="rv-chip" style="--pc:${party(rivalPick).faceColor}" data-pinfo="f${f.id}"><span class="pr-num ${i % 2 === 0 ? 'odd' : ''}">${i + 1}</span>${face(f, party(rivalPick).faceColor, 28)}<div class="rv-txt"><b>${escapeHtml(f.name)}</b><span>${f.job ? escapeHtml(f.job) : ''}</span></div></button>` : `<div class="rv-chip blank"><span class="rv-blank-av">?</span><div class="rv-txt"><b>${i + 1}번 미정</b><span>발표 전</span></div></div>`; }).join('')}</div></div>` : '';
+  const rival = rivalPick ? `<div class="well" style="padding:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h4 style="font-size:14px;color:var(--ivory)">타당 비례대표 명부</h4>${pickGroup('seg', '정당 선택', rivalIds.map(id => new Pick('evprp', id, escapeHtml(partyName(id)), id === rivalPick, '', 'aria-selected')))}</div><div class="reg-list" style="max-height:440px;overflow:auto">${Election.lists(camp)[rivalPick].map((x, i) => { const f = rvOut(x) && figureById(x.person); return f ? `<button class="rv-chip" style="--pc:${party(rivalPick).faceColor}" data-pinfo="f${f.id}"><span class="pr-num ${i % 2 === 0 ? 'odd' : ''}">${i + 1}</span>${face(f, party(rivalPick).faceColor, 28)}<div class="rv-txt"><b>${escapeHtml(f.name)}</b><span>${f.job ? escapeHtml(f.job) : ''}</span></div></button>` : `<div class="rv-chip blank"><span class="rv-blank-av">?</span><div class="rv-txt"><b>${i + 1}번 미정</b><span>발표 전</span></div></div>`; }).join('')}</div></div>` : '';
   return `<div class="pr-layout"><div><div class="well pane-hd"><div><h4>우리 당 비례대표 명부</h4><span class="xs muted">${pollBlackout ? '' : `지금 여론이면 비례 ${prRecommend.exp}석 예상 | `}${pollBlackout ? '' : `추천 ${prRecommend.n}명 | `}홀수 순번 여성, 기탁금 1인 500만원</span></div>${controls}</div><div class="race-list">${rows || '<div class="empty-box">비례대표 후보 수를 정하면 명부가 만들어집니다.</div>'}</div></div><div style="display:flex;flex-direction:column;gap:12px">${simulation}${rival}</div></div>`;
 }
 
@@ -430,7 +430,7 @@ function prPickModal(c) {
   const draw = m => {
     const ss = nomSlots(c), xs = poolList().filter(p => eligible(p, 'nat') && !ss.some(([o, f]) => o[f] === p));
     m.querySelector('[data-prm]').innerHTML = xs.length ? `<div class="reg-list">${xs.map(p => `<label class="reg-row" style="cursor:pointer"><input type="checkbox" data-prpk="${p.id}" ${PlayerNominator.picks(c).includes(p) ? 'checked' : ''}>${face(p, partyColor('P'), 32)}<div class="reg-row-main"><div class="reg-row-top"><b>${escapeHtml(p.name)}</b><span class="xs muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세</span>${nomTag(p, c) ? `<span class="pill warn">${escapeHtml(nomTag(p, c))}</span>` : ''}</div><div class="reg-row-sub num">인지 ${Math.round(p.fame)} | 역량 ${Math.round(p.skill)} | 청렴 ${Math.round(p.integ)} | 점수 ${candPts(p)}</div></div></label>`).join('')}</div>` : '<div class="empty-box">지정할 수 있는 인재가 없습니다.</div>';
-    m.querySelectorAll('[data-prpk]').forEach(b => b.onchange = () => { draftChange({ dataset: { camp: c.key, f: 'prPick' }, value: b.dataset.prpk, checked: b.checked }); draw(m); });
+    bindAll(m, '[data-prpk]', b => { draftChange({ dataset: { camp: c.key, f: 'prPick' }, value: b.dataset.prpk, checked: b.checked }); draw(m); }, 'onchange');
   };
   openModal({ title: '비례대표 명부 상위 인재 지정', wide: true, html: '<p class="small muted">체크한 순서대로 명부 앞쪽에 들어갑니다. 홀수 순번은 여성이 먼저 배치되고, 고르지 않은 순번은 남는 인재로 채웁니다(공직선거법 제47조 제3항).</p><div data-prm style="max-height:56vh;overflow:auto"></div>', buttons: [{ t: '닫기', pri: true, fn: () => renderAll() }], onOpen: draw });
 }
@@ -438,39 +438,39 @@ function prPickModal(c) {
 // 선거 탭·결과 버튼 연결(탭 화면 전체). bindEv는 그중 후보 초안 편집 부분
 function bindElecPanel(panel) {
   bindEv(panel);
-  panel.querySelectorAll('[data-evview]').forEach(b => b.onclick = () => { evSel = b.dataset.evview; Sound.sfx('click'); renderAll(); });
-  panel.querySelectorAll('[data-res]').forEach(b => b.onclick = () => resultModal(GameState.current.results.find(r => r.id === +b.dataset.res)));
-  panel.querySelectorAll('[data-distc]').forEach(b => b.onclick = () => distModal(Calendar.camp(b.dataset.distc), b.dataset.distk));
-  panel.querySelectorAll('[data-prc]').forEach(b => b.onclick = () => prModal(Calendar.camp(b.dataset.prc)));
-  panel.querySelectorAll('[data-rvreg]').forEach(b => b.onclick = () => { rvReg = b.dataset.rvreg; renderAll(); });
-  panel.querySelectorAll('[data-rvpg]').forEach(b => b.onclick = () => { rvPg[b.closest('[data-rvpgk]').dataset.rvpgk] = +b.dataset.rvpg; renderAll(); });
-  panel.querySelectorAll('[data-register]').forEach(b => b.onclick = () => registerCands(b.dataset.register));
-  panel.querySelectorAll('[data-bye]').forEach(b => b.onclick = () => byeModal(+b.dataset.bye));
-  panel.querySelectorAll('[data-nomauto]').forEach(b => b.onclick = () => nomAutoAsk(b.dataset.nomauto));
-  panel.querySelectorAll('[data-nomopt]').forEach(b => b.onchange = () => { nomPref[b.dataset.nomopt] = b.checked; Sound.sfx('click'); renderPanel(); });
+  bindAll(panel, '[data-evview]', b => { evSel = b.dataset.evview; Sound.sfx('click'); renderAll(); });
+  bindAll(panel, '[data-res]', b => resultModal(GameState.current.results.find(r => r.id === +b.dataset.res)));
+  bindAll(panel, '[data-distc]', b => distModal(Calendar.camp(b.dataset.distc), b.dataset.distk));
+  bindAll(panel, '[data-prc]', b => prModal(Calendar.camp(b.dataset.prc)));
+  bindAll(panel, '[data-rvreg]', b => { rvReg = b.dataset.rvreg; renderAll(); });
+  bindAll(panel, '[data-rvpg]', b => { rvPg[b.closest('[data-rvpgk]').dataset.rvpgk] = +b.dataset.rvpg; renderAll(); });
+  bindAll(panel, '[data-register]', b => registerCands(b.dataset.register));
+  bindAll(panel, '[data-bye]', b => byeModal(+b.dataset.bye));
+  bindAll(panel, '[data-nomauto]', b => nomAutoAsk(b.dataset.nomauto));
+  bindAll(panel, '[data-nomopt]', b => { nomPref[b.dataset.nomopt] = b.checked; Sound.sfx('click'); renderPanel(); }, 'onchange');
   panel.querySelectorAll('[data-camp]').forEach(el => el.addEventListener('change', () => { draftChange(el); }));
   panel.querySelectorAll('input[type=number][data-camp], input[type=range][data-camp]').forEach(el => el.addEventListener('input', () => draftChange(el, true)));
 }
 
 function bindEv(modal) {
   const camp = b => Calendar.camp(b.dataset.camp);
-  modal.querySelectorAll('[data-byesel]').forEach(b => b.onclick = () => { byeSel = +b.dataset.byesel; Sound.sfx('click'); renderAll(); });
+  bindAll(modal, '[data-byesel]', b => { byeSel = +b.dataset.byesel; Sound.sfx('click'); renderAll(); });
   modal.querySelectorAll('[data-byepick]').forEach(b => { b.onclick = () => { byePick = +b.dataset.byepick; renderAll(); }; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); b.click(); } }; });
-  modal.querySelectorAll('[data-byesp]').forEach(b => b.onclick = () => { byeSp = +b.dataset.byesp; renderAll(); });
-  modal.querySelectorAll('[data-byereg]').forEach(b => b.onclick = () => { const x = Calendar.bye(+b.dataset.byereg); if (x) byeReg(x, byePick, byeSp); });
-  modal.querySelectorAll('[data-presmap]').forEach(b => b.onclick = () => { presMap = b.dataset.presmap; renderAll(); });
-  modal.querySelectorAll('[data-govtab]').forEach(b => b.onclick = () => { govTab = b.dataset.govtab; renderAll(); });
-  modal.querySelectorAll('[data-govmap]').forEach(b => b.onclick = () => { govMapMode = b.dataset.govmap; renderAll(); });
-  modal.querySelectorAll('[data-govfocus]').forEach(b => b.onclick = () => { selReg = b.dataset.govfocus; govTab = 'map'; renderAll(); });
-  modal.querySelectorAll('[data-nattab]').forEach(b => b.onclick = () => { natTab = b.dataset.nattab; Sound.sfx('click'); renderAll(); });
-  modal.querySelectorAll('[data-natleft]').forEach(b => b.onclick = () => { natMode = b.dataset.natleft; renderAll(); });
-  modal.querySelectorAll('[data-evprp]').forEach(b => b.onclick = () => { evPrP = b.dataset.evprp; renderAll(); });
-  modal.querySelectorAll('[data-evn]').forEach(b => b.onclick = () => { const c = camp(b), k = b.dataset.k; Sound.sfx('click');
+  bindAll(modal, '[data-byesp]', b => { byeSp = +b.dataset.byesp; renderAll(); });
+  bindAll(modal, '[data-byereg]', b => { const x = Calendar.bye(+b.dataset.byereg); if (x) byeReg(x, byePick, byeSp); });
+  bindAll(modal, '[data-presmap]', b => { presMap = b.dataset.presmap; renderAll(); });
+  bindAll(modal, '[data-govtab]', b => { govTab = b.dataset.govtab; renderAll(); });
+  bindAll(modal, '[data-govmap]', b => { govMapMode = b.dataset.govmap; renderAll(); });
+  bindAll(modal, '[data-govfocus]', b => { selReg = b.dataset.govfocus; govTab = 'map'; renderAll(); });
+  bindAll(modal, '[data-nattab]', b => { natTab = b.dataset.nattab; Sound.sfx('click'); renderAll(); });
+  bindAll(modal, '[data-natleft]', b => { natMode = b.dataset.natleft; renderAll(); });
+  bindAll(modal, '[data-evprp]', b => { evPrP = b.dataset.evprp; renderAll(); });
+  bindAll(modal, '[data-evn]', b => { const c = camp(b), k = b.dataset.k; Sound.sfx('click');
     draftChange({ dataset: { camp: c.key, f: 'n', k }, value: String(clamp(PlayerNominator.n(c, k) + (+b.dataset.evn), 0, region(k).seats)) }); });
-  modal.querySelectorAll('[data-evsp]').forEach(b => b.onclick = () => { Sound.sfx('click'); draftChange({ dataset: { camp: b.dataset.camp, f: 'spend', k: b.dataset.k }, value: b.dataset.evsp }); });
-  modal.querySelectorAll('[data-evprn]').forEach(b => b.onclick = () => { const c = camp(b), v = b.dataset.evprn; Sound.sfx('click');
+  bindAll(modal, '[data-evsp]', b => { Sound.sfx('click'); draftChange({ dataset: { camp: b.dataset.camp, f: 'spend', k: b.dataset.k }, value: b.dataset.evsp }); });
+  bindAll(modal, '[data-evprn]', b => { const c = camp(b), v = b.dataset.evprn; Sound.sfx('click');
     draftChange({ dataset: { camp: c.key, f: 'prN' }, value: String(v === 'rec' ? prRec(c).n : clamp(PlayerNominator.prN(c) + (+v), 0, LAW.prSeats)) }); });
-  modal.querySelectorAll('[data-evprpick]').forEach(b => b.onclick = () => prPickModal(Calendar.camp(b.dataset.evprpick)));
+  bindAll(modal, '[data-evprpick]', b => prPickModal(Calendar.camp(b.dataset.evprpick)));
   modal.querySelectorAll('[data-evpick]').forEach(b => { const [key, k, si] = b.dataset.evpick.split(':'); b.onclick = () => nomPick(Calendar.camp(key), k, +si, true); });
 }
 
@@ -495,10 +495,10 @@ function distModal(camp, k) {
 
   const draw = m => {
     const shown = filterKey ? rs.filter(r => r.k === filterKey) : rs;
-    m.querySelector('[data-dm]').innerHTML = (!flat && rs.length > 1 ? `<div class="filters chips" role="group" aria-label="지역 선택">${[['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => `<button class="btn${v === filterKey ? ' pri' : ''}" data-fk="${v}" aria-pressed="${v === filterKey}">${n} <span class="num">${N}</span></button>`).join('')}</div>` : '')
+    m.querySelector('[data-dm]').innerHTML = (!flat && rs.length > 1 ? pickGroup('filters chips', '지역 선택', [['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => new Chip('fk', v, `${n} <span class="num">${N}</span>`, v === filterKey))) : '')
       + (rs.length ? `<div style="max-height:62vh;overflow:auto">${flat ? `<div class="rcands${isGov ? ' g3' : ''}">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map(x => cand(x, x.district.name)).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(camp)}가 없습니다.</p>`);
-    m.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { filterKey = b.dataset.fk; draw(m); });
-    m.querySelectorAll('.rcand.fixed summary').forEach(x => x.onclick = e => e.preventDefault());
+    bindAll(m, '[data-fk]', b => { filterKey = b.dataset.fk; draw(m); });
+    bindAll(m, '.rcand.fixed summary', (_, e) => e.preventDefault());
   };
 
   openModal({ title: `${camp.name} ${distWho(camp)} ${sum(rs.map(r => d[r.k].length))}명`, wide: true, html: `<p class="small muted">등록한 후보입니다.${flat ? '' : ' 후보를 누르면 능력치와 전과를 볼 수 있습니다.'}</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
@@ -529,10 +529,10 @@ function distEdit(camp, k) {
     const eligibleSet = new Set(poolList().filter(p => eligible(p, kind)));
     const slot = ([v, si, dt]) => { const p = eligibleSet.has(v) ? v : null, dn = camp.type === 'nat' && dt.name;
       return `<div class="dslot">${p ? face(p, partyColor('P'), 36) : ''}<div>${dn ? `<b class="small">${escapeHtml(dn)}</b>` : ''}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${p ? `${escapeHtml(p.name)} <span class="small muted num">(${candPts(p)})</span>` : '<span class="muted">인재 부족</span>'}</b><button class="btn nomb" data-pick="${si}" aria-label="${distReg(k)} ${dn ? escapeHtml(dn) + ' ' : ''}${distWho(camp)} 고르기">${p ? '변경' : '고르기'}</button>${p && nomTag(p, camp) ? `<span class="pill warn">${nomTag(p, camp)}</span>` : ''}</div>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${escapeHtml(p.job)}` : ''} | ${escapeHtml(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? escapeHtml(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
-    modal.querySelector('[data-dm]').innerHTML = regions.length ? `<div class="filters chips" role="group" aria-label="지역 선택" ${camp.type === 'pres' ? 'hidden' : ''}>${regions.map(r => `<button class="btn${r.k === k ? ' pri' : ''}" data-dk="${r.k}" aria-pressed="${r.k === k}">${r.n} ${pickedAt(r.k).length}</button>`).join('')}</div>
+    modal.querySelector('[data-dm]').innerHTML = regions.length ? `${pickGroup('filters chips', '지역 선택', regions.map(r => new Chip('dk', r.k, `${r.n} ${pickedAt(r.k).length}`, r.k === k)), camp.type === 'pres' ? 'hidden' : '')}
       <div class="dslots">${pickedAt(k).map(slot).join('')}</div>` : `<p class="empty">${camp.type === 'gov' ? '출마할 지역을 고르면' : '출마 지역구 수를 정하면'} 후보가 배치됩니다.</p>`;
-    modal.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => { k = b.dataset.dk; draw(modal); });
-    modal.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => nomPick(camp, k, +b.dataset.pick));
+    bindAll(modal, '[data-dk]', b => { k = b.dataset.dk; draw(modal); });
+    bindAll(modal, '[data-pick]', b => nomPick(camp, k, +b.dataset.pick));
   };
 
   openModal({ title: `${camp.name} ${distWho(camp)}`, wide: true, html: `<p class="small muted">지역을 고르고 자리마다 '변경'을 눌러 후보를 고르세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 괄호는 후보 점수입니다.</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
@@ -552,7 +552,7 @@ function nomPick(camp, k, slotIndex, home) {
   slots.forEach(([o, f, rk]) => { if (o[f]) pickedAt.set(o[f], camp.type === 'pres' ? '대선 후보' : camp.type === 'nat' ? `${region(rk).n} ${o.district.name || ''}`.trim() : region(rk).n); });
   const current = slots[slotIndex][0][slots[slotIndex][1]];
   const sortValue = p => npSort === 'score' ? Logic.candScore(p) : npSort === 'sway' ? sway(p) : p[npSort] ?? 0;
-  const chips = (lab, xs, on, attr) => `<div class="filters psort chips" role="group" aria-label="${lab}" style="margin-bottom:6px"><span class="small muted" style="align-self:center">${lab}</span>${[['', '전체'], ...xs].map(([v, t]) => { const a = v === '' ? !xs.some(([x]) => on[x]) : !!on[v]; return `<button class="btn${a ? ' pri' : ''}" data-${attr}="${v}" aria-pressed="${a}">${t}</button>`; }).join('')}</div>`;
+  const chips = (lab, xs, on, attr) => labeledChips(lab, [['', '전체'], ...xs].map(([v, t]) => new Chip(attr, v, t, v === '' ? !xs.some(([x]) => on[x]) : !!on[v])));
 
   const draw = modal => {
     const roles = P_INC.filter(([x]) => npOn[x]), facs = [0, 1, 2].filter(f => unity && npFac[f]);
@@ -560,14 +560,14 @@ function nomPick(camp, k, slotIndex, home) {
     const pages = Math.max(1, Math.ceil(candidates.length / NP_PER)); npPage = Math.min(npPage, pages - 1);
     const card = p => { const w = pickedAt.get(p), me = p === current;
       return `<div class="dpi${me ? ' cur' : ''}">${poolCard(p, { extra: `<div class="extra">후보 점수 ${candPts(p)}${nomTag(p, camp) ? ` | ${nomTag(p, camp)}` : ''}</div>`, foot: `<button type="button" class="talk nomb" data-np="${p.id}" ${me ? 'disabled' : ''}>${me ? '지금 후보' : w ? '맞바꾸기' : '선택'}</button>` })}${w && !me ? `<div class="small warn">지금 ${escapeHtml(w)} 후보</div>` : ''}</div>`; };
-    modal.querySelector('[data-npm]').innerHTML = `<div class="filters psort chips" role="group" aria-label="정렬" style="margin-bottom:6px"><span class="small muted" style="align-self:center">정렬</span>${NP_SORT.filter(([x]) => unity || (x !== 'loy' && x !== 'sway')).map(([x, t]) => `<button class="btn${npSort === x ? ' pri' : ''}" data-nps="${x}" aria-pressed="${npSort === x}">${t}${npSort === x ? (npDir > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
+    modal.querySelector('[data-npm]').innerHTML = `${labeledChips('정렬', NP_SORT.filter(([x]) => unity || (x !== 'loy' && x !== 'sway')).map(([x, t]) => new Chip('nps', x, `${t}${npSort === x ? (npDir > 0 ? ' ▲' : ' ▼') : ''}`, npSort === x)))}
       ${chips('직책', P_INC.map(([x, t]) => [x, t]), npOn, 'npr')}${unity ? chips('계파', FACS.map((t, f) => [f, t]), npFac, 'npf') : ''}
       <div style="max-height:52vh;overflow:auto;margin-top:8px">${candidates.length ? `<div class="dplist">${candidates.slice(npPage * NP_PER, (npPage + 1) * NP_PER).map(card).join('')}</div>` : '<p class="empty">조건에 맞는 인재가 없습니다. 분류를 전체로 바꿔 보세요.</p>'}</div>${pages > 1 ? pager(npPage, pages, 'npp', '후보 쪽 이동') : ''}`;
-    modal.querySelectorAll('[data-nps]').forEach(b => b.onclick = () => { const x = b.dataset.nps; npDir = x === npSort ? -npDir : -1; npSort = x; npPage = 0; draw(modal); });
-    modal.querySelectorAll('[data-npr]').forEach(b => b.onclick = () => { const x = b.dataset.npr; if (x) npOn[x] = !npOn[x]; else npOn = {}; npPage = 0; draw(modal); });
-    modal.querySelectorAll('[data-npf]').forEach(b => b.onclick = () => { const x = b.dataset.npf; if (x !== '') npFac[x] = !npFac[x]; else npFac = {}; npPage = 0; draw(modal); });
-    modal.querySelectorAll('[data-npp]').forEach(b => b.onclick = () => { npPage = +b.dataset.npp; draw(modal); });
-    modal.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { Sound.sfx('click'); draftChange({ dataset: { camp: camp.key, f: 'slot', s: slotIndex }, value: b.dataset.np }); back(); });
+    bindAll(modal, '[data-nps]', b => { const x = b.dataset.nps; npDir = x === npSort ? -npDir : -1; npSort = x; npPage = 0; draw(modal); });
+    bindAll(modal, '[data-npr]', b => { const x = b.dataset.npr; if (x) npOn[x] = !npOn[x]; else npOn = {}; npPage = 0; draw(modal); });
+    bindAll(modal, '[data-npf]', b => { const x = b.dataset.npf; if (x !== '') npFac[x] = !npFac[x]; else npFac = {}; npPage = 0; draw(modal); });
+    bindAll(modal, '[data-npp]', b => { npPage = +b.dataset.npp; draw(modal); });
+    bindAll(modal, '[data-np]', b => { Sound.sfx('click'); draftChange({ dataset: { camp: camp.key, f: 'slot', s: slotIndex }, value: b.dataset.np }); back(); });
   };
 
   const where = camp.type === 'pres' ? '대통령 후보' : camp.type === 'nat' ? `${region(k).n} ${slots[slotIndex][0].district.name || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
@@ -590,14 +590,14 @@ function resultModal(result, keep) {
   const regionKeyOf = x => x.k ?? regionList.find(q => x.n === q.n || x.n.startsWith(q.n + ' '))?.k, isNational = result.races.some(x => x.k === 'nat'), regs = [...(isNational ? [{ k: 'nat', n: '전국' }] : []), ...R_ADM.filter(q => result.races.some(x => regionKeyOf(x) === q.k && (!resMine || x.c.some(c => c[0] === 'P'))))]; // 토글을 켜면 출마 안 한 시·도 버튼은 숨김. 대선은 맨 앞 '전국'
   if (!keep || !regs.some(q => q.k === resReg)) resReg = regs.length > 1 ? regs[0].k : 'all'; // 전체 보기 없음: 처음엔 첫 지역(대선은 전국)
   const races = result.races.filter(x => (resReg === 'all' || regionKeyOf(x) === resReg) && (!resMine || x.c.some(c => c[0] === 'P')));
-  const chip = (k, n) => `<button class="btn${resReg === k ? ' pri' : ''}" data-rreg="${k}" aria-pressed="${resReg === k}">${n}</button>`;
+  const chip = (k, n) => new Chip('rreg', k, n, resReg === k);
   const sumv = result.view && RESULT_HTML[resOf(result)](result), summaryHtml = sumv ? `<details ${keep ? '' : 'open'} style="margin-bottom:10px"><summary><b>개표 요약</b></summary>${sumv}</details>` : !result.psum ? '' : `<div class="tblwrap" style="margin-bottom:10px"><table><thead><tr><th>정당</th><th class="r">${resOf(result) === 'gov' ? '광역단체장' : '지역구'}</th>${resOf(result) === 'nat' ? '<th class="r">비례</th><th class="r">합계</th><th class="r">비례 득표율</th>' : ''}</tr></thead><tbody>${result.psum.map(([id, a, b, v]) => `<tr><td><span class="legend"><span><i style="background:${faceColorOf(id)}"></i>${escapeHtml(partyName(id))}</span></span></td><td class="r num">${a}</td>${b != null ? `<td class="r num">${b}</td><td class="r num"><b>${a + b}</b></td><td class="r num">${formatPercent(v)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 
   openModal({ title: result.name, wide: true, html: `<p class="small muted">${fdate(result.d)} | 후보를 누르면 출마 당시 프로필을 볼 수 있습니다.</p>${sumv ? '' : summaryHtml}
     ${regs.length > 1 ? `<div class="filters chips" role="group" aria-label="지역 선택">${regs.map(q => chip(q.k, q.n)).join('')}</div>` : ''}
     <label class="small" style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><input type="checkbox" data-rmine ${resMine ? 'checked' : ''}> 우리 당이 출마한 곳만 보기</label>
     <div style="max-height:56vh;overflow:auto">${sumv ? summaryHtml : ''}${races.length ? races.map(x => `<section class="rrace"><h3>${escapeHtml(x.n)}</h3>${head(x)}<div class="rcands">${x.c.map((y, i) => cand(y, i, isNational && x.k !== 'nat' ? '1위' : '당선')).join('')}</div></section>`).join('') : '<p class="empty">조건에 맞는 선거구가 없습니다.</p>'}</div>`, buttons: [{ t: '닫기' }],
-    onOpen: m => { m.querySelectorAll('[data-rreg]').forEach(b => b.onclick = () => { resReg = b.dataset.rreg; resultModal(result, 1); });
+    onOpen: m => { bindAll(m, '[data-rreg]', b => { resReg = b.dataset.rreg; resultModal(result, 1); });
       m.querySelector('[data-rmine]').onchange = e => { resMine = e.target.checked; resultModal(result, 1); }; } });
 }
 

@@ -25,7 +25,7 @@ function settingsModal(saveOnly) {
 
   openModal({
     title: saveOnly ? '저장' : '설정', html: `
-      <div class="stabs" role="tablist" aria-label="설정 분류" ${saveOnly ? 'hidden' : ''}>${SET_TABS.map(([k, n]) => `<button role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === setTab}" tabindex="${k === setTab ? 0 : -1}" data-st="${k}">${n}</button>`).join('')}</div>
+      <div class="stabs" role="tablist" aria-label="설정 분류" ${saveOnly ? 'hidden' : ''}>${SET_TABS.map(([k, n]) => new TabPick('st', k, n, k === setTab, `id="st-${k}" aria-controls="sp-${k}" tabindex="${k === setTab ? 0 : -1}"`)).join('')}</div>
       ${pane('gfx', `<h3>화면 비율</h3><p class="small muted">PC에서 게임 화면을 고른 비율로 가운데에 고정하고 남는 곳은 검게 둡니다. 휴대폰·좁은 창에서는 늘 전체 화면입니다.</p>
       ${seg('sRatio', RATIOS, settings.ratio)}
       <h3 style="margin-top:16px">밝기</h3><p class="small muted">상단 상황판과 메뉴는 두 모드 모두 어두운 색입니다.</p>
@@ -53,11 +53,11 @@ function settingsModal(saveOnly) {
       const tabs = [...modal.querySelectorAll('[data-st]')];
       const pick = (t, focus) => { setTab = t.dataset.st; tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; modal.querySelector('#sp-' + x.dataset.st).hidden = !on; }); if (focus) t.focus(); };
       tabs.forEach((t, i) => { t.onclick = () => { Sound.sfx('click'); pick(t); }; t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); } }; });
-      const segOn = (id, key) => modal.querySelectorAll(`#${id} [data-v]`).forEach(b => b.onclick = () => { settings[key] = b.dataset.v; Sound.saveSet(); applyView(); Sound.sfx('click'); modal.querySelectorAll(`#${id} [data-v]`).forEach(x => { x.classList.toggle('pri', x === b); x.setAttribute('aria-checked', x === b); }); });
+      const segOn = (id, key) => bindAll(modal, `#${id} [data-v]`, b => { settings[key] = b.dataset.v; Sound.saveSet(); applyView(); Sound.sfx('click'); modal.querySelectorAll(`#${id} [data-v]`).forEach(x => { x.classList.toggle('pri', x === b); x.setAttribute('aria-checked', x === b); }); });
       segOn('sRatio', 'ratio'); segOn('sTheme', 'theme');
       const keyLabels = () => { modal.querySelectorAll('[data-kb]').forEach(b => b.textContent = keyName(settings.keys[b.dataset.kb])); const et = $('#endTurn'); if (et) { et.title = `턴 종료 (${endKey()})`; et.setAttribute('aria-keyshortcuts', endKey()); } };
 
-      modal.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => {
+      bindAll(modal, '[data-kb]', b => {
         if (b.classList.contains('wait')) return;
         b.classList.add('wait'); b.textContent = '키를 누르세요';
 

@@ -16,7 +16,7 @@ function govModal(k) {
       <div class="pjgrid" style="--n:${2 + Math.max(...Object.keys(PJ_D).map(c => GOV_PROJ.filter(p => p.c === c).length))}">${Object.keys(PJ_D).map(cat => `<div><h3>${PJ_N[cat]} <span class="pill dsc ds${dsLv(k, cat)}">공급 ${Logic.DS_LV[dsLv(k, cat)]}</span></h3><p class="small muted">${PJ_D[cat]}</p><div class="choices">${GOV_PROJ.filter(p => p.c === cat).map(p => { const c = govCd(k, p.k);
         return `<button class="btn" data-pj="${p.k}" ${c ? 'disabled' : ''}>${p.n}${c ? `<small><b>${Math.ceil((govCdEnd(k, p.k) - Clock.day) / TURN)}턴 후 다시 가능</b></small>` : ''}</button>`; }).join('')}</div></div>`).join('')}</div>`,
     buttons: [{ t: '취소' }],
-    onOpen: m => m.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => {
+    onOpen: m => bindAll(m, '[data-pj]', b => {
       const pj = b.dataset.pj;
       if (GameState.current.aap < 1 || govCd(k, pj)) return;
       const r = region(k).local.run(pj); ScreenRequests.closeModal(); info(`${region(k).n} 행정`, r.msg, !r.ok);

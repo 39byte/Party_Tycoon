@@ -362,7 +362,7 @@ function offerOpts(h) {
 function offerModal(id) {
   const h = person(id); if (!h || !offerable(h) || offerWhy(h) || GameState.current.over || left) return;
   ScreenRequests.openModal({ title: `${h.name} 의원에게 제안`, html: `<p>무엇을 먼저 제안할까요? 행동력 1을 쓰고, 면담과 대기 시간을 함께 씁니다. 제안은 당 전체에서 반년에 한 번 할 수 있습니다.</p><div class="choices">${offerOpts(h).map(o => `<button class="btn" data-offer="${o.k}" ${o.why ? 'disabled' : ''}>${escapeHtml(o.t)}<small>${o.s}${o.why ? `<br><span class="warn">${o.why}</span>` : ''}</small></button>`).join('')}</div>`,
-    buttons: [{ t: '닫기' }], onOpen: m => m.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); facOffer(id, b.dataset.offer); }) });
+    buttons: [{ t: '닫기' }], onOpen: m => bindAll(m, '[data-offer]', b => { ScreenRequests.sfx('click'); facOffer(id, b.dataset.offer); }) });
 }
 
 function facOffer(id, k) {
