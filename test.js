@@ -842,6 +842,14 @@ console.log('ok');
     assert.strictEqual(R('player().id'), G('__h'), '대표가 바뀐 뒤 player()는 새 대표'); assert.strictEqual(R('leader().id'), G('__h'));
     assert.strictEqual(R('person(0).dpost.k'), 'adv', '옛 대표는 상임고문'); vm.runInContext('GameState.replace(null)', ctx);
     console.log('대표 교체 player() ok'); }
+  // 먼저 제안하기: 계파 수장에게만 되고, 행동력 1·면담 대기를 쓰며, 빈 당직이 없거나 이미 약속이 있으면 막힘
+  { const R = c => vm.runInContext(c, ctx);
+    ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };
+    R('newState(__f)'); R(`(() => { party('P').seatRec.pr = 25; game.ap = 3; const h = genPerson(); addTo(game, 'pool', h); setPos(h, 'd', 'seoul'); h.fac = 2; h.loy = 60; globalThis.__h = h.id; facOffer(h.id, 'post'); })()`);
+    assert.strictEqual(R('game.ap'), 2); assert.strictEqual(R('person(__h).dpost.k'), 'sup'); assert(R('person(__h).mcd > Clock.day'), '면담 대기를 같이 씀');
+    R(`(() => { person(__h).mcd = 0; facOffer(__h, 'pledge'); })()`); assert.strictEqual(R('game.ap'), 2, '반년 안에는 다시 제안할 수 없음');
+    R(`(() => { game.cd.offer = 0; game.demand = { i: 'econ', until: Clock.day + 60 }; facOffer(__h, 'policy'); })()`); assert.strictEqual(R('game.ap'), 2, '이미 약속이 있으면 행동력을 쓰지 않음');
+    vm.runInContext('GameState.replace(null)', ctx); console.log('먼저 제안하기 ok'); }
   // 언론 객체화: 언론사 객체(S.outlets)가 분류별 소식을 직접 들고, press가 소식을 내고 모아 봄. 뉴스 객체는 효과를 한 번만 적용하고 저장→불러오기에서 하위 클래스가 유지됨
   { const R = c => vm.runInContext(c, ctx), CATS = ['hall', 'pres', 'gov', 'reg', 'scandal'];
     ctx.__f = { diff: 'shadow', name: '테스트당', color: '#F97316', ideo: 0.2, slogan: 's', home: 'seoul', leader: '홍길동', gender: 'M', age: 40 };

@@ -266,17 +266,51 @@ function discModal() {
 // 당내 면담(행동력 1, 같은 사람은 14일에 한 번): 충성도가 오르고, 계파 수장이면 결속도 오름. 대표 역량이 높을수록 잘 먹힘
 // 결속이 바닥(15 미만)이거나 충성이 아주 낮은 비주류 수장은 면담을 거절하기도 함
 const meetWhy = p => !unityOn() || p.leader ? '당내 면담은 계파가 생긴 뒤(의석 20석 이상)에 할 수 있습니다.' : GameState.current.ap < 1 ? '행동력이 부족합니다.' : (p.mcd || 0) > Clock.day ? `${Math.ceil((p.mcd - Clock.day) / TURN)}턴 후 다시 면담할 수 있습니다.` : '';
+const meetRefused = p => (party('P').unity < 15 || p.loy < 20) && random() < 0.6;
 function poolMeet(id) {
   const p = person(id); if (!p || meetWhy(p) || GameState.current.over || left) return;
   GameState.current.ap--; p.mcd = Clock.day + 14;
   const head = p.fac && facHead(p.fac) === p, sk = player().skill / 100;
-  if (head && (party('P').unity < 15 || p.loy < 20) && random() < 0.6) { ScreenRequests.closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
+  if (head && meetRefused(p)) { ScreenRequests.closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
   p.loy = clamp(p.loy + g, 0, 100);
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
   const up = head ? facRally(p, g, poolList().filter(isMP)) : 0;
   const ripple = head ? ` | ${FACS[p.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}` : '';
   ScreenRequests.closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${ripple}${meetSay(p)}`);
+}
+// 먼저 제안하기: 비주류·소장파 수장에게 면담 대신 약속을 꺼냄(행동력·대기는 면담과 같이 씀). 수장 충성이 올라 계파에 퍼지고, 결속은 약속을 지켜야 오름
+const OFFER_LOY = 5, OFFER_CD = 180; // OFFER_CD: 당 전체에서 한 번 제안하면 다음 제안까지의 날(지킨 약속의 결속 보상을 되풀이해 쌓지 못하게)
+const offerWhy = h => meetWhy(h) || ((GameState.current.cd.offer || 0) > Clock.day ? `${Math.ceil((GameState.current.cd.offer - Clock.day) / TURN)}턴 후 다시 제안할 수 있습니다.` : '');
+const offerable = p => unityOn() && p.fac > 0 && facHead(p.fac) === p;
+const pledgeTarget = h => poolList().filter(p => p.fac === h.fac && !p.leader && !isMP(p) && eligible(p, 'nat')).sort((a, b) => sway(b) - sway(a))[0] || (eligible(h, 'nat') ? h : null);
+const freePost = h => POSTS.find(([k]) => !postOf(k) && postOk(k, h));
+function offerOpts(h) {
+  const np = pledgeTarget(h), post = freePost(h);
+  return [
+    { k: 'policy', t: '정책 발표를 약속', s: '두 달 안에 수장이 고른 분야', why: GameState.current.demand ? '이미 약속한 정책이 있습니다.' : '' },
+    { k: 'pledge', t: np ? `${np.name} 공천을 약속` : '공천을 약속', s: '다음 총선에서 지켜야 함', why: GameState.current.pledges?.length ? '이미 공천을 약속했습니다.' : np ? '' : '공천을 약속할 사람이 없습니다.' },
+    { k: 'post', t: post ? `${post[1]} 자리를 제안` : '당직을 제안', s: '바로 임명', why: post ? '' : '맡길 수 있는 빈 당직이 없습니다.' }];
+}
+function offerModal(id) {
+  const h = person(id); if (!h || !offerable(h) || offerWhy(h) || GameState.current.over || left) return;
+  ScreenRequests.openModal({ title: `${h.name} 의원에게 제안`, html: `<p>무엇을 먼저 제안할까요? 행동력 1을 쓰고, 면담과 대기 시간을 함께 씁니다. 제안은 당 전체에서 반년에 한 번 할 수 있습니다.</p><div class="choices">${offerOpts(h).map(o => `<button class="btn" data-offer="${o.k}" ${o.why ? 'disabled' : ''}>${escapeHtml(o.t)}<small>${o.s}${o.why ? `<br><span class="warn">${o.why}</span>` : ''}</small></button>`).join('')}</div>`,
+    buttons: [{ t: '닫기' }], onOpen: m => m.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => { ScreenRequests.sfx('click'); facOffer(id, b.dataset.offer); }) });
+}
+function facOffer(id, k) {
+  const h = person(id); if (!h || !offerable(h) || offerWhy(h) || GameState.current.over || left) return;
+  const o = offerOpts(h).find(x => x.k === k); if (!o || o.why) return;
+  GameState.current.ap--; h.mcd = Clock.day + 14; GameState.current.cd.offer = Clock.day + OFFER_CD;
+  ScreenRequests.closeModal();
+  if (meetRefused(h)) { info('제안 거절', `${h.name} 의원이 "말뿐인 약속은 듣지 않겠다"며 제안을 돌려보냈습니다.`, true); ScreenRequests.renderAll(); return; }
+  let t;
+  if (k === 'policy') { const i = pick(ISSUES); GameState.current.demand = { i: i.k, until: Clock.day + 60 }; t = `두 달 안에 ${i.n} 정책을 발표하기로 약속했습니다.`; }
+  else if (k === 'pledge') { const np = pledgeTarget(h); pledge(np); t = `다음 총선에서 ${np.name}을(를) 공천하기로 약속했습니다.`; }
+  else { const [post, n] = freePost(h); postSet(post, h.id); t = `${n}에 임명했습니다.`; }
+  h.loy = clamp(h.loy + OFFER_LOY, 0, 100);
+  const up = facRally(h, OFFER_LOY, poolList().filter(isMP));
+  info(`${h.name}에게 제안`, `${t} ${FACS[h.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}`);
+  ScreenRequests.renderAll();
 }
 // 면담에서 듣는 당내 분위기·소문·주요 인물 얘기. 게임 상태에서 뽑고, 충성이 높을수록 사실대로 말함(충성 0 → 40%, 100 → 100%)
 function meetSay(p) {
