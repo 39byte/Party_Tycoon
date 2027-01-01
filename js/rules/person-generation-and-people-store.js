@@ -177,6 +177,33 @@ const swMul = f => f ? clamp(0.5 + sway(f) / 50, 0.5, 2) : 1;
 const wonBy = p => { if (p) p.wins = (p.wins || 0) + 1; };
 const avgLoy = (xs, h) => xs.length ? sum(xs.map(x => x.loy ?? 50)) / xs.length : h.loy; // 전당대회 당원 표: 도전 계파 의원들의 평균 충성도
 const facHead = f => f ? poolList().filter(p => p.fac === f && isMP(p)).sort((a, b) => sway(b) - sway(a))[0] : leader();
+// 계파 수장 면담의 파급: 같은 계파 의원은 상승폭 일부를 같이 얻고, 다른 비주류 계파는 서운해함(주류는 영향 없음). mps = 그 당 의원
+function facRally(h, gain, mps) { // 돌려주는 것: 같은 계파 의원의 평균 상승폭
+  const own = [];
+  for (const p of mps) {
+    if (p === h || p.leader || p.fac == null) continue;
+    const d = p.fac === h.fac ? Logic.facSpread(gain, swMul(h), p.loy) : p.fac ? -Logic.FAC.cost : 0;
+    p.loy = clamp(p.loy + d, 0, 100);
+    if (p.fac === h.fac) own.push(d);
+  }
+  return own.length ? Math.round(sum(own) / own.length) : 0;
+}
+// 매달 비주류 쪽 수장의 충성이 조금 식고, 의원 충성도는 계파 수장(주류는 대표) 쪽으로 이동. heads = [대표, 소장파 수장, 비주류 수장]
+function facDrift(mps, heads) {
+  for (const h of heads.slice(1)) if (h?.loy != null) h.loy = Logic.facCool(h.loy);
+  for (const p of mps) { const h = heads[p.fac]; if (h && h !== p && !p.leader && h.loy != null) p.loy = Logic.facFollow(p.loy, h.loy, !p.fac); }
+}
+// 공천 기간: 총선 공천이 열렸고 아직 후보를 등록하지 않음(이때 떨어진 의원은 결속과 상관없이 충성도에 따라 탈당)
+const nomSeason = () => Calendar.camps().some(c => c.type === 'nat' && !Election.filing(c) && Clock.day <= c.day - LAW.regDeadline.nat);
+// 이탈 위험(긴급): 충성이 낮은 우리 의원이면서 지금 탈이 날 수 있을 때. 그 밖의 낮은 충성은 '불만'
+const loyRisk = p => unityOn() && isMP(p) && !p.leader && p.loy < RISK && (party('P').unity < 50 || nomSeason());
+// 화면에 보이는 우리 사람 충성도: 본부 토글이 '계파 평균'이면 그 계파 의원 평균(대표는 본인 값)
+const loyAvgOf = p => Sound.set.loyAvg && !p.leader && p.fac != null && !isRivP(p); // 이 사람 충성도를 계파 평균으로 보여 주는지
+const loyShow = p => {
+  if (!loyAvgOf(p)) return p.loy;
+  const xs = poolList().filter(x => !x.leader && x.fac === p.fac && isMP(x));
+  return xs.length ? Math.round(sum(xs.map(x => x.loy)) / xs.length) : p.loy;
+};
 // 이탈표: 결속 50 미만이면 충성도 낮은 우리 의원일수록 우리 법안에 반대표(결속 0·충성 0이면 60%)
 const rebel = p => unityOn() && party('P').unity < 50 ? (50 - party('P').unity) / 50 * (1 - (p.loy ?? 50) / 100) * 0.6 : 0;
 const uniAdd = v => { if (unityOn()) party('P').unity = clamp(party('P').unity + v, 0, 100); };
@@ -247,7 +274,9 @@ function poolMeet(id) {
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
   p.loy = clamp(p.loy + g, 0, 100);
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
-  ScreenRequests.closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${meetSay(p)}`);
+  const up = head ? facRally(p, g, poolList().filter(isMP)) : 0;
+  const ripple = head ? ` | ${FACS[p.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}` : '';
+  ScreenRequests.closeModal(); info(`${p.name}와(과) 면담`, `${p.name}이(가) 당 운영에 대한 생각을 털어놓았습니다. 충성도 +${g}${u ? ` | ${FACS[p.fac]} 수장이라 당내 결속 +${u}` : ''}${ripple}${meetSay(p)}`);
 }
 // 면담에서 듣는 당내 분위기·소문·주요 인물 얘기. 게임 상태에서 뽑고, 충성이 높을수록 사실대로 말함(충성 0 → 40%, 100 → 100%)
 function meetSay(p) {

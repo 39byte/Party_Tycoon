@@ -85,6 +85,7 @@ function unityMonth() {
   if (!unityOn()) return;
   expireFactionDemand();
   const before = party('P').unity;
+  facDrift(poolList().filter(isMP), [leader(), facHead(1), facHead(2)]);
   driftUnity(d);
   if (party('P').unity < 50) sufferDisunity();
   queueConvention();

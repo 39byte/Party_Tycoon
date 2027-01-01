@@ -39,7 +39,7 @@ const rNews = (id, t) => wire(`[${partyName(id)}] ${t}`);
 // 영향력(swMul)도 따짐: 영향력 큰 수장일수록 면담·당직으로 달랠 가치가 크고, 징계는 그만큼 부담
 function rivAct(id) {
   const x = rxOf(id), L_ = rLead(id), sk = (L_?.skill ?? 60) / 100, opts = [];
-  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= Clock.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { h.mcd = Clock.day + 14; h.loy = clamp(h.loy + Math.round(4 + 8 * sk), 0, 100); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
+  for (const f of [1, 2]) { const h = rHead(id, f); if (h && (h.mcd ?? -1) <= Clock.day) { const du = (1 + 3 * sk) * (1 - h.loy / 100); opts.push({ u: rUnityVal(id, du) * swMul(h), go: () => { const g = Math.round(4 + 8 * sk); h.mcd = Clock.day + 14; h.loy = clamp(h.loy + g, 0, 100); facRally(h, g, rmps(id).filter(m => m !== rLead(id))); party(id).unity += du; if (random() < 0.3) rNews(id, `${L_?.name ?? '대표'} 대표, ${FACS[h.fac]} 수장 ${h.name} 의원과 회동`); } }); } }
   const h2 = rHead(id, 2) || rHead(id, 1), slot = ['sup', 'sec', 'flr'].find(k => { const f = holderOf(id, k); return !f || !f.fac; });
   if (h2 && slot && !['sup', 'sec', 'flr'].includes(h2.dpost?.k) && (slot !== 'flr' || h2.pos === 'd' || h2.pos === 'pr')) {
     const cur = holderOf(id, slot), cost = cur ? Math.max(0, cur.skill - h2.skill) / 100 : 0; // 유능한 주류 당직자를 내보내는 손해
@@ -59,6 +59,7 @@ function rivUnity() {
     const n = seatTotal(id), pub = GameState.current.pub?.[id] ?? 0, d = pub - (GameState.current.rpubM[id] ?? pub); GameState.current.rpubM[id] = pub;
     if (n < 20) { party(id).unity = 70; continue; }
     const x = rxOf(id), share = ['sup', 'sec', 'flr'].filter(k => holderOf(id, k)?.fac).length;
+    facDrift(rmps(id).filter(m => m !== rLead(id)), [rLead(id), rHead(id, 1), rHead(id, 2)]);
     ['sup', 'sec', 'flr'].forEach(k => { const f = holderOf(id, k); if (f) f.loy = clamp(f.loy + 1, 0, 100); });
     party(id).unity = clamp((party(id).unity ?? 70) + Logic.unityDrift({ seats: n, dPub: d }, 1) + 0.5 * share, 0, 100);
     if (party(id).unity < 50) { party(id).rw -= (50 - party(id).unity) / 50 * 0.3; const h = rHead(id, 2) || rHead(id, 1); if (h && random() < 0.3) rNews(id, `${h.name} 의원 "지도부가 한쪽 목소리만 듣는다" 공개 비판`); }
@@ -123,7 +124,8 @@ function leaderSwap(h) {
 }
 // 본부 '당내 정치 · 지도부 & 당직' 카드(시안): 결속 | 계파 분포·수장 → 주요 당직 3칸 → 요주의 인물 → 계파와 약속
 const FAC_C = ['var(--primary2)', 'var(--ok)', 'var(--warn)']; // 주류 | 소장파 | 비주류
-const loyBar = p => `<div class="fac-loy"><span>충성</span>${new Bar(p.loy, 'var(--loyal)')}<b class="num">${p.loy}</b></div>`;
+const loyBar = p => `<div class="fac-loy"><span>${loyAvgOf(p) ? '계파 충성' : '충성'}</span>${new Bar(loyShow(p), 'var(--loyal)')}<b class="num">${loyShow(p)}</b></div>`;
+const loySeg = () => `<span class="seg" role="group" aria-label="충성도 표시 방식">${[[0, '개인 충성'], [1, '계파 평균']].map(([v, t]) => `<button type="button" data-loyavg="${v}" aria-pressed="${!!Sound.set.loyAvg === !!v}">${t}</button>`).join('')}</span>`;
 const hqFace = (p, n) => `<button class="facebtn" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)} 정보 보기" title="인물 정보">${face(p, party('P').color, n)}</button>`;
 function facCard() {
   poolList().forEach(facInit); // 방금 들어온 의원(분당 흡수 등)은 달 정산 전까지 계파가 없어 'undefined'로 보이므로 먼저 정함
@@ -137,11 +139,11 @@ function facCard() {
       ? `<div class="who">${hqFace(p, 64)}<div><b class="hq-nm">${escapeHtml(p.name)}</b><div class="small muted">${FACS[p.fac]} | 역량 ${p.skill}</div></div></div>${loyBar(p)}<div class="hq-note${on ? ' on' : ''}">${on ? `${FACS[p.fac]} 배정 중 | 매달 결속 상승` : d}</div><button class="btn danger" data-post="${k}">해임</button>`
       : `<select data-postsel="${k}" aria-label="${n}에 앉힐 사람">${o || '<option value="">맡길 사람 없음</option>'}</select><div class="hq-note">${d}</div><button class="btn pri" data-post="${k}" ${o ? '' : 'disabled'}>${n} 임명</button>`}</div></div>`; };
   const promise = t => `<div class="hq-pledge"><b>${t}</b><span class="pill gold">이행 대기</span></div>`;
-  return `<div class="card" id="facCard"><h2>당내 정치 · 지도부 & 당직<span class="pill ${sc}">결속 ${st}</span><span class="hq-hr"><span class="pill">의원 <b class="num">${mps.length}</b>명</span><button class="btn sm danger" data-disc ${discWhy() ? 'disabled' : ''} title="결속↑ | 당원·충성↓${discWhy() ? ` (${discWhy()})` : ''}">비주류 징계</button></span></h2>
+  return `<div class="card" id="facCard"><h2>당내 정치 · 지도부 & 당직<span class="pill ${sc}">결속 ${st}</span><span class="hq-hr">${loySeg()}<span class="pill">의원 <b class="num">${mps.length}</b>명</span><button class="btn sm danger" data-disc ${discWhy() ? 'disabled' : ''} title="결속↑ | 당원·충성↓${discWhy() ? ` (${discWhy()})` : ''}">비주류 징계</button></span></h2>
     <div class="hq-fac"><div class="ppan hq-uni"><div class="pty-row"><span class="muted">당내 결속</span><b class="${sc}">${th} ${st}</b></div><div class="hq-uv"><b class="num ${sc}">${u}</b><span class="muted">/ 100 | ${sub}</span></div>${new Bar(u, u >= 50 ? 'var(--ok)' : u >= 30 ? 'var(--accent)' : 'var(--danger)')}</div>
-      <div class="ppan hq-dist"><div class="pty-row"><span class="muted">계파 분포 · 수장 (클릭해 면담)</span><span class="small">${FACS.map((n, f) => `${n} <b class="num">${cnt(f)}</b>`).join(' | ')}</span></div>
+      <div class="ppan hq-dist"><div class="pty-row"><span class="muted">계파 분포 · 수장 (면담하면 계파에 퍼짐)</span><span class="small">${FACS.map((n, f) => `${n} <b class="num">${cnt(f)}</b>`).join(' | ')}</span></div>
         <div class="fac-dist" role="img" aria-label="${FACS.map((n, f) => `${n} ${cnt(f)}명`).join(', ')}">${[0, 1, 2].map(f => `<i style="width:${cnt(f) / tot * 100}%;background:${FAC_C[f]}"></i>`).join('')}</div>
-        <div class="hq-heads">${heads.map(p => `<button class="hq-head" data-pinfo="p${p.id}" title="인물 정보 | 당내 면담">${face(p, party('P').color, 36)}<span><b>${escapeHtml(p.name)}</b><span class="small muted">${FACS[p.fac]} | 충성 ${p.loy}</span></span></button>`).join('')}</div></div></div>
+        <div class="hq-heads">${heads.map(p => `<button class="hq-head" data-pinfo="p${p.id}" title="인물 정보 | 당내 면담">${face(p, party('P').color, 36)}<span><b>${escapeHtml(p.name)}</b><span class="small muted">${FACS[p.fac]} | ${loyAvgOf(p) ? '계파 충성' : '충성'} ${loyShow(p)}</span></span></button>`).join('')}</div></div></div>
     <div class="hq-sh"><b>주요 당직 (${posts.length} / ${POSTS.length} 임명)</b><span class="small muted">비주류·소장파와 당직을 나누면 매달 결속이 오릅니다</span></div>
     <div class="hq-posts fac-posts">${POSTS.map(post).join('')}</div>
     ${watchCard()}
@@ -156,13 +158,15 @@ function watchCard() {
     const head = p.fac && facHead(p.fac) === p, why = [];
     if (head) why.push(`${FACS[p.fac]} 수장`);
     if (p === ch && GameState.current.conv != null) why.push('전당대회 도전 예상');
-    if (p.loy < 35) why.push('이탈표·탈당 위험');
+    const risk = loyRisk(p);
+    if (risk) why.push('이탈표·탈당 위험');
+    else if (p.loy < RISK) why.push('불만');
     else if (p.fac && p.loy < 50 && big && sway(p) >= sway(big)) why.push('영향력 큰 불만 세력');
     if (posts.includes(p) && p.loy < 45) why.push('당직자 불만');
-    return { p, why, head, r: (head ? 60 : 0) + 100 - p.loy + p.fame * 0.3 };
+    return { p, why, head, risk, r: (head ? 60 : 0) + 100 - p.loy + p.fame * 0.3 };
   }).filter(x => x.why.length).sort((a, b) => b.r - a.r).slice(0, 6);
   return `<section id="watchCard"><div class="hq-sh"><b>요주의 인물 (${xs.length}명)</b><span class="small muted">얼굴을 누르면 프로필에서 당내 면담을 진행할 수 있습니다</span></div>${xs.length
-    ? `<ul class="hq-watch">${xs.map(({ p, why }) => `<li${p.loy < 35 ? ' class="bad"' : ''}><div class="who">${hqFace(p, 44)}<div><b>${escapeHtml(p.name)}</b><div class="small muted">${FACS[p.fac]} | 충성 <b class="num${p.loy < 35 ? ' bad' : ''}">${p.loy}</b></div></div></div><div class="hq-tags">${why.map(w => `<span class="pill ${/위험/.test(w) ? 'bad' : 'gold'}">${w}</span>`).join('')}</div></li>`).join('')}</ul>`
+    ? `<ul class="hq-watch">${xs.map(({ p, why, risk }) => `<li${risk ? ' class="bad"' : ''}><div class="who">${hqFace(p, 44)}<div><b>${escapeHtml(p.name)}</b><div class="small muted">${FACS[p.fac]} | ${loyAvgOf(p) ? '계파 충성' : '충성'} <b class="num${risk ? ' bad' : ''}">${loyShow(p)}</b></div></div></div><div class="hq-tags">${why.map(w => `<span class="pill ${/위험/.test(w) ? 'bad' : 'gold'}">${w}</span>`).join('')}</div></li>`).join('')}</ul>`
     : '<p class="empty">아직 계파를 이끄는 수장이나 불만 세력이 없습니다.</p>'}</section>`;
 }
 // 무난해 보이는 대안도 늘 통하진 않음. 대표 역량이 높을수록 잘 풀림

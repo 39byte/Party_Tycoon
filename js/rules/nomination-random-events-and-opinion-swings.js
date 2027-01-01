@@ -514,7 +514,7 @@ const XEV = {
       leaderSwap(h);
       return `${h.name} 의원이 ${formatPercent(1 - share)}로 이겨 새 대표가 됐습니다. ${L_.name} 전 대표는 상임고문으로 물러납니다. 계파 구도가 뒤바뀌어 옛 주류가 비주류가 됐습니다. ${tone} 새 대표의 역량이 교섭·인터뷰 성공률에 그대로 들어갑니다.`;
     };
-    showEvent({ title: '전당대회', body: () => `총선이 끝나고 당 대표를 다시 뽑습니다. ${escapeHtml(L_.name)} 대표(인지도 ${Math.round(L_.fame)})에 맞서 ${FACS[h.fac]} 수장 ${escapeHtml(h.name)} 의원(인지도 ${Math.round(h.fame)}, 충성 ${h.loy})이 도전합니다. 당내 결속은 ${Math.round(party('P').unity)}입니다. 경선 규칙을 정하세요.`,
+    showEvent({ title: '전당대회', body: () => `총선이 끝나고 당 대표를 다시 뽑습니다. ${escapeHtml(L_.name)} 대표(인지도 ${Math.round(L_.fame)})에 맞서 ${FACS[h.fac]} 수장 ${escapeHtml(h.name)} 의원(인지도 ${Math.round(h.fame)}, ${loyAvgOf(h) ? '계파 충성' : '충성'} ${loyShow(h)})이 도전합니다. 당내 결속은 ${Math.round(party('P').unity)}입니다. 경선 규칙을 정하세요.`,
       ch: [{ t: '당원 투표 비중을 높인다', s: '당원 70% | 주류에 유리하지만 결속↓', run: () => run(0.7) },
         { t: '여론조사 비중을 높인다', s: '여론 70% | 인지도 대결', run: () => run(0.3) }] });
   },

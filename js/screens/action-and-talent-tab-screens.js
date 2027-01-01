@@ -18,7 +18,7 @@ const pShown = () => { const on = P_INC.filter(([k]) => talentRoleFilter[k]); re
 let pView = 'card', pFac = null; const talentQuickFilter = {}; // pFac: 계파 번호(null 전체) | talentQuickFilter: 빠른 필터 켬
 const P_QF = [['clean', '전과 없음만', p => !p.rec?.length], ['pres', '대선 가능 (40세↑)', p => p.age >= 40 && !p.ban], ['loy', `충성 ${LOY_WARN} 미만`, p => p.loy != null && p.loy < LOY_WARN, true]]; // 넷째: 계파가 있을 때만
 // 상태 배지: 이탈 위험 > 출마 중 > 전과 > 전과 없음
-const pStat = (p, uni, cands) => uni && p.loy != null && p.loy < RISK ? ['bad', '이탈 위험'] : cands.has(p.id) ? ['gold', '출마 중'] : p.rec?.length ? ['warn', `전과 ${p.rec.length}건`] : ['ok', '전과 없음'];
+const pStat = (p, uni, cands) => uni && loyRisk(p) ? ['bad', '이탈 위험'] : uni && !p.leader && p.loy < RISK ? ['warn', '불만'] : cands.has(p.id) ? ['gold', '출마 중'] : p.rec?.length ? ['warn', `전과 ${p.rec.length}건`] : ['ok', '전과 없음'];
 function pFoot(p, uni, cands, risk) {
   if (p.leader) return '';
   const meet = `<button class="talk" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)}와(과) ${uni ? '면담' : '대화'}" title="${uni ? '면담·대화' : '대화'}${p.talk?.length ? ` (들은 말 ${p.talk.length})` : ''}">${risk ? '긴급 면담' : uni ? '면담' : '대화'}</button>`;
@@ -29,12 +29,12 @@ function pPeople() {
   const rank = p => p.leader ? 0 : isPres(p) ? 1 : p.pos === 'd' ? 2 : isPR(p) ? 3 : isGovP(p) ? 4 : 5;
   const uni = unityOn(), facOn = difficulty().uni > 0, all = poolList(); all.forEach(facInit); if (pSort === 'loy' && !uni) pSort = 'def'; // 계파가 사라지면 충성 정렬도 해제
   if (!facOn) pFac = null; if (!uni) delete talentQuickFilter.loy;
-  const pVal = p => pSort === 'sway' ? sway(p) : p[pSort] ?? 0, cands = candIds(), P_PER = pView === 'card' ? 21 : 50; // 카드 3열 7줄 | 표 50줄
+  const pVal = p => pSort === 'sway' ? sway(p) : pSort === 'loy' ? loyShow(p) ?? 0 : p[pSort] ?? 0, cands = candIds(), P_PER = pView === 'card' ? 21 : 50; // 카드 3열 7줄 | 표 50줄
   const searchText = talentSearch.trim(), quickFilters = P_QF.filter(([k]) => talentQuickFilter[k]);
   const shown = pShown().filter(p => (!searchText || p.name.includes(searchText) || homeTxt(p).includes(searchText) || roleLabel(p).includes(searchText)) && (pFac == null || p.fac === pFac) && quickFilters.every(([, , f]) => f(p)));
   const pages = Math.max(1, Math.ceil(shown.length / P_PER)); pPage = Math.min(pPage, pages - 1); // 제명 등으로 쪽이 줄면 마지막 쪽으로
   const page = [...shown].sort((a, b) => pDir * (pSort === 'def' ? rank(a) - rank(b) : pVal(a) - pVal(b))).slice(pPage * P_PER, (pPage + 1) * P_PER);
-  const risky = p => uni && p.loy != null && p.loy < RISK, warnN = uni ? all.filter(p => !p.leader && p.loy != null && p.loy < LOY_WARN).length : 0;
+  const risky = p => uni && loyRisk(p), warnN = uni ? all.filter(p => !p.leader && p.loy != null && p.loy < LOY_WARN).length : 0;
   const badge = p => { const [c, t] = pStat(p, uni, cands); return `<span class="pill ${c} pst">${t}</span>`; };
   const cards = () => page.map(p => poolCard(p, {
     cls: risky(p) ? 'risk' : '', badge: badge(p),
@@ -48,7 +48,7 @@ function pPeople() {
     <tbody>${page.map(p => { const post = [p.leader && '당 대표', p.dpost?.k === 'adv' && '상임고문', postName(p)].filter(Boolean).join(' | ');
       return `<tr${risky(p) ? ' class="risk"' : ''}><td><button type="button" class="pwho" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)} 정보 보기">${face(p, party('P').color, 36)}<span><b>${escapeHtml(p.name)}</b><small>${basicInfo(p).filter(Boolean).join(' | ')}</small></span></button></td>
         <td>${escapeHtml(roleLabel(p) || '공직 없음')}${post ? ` <span class="pill gold">${escapeHtml(post)}</span>` : ''}</td>${facOn ? `<td><span class="pill ${FCLR[p.fac] || ''}">${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}</span></td>` : ''}
-        ${gradeCell(p.fame)}${gradeCell(p.skill)}${gradeCell(p.integ)}${gradeCell(sway(p))}${uni ? gradeCell(p.loy) : ''}<td>${badge(p)}</td><td class="r"><div class="pmg">${pFoot(p, uni, cands, risky(p))}</div></td></tr>`; }).join('')}</tbody></table></div>`;
+        ${gradeCell(p.fame)}${gradeCell(p.skill)}${gradeCell(p.integ)}${gradeCell(sway(p))}${uni ? gradeCell(loyShow(p)) : ''}<td>${badge(p)}</td><td class="r"><div class="pmg">${pFoot(p, uni, cands, risky(p))}</div></td></tr>`; }).join('')}</tbody></table></div>`;
   const cnt = f => all.filter(f).length, chip = (attr, k, n, on, c) => `<button class="btn${on ? ' pri' : ''}" data-${attr}="${k}" aria-pressed="${on}">${n}${c != null ? ` <b class="num">${c}</b>` : ''}</button>`;
   const blockedReason = blockReason('talent'), recruit = `<button class="btn pri" data-act="talent" ${blockedReason ? 'disabled' : ''}>${talOpen() ? '이어서 영입' : '인재 영입'}</button>`;
   return `<div class="card ptab"><div class="phead"><h2>인재풀</h2><span class="pcap"><b class="num">${all.length} / ${POOL_MAX}</b>${new Bar(all.length / POOL_MAX * 100)}</span>${warnN ? `<span class="pill bad">충성 주의 ${warnN}명</span>` : ''}

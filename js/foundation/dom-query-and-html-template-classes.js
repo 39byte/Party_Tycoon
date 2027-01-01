@@ -25,7 +25,7 @@ const face = (p, c, s = 44) => {
 };
 let itipN = 0;
 const infoTip = html => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="itip${++itipN}">i</button><span class="tipbox" role="tooltip" id="itip${itipN}">${html}</span></span>`;
-const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [['충성', p.loy, 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
+const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성', loyShow(p), 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
 const RISK = 35, LOY_WARN = 45; // 충성 35 미만 이탈표·탈당 위험(본부 요주의 인물과 같은 기준) | 45 미만 충성 주의
 const grade = v => v == null ? '' : v >= 80 ? ' g-hi' : v <= 40 ? ' g-lo' : ''; // 능력치 숫자 색: 80↑ 초록, 40↓ 빨강
 // 인물 서류철 카드(asset/remake 시안): 왼쪽 사진·이름·당직·계파 | 오른쪽 기본 정보·당직 외 직책·능력치·버튼
@@ -38,7 +38,7 @@ const BD_CLR = { '#F97316': 'orange', '#7C3AED': 'purple', '#0D9488': 'teal', '#
 const bdImg = (c, b) => BD_CLR[c] ? `asset/bd/${BD_CLR[c]}-${b}.webp` : '';
 const dosFace = (p, c) => face(p, c, 512).replace(/asset\/portrait\/(portrait-[\w-]+)\.png/, 'asset/portrait/cut-$1.webp'); // 기본 초상은 배경을 지운 그림을 돔 배경 위에 올림
 function dosCard(p, o) {
-  const stats = [['인지도', p.fame, '#4aa8f0'], ['역량', p.skill, '#34d399'], ['청렴', o.hide ? null : p.integ, '#f5c242'], ...(o.loy && p.loy != null ? [['충성도', p.loy, p.loy < RISK ? '#f87171' : '#8b9cf4']] : []), ...(o.sw != null ? [['영향력', o.sw, '#c084fc']] : [])];
+  const stats = [['인지도', p.fame, '#4aa8f0'], ['역량', p.skill, '#34d399'], ['청렴', o.hide ? null : p.integ, '#f5c242'], ...(o.loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성도', loyShow(p), loyShow(p) < RISK ? '#f87171' : '#8b9cf4']] : []), ...(o.sw != null ? [['영향력', o.sw, '#c084fc']] : [])];
   const rec = o.rec?.length ? `전과: ${o.rec.join(', ')}${p.ban ? ' | 피선거권 없음' : ''}` : '';
   return `<div class="dp${o.cls ? ` ${o.cls}` : ''}"><div class="in"><div class="l"><div class="frame"><${o.key ? `button type="button" data-pinfo="${o.key}" aria-label="${escapeHtml(p.name)} 정보 보기"` : 'div'} class="photo bd bd-${o.bd || bdOf(p)}${bdImg(o.c, o.bd || bdOf(p)) ? ' bdi' : ''}" style="--pc:${o.c}${bdImg(o.c, o.bd || bdOf(p)) ? `;--img:url(${bdImg(o.c, o.bd || bdOf(p))})` : ''}">${dosFace(p, o.c)}</${o.key ? 'button' : 'div'}>${rec ? `<button type="button" class="rec" aria-label="${escapeHtml(rec)}">${icon('i-law')}</button><span class="rectip" aria-hidden="true">${escapeHtml(rec)}</span>` : ''}</div>
     <h3 class="nm">${escapeHtml(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${escapeHtml(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${escapeHtml(o.fac)}</span>` : ''}</div>` : ''}</div>

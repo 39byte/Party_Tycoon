@@ -192,6 +192,7 @@ function mapZoom(svg, modal) {
 }
 function bindPanel(panel) {
   panel.querySelector('[data-disc]')?.addEventListener('click', discModal);
+  panel.querySelectorAll('[data-loyavg]').forEach(b => b.onclick = () => { Sound.set.loyAvg = b.dataset.loyavg === '1'; Sound.saveSet(); ScreenRequests.renderPanel(); });
   panel.querySelectorAll('[data-post]').forEach(b => b.onclick = () => { const k = b.dataset.post; postSet(k, +panel.querySelector(`[data-postsel="${k}"]`)?.value); });
   const zoomMap = panel.querySelector('.kmap.zoom'); if (zoomMap) mapZoom(zoomMap, panel);
   // 행정 사업은 사업 고르는 창에 비용이 따로 나오므로 확인 창 없이

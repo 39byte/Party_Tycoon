@@ -250,6 +250,11 @@ console.log('ok');
   assert.strictEqual(L.unityDrift({ seats: 20, dPub: 3 }), -0);
   assert.strictEqual(L.unityDrift({ seats: 150, dPub: -1, cut: 1, off: 2 }, 0.5), -4.5);
   assert.strictEqual(L.DIFF.rookie.uni, 0); }
+// 계파 관리: 충성 50이면 상승폭의 40%가 영향력 배율만큼 퍼지고 높을수록 줄어듦 | 수장 쪽으로 따라가되 주류는 절반, 작은 차이도 1씩
+{ assert.strictEqual(L.facSpread(10, 1), 4); assert.strictEqual(L.facSpread(10, 2), 8); assert.strictEqual(L.facSpread(10, 2, 90), 2); assert.strictEqual(L.facSpread(10, 2, 100), 0);
+  assert.strictEqual(L.facCool(80), 76); assert.strictEqual(L.facCool(52), 50); assert.strictEqual(L.facCool(30), 30);
+  assert.strictEqual(L.facFollow(40, 80), 44); assert.strictEqual(L.facFollow(40, 80, true), 41); assert.strictEqual(L.facFollow(65, 80, true), 65); assert.strictEqual(L.facFollow(80, 40, true), 78);
+  assert.strictEqual(L.facFollow(52, 50), 51); assert.strictEqual(L.facFollow(50, 50), 50); }
 // 전당대회: 결속·충성이 높으면 당원 표는 대표 쪽, 여론 비중을 높이면 인지도 대결에 가까워짐
 { const a = L.convVote({ memW: 0.7, unity: 70, loyH: 60, fameL: 30, fameH: 30 }), b = L.convVote({ memW: 0.7, unity: 20, loyH: 30, fameL: 30, fameH: 30 });
   assert(a > 0.5 && b < a);
