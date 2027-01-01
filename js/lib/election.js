@@ -173,7 +173,7 @@ function nomFill(camp) {
 function prRec(c) {
   // 비례 예상 의석도 발표된 여론조사로
   const ns = pubShares(), ids = ['P', ...TR_IDS, 'O'];
-  const exp = Logic.allocatePR(ids.map(id => ({ id, votes: prWeight(c, id, ns), district: id === 'P' || id === 'O' ? 0 : distSeats(id) }))).P;
+  const exp = allocPR(c, ids, ns).P;
   const ps = nomPool(c);
   return { exp, n: Math.min(LAW.prSeats, 2 * ps.filter(p => p.gender === 'F').length, ps.length, Math.max(2, Math.ceil(exp * 1.3) + 1)) };
 }
@@ -488,8 +488,8 @@ const prWeight = (c, id, ns) => id === 'P' ? ns.P * 1.15 * campMul(c, 'P', '') *
 // x = { c 선거, r 지역, d 선거구(총선만), race 토론 자리, id 당, p 그 당 후보, cand 우리 등록 후보 기록 }
 const MODIFIERS = {
   rival: [
-    x => x.d && (x.id === 'A' || x.id === 'B') ? 1 + 0.12 * ((party(x.id).seatRec.d[x.r.k] || 0) / x.r.seats) : 1, // 총선 거대 양당 현역 프리미엄
-    x => Clock.day - (x.p?.hit ?? -999) < 120 ? 0.88 : 1, // 최근 의혹 보도된 후보
+    x => x.d && (x.id === 'A' || x.id === 'B') ? incumbMul(x.id, x.r) : 1, // 총선 거대 양당 현역 프리미엄
+    x => hitMul(x.p), // 최근 의혹 보도된 후보
     x => campMul(x.c, x.id, x.r.k, x.race), // 선거운동
     x => candMul(x.p), // 후보 개인
   ],
@@ -498,21 +498,21 @@ const MODIFIERS = {
     x => candMul(x.p),
     x => campMul(x.c, 'P', x.r.k, x.race),
     x => 1 + x.cand.spendB, // 선거운동비
-    x => !x.d && region(x.r).govParty === 'P' ? 1 + ((region(x.r).ops ?? opsBase('P', x.r.k)) - opsBase('P', x.r.k)) / 100 : 1, // 지선: 우리 단체장의 행정 지지도
+    x => !x.d && region(x.r).govParty === 'P' ? opsMul(x.r) : 1, // 지선: 우리 단체장의 행정 지지도
   ],
 };
 
 // 보궐은 곱하는 묶음이 본선거와 달라 따로 둠(합치면 실수 끝자리가 달라짐). 선거운동 효과 없음
 MODIFIERS.byeRival = [
-  x => x.d === 'mp' && (x.id === 'A' || x.id === 'B') ? 1 + 0.12 * ((party(x.id).seatRec.d[x.r.k] || 0) / x.r.seats) : 1,
+  x => x.d === 'mp' && (x.id === 'A' || x.id === 'B') ? incumbMul(x.id, x.r) : 1,
   x => candMul(x.p),
-  x => Clock.day - (x.p?.hit ?? -999) < 120 ? 0.88 : 1, // 최근 악재
+  x => hitMul(x.p), // 최근 악재
 ];
 
 MODIFIERS.byeMine = [
   x => candMul(x.p),
   x => 1 + (x.cand.spendB ?? NAT_SPEND[x.cand.tier].b),
-  x => x.d === 'gov' && region(x.r).govParty === 'P' && !region(x.r).gact ? 1 + ((region(x.r).ops ?? opsBase('P', x.r.k)) - opsBase('P', x.r.k)) / 100 : 1,
+  x => x.d === 'gov' && region(x.r).govParty === 'P' && !region(x.r).gact ? opsMul(x.r) : 1,
 ];
 
 const mulMods = (list, x) => list.reduce((m, f) => m * f(x), 1);
@@ -569,7 +569,7 @@ function simGeneral(camp) {
   for (const id in rawVotes) partyVotes[id] = rawVotes[id] / rawTotal;
 
   // 비례대표 개표: 같은 유권자가 한 장 더(투표수는 지역 투표율 합), 무효표가 지역구보다 많음
-  const prBallots = ballots(LAW.voters, sum(regionList.map(r => r.electors * turnout[r.k])) / LAW.voters, partyVotes, LAW.invalid.pr);
+  const prBallots = ballots(LAW.voters, turnoutAll(turnout), partyVotes, LAW.invalid.pr);
   const dist = id => sum(Object.values(seatsD[id]));
   const { pr: prSeats, lostPR } = Tally.mmp(partyVotes, prBallots.v, Object.fromEntries(Object.keys(partyVotes).map(id => [id, id === 'O' ? 0 : sum(Object.values(seatsD[id]))])), filing ? Election.prs(camp).length : null);
   return { seatsD, pr: prSeats, pv: partyVotes, prB: prBallots, pDist, lostPR, wins, races };
@@ -594,7 +594,7 @@ function simGov(c) {
     if (cand) mine.push({ k: r.k, name: cand.name, person: cand.person, g: cand.gender, age: cand.age, sk: lp.skill, share: res.v.P, votes: b.v.P, win: res.win === 'P', winner: res.win, cost: cand.dep + cand.spend });
   }
 
-  return { win, mine, wins, races, to: sum(regionList.map(r => r.electors * to[r.k])) / LAW.voters };
+  return { win, mine, wins, races, to: turnoutAll(to) };
 }
 
 // 대선 후보 단일화한 당(푸른내일당·반석당). 옛 저장의 true는 푸른내일당
@@ -754,7 +754,7 @@ const AFTER = [
     const view = { ...x.out.view, refund: x.refund, ...(Election.filing(x.c) && { filed: true }) };
     x.rec = addResult({ d: Clock.day, name: x.c.name, kind: x.c.type, key: x.c.key, t: x.out.line, races: x.out.races, psum: x.out.psum, view });
   },
-  x => { if (seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0) > x.won0) uniAdd(6); }, // 선거에서 자리가 늘면 당이 뭉침
+  x => { if (powerScore() > x.won0) uniAdd(6); }, // 선거에서 자리가 늘면 당이 뭉침
   x => { GameState.current.done[x.c.key] = true; Calendar.close(x.c.key); x.ach = achNew(); }, // 업적 알림은 부른 쪽에서
 ];
 

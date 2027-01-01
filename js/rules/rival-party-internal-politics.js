@@ -121,7 +121,7 @@ function rivConv(id) {
 
   // 대표 교체: 이긴 계파가 주류, 옛 주류는 비주류. 새 대표 인지도가 당 인지도에 반영
   const hf = h.fac;
-  rmps(id).forEach(f => { if (f.fac === 0) f.fac = 2; else if (f.fac === hf) f.fac = 0; });
+  rmps(id).forEach(toDissent(hf));
   L_.loy = 30; h.fac = 0; h.loy = 90; unseat(L_); seat(h, id, 'lead'); x.out = null;
   party(id).fame = clamp(party(id).fame + (h.fame - L_.fame) * 0.3, 5, 95); party(id).unity = Math.max(party(id).unity, 60);
   rNews(id, `전당대회 이변… ${FACS[hf]} ${h.name} 의원 ${formatPercent(1 - share)}로 새 대표 선출, ${L_.name} 대표 낙선.${tone}`);
@@ -143,7 +143,7 @@ function splitParty() {
 // 대표 교체: 이긴 수장이 대표, 그 계파가 주류가 되고 옛 주류는 비주류로. 옛 대표는 상임고문으로 인재풀에 남음. 당직은 새로 정함
 function leaderSwap(h) {
   const old = leader(), hf = h.fac;
-  poolList().forEach(p => { if (p.fac === 0) p.fac = 2; else if (p.fac === hf) p.fac = 0; });
+  poolList().forEach(toDissent(hf));
   unseat(old); seat(old, 'P', 'adv'); if (old.job === '당 대표') old.job = '전 당 대표'; old.loy = 30; seat(h, 'P', 'lead'); h.fac = 0; h.loy = 90;
   clearPosts('P'); party('P').unity = Math.max(party('P').unity, 60);
 }

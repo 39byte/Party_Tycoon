@@ -4,7 +4,7 @@
 function poolCard(p, o = {}) {
   facInit(p);
   const uni = unityOn(), cab = presidency.postOf(p);
-  return dosCard(p, { c: party('P').color, bd: cab ? 'blue' : undefined, info: basicInfo(p), roles: [roleLabel(p), cab?.n], post: [p.leader && '당 대표', p.dpost?.k === 'adv' && '상임고문', postName(p)].filter(Boolean).join(' | '),
+  return dosCard(p, { c: party('P').color, bd: cab ? 'blue' : undefined, info: basicInfo(p), roles: [roleLabel(p), cab?.n], post: titlesOf(p),
     fac: difficulty().uni > 0 ? `${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}` : '', rec: p.rec, loy: uni, sw: sway(p), ...o });
 }
 

@@ -49,7 +49,7 @@ class Presidency {
   // 한 달: 내각 | 여론조사 | 다른 당 대통령의 정책 발표
   monthly() {
     if (this.ruling() && !presidency.acting) this.cabMonth();
-    else if (!presidency.acting) { const hot = CAB.find(c => c.is.includes(GameState.current.issue)); if (hot) this.apprAdd((this.skillOf(hot.k) - 60) * 0.04); } // 다른 당 집권: 핵심 쟁점 담당 장관 성적도 같은 식
+    else if (!presidency.acting) { const hot = hotCab(); if (hot) this.apprAdd((this.skillOf(hot.k) - 60) * 0.04); } // 다른 당 집권: 핵심 쟁점 담당 장관 성적도 같은 식
     if (!presidency.acting) { presidency.last = presidency.appr; if (!pollBanned()) wire(`여론조사: ${this.title()} 국정 지지율 ${Math.round(presidency.appr)}%`, 'pres'); }
     // 대통령도 정책을 낸다(우리가 집권하면 우리 몫)
     if (!this.ruling() && random() < 0.4) GameState.current.queue.push({ ev: 'policy' });
@@ -69,7 +69,7 @@ class Presidency {
     const cab = presidency.cab ??= {}, cs = candIds();
     for (const c of CAB) { const p = cab[c.k]; if (p == null) continue; const on = alive(p);
       if (!on || p.ban || isGovP(p) || cs.has(p.id)) { delete cab[c.k]; if (on) addLog(`${p.name} ${c.n} 사퇴`); } }
-    const hot = CAB.find(c => c.is.includes(GameState.current.issue)), m = hot && this.member(hot.k);
+    const hot = hotCab(), m = hot && this.member(hot.k);
     if (hot) this.apprAdd(m ? (m.skill - 60) * 0.04 : -0.5);
     for (const c of CAB) { const p = this.member(c.k); if (!p) continue;
       if (p.skill < 95 && random() < 0.05) p.skill++;

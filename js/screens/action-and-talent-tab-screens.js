@@ -55,7 +55,7 @@ function pPeople() {
   const FCLR = ['blue', 'ok', 'gold'], gradeCell = v => `<td class="n num${grade(v)}">${v == null ? '?' : Math.round(v)}</td>`;
 
   const table = () => `<div class="ptbl-w"><table class="ptbl"><colgroup><col class="c-who"><col class="c-role">${facOn ? '<col class="c-fac">' : ''}${'<col class="c-n">'.repeat(uni ? 5 : 4)}<col class="c-st"><col class="c-mg"></colgroup><thead><tr><th>인물</th><th>직책 | 당직</th>${facOn ? '<th>계파</th>' : ''}${headerCell('fame', '인지도')}${headerCell('skill', '역량')}${headerCell('integ', '청렴')}${headerCell('sway', '영향력')}${uni ? headerCell('loy', '충성') : ''}<th>전과 | 상태</th><th class="r">관리</th></tr></thead>
-    <tbody>${page.map(p => { const post = [p.leader && '당 대표', p.dpost?.k === 'adv' && '상임고문', postName(p)].filter(Boolean).join(' | ');
+    <tbody>${page.map(p => { const post = titlesOf(p);
       return `<tr${risky(p) ? ' class="risk"' : ''}><td><button type="button" class="pwho" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)} 정보 보기">${face(p, party('P').color, 36)}<span><b>${escapeHtml(p.name)}</b><small>${basicInfo(p).filter(Boolean).join(' | ')}</small></span></button></td>
         <td>${escapeHtml(roleLabel(p) || '공직 없음')}${post ? ` <span class="pill gold">${escapeHtml(post)}</span>` : ''}</td>${facOn ? `<td><span class="pill ${FCLR[p.fac] || ''}">${FACS[p.fac]}${uni && p.fac && facHead(p.fac) === p ? ' 수장' : ''}</span></td>` : ''}
         ${gradeCell(p.fame)}${gradeCell(p.skill)}${gradeCell(p.integ)}${gradeCell(sway(p))}${uni ? gradeCell(loyShow(p)) : ''}<td>${badge(p)}</td><td class="r"><div class="pmg">${pFoot(p, uni, cands, risky(p))}</div></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -107,7 +107,7 @@ function askModal({ title, key, label, aria, askers, body, odds, oddsOf, go, run
 }
 
 function questionModal() {
-  const xs = qAskers(), opp = !presidency.ruling(), hot = CAB.find(c => c.is.includes(GameState.current.issue));
+  const xs = qAskers(), opp = !presidency.ruling(), hot = hotCab();
   askModal({ title: '대정부 질문', key: 'qmp', label: '질문자', aria: '질문할 의원', askers: xs, body: `<p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${issueOf(GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
     <div class="dplist">${CAB.map(c => { const m = presidency.minister(c.k), col = m && (m.party ? partyColor(m.party) : party('P').color);
       return `<div class="dpi"><h3>${c.n}${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</h3>${m ? dosCard(m, { c: col, bd: 'blue', info: basicInfo(m), roles: [c.n], rec: m.rec, hide: true, extra: `<div class="extra">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-qk="${c.k}">질문</button>` }) : '<div class="pcard"><p class="empty">공석</p></div>'}</div>`; }).join('')}</div>`,
@@ -190,7 +190,7 @@ function talentModal() {
 
   ScreenRequests.openModal({
     title: '인재 영입', wide: 'x', tut: 'tal',
-    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal).skill}). 재사용 대기가 끝나기 전(${fdate(GameState.current.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${GameState.current.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
+    html: `<p class="muted small">영입비는 후보 점수(인지도·청렴·전과·역량)가 높을수록 가파르게 오르고, 전과가 있으면 더 크게 떨어집니다. 당의 인지도·신뢰도와 대표 역량이 높을수록 뛰어난 인재가 찾아옵니다(지금 역량 상한 ${talentMax().skill}). 재사용 대기가 끝나기 전(${fdate(GameState.current.tal.until)})까지는 창을 닫아도 남은 후보를 행동력·탐색비 없이 이어서 영입할 수 있습니다.</p><details class="dd" style="width:max-content;margin-bottom:8px"><summary class="btn" aria-label="후보 정렬"></summary><div class="ddm" role="group" aria-label="정렬 기준">${T_SORT.map(([k, n]) => `<button class="btn" data-tsort="${k}">${n}</button>`).join('')}</div></details><div class="dplist tal">${cands.map((p, i) => `<div class="dpi" data-ci="${i}">${dosCard(p, { c: party('P').color, info: basicInfo(p), roles: [], rec: p.rec, extra: p.ban ? '<div class="extra bad">피선거권 없음 (공직선거법 제19조)</div>' : '', foot: `<button type="button" class="talk" data-i="${i}" ${GameState.current.money < fee(p) ? 'disabled' : ''}>영입 (${p.free ? '무료' : formatWon(fee(p))})</button>` })}</div>`).join('')}</div>
       <div class="btns" style="margin-top:12px"><button class="btn" data-all="1">남은 후보 모두 영입</button><span class="push"></span><button class="btn" data-close>닫기</button></div>`,
     // 닫기는 '모두 영입'과 같은 줄에
     // 창을 닫지 않고 여러 명 영입 가능. 영입한 후보는 '영입 완료'로 잠김

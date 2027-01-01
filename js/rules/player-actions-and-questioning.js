@@ -169,7 +169,7 @@ const POL_OFF_DAYS = 45;
 // 인재 영입 후보 S.tal = { until 재사용 대기 끝, cands 후보, got 영입한 번호 }. 대기가 끝나기 전엔 창을 닫아도 남은 후보를 이어서 영입
 // 후보 25명: 당 등급(L.talentCap)의 역량 상한으로 자르고, 점수 Logic.TAL_HI 이상 고능력자는 정확히 n명(기대값 cap.hi를 무작위 반올림)
 function talentBatch() {
-  const cap = Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal), n = Math.floor(cap.hi + random()), hi = p => Logic.candScore(p) >= Logic.TAL_HI;
+  const cap = talentMax(), n = Math.floor(cap.hi + random()), hi = p => Logic.candScore(p) >= Logic.TAL_HI;
   const cs = Array.from({ length: 25 }, () => genPerson({ fameAdd: random() < 0.2 ? 25 : 0 }));
   for (const p of cs) p.skill = Math.min(p.skill, cap.skill);
   const his = cs.filter(hi).sort(byCandScore);

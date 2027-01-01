@@ -82,7 +82,7 @@ function mpOut(p, why, noSucc) {
 function seatVoid(why, noSucc) {
   const ps = poolList().filter(p => p.pos === 'd'), pr = poolList().filter(isPR), p = ps.length ? pick(ps) : pr.length ? pick(pr) : null;
   if (p) { mpOut(p, why, noSucc); return true; }
-  const ks = Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0);
+  const ks = ourDistricts();
   if (ks.length) { ByElection.create(pick(ks), 'P', why); return true; }
   if (party('P').seatRec.pr > 0) { vacatePr(why); return true; }
   return false;

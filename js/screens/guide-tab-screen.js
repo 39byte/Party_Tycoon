@@ -6,7 +6,7 @@ function nextSteps() {
   if (GameState.current.over) return [['게임이 끝났습니다. 저장 창에서 새 게임을 시작하세요.', '', true]];
   const out = [];
   if (GameState.current.money < 0) out.push([`자금이 바닥났습니다(${GameState.current.negDays}일째). ${Math.max(0, difficulty().broke - GameState.current.negDays)}일 안에 흑자로 돌리지 못하면 해산합니다. 후원의 밤으로 모금하세요.`, 'act', true]);
-  if (GameState.current.money >= 0 && !blockReason('fund') && fundCap() > (GameState.current.fund.year === thisYear() ? GameState.current.fund.raised : 0)) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
+  if (GameState.current.money >= 0 && !blockReason('fund') && fundCap() > (fundRaised(thisYear()))) out.push(['후원의 밤을 열 수 있습니다. 지지자 후원을 비용 없이 모으는 합법적인 주 수입원이니 열릴 때마다 챙기세요.', 'act']);
   if (GameState.current.grace != null) out.push([`정당 등록요건 미달: ${fdate(GameState.current.grace)}까지 시·도당 5곳(각 당원 1,000명)을 회복하세요.`, 'org', true]);
   if (GameState.current.phase === 'reg' && Clock.day - GameState.current.lastPart > 3 * 365) out.push([`4년간 선거에 나가지 않으면 등록이 취소됩니다(${fdate(partDeadline())}까지). 다음 선거에 후보를 내세요.`, 'elec', true]);
 

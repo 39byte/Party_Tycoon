@@ -117,6 +117,28 @@ const electionYear = y => SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear(
 const partDeadline = () => GameState.current.lastPart + 4 * 365; // 이날까지 선거에 안 나가면 등록 취소(정당법 제44조)
 const capAap = () => { GameState.current.aap = Math.min(GameState.current.aap, aapMax()); };
 const admRegion = () => R_ADM.some(r => r.k === selReg) ? selReg : R_ADM[0].k; // 선거 화면에서 고른 시·도
+const isPoolMember = p => poolList().some(q => q.id === p.id);
+const titlesOf = p => [p.leader && '당 대표', p.dpost?.k === 'adv' && '상임고문', postName(p)].filter(Boolean).join(' | '); // 당 대표 · 고문 · 당직
+const toDissent = hf => f => { if (f.fac === 0) f.fac = 2; else if (f.fac === hf) f.fac = 0; }; // 지도부가 뒤집히면 주류 → 비주류, 새 수장 계파(hf) → 주류
+const ourDistricts = () => Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0); // 우리 지역구 의석이 있는 시·도
+
+const hotCab = () => CAB.find(c => c.is.includes(GameState.current.issue)); // 지금 쟁점 담당 장관
+const activeFx = () => GameState.current.fx.filter(f => f.until > Clock.day);
+const recentEthics = () => (GameState.current.ethics || []).filter(d => Clock.day - d < ETH_WIN);
+const fundRaised = y => GameState.current.fund.year === y ? GameState.current.fund.raised : 0; // 그 해에 모은 후원금
+const talentMax = () => Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal);
+const powerScore = () => seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0); // 의석 + 단체장 + 대통령 가점
+
+// 선거 계산과 화면이 같이 쓰는 식
+const allocPR = (c, ids, ns) => Logic.allocatePR(ids.map(id => ({ id, votes: prWeight(c, id, ns), district: id === 'P' || id === 'O' ? 0 : distSeats(id) }))); // 비례 의석 배분
+const rivalIds = c => Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)); // 단일화 상대를 뺀 대선 상대
+const turnoutAll = t => sum(regionList.map(r => r.electors * t[r.k])) / LAW.voters; // 전국 투표율
+const opsMul = r => 1 + ((region(r).ops ?? opsBase('P', r.k)) - opsBase('P', r.k)) / 100; // 단체장 직무 평가 배율
+const incumbMul = (id, r) => 1 + 0.12 * ((party(id).seatRec.d[r.k] || 0) / r.seats); // 총선 거대 양당 현역 프리미엄
+const hitMul = p => Clock.day - (p?.hit ?? -999) < 120 ? 0.88 : 1; // 피습 등 타격 뒤 120일 감점
+
+const tierText = (t, pct) => Logic.TIERS.map((n, i) => `${n} ${pct(t[i])}%`).join(', '); // 지지층 분포 읽어주기
+const supportFill = q => `color-mix(in srgb,var(--party) ${Math.round(8 + clamp(region(q).pub() / 45, 0, 1) * 82)}%,#273244)`; // 지도: 우리 지지 농도
 const isAhead = e => e.day >= Clock.day && !GameState.current.done[e.key]; // 아직 치르지 않은 일정
 const regClose = c => c.day - LAW.regDeadline[c.type]; // 후보 등록 마감일
 const onCooldown = k => (GameState.current.cd[k] || 0) > Clock.day;

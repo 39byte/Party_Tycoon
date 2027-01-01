@@ -153,9 +153,9 @@ function selfScandal(p, who, kind, k) {
   showEvent({ title: '소속 정치인 논란', side: () => '<h3>논란 당사자</h3>' + evProf(p, party('P').color, [roleText(p), p.age && `${sexName(p.gender)} | ${p.age}세`, p.job && `출신 직업: ${p.job}`], [roleLabel(p)]), body: () => `${escapeHtml(t)}. 당 지도부와 상의 없이 벌어진 일입니다. ${escapeHtml(atkBody(a, '즉각 사퇴를 요구하며 맹공에 나섰고,', '논평으로 진상 규명을 요구했고,'))} 우리 당 지지율이 흔들립니다.${escapeHtml(gapNote(att))}`,
     ch: [{ t: '즉각 사과하고 당직 정지', s: '파장 절반으로', run: () => { GameState.current.buzz += hit * 0.5; PlayerStanding.trust += 0.5; if (!p.temp) bump(p, 'integ', 10); return '빠른 사과로 불길이 잦아들었습니다.'; } },
       { t: '"왜곡·짜깁기"라며 감싼다', s: `통하면 ${att ? '역공' : '진화'}, 아니면 더 커짐 | 청렴할수록 유리`, run: () => { if (vsLuck(clamp(0.1 + p.integ * 0.007, 0.1, 0.8), att)) { GameState.current.buzz += hit * 0.9; if (!att) return '해명이 받아들여지며 논란이 잦아들었습니다.'; party(att).rw -= s; trustAll(att, -s); amBf('self', att, s); return '사건의 실체가 드러나며 상대 당 공세가 역풍을 맞았습니다.'; } GameState.current.buzz -= hit * 0.6; PlayerStanding.trust -= 1.5; return '감싸기가 "내로남불"로 번지며 파장이 커졌습니다.'; } },
-      { t: '윤리위원회 징계 회부', s: `신뢰↑ | 당원 일부 반발${(GameState.current.ethics || []).filter(d => Clock.day - d < ETH_WIN).length >= ETH_MAX ? ' | 잦은 징계로 지지율↓' : ''}`, run: () => { GameState.current.buzz += hit * 0.6; PlayerStanding.trust += 1; for (const r of regionList) region(r).members = Math.round(region(r).members * 0.99);
+      { t: '윤리위원회 징계 회부', s: `신뢰↑ | 당원 일부 반발${recentEthics().length >= ETH_MAX ? ' | 잦은 징계로 지지율↓' : ''}`, run: () => { GameState.current.buzz += hit * 0.6; PlayerStanding.trust += 1; for (const r of regionList) region(r).members = Math.round(region(r).members * 0.99);
         // 8주 안에 3번째 회부부터는 "당이 콩가루"라는 인상에 지지율 소폭 하락(넘친 만큼 1씩)
-        GameState.current.ethics = [...(GameState.current.ethics || []).filter(d => Clock.day - d < ETH_WIN), Clock.day]; const over = GameState.current.ethics.length - ETH_MAX;
+        GameState.current.ethics = [...recentEthics(), Clock.day]; const over = GameState.current.ethics.length - ETH_MAX;
         if (over > 0) GameState.current.buzz -= over;
         return `당 윤리위가 징계에 착수했습니다. 일부 당원은 "너무 가혹하다"며 반발합니다.${over > 0 ? ` 최근 ${ETH_WIN / TURN}주 사이 ${GameState.current.ethics.length}번째 징계 회부라 "당이 내분으로 흔들린다"는 말이 돌며 지지율이 조금 내려갔습니다.` : ''}`; } },
       ...(att ? [{ t: '상대 당 과거 사례로 맞불', s: '인지도↑ | 관계↓', run: () => { PlayerStanding.fame += 1; GameState.current.buzz += hit * 0.2; party(att).rw -= 0.8; relAdd(att, -6, '맞불 폭로'); amBf('self', att, 0.5 * s); return '진흙탕 공방으로 번졌습니다. 양쪽 모두 상처를 입었습니다.'; } }] : [])] });
@@ -653,7 +653,7 @@ const XEV = {
   },
 
   budget: () => showEvent({ title: '새해 예산안 심사', body: () => `법정 처리시한을 앞두고 예산 협상이 한창입니다. 우리 당 의석은 ${seatTotal('P')}석입니다.`,
-    ch: [{ t: '지역 예산을 챙긴다', s: '지역 당원↑', run: () => { const ks = Object.keys(party('P').seatRec.d).filter(k => party('P').seatRec.d[k] > 0), k = ks.length ? pick(ks) : party('P').home; region(k).addMembers(randomBetween(500, 1500)); PlayerStanding.trust += 0.5; return `${region(k).n} 숙원사업 예산을 따냈습니다.`; } },
+    ch: [{ t: '지역 예산을 챙긴다', s: '지역 당원↑', run: () => { const ks = ourDistricts(), k = ks.length ? pick(ks) : party('P').home; region(k).addMembers(randomBetween(500, 1500)); PlayerStanding.trust += 0.5; return `${region(k).n} 숙원사업 예산을 따냈습니다.`; } },
       { t: '복지 예산 증액 요구', s: '성공하면 신뢰↑', run: () => { if (luck(0.6)) { PlayerStanding.trust += 2; return '돌봄 예산 증액을 따냈습니다.'; } PlayerStanding.trust -= 0.5; return '증액 요구가 막판 협상에서 무산됐습니다.'; } },
       { t: '예산안 처리를 거부한다', s: '선명성↑ 신뢰↓', run: () => { PlayerStanding.fame += 2; PlayerStanding.trust -= 2; [...TR_IDS].forEach(id => relAdd(id, -3, '예산안 처리 거부')); return '"준예산 사태" 우려 속에 결국 예산안은 처리됐습니다.'; } }] }),
 

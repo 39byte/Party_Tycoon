@@ -45,7 +45,7 @@ const TIER_PIE = TIER_C.map((c, i) => i === 2 ? 'var(--border)' : c); // 중립�
 const tierDist = id => { const t = GameState.current.pub.tier.nat[id]; if (!t) return '<p class="empty">여론 조사 결과가 아직 없습니다.</p>';
   const p = x => Math.round(x * 100), pos = p(t[0] + t[1]), neg = p(t[3] + t[4]), ng = neg > pos, mx = Math.max(...t);
   let a = 0; const stops = t.map((x, i) => `${TIER_PIE[i]} ${(a * 100).toFixed(1)}% ${((a += x) * 100).toFixed(1)}%`).join(',');
-  return `<div class="tdist"><div class="donut" role="img" aria-label="지지층 ${Logic.TIERS.map((n, i) => `${n} ${p(t[i])}%`).join(', ')}" style="background:conic-gradient(${stops})"><span><b class="${ng ? 'neg' : 'pos'}">${ng ? '부정' : '긍정'} 우세</b><b class="num dv ${ng ? 'neg' : 'pos'}">${ng ? neg : pos}%</b><b class="${ng ? 'pos' : 'neg'}">${ng ? '긍정' : '부정'} ${ng ? pos : neg}%</b></span></div>
+  return `<div class="tdist"><div class="donut" role="img" aria-label="지지층 ${tierText(t, p)}" style="background:conic-gradient(${stops})"><span><b class="${ng ? 'neg' : 'pos'}">${ng ? '부정' : '긍정'} 우세</b><b class="num dv ${ng ? 'neg' : 'pos'}">${ng ? neg : pos}%</b><b class="${ng ? 'pos' : 'neg'}">${ng ? '긍정' : '부정'} ${ng ? pos : neg}%</b></span></div>
     <ul class="tlist" aria-hidden="true">${t.map((x, i) => `<li><span><i style="background:${TIER_PIE[i]}"></i>${Logic.TIERS[i]}</span>${new Bar(x / mx * 90, TIER_PIE[i])}<b class="num">${p(x)}%</b></li>`).join('')}</ul></div>`; };
 
 const SHIELD = '<svg class="shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M2 2h16v10c0 5-4 8-8 9-4-1-8-4-8-9z"/></svg>';
@@ -283,7 +283,7 @@ function pOrg() {
         <section class="ppan"><div class="pty-row"><b>지역구 의원 분포</b><span class="small muted">총 ${area.seats}석</span></div>
           ${seatsInRegion ? `${stackBar(`지역구 의원 ${sIds.map(id => `${partyName(id)} ${party(id).seatRec.d[area.k]}석`).join(', ')}`, sIds.map(id => [party(id).seatRec.d[area.k], partyColor(id)]))}<div class="sslg small" style="justify-content:flex-start">${seatRows}</div>` : '<p class="small muted" style="margin:0">지역구 의원이 아직 없습니다.</p>'}
           <div class="pty-row rgsub"><b>우리 당 지지층 (%)</b>${tierShares ? `<b class="small" style="color:${TIER_PIE[tTop]}">${Logic.TIERS[tTop]} 우세</b>` : ''}</div>
-          ${tierShares ? `${stackBar(`지지층 ${Logic.TIERS.map((n, i) => `${n} ${toPercent(tierShares[i])}%`).join(', ')}`, tierShares.map((x, i) => [x, TIER_PIE[i]]))}
+          ${tierShares ? `${stackBar(`지지층 ${tierText(tierShares, toPercent)}`, tierShares.map((x, i) => [x, TIER_PIE[i]]))}
           <div class="rgtl small" aria-hidden="true">${tierShares.map((x, i) => `<span><span style="color:${i === 2 ? 'var(--muted)' : i === 3 ? 'color-mix(in srgb,var(--danger) 55%,#fff)' : TIER_PIE[i]}">${Logic.TIERS[i]}</span><b class="num">${toPercent(x)}%</b></span>`).join('')}</div>` : '<p class="empty">여론 조사 결과가 아직 없습니다.</p>'}</section>
       </div>
       <details class="rgdist"><summary class="small">선거구별 지지율 추정 (${area.seats}곳)</summary><div class="rgdd"><p class="small muted" style="margin-top:0">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>

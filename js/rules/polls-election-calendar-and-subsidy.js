@@ -183,7 +183,7 @@ function addResult(r) { r.id = ++GameState.current.seq; GameState.current.result
 
 function resolveElection(c) {
   if (c.type === 'nat') GameState.current.conv = GameState.current.rconv = Clock.day + 60; // 총선 뒤 60일쯤 전당대회(계파가 있는 당만 열림, 다른 당도)
-  const won0 = seatTotal('P') + govCount('P') + (presidency.party === 'P' ? 10 : 0);
+  const won0 = powerScore();
   const jr = Calendar.byes().filter(b => b.with === c.key).map(b => ByElection.resolve(b)); // 같은 날 치르는 보궐선거도 함께 개표
   const g = COUNT[c.type](c), x = { c, g, out: APPLY[c.type](c, g), won0 };
   for (const f of AFTER) f(x);

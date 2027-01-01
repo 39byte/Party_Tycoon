@@ -151,7 +151,7 @@ function monthly(date) {
   driftContacts();
   fameDrift();
   driftOpsRatings();
-  GameState.current.fx = GameState.current.fx.filter(f => f.until > Clock.day);
+  GameState.current.fx = activeFx();
   presidency.monthly();
 
   // 원외 인사도 조금씩 바뀜(은퇴·새 인물). 영입으로 줄면 새 인물이 채움
@@ -313,7 +313,7 @@ function forecast(id) {
   const add = (k, o, seat) => { V += o.p * seat; el[k] += o.piv * seat; if (o.opp && party(o.opp).isParty) { thr[o.opp] = (thr[o.opp] || 0) + o.piv * seat; thrK[k][o.opp] = (thrK[k][o.opp] || 0) + o.piv * seat; } };
 
   if (e.type === 'pres') {
-    const ids = Election.rivals(c) ? [...Object.keys(Election.rivals(c)).filter(x => x !== uniId(c)), ...(Election.presCand(c) ? ['P'] : [])] : fcIds();
+    const ids = Election.rivals(c) ? [...rivalIds(c), ...(Election.presCand(c) ? ['P'] : [])] : fcIds();
     if (!ids.includes(id)) return { type: e.type, c, V: 0, el, thr, thrK, play: 0, thrP: 0 };
     const wk = Object.fromEntries(regionList.map(r => { const b = pubW(r.k), a = Logic.absentShift(b, ideoMap(), ids); return [r.k, Object.fromEntries(ids.map(x => [x, (b[x] * campMul(c, x, r.k, 'pres') + (a[x] || 0)) * r.voters]))]; }));
     const W = Object.fromEntries(ids.map(x => [x, sum(regionList.map(r => wk[r.k][x]))])), o = Logic.raceOdds(W, Logic.PRES_SD)[id];
@@ -507,7 +507,7 @@ const debInvited = id => id !== 'O' && (seatTotal(id) >= 5 || (party(id).lastVot
 
 // 토론 자리: [자리 키(득표 계산의 race와 같음), [[당, 후보]…]]
 function debRaces(c) {
-  if (c.type === 'pres') return [['pres', [...Object.keys(Election.rivals(c)).filter(id => id !== uniId(c)).map(id => [id, Election.rivalPerson(c, id)]), ...(Election.presCand(c) ? [['P', live(Election.presCand(c))]] : [])]]];
+  if (c.type === 'pres') return [['pres', [...rivalIds(c).map(id => [id, Election.rivalPerson(c, id)]), ...(Election.presCand(c) ? [['P', live(Election.presCand(c))]] : [])]]];
   return regionList.flatMap(r => (c.type === 'gov' ? [r] : r.districts).map(d => { // 자리 키: 지방선거는 지역 키, 총선은 선거구 번호
     const key = c.type === 'gov' ? r.k : d.id, slot = Election.slot(c, key) || {}, p = c.type === 'gov' ? Election.gov(c, r.k) : myDist(c, d);
     return [key, [...Object.keys(slot).filter(id => rvOut(slot[id])).map(id => [id, figureById(slot[id].person)]).filter(x => x[1]), ...(p ? [['P', live(p)]] : [])], r.k];
