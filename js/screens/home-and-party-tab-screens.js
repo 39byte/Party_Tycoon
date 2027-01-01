@@ -15,7 +15,7 @@ function pHome() {
   } else {
     // 본부(시안): 당 이름·지지층 띠 | 지표 5칸 | 오른쪽 당 대표 프로필(두 줄 높이)
     const L_ = player(), ruling = presidency.ruling(), t = GameState.current.pub.tier.nat.P;
-    const tile = (k, big, unit, go) => `<${go ? `button data-go="${go}" title="${TABS.find(x => x[0] === go)[1]} 탭으로"` : 'div'} class="ptile"><span class="muted small">${k}</span><b class="big num">${big}${unit ? `<small>${unit}</small>` : ''}</b></${go ? 'button' : 'div'}>`;
+    const tile = (k, big, unit, go) => new Tile(k, `${big}${unit ? `<small>${unit}</small>` : ''}`, { go });
     const warn = [GameState.current.grace != null && `시·도당 요건 미달: ${fdate(GameState.current.grace)}까지 회복해야 합니다`, Clock.day - GameState.current.lastPart > 3 * 365 && `등록취소 경고: 최근 4년간 선거 미참여 | ${fdate(GameState.current.lastPart + 4 * 365)}까지 국회의원선거나 지방선거에 후보를 내야 합니다 (정당법 제44조)`].filter(Boolean);
 
     top = `<div class="card hq" style="--pc:${ourParty.color}"><h2>중앙당 본부<span class="pill blue">${IDEO[ourParty.ideo]}</span><span class="pill ${ruling ? 'ok' : ''}">${ruling ? '집권 여당' : '야당'}</span><span class="hq-hr"><span class="pill">등록일 ${fdate(GameState.current.regDay)}</span><button class="btn sm" data-partyedit>당 정보 변경</button></span></h2>
@@ -23,7 +23,7 @@ function pHome() {
         <div class="ptiles">${tile('인지도', PlayerStanding.fame.toFixed(1))}${tile('신뢰도', PlayerStanding.trust.toFixed(1))}${tile('시·도당', chaptersOk(), '곳')}${tile('국회 의석', seatTotal('P'), '석', 'office')}${tile('광역단체장', govCount('P'), '곳', 'admin')}</div>
         ${t ? `<div class="ppan hq-tier"><div class="pty-row"><span class="muted">우리 당 지지층 (%)</span><span class="hq-tlg small">${Logic.TIERS.map((n, i) => `<span><i style="background:${TIER_PIE[i]}"></i>${n} <b class="num">${Math.round(t[i] * 100)}%</b></span>`).join('')}</span></div>${tierBar('P')}</div>` : ''}
         ${warn.map(w => `<p class="small bad" style="margin:0">${w}</p>`).join('')}</div>
-      <div class="ppan hq-lead"><div class="who"><button class="facebtn" data-pinfo="p${L_.id}" aria-label="${escapeHtml(L_.name)} 정보 보기" title="인물 정보">${face(L_, ourParty.color, 88)}</button><div><div class="hq-ln"><b>${escapeHtml(L_.name)}</b><span class="pill gold">당 대표</span></div><div class="small muted">${L_.age}세 | ${escapeHtml(homeTxt(L_))}</div></div></div>
+      <div class="ppan hq-lead"><div class="who">${faceBtn('p' + L_.id, L_, ourParty.color, 88)}<div><div class="hq-ln"><b>${escapeHtml(L_.name)}</b><span class="pill gold">당 대표</span></div><div class="small muted">${L_.age}세 | ${escapeHtml(homeTxt(L_))}</div></div></div>
         ${statBars({ ...L_, leader: true, loy: L_.loy ?? 100 }, false, true, sway(L_))}</div></div></div>`; // 계파가 생기기 전 대표 충성은 100으로 봄
   }
 
@@ -55,8 +55,8 @@ const ideoN = id => IDEO[id === 'P' ? party('P').ideo : Math.round(party(id).ide
 // 국회 의석 분포 띠: 목록 순서대로, 과반선 표시
 const seatStrip = ids => { const n = assembly.size(); if (!n) return '';
   const all = [...ids, 'O'].filter(id => GameState.current.parties[id] && seatTotal(id) > 0), need = assembly.passNeed();
-  return `<div class="seatstrip"><div class="pty-row"><span class="small">국회 의석 분포 <b class="num">총 ${n}석</b> | 과반 ${need}석</span><span class="sslg small">${all.map(id => `<span><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))} <b class="num">${seatTotal(id)}</b></span>`).join('')}</span></div>
-    <div class="ssbar" role="img" aria-label="국회 의석 ${all.map(id => `${partyName(id)} ${seatTotal(id)}석`).join(', ')}, 과반 ${need}석">${all.map(id => `<i style="flex:${seatTotal(id)};background:${partyColor(id)}"></i>`).join('')}<b style="left:${need / n * 100}%"></b></div></div>`; };
+  return `<div class="seatstrip"><div class="pty-row"><span class="small">국회 의석 분포 <b class="num">총 ${n}석</b> | 과반 ${need}석</span><span class="sslg small">${all.map(id => `<span>${partyMark(id)} <b class="num">${seatTotal(id)}</b></span>`).join('')}</span></div>
+    ${stackBar(`국회 의석 ${all.map(id => `${partyName(id)} ${seatTotal(id)}석`).join(', ')}, 과반 ${need}석`, all.map(id => [seatTotal(id), partyColor(id)]), `<b style="left:${need / n * 100}%"></b>`)}</div>`; };
 
 function pParty() {
   const support = GameState.current.pub, pollBlackout = pollBanned(), isRegPhase = GameState.current.phase === 'reg', star = k => GameState.current.watch[k] ? 0 : 1;
@@ -75,7 +75,7 @@ function pParty() {
     const prev = GameState.current.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+support[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => support[x] > support[id]).length;
 
     // go: 누르면 그 탭으로(의석 → 국회, 광역단체장 → 지방 정부)
-    const box = (k, right, big, sub, cls = '', go = '') => `<${go ? `button data-go="${go}" title="${TABS.find(t => t[0] === go)[1]} 탭으로"` : 'div'} class="ptile${cls}"><div class="pty-row"><span class="muted">${k}</span>${right}</div><b class="big num">${big}</b>${sub}</${go ? 'button' : 'div'}>`;
+    const box = (k, right, big, sub, cls = '', go = '') => new RowTile(k, right, big, { sub, cls, go });
     const lead = me ? player() : rLead(id), hl = ptyHl && seen(id) ? id : '';
 
     // 대표 인물 정보 키: 우리 당 인재 p | 다른 당 인물 f | 원외 o (명부에 없으면 이름만)
@@ -97,7 +97,7 @@ function pParty() {
         <section class="ppan ptychart"><div class="pty-row"><b>정당 지지율 추이 (주별)</b>${seen(id) ? pickGroup('seg', '곡선 강조', [new Pick('ptyhl', '1', `${escapeHtml(partyName(id))} 강조`, ptyHl), new Pick('ptyhl', '', '전체 동일', !ptyHl)], '', 'span') : ''}</div>
           ${pollBlackout ? '<p class="small warn" style="margin:0">선거일 전 6일부터 여론조사 공표 금지 기간입니다(공직선거법 제108조). 우리 당 내부조사만 표시합니다.</p>' : ''}
           <div data-zc="poll" data-ban="${pollBlackout ? 1 : ''}" data-hl="${hl}" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${pollChart(pollBlackout, hl)}</div>
-          <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}><i style="background:${partyColor(x)}"></i>${escapeHtml(partyName(x))} <b class="num">${support[x].toFixed(1)}%</b></span>`).join('')}${pollBlackout ? '' : `<span class="muted">무당 ${support.U.toFixed(1)}%</span>`}<span class="muted">매주 ${formatNumber(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
+          <div class="plg small">${['P', ...TR_IDS].filter(seen).map(x => `<span${x === id ? ' style="font-weight:800"' : ''}>${partyMark(x)} <b class="num">${support[x].toFixed(1)}%</b></span>`).join('')}${pollBlackout ? '' : `<span class="muted">무당 ${support.U.toFixed(1)}%</span>`}<span class="muted">매주 ${formatNumber(POLL_N)}명 | ±${pubErr(50, POLL_N).toFixed(1)}%p</span></div></section>
       </div></div>`; };
 
   return `<div class="stack">
@@ -254,7 +254,7 @@ function pOrg() {
 
   const lean = area.leanNow, leanTxt = lean > 0.4 ? '진보 강세' : lean > 0.08 ? '진보 우세' : lean < -0.4 ? '보수 강세' : lean < -0.08 ? '보수 우세' : '경합';
   const sIds = partyOrder().filter(id => party(id).seatRec.d[area.k]), seatsInRegion = sIds.reduce((a, id) => a + party(id).seatRec.d[area.k], 0);
-  const seatRows = sIds.map(id => `<span><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))} <b class="num">${party(id).seatRec.d[area.k]}</b></span>`).join('');
+  const seatRows = sIds.map(id => `<span>${partyMark(id)} <b class="num">${party(id).seatRec.d[area.k]}</b></span>`).join('');
 
   // 지역 정보(시안): 지표 4칸 | 정당별 지지율 막대 · 지역구 의원 분포 띠 + 우리 당 지지층 띠(계층별 %)
   const supportRanking = ['P', ...TR_IDS].map(id => [id, area.pub(id)]).sort((a, b) => b[1] - a[1]), qMax = supportRanking[0][1] || 1, rank = 1 + supportRanking.findIndex(x => x[0] === 'P');
@@ -276,11 +276,11 @@ function pOrg() {
       ${byeInfo(area.k) ? `<p class="small warn" style="margin:10px 0 0"><b>공석·보궐:</b> ${byeInfo(area.k)}</p>` : ''}
       <div class="rgpan">
         <section class="ppan"><div class="pty-row"><b>${area.n} 정당별 지지율</b><span class="small muted">우리 당 포함 비교</span></div>
-          <ul class="rgq">${supportRanking.map(([id, v]) => `<li><span style="color:${id === 'P' ? ourColor : 'var(--fg)'}"><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))}</span>${new Bar(v / qMax * 100, partyColor(id))}<b class="num" style="color:${id === 'P' ? ourColor : 'var(--fg)'}">${v.toFixed(1)}%</b></li>`).join('')}</ul></section>
+          <ul class="rgq">${supportRanking.map(([id, v]) => `<li><span style="color:${id === 'P' ? ourColor : 'var(--fg)'}">${partyMark(id)}</span>${new Bar(v / qMax * 100, partyColor(id))}<b class="num" style="color:${id === 'P' ? ourColor : 'var(--fg)'}">${v.toFixed(1)}%</b></li>`).join('')}</ul></section>
         <section class="ppan"><div class="pty-row"><b>지역구 의원 분포</b><span class="small muted">총 ${area.seats}석</span></div>
-          ${seatsInRegion ? `<div class="ssbar" role="img" aria-label="지역구 의원 ${sIds.map(id => `${partyName(id)} ${party(id).seatRec.d[area.k]}석`).join(', ')}">${sIds.map(id => `<i style="flex:${party(id).seatRec.d[area.k]};background:${partyColor(id)}"></i>`).join('')}</div><div class="sslg small" style="justify-content:flex-start">${seatRows}</div>` : '<p class="small muted" style="margin:0">지역구 의원이 아직 없습니다.</p>'}
+          ${seatsInRegion ? `${stackBar(`지역구 의원 ${sIds.map(id => `${partyName(id)} ${party(id).seatRec.d[area.k]}석`).join(', ')}`, sIds.map(id => [party(id).seatRec.d[area.k], partyColor(id)]))}<div class="sslg small" style="justify-content:flex-start">${seatRows}</div>` : '<p class="small muted" style="margin:0">지역구 의원이 아직 없습니다.</p>'}
           <div class="pty-row rgsub"><b>우리 당 지지층 (%)</b>${tierShares ? `<b class="small" style="color:${TIER_PIE[tTop]}">${Logic.TIERS[tTop]} 우세</b>` : ''}</div>
-          ${tierShares ? `<div class="ssbar" role="img" aria-label="지지층 ${Logic.TIERS.map((n, i) => `${n} ${toPercent(tierShares[i])}%`).join(', ')}">${tierShares.map((x, i) => `<i style="flex:${x};background:${TIER_PIE[i]}"></i>`).join('')}</div>
+          ${tierShares ? `${stackBar(`지지층 ${Logic.TIERS.map((n, i) => `${n} ${toPercent(tierShares[i])}%`).join(', ')}`, tierShares.map((x, i) => [x, TIER_PIE[i]]))}
           <div class="rgtl small" aria-hidden="true">${tierShares.map((x, i) => `<span><span style="color:${i === 2 ? 'var(--muted)' : i === 3 ? 'color-mix(in srgb,var(--danger) 55%,#fff)' : TIER_PIE[i]}">${Logic.TIERS[i]}</span><b class="num">${toPercent(x)}%</b></span>`).join('')}</div>` : '<p class="empty">여론 조사 결과가 아직 없습니다.</p>'}</section>
       </div>
       <details class="rgdist"><summary class="small">선거구별 지지율 추정 (${area.seats}곳)</summary><div class="rgdd"><p class="small muted" style="margin-top:0">지역 지지율에 선거구 성향(22대 총선 결과)을 곱한 값입니다. 선거인 수로 가중 평균하면 지역 지지율과 같습니다.</p>

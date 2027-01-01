@@ -57,7 +57,7 @@ const localAdmin = {
   // 지방 정부 탭 맨 위 토글: 시·도마다 단체장 당 색으로 칠한 지도
   map() {
     const col = k => region(k).govParty ? (region(k).govParty === 'O' ? '#64748B' : partyColor(region(k).govParty)) : 'var(--land)', name = k => region(k).govParty ? partyName(region(k).govParty) : '공석';
-    const legend = ['P', ...TR_IDS, 'O'].filter(id => govCount(id)).map(id => `<span><i style="background:${party(id).faceColor}"></i>${escapeHtml(partyName(id))} <b class="num">${govCount(id)}</b>곳</span>`).join('');
+    const legend = ['P', ...TR_IDS, 'O'].filter(id => govCount(id)).map(id => `<span>${partyMark(id, party(id).faceColor)} <b class="num">${govCount(id)}</b>곳</span>`).join('');
     // 토글을 펼쳤을 때만 지도를 그림(접혀 있으면 빈 칸)
     return `<details class="card seatd" data-gmapd style="margin-bottom:14px" ${gmapOpen ? 'open' : ''}><summary><h2>광역단체장 지도</h2></summary>${gmapOpen ? `<div class="gmap">${ART.map({ fill: col, aria: k => `${region(k).n}: ${name(k)}` })}</div><div class="legend" style="justify-content:center;margin-top:10px">${legend}</div>` : ''}</details>`;
   },
@@ -72,7 +72,7 @@ const localAdmin = {
     // 왼쪽: 지사 목록(우리 당 | 다른 당 분류), 누르면 가운데에 그 지역
     const dot = x => rUnread(x) ? ' <i class="dot" aria-hidden="true"></i><span class="sr">(새 소식)</span>' : '';
     const tile = (x, inner, extra = '') => `<li><button class="admtile${x === sel ? ' on' : ''}${x !== sel && rUnread(x) ? ' new' : ''}" data-admsel="${x}" aria-pressed="${x === sel}">${inner}</button>${extra}</li>`;
-    const faceButton = (key, p, c, n) => p ? `<button class="facebtn admface" data-pinfo="${key}" aria-label="${escapeHtml(n)} 정보 보기" title="인물 정보">${face(p, c, 40)}</button>` : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
+    const faceButton = (key, p, c, n) => p ? faceBtn(key, p, c, 40, ' admface', n) : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
     const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${escapeHtml(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
       faceButton(`g${x}`, region(x).chief, party('P').color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${escapeHtml(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
     const oTile = x => { const g = region(x), n = govName(x); return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${escapeHtml(partyName(g.govParty))}</span><b>${escapeHtml(n)}${dot(x)}</b></span></span>${meter(g.ops, partyColor(g.govParty))}`, faceButton(`f${g.chief?.id}`, govFig(x), partyColor(g.govParty), n)); };

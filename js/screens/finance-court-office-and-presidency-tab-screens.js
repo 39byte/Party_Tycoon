@@ -1,7 +1,7 @@
 'use strict';
 
 // 지표 타일(재정·당 화면)
-const statTile = (k, big, sub) => `<div class="ptile"><span class="muted small">${k}</span><b class="big num">${big}</b><span class="small muted">${sub}</span></div>`;
+const statTile = (k, big, sub) => new Tile(k, big, { sub: `<span class="small muted">${sub}</span>` });
 
 // 장부 항목: 수입 여부 | 성격 태그. '기타'처럼 양쪽에 다 쓰는 항목은 두 달 합의 부호로 가름
 const FIN_CAT = { '당비': [1, '고정'], '보조금': [1, '정기'], '후원금': [1, '변동'], '보전·반환': [1, '일시'], '운영비': [0, '고정'], '시설': [0, '고정'], '교섭': [0, '변동'], '활동': [0, '변동'], '법률 비용': [0, '변동'], '보조금 용도지정': [0, '일시'], '벌금·추징': [0, '일시'] };
@@ -175,7 +175,7 @@ function pPres() {
   const [st, sc] = P.appr < 15 ? ['위기권', 'var(--danger)'] : P.appr < (P.a0 ?? 0) ? ['하락세', 'var(--warn)'] : ['안정권', 'var(--ok)'];
 
   const hero = `<div class="presbox ppan">${face(me || { name: P.name, age: 62 }, col, 112)}<div class="presinfo"><div class="small prest">${P.acting ? '대통령 권한대행' : '대한민국 대통령'}</div>
-    <div class="presname">${escapeHtml(P.name)}<span class="pill"><i style="background:${col}"></i>${escapeHtml(partyName(P.party))}</span></div>
+    <div class="presname">${escapeHtml(P.name)}<span class="pill">${partyMark(P.party, col)}</span></div>
     <div class="small muted">${[!P.acting && `취임일 ${fdate(P.since)}`, P.sus?.length ? `<b class="warn">확인된 혐의: ${escapeHtml(P.sus.join(', '))}</b> (재직 중 소추 불가, 퇴임 뒤 수사 대상)` : '확인된 혐의 없음'].filter(Boolean).join(' | ')}</div>
     ${sk != null ? cstats(sk, ig) : ''}</div></div>`;
 
@@ -185,7 +185,7 @@ function pPres() {
   const chart = P.acting ? '' : `<section class="ppan apprw"><div class="pty-row"><b>국정 지지율 추이 (주별)</b><span class="small">${P.a0 != null ? `<span class="warn">┄ 취임 때 ${P.a0.toFixed(1)}%</span> | ` : ''}<b style="color:${sc}">${st} ${P.appr.toFixed(1)}%</b></span></div><div class="apprc" data-zc="appr" title="휠·두 손가락으로 확대·축소 | 끌어서 이동 | 두 번 눌러 처음으로">${apprChart() ?? '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>'}</div></section>`;
   const foot = ruling ? `<label class="ppan presft"><span><input type="checkbox" data-vetoauto ${P.vetoAuto ? 'checked' : ''}><b>거부권 자동 처리</b></span><span class="small muted">반대 당론 법안이 3분의 2 미만으로 통과되면 즉시 행사</span></label>`
     : P.acting ? '' : `<div class="ppan presft"><span><b>영수회담</b><span class="small muted">${P.talkWhy() || '행동력 1 | 90일에 한 번'}</span></span><button class="btn sm" data-yeongsu ${P.talkWhy() ? 'disabled' : ''}>영수회담 제안</button></div>`;
-  const tag = P.acting ? '<span class="pill warn">조기 대선 국면</span>' : ruling ? '<span class="pill ok">우리 당 집권</span>' : `<span class="pill"><i style="background:${col}"></i>${escapeHtml(partyName(P.party))} 집권</span>`;
+  const tag = P.acting ? '<span class="pill warn">조기 대선 국면</span>' : ruling ? '<span class="pill ok">우리 당 집권</span>' : `<span class="pill">${partyMark(P.party, col)} 집권</span>`;
   return `<div class="presgrid"><div class="card"><h2 class="rgh">대통령 ${tag}${P.acting ? '' : `<span class="pill" style="margin-left:auto">재임 <b class="num">${days.toLocaleString()}</b>일</span>`}</h2>${hero}${tiles}${chart}${foot}</div>${!P.acting ? cabCard() : ''}</div>`;
 }
 
@@ -263,7 +263,7 @@ function cabCard() {
     if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
     const bx = [`<button class="btn sm" data-cabpick="${c.k}">교체</button>`, `<button class="btn sm danger" data-cabfire="${c.k}">해임</button>`], btns = mine ? `<div class="btns cabb">${(pm ? bx : bx.reverse()).join('')}</div>` : ''; // 장관은 이름 오른쪽에 해임·교체 세로, 총리는 줄 끝에 교체·해임
     const bio = [f && !(pm && mine) && escapeHtml(partyName(p.party)), ...basicInfo(p).slice(0, 3), p.rec?.length ? `<span class="bad">전과 ${escapeHtml(p.rec.join(', '))}</span>` : '전과 없음'].filter(Boolean).join(' | ');
-    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who"><button class="facebtn" data-pinfo="${(f ? 'f' : 'p') + p.id}" aria-label="${escapeHtml(p.name)} 정보 보기" title="인물 정보">${face(p, col, 56)}</button><div><b class="cabn">${escapeHtml(p.name)}</b><div class="small muted">${bio}</div></div>${pm ? '' : btns}</div>
+    return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabw"><div class="who">${faceBtn((f ? 'f' : 'p') + p.id, p, col, 56)}<div><b class="cabn">${escapeHtml(p.name)}</b><div class="small muted">${bio}</div></div>${pm ? '' : btns}</div>
       ${cstats(p.skill, p.integ)}${pm ? btns : ''}</div></div>`;
   };
 

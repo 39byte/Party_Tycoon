@@ -8,6 +8,18 @@ const NAV_SEP = { fin: '', admin: ' wide' };
 // 패널이 읽음 처리(지역 소식)를 하므로 탭 배지는 패널 다음에 그림
 // 탭 화면과 버튼 연결은 각 탭 파일이 여기 등록함(이 파일은 탭 파일의 이름을 모름)
 const TAB_PAGES = { elec: () => pElec(), ach: () => pAch() }, PANEL_BINDERS = [];
+// 지표 타일: 이름 줄 | 큰 값 | 덧말. go를 주면 그 탭으로 가는 버튼. 이름 줄 모양만 하위 클래스가 바꿈
+class Tile {
+  constructor(name, big, { sub = '', cls = '', go = '' } = {}) { Object.assign(this, { name, big, sub, cls, go }); }
+  head() { return `<span class="muted small">${this.name}</span>`; }
+  toString() { return `<${this.go ? `button data-go="${this.go}" title="${TABS.find(t => t[0] === this.go)[1]} 탭으로"` : 'div'} class="ptile${this.cls}">${this.head()}<b class="big num">${this.big}</b>${this.sub}</${this.go ? 'button' : 'div'}>`; }
+}
+
+class RowTile extends Tile { // 이름 오른쪽에 곁값을 두는 타일
+  constructor(name, right, big, opt) { super(name, big, opt); this.right = right; }
+  head() { return `<div class="pty-row"><span class="muted">${this.name}</span>${this.right}</div>`; }
+}
+
 function renderAll() { if (!GameState.current) return; renderTop(); renderPanel(); renderNav(); }
 
 // 상단바 그림(asset/remake/상단바): 짙은 윤곽선의 채색 아이콘 | 당 문장

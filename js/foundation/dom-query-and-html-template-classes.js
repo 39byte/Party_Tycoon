@@ -57,7 +57,9 @@ const face = (p, c, s = 44) => {
 
 let itipN = 0;
 const infoTip = html => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="itip${++itipN}">i</button><span class="tipbox" role="tooltip" id="itip${itipN}">${html}</span></span>`;
-const statBars = (p, hide, loy, sw) => `<div class="pstat">${[['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성', loyShow(p), 'var(--loyal)']] : [])].map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
+// 능력치 줄(이름 | 막대 | 숫자). 값이 null이면 '?'. tone: 숫자에 붙일 색 클래스
+const statRows = (stats, tone = () => '') => stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num${tone(v)}">${v == null ? '?' : Math.round(v)}</b>`).join('');
+const statBars = (p, hide, loy, sw) => `<div class="pstat">${statRows([['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성', loyShow(p), 'var(--loyal)']] : [])])}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)
 const RISK = 35, LOY_WARN = 45; // 충성 35 미만 이탈표·탈당 위험(본부 요주의 인물과 같은 기준) | 45 미만 충성 주의
 const grade = v => v == null ? '' : v >= 80 ? ' g-hi' : v <= 40 ? ' g-lo' : ''; // 능력치 숫자 색: 80↑ 초록, 40↓ 빨강
 
@@ -79,7 +81,7 @@ function dosCard(p, o) {
     <h3 class="nm">${escapeHtml(p.name)}</h3>${o.post || o.fac ? `<div class="tags">${o.post ? `<span class="post">${escapeHtml(o.post)}</span>` : ''}${o.fac ? `<span class="fac">${escapeHtml(o.fac)}</span>` : ''}</div>` : ''}</div>
     <div class="r"><div class="dhd">${o.edit || ''}${o.badge || ''}<div class="bio">${o.info.filter(Boolean).join(' | ')}</div></div>
       <div class="roles">${o.roles.filter(Boolean).map(r => `<span>${escapeHtml(r)}</span>`).join('') || '<span class="none">공직 없음</span>'}</div>${o.extra || ''}
-      <div class="abil">${stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num${grade(v)}">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
+      <div class="abil">${statRows(stats, grade)}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
 }
 
 const basicInfo = p => [p.gender && (sexName(p.gender)), p.age && `${p.age}세`, p.job && !(p.leader && p.job === '당 대표') && escapeHtml(p.job), escapeHtml(homeTxt(p))];
@@ -90,7 +92,14 @@ function pager(p, n, at = 'ppage', aria = '인재 쪽 이동') {
   return `<div class="filters chips pager" role="navigation" aria-label="${aria}">${b(0, '«', '처음 쪽', p === 0)}${b(Math.max(0, g - 1), '‹', '이전 묶음', g === 0)}${Array.from({ length: Math.min(10, n - g) }, (_, i) => b(g + i, g + i + 1)).join('')}${b(Math.min(n - 1, g + 10), '›', '다음 묶음', g + 10 >= n)}${b(n - 1, '»', '마지막 쪽', p === n - 1)}</div>`;
 }
 
-const faceBtn = (key, m, c) => `<button class="facebtn" data-pinfo="${key}" aria-label="${escapeHtml(m.name)} 정보 보기" title="인물 정보">${face(m, c, 40)}</button>`;
+const faceBtn = (key, m, c, size = 40, cls = '', name = m.name) => `<button class="facebtn${cls}" data-pinfo="${key}" aria-label="${escapeHtml(name)} 정보 보기" title="인물 정보">${face(m, c, size)}</button>`;
+
+// 범례·표의 정당 표기(색점 + 이름)
+const partyMark = (id, color = partyColor(id)) => `<i style="background:${color}"></i>${escapeHtml(partyName(id))}`;
+const partyDot = id => `<span class="pdot" style="background:${partyColor(id)}"></span>${escapeHtml(partyName(id))}`;
+
+// 비율대로 나눈 가로 막대. parts: [크기, 색] | tail: 막대 위에 얹을 표시
+const stackBar = (label, parts, tail = '') => `<div class="ssbar" role="img" aria-label="${label}">${parts.map(([v, c]) => `<i style="flex:${v};background:${c}"></i>`).join('')}${tail}</div>`;
 
 // 지지층 띠: 충성(파랑) | 우호(옅은 파랑) | 중립 | 적대(옅은 빨강) | 혐오(빨강). 당과 상관없이 같은 색
 const TIER_C = ['var(--loyal)', 'var(--friend)', 'transparent', 'color-mix(in srgb,var(--danger) 40%,transparent)', 'var(--danger)'];

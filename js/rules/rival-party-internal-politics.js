@@ -152,7 +152,7 @@ function leaderSwap(h) {
 const FAC_C = ['var(--primary2)', 'var(--ok)', 'var(--warn)']; // 주류 | 소장파 | 비주류
 const loyBar = p => `<div class="fac-loy"><span>${loyAvgOf(p) ? '계파 충성' : '충성'}</span>${new Bar(loyShow(p), 'var(--loyal)')}<b class="num">${loyShow(p)}</b></div>`;
 const loySeg = () => `<span class="seg" role="group" aria-label="충성도 표시 방식">${[[0, '개인 충성'], [1, '계파 평균']].map(([v, t]) => `<button type="button" data-loyavg="${v}" aria-pressed="${!!Sound.set.loyAvg === !!v}">${t}</button>`).join('')}</span>`;
-const hqFace = (p, n) => `<button class="facebtn" data-pinfo="p${p.id}" aria-label="${escapeHtml(p.name)} 정보 보기" title="인물 정보">${face(p, party('P').color, n)}</button>`;
+const hqFace = (p, n) => faceBtn('p' + p.id, p, party('P').color, n);
 
 function facCard() {
   poolList().forEach(facInit); // 방금 들어온 의원(분당 흡수 등)은 달 정산 전까지 계파가 없어 'undefined'로 보이므로 먼저 정함

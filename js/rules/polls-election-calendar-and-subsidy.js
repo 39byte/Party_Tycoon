@@ -225,7 +225,7 @@ function hemicycle(seats = seatTotal, vac = Math.max(0, assembly.vacancies())) {
   const dots = pts.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.7" fill="${cols[i] || 'none'}" stroke="${cols[i] ? 'none' : 'var(--border)'}"/>`).join('');
   const label = order.map(id => `${partyName(id)} ${seats(id)}석`).join(', ') + (vac ? `, 공석 ${vac}석` : '');
   return `<svg viewBox="0 0 220 112" role="img" aria-label="국회 의석 분포: ${escapeHtml(label)}" style="width:100%;max-width:440px;display:block;margin:0 auto">${dots}<text x="110" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${sum(order.map(seats))}석</text></svg>
-  <div class="legend" style="justify-content:center;margin-top:6px">${order.map(id => `<span><i style="background:${partyColor(id)}"></i>${escapeHtml(partyName(id))} <b class="num">${seats(id)}</b></span>`).join('')}${vac ? `<span><i style="background:none;border:1px solid var(--border)"></i>공석 <b class="num">${vac}</b></span>` : ''}</div>`;
+  <div class="legend" style="justify-content:center;margin-top:6px">${order.map(id => `<span>${partyMark(id)} <b class="num">${seats(id)}</b></span>`).join('')}${vac ? `<span><i style="background:none;border:1px solid var(--border)"></i>공석 <b class="num">${vac}</b></span>` : ''}</div>`;
 }
 
 // ---------- 보조금 ----------
