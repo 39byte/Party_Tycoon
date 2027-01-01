@@ -35,24 +35,6 @@ function byeTick() {
   byeReport(done);
 }
 
-function byeModal(byeId) {
-  const bye = Calendar.bye(byeId); if (!bye || ByElection.mine(bye) || Clock.day > ByElection.regDay(bye)) return;
-  if (GameState.current.phase !== 'reg') return toast('등록된 정당만 후보자를 추천할 수 있습니다.', 'bad');
-  const govBye = byeGov(bye), candidateIds = candIds(), kind = OFFICES[bye.kind].law;
-  const pool = poolList().filter(p => eligible(p, kind) && !p.leader && !candidateIds.has(p.id) && !presLike(p) && (govBye ? !isGovP(p) : !isMP(p))).sort((a, b) => Logic.candScore(b) - Logic.candScore(a));
-  if (!pool.length) return toast('출마시킬 수 있는 인재가 없습니다.', 'bad');
-  const spends = OFFICES[bye.kind].spend(bye.k);
-  let personId = pool[0].id, spendIndex = 1;
-  const depositOf = a => dCost(Logic.deposit(kind, a));
-
-  openModal({ title: `${ByElection.label(bye)} 후보 등록`, wide: true,
-    html: `<p class="small muted">선거일 ${fdate(bye.day)}${bye.with ? ` | ${escapeHtml(ByElection.joint(bye).name)}와 같은 날` : ''} | 후보 등록 마감 ${fdate(ByElection.regDay(bye))}. 기탁금 ${formatWon(depositOf(40))}${govBye ? '' : '(청년 감액)'} + 선거운동비. 득표율 15% 이상이면 전액, 10% 이상이면 절반을 돌려받습니다. 보궐선거는 투표율이 낮아 후보 개인의 힘이 크게 작용합니다.${govBye ? ' 권한대행 체제라 현직 프리미엄은 없습니다.' : ''}</p>
-      <fieldset style="border:1px solid var(--border);border-radius:8px"><legend class="small">후보 (후보 점수 순)</legend><div style="max-height:34vh;overflow:auto">${pool.map(p => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byep" value="${p.id}" ${p.id === personId ? 'checked' : ''}> <b>${escapeHtml(p.name)}</b> <span class="small muted">${p.gender === 'F' ? '여' : '남'} ${p.age}세 | 역량 ${Math.round(p.skill)} | 청렴 ${Math.round(p.integ)} | 인지도 ${Math.round(p.fame)} | 점수 ${candPts(p)}${homeOf(p) === bye.k ? ' | 지역 출신(+3%)' : ''}${p.rec.length ? ` | 전과 ${p.rec.length}` : ''}</span>${ByElection.forced(bye, p) ? ` <span class="pill warn">등록 시 ${FORCED_TXT[ByElection.forced(bye, p)]}</span>` : ''}</label>`).join('')}</div></fieldset>
-      <fieldset style="border:1px solid var(--border);border-radius:8px;margin-top:10px"><legend class="small">선거운동비</legend>${spends.map((x, i) => `<label style="display:block;margin:4px 0;padding:4px 0"><input type="radio" name="byes" value="${i}" ${i === spendIndex ? 'checked' : ''}> <b>${x.n}</b> <span class="small muted">${formatWon(dCost(x.c))}${x.b ? ` | 득표력 +${Math.round(x.b * 100)}%` : ''}</span></label>`).join('')}</fieldset>`,
-    onOpen: m => { bindAll(m, 'input[name=byep]', i => { personId = +i.value; }, 'onchange'); bindAll(m, 'input[name=byes]', i => { spendIndex = +i.value; }, 'onchange'); },
-    buttons: [{ t: '취소' }, { t: '등록', pri: true, fn: () => byeReg(bye, personId, spendIndex) }] });
-}
-
 const byeSummary = (rs, btn) => `<div class="tblwrap"><table><thead><tr><th>선거</th><th>당선</th><th>우리 후보</th>${btn ? '<th></th>' : ''}</tr></thead><tbody>${rs.map(x => `<tr><td>${escapeHtml(x.label)}</td><td>${escapeHtml(x.winner)}</td><td>${x.mine ? (x.won ? '<b class="ok">당선</b>' : `낙선 (${formatPercent(x.share)})`) : '-'}</td>${btn ? `<td><button class="btn" data-bres="${rs.indexOf(x)}">상세 보기</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 
 function byeReport(rs) {
@@ -440,16 +422,10 @@ function bindElecPanel(panel) {
   bindEv(panel);
   bindAll(panel, '[data-evview]', b => { evSel = b.dataset.evview; Sound.sfx('click'); renderAll(); });
   bindAll(panel, '[data-res]', b => resultModal(GameState.current.results.find(r => r.id === +b.dataset.res)));
-  bindAll(panel, '[data-distc]', b => distModal(Calendar.camp(b.dataset.distc), b.dataset.distk));
-  bindAll(panel, '[data-prc]', b => prModal(Calendar.camp(b.dataset.prc)));
-  bindAll(panel, '[data-rvreg]', b => { rvReg = b.dataset.rvreg; renderAll(); });
   bindAll(panel, '[data-rvpg]', b => { rvPg[b.closest('[data-rvpgk]').dataset.rvpgk] = +b.dataset.rvpg; renderAll(); });
   bindAll(panel, '[data-register]', b => registerCands(b.dataset.register));
-  bindAll(panel, '[data-bye]', b => byeModal(+b.dataset.bye));
   bindAll(panel, '[data-nomauto]', b => nomAutoAsk(b.dataset.nomauto));
-  bindAll(panel, '[data-nomopt]', b => { nomPref[b.dataset.nomopt] = b.checked; Sound.sfx('click'); renderPanel(); }, 'onchange');
   panel.querySelectorAll('[data-camp]').forEach(el => el.addEventListener('change', () => { draftChange(el); }));
-  panel.querySelectorAll('input[type=number][data-camp], input[type=range][data-camp]').forEach(el => el.addEventListener('input', () => draftChange(el, true)));
 }
 
 function bindEv(modal) {
@@ -471,79 +447,19 @@ function bindEv(modal) {
   bindAll(modal, '[data-evprn]', b => { const c = camp(b), v = b.dataset.evprn; Sound.sfx('click');
     draftChange({ dataset: { camp: c.key, f: 'prN' }, value: String(v === 'rec' ? prRec(c).n : clamp(PlayerNominator.prN(c) + (+v), 0, LAW.prSeats)) }); });
   bindAll(modal, '[data-evprpick]', b => prPickModal(Calendar.camp(b.dataset.evprpick)));
-  modal.querySelectorAll('[data-evpick]').forEach(b => { const [key, k, si] = b.dataset.evpick.split(':'); b.onclick = () => nomPick(Calendar.camp(key), k, +si, true); });
+  modal.querySelectorAll('[data-evpick]').forEach(b => { const [key, k, si] = b.dataset.evpick.split(':'); b.onclick = () => nomPick(Calendar.camp(key), k, +si); });
 }
 
-let rvReg = 'seoul';
 const rvPg = {}; // 쪽 번호: 선거·지역·당별로 기억(저장 안 함)
 
 // 후보 선택지: 후보 점수 높은 순. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀜
 const candPts = p => { const v = Logic.candScore(p); return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`; };
 
-// 총선 지역구·지방선거 시·도지사 후보 목록: 등록했으면 등록 명단, 아니면 지금 배치안. 지역마다 후보 카드(누르면 능력치·전과)
-const distWho = c => c.type === 'gov' ? '시·도지사 후보' : c.type === 'pres' ? '대통령 후보' : '지역구 후보';
-const distReg = k => region(k).n; // 대선 자리는 지역 ''(전국)
-const distRs = (c, has) => (c.type === 'pres' ? [NATION] : R_ADM).filter(r => has(r.k));
-
-function distModal(camp, k) {
-  if (!Election.filing(camp)) return distEdit(camp, k);
-  const d = camp.type === 'pres' ? { '': [Election.presCand(camp)] } : camp.type === 'gov' ? Object.fromEntries(R_ADM.filter(r => Election.gov(camp, r.k)).map(r => [r.k, [Election.gov(camp, r.k)]])) : Object.fromEntries(R_ADM.map(r => [r.k, distCands(camp, r.k)])), rs = distRs(camp, k => d[k]?.length);
-
-  // 지방선거·대선은 지역(대선은 전국)마다 한 명이라 지역 이름을 카드에 달고 늘 펼쳐 보임(지방선거는 3열). 총선은 지역 칩으로 한 지역만 골라 볼 수 있음
-  const isGov = camp.type === 'gov', flat = camp.type !== 'nat', cand = (x, reg) => rcand(x, reg, flat);
-  let filterKey = '';
-
-  const draw = m => {
-    const shown = filterKey ? rs.filter(r => r.k === filterKey) : rs;
-    m.querySelector('[data-dm]').innerHTML = (!flat && rs.length > 1 ? pickGroup('filters chips', '지역 선택', [['', '전체', sum(rs.map(r => d[r.k].length))], ...rs.map(r => [r.k, r.n, d[r.k].length])].map(([v, n, N]) => new Chip('fk', v, `${n} <span class="num">${N}</span>`, v === filterKey))) : '')
-      + (rs.length ? `<div style="max-height:62vh;overflow:auto">${flat ? `<div class="rcands${isGov ? ' g3' : ''}">${rs.map(r => cand(d[r.k][0], r.n)).join('')}</div>` : shown.map(r => `<section class="rrace"><h3>${r.n} <span class="pill">${d[r.k].length}명</span></h3><div class="rcands">${d[r.k].map(x => cand(x, x.district.name)).join('')}</div></section>`).join('')}</div>` : `<p class="empty">배치된 ${distWho(camp)}가 없습니다.</p>`);
-    bindAll(m, '[data-fk]', b => { filterKey = b.dataset.fk; draw(m); });
-    bindAll(m, '.rcand.fixed summary', (_, e) => e.preventDefault());
-  };
-
-  openModal({ title: `${camp.name} ${distWho(camp)} ${sum(rs.map(r => d[r.k].length))}명`, wide: true, html: `<p class="small muted">등록한 후보입니다.${flat ? '' : ' 후보를 누르면 능력치와 전과를 볼 수 있습니다.'}</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
-}
-
-// 후보 카드(누르면 능력치·전과). fixed: 늘 펼침
-function rcand(x, tag, fixed) {
-  const p = live(x);
-  return `<details class="rcand${fixed ? ' fixed' : ''}" ${fixed ? 'open' : ''}><summary>${face(p, partyColor('P'), 36)}<span class="rcn"><b>${tag ? `<span class="pill">${tag}</span> ` : ''}${escapeHtml(p.name)}</b><span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${escapeHtml(p.job)}` : ''} | ${escapeHtml(homeTxt(p))}</span></span><span class="rcv"><b class="num">${candPts(p)}</b><span class="small muted">후보 점수</span></span></summary>
-    ${statBars(p)}<p class="small ${p.rec?.length ? 'bad' : 'muted'}" style="margin-top:6px">전과: ${p.rec?.length ? escapeHtml(p.rec.join(', ')) : '없음'}</p></details>`;
-}
-
-// 등록한 비례대표 명부: 순번대로 후보 카드
-function prModal(c) {
-  const pr = Election.prs(c);
-  openModal({ title: `${c.name} 비례대표 후보 ${pr.length}명`, wide: true, html: `<p class="small muted">등록한 명부입니다(순번 순). 후보를 누르면 능력치와 전과를 볼 수 있습니다.</p><div style="max-height:62vh;overflow:auto"><div class="rcands">${pr.map((x, i) => rcand(x, `${i + 1}번`)).join('')}</div></div>`, buttons: [{ t: '닫기' }] });
-}
-
-// 등록 전: 지역 하나씩 골라 후보 자리를 바꿈(자리마다 select를 한꺼번에 그리면 느려서 팝업·지역 단위로)
-function distEdit(camp, k) {
-  nomFill(camp);
-  const kind = nomKind(camp);
-
-  const draw = modal => {
-    // 자리 목록(nomSlots)에서 이 지역 자리만: [값, 전체 자리 번호]
-    const slots = nomSlots(camp), pickedAt = rk => slots.flatMap(([o, f, x], i) => x === rk ? [[o[f], i, o.district]] : []);
-    const regions = distRs(camp, rk => pickedAt(rk).length); if (!regions.some(r => r.k === k)) k = regions[0]?.k;
-    const eligibleSet = new Set(poolList().filter(p => eligible(p, kind)));
-    const slot = ([v, si, dt]) => { const p = eligibleSet.has(v) ? v : null, dn = camp.type === 'nat' && dt.name;
-      return `<div class="dslot">${p ? face(p, partyColor('P'), 36) : ''}<div>${dn ? `<b class="small">${escapeHtml(dn)}</b>` : ''}<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${p ? `${escapeHtml(p.name)} <span class="small muted num">(${candPts(p)})</span>` : '<span class="muted">인재 부족</span>'}</b><button class="btn nomb" data-pick="${si}" aria-label="${distReg(k)} ${dn ? escapeHtml(dn) + ' ' : ''}${distWho(camp)} 고르기">${p ? '변경' : '고르기'}</button>${p && nomTag(p, camp) ? `<span class="pill warn">${nomTag(p, camp)}</span>` : ''}</div>${p ? `<span class="small muted">${p.gender === 'F' ? '여' : '남'} | ${p.age}세${p.job ? ` | ${escapeHtml(p.job)}` : ''} | ${escapeHtml(homeTxt(p))}</span>` : ''}</div>${p ? `<div class="dsl-st">${statBars(p)}<span class="small ${p.rec?.length ? 'bad' : 'muted'}">전과 ${p.rec?.length ? escapeHtml(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div>` : ''}</div>`; };
-    modal.querySelector('[data-dm]').innerHTML = regions.length ? `${pickGroup('filters chips', '지역 선택', regions.map(r => new Chip('dk', r.k, `${r.n} ${pickedAt(r.k).length}`, r.k === k)), camp.type === 'pres' ? 'hidden' : '')}
-      <div class="dslots">${pickedAt(k).map(slot).join('')}</div>` : `<p class="empty">${camp.type === 'gov' ? '출마할 지역을 고르면' : '출마 지역구 수를 정하면'} 후보가 배치됩니다.</p>`;
-    bindAll(modal, '[data-dk]', b => { k = b.dataset.dk; draw(modal); });
-    bindAll(modal, '[data-pick]', b => nomPick(camp, k, +b.dataset.pick));
-  };
-
-  openModal({ title: `${camp.name} ${distWho(camp)}`, wide: true, html: `<p class="small muted">지역을 고르고 자리마다 '변경'을 눌러 후보를 고르세요. 다른 자리에 있는 사람을 고르면 두 자리가 맞바뀝니다. 괄호는 후보 점수입니다.</p><div data-dm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
-}
-
 // 후보 고르기 팝업: 인재 카드(프로필)를 보며 고름. 정렬(후보 점수·능력치·나이) + 직책·계파 분류(여러 개 고르면 그중 하나라도 맞는 사람). 다른 자리에 있는 사람이면 두 자리가 맞바뀜
 const NP_SORT = [['score', '후보 점수'], ['fame', '인지도'], ['skill', '역량'], ['integ', '청렴'], ['sway', '영향력'], ['loy', '충성'], ['age', '나이']], NP_PER = 12;
 let npSort = 'score', npDir = -1, npOn = {}, npFac = {}, npPage = 0; // 이번 실행 동안 기억
 
-function nomPick(camp, k, slotIndex, home) {
-  const back = () => home ? closeModal() : distEdit(camp, k); // home: 선거 탭 화면에서 바로 연 경우
+function nomPick(camp, k, slotIndex) {
   const kind = nomKind(camp), unity = unityOn(); poolList().forEach(facInit);
   if (!unity && (npSort === 'loy' || npSort === 'sway')) npSort = 'score';
 
@@ -567,11 +483,11 @@ function nomPick(camp, k, slotIndex, home) {
     bindAll(modal, '[data-npr]', b => { const x = b.dataset.npr; if (x) npOn[x] = !npOn[x]; else npOn = {}; npPage = 0; draw(modal); });
     bindAll(modal, '[data-npf]', b => { const x = b.dataset.npf; if (x !== '') npFac[x] = !npFac[x]; else npFac = {}; npPage = 0; draw(modal); });
     bindAll(modal, '[data-npp]', b => { npPage = +b.dataset.npp; draw(modal); });
-    bindAll(modal, '[data-np]', b => { Sound.sfx('click'); draftChange({ dataset: { camp: camp.key, f: 'slot', s: slotIndex }, value: b.dataset.np }); back(); });
+    bindAll(modal, '[data-np]', b => { Sound.sfx('click'); draftChange({ dataset: { camp: camp.key, f: 'slot', s: slotIndex }, value: b.dataset.np }); closeModal(); });
   };
 
   const where = camp.type === 'pres' ? '대통령 후보' : camp.type === 'nat' ? `${region(k).n} ${slots[slotIndex][0].district.name || ''}`.trim() : `${region(k).n} 시·도지사 후보`;
-  openModal({ title: `${where} 고르기`, wide: true, html: `<p class="small muted">같은 기준을 다시 누르면 순서가 뒤집힙니다. 분류는 여러 개 고를 수 있습니다.</p><div data-npm></div>`, buttons: [{ t: home ? '닫기' : '뒤로', fn: home ? undefined : () => distEdit(camp, k) }], onOpen: draw });
+  openModal({ title: `${where} 고르기`, wide: true, html: `<p class="small muted">같은 기준을 다시 누르면 순서가 뒤집힙니다. 분류는 여러 개 고를 수 있습니다.</p><div data-npm></div>`, buttons: [{ t: '닫기' }], onOpen: draw });
 }
 
 // 지난 선거 결과 상세: 선거구마다 후보·정당·득표율(높은 순, 1위 당선)
@@ -601,20 +517,7 @@ function resultModal(result, keep) {
       m.querySelector('[data-rmine]').onchange = e => { resMine = e.target.checked; resultModal(result, 1); }; } });
 }
 
-function nomSummary(camp) {
-  const { out: draft, err: errors } = buildReg(camp);
-  const lines = [`예상 비용 <b>${formatWon(draft.cost)}</b> (기탁금 ${formatWon(draft.deposits)}) | 보유 ${formatWon(GameState.current.money)}`];
-  if (camp.type === 'nat') lines.push(`지역구 후보 ${draft.count - (draft.pr ? draft.pr.length : 0)}명 | 여성 ${formatPercent(draft.womenRatio || 0, 0)} | 비례 ${draft.pr ? draft.pr.length : 0}명`);
-  if (camp.type === 'gov') lines.push(`출마 ${draft.count}곳`);
-  if (camp.type === 'nat' && unityOn()) { const nf = nomFacs(draft), low = nf.share < nf.base - 0.05;
-    lines.push(`비주류·소장파 공천 비율 <b class="${low ? 'bad' : ''}">${formatPercent(nf.share, 0)}</b> (우리 현역 중 ${formatPercent(nf.base, 0)})${nf.cut.length ? ` | <span class="bad">공천에서 빠진 현역 ${nf.cut.length}명: ${nf.cut.slice(0, 4).map(p => escapeHtml(p.name)).join(', ')}${nf.cut.length > 4 ? ' …' : ''}</span>` : ''}${low || nf.cut.length ? '<br><span class="small muted">계파 몫보다 적게 주거나 현역을 빼면 등록할 때 당내 결속이 떨어지고, 빠진 지역구 현역은 무소속으로 출마할 수 있습니다.</span>' : ''}`); }
-  if (draft.auto?.length) lines.push(`<span class="small muted">자동 배치: ${draft.auto.map(escapeHtml).join(', ')}</span>`);
-  if (camp.type === 'nat' && draft.pr && draft.pr.length) lines.push(`<span class="small muted">비례 명부: ${draft.pr.slice(0, 6).map((p, i) => `${i + 1}.${escapeHtml(p.name)}(${p.gender === 'F' ? '여' : '남'})`).join(' ')}${draft.pr.length > 6 ? ' …' : ''}</span>`);
-  const show = errors.filter(e => !/1명 이상|1곳 이상|고르세요/.test(e));
-  return `<div class="lawnote" style="margin-top:12px">${lines.join('<br>')}${show.length ? `<br><span class="bad">${show.map(escapeHtml).join('<br>')}</span>` : ''}</div>`;
-}
-
-function draftChange(element, light) {
+function draftChange(element) {
   const camp = Calendar.camp(element.dataset.camp); if (!camp) return;
   const field = element.dataset.f, k = element.dataset.k, plan = camp.plan;
 
@@ -628,6 +531,5 @@ function draftChange(element, light) {
   else if (field === 'spend') plan.tier[k ?? 'pres'] = +element.value;
   else plan[field] = +element.value;
 
-  if (!light) return renderPanel();
-  const summaryEl = $(`#sum-${camp.key}`); if (summaryEl) summaryEl.innerHTML = nomSummary(camp);
+  renderPanel();
 }
