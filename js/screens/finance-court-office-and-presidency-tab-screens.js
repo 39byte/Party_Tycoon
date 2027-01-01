@@ -204,8 +204,8 @@ function apprChart(W = 400, H = 180) {
 
   // 세로축은 20%p(낮으면 10%p) 눈금에 맞춰 올림. 취임 때 지지율(a0) 점선도 들어가게
   const top = Math.max(10, P.a0 ?? 0, ...vis.map(x => x.pa)) * 1.1, step = top <= 40 ? 10 : 20, max = Math.min(100, Math.ceil(top / step) * step);
-  const X = d => pl + pw * (d - a) / Math.max(1, b - a), Y = v => pt + (H - pt - pb) * (1 - v / max);
-  const grid = Array.from({ length: max / step + 1 }, (_, i) => i * step).map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`).join('');
+  const [X, Y] = chartScale(a, b, max, pl, pw, pt, H - pt - pb);
+  const grid = chartGrid(max, step, Y, pl, W - pr, 11);
   const [at, clip] = cvAttr('appr', a, b, lo, hi, pl, pw, H), e = h.at(-1), pts = h.map(x => `${X(x.d).toFixed(1)},${Y(x.pa).toFixed(1)}`).join(' ');
   const ref = P.a0 != null ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(P.a0)}" y2="${Y(P.a0)}" stroke="var(--warn)" stroke-dasharray="5 4" opacity=".7"/>` : '';
   const ex = X(e.d), ey = Y(e.pa), lx = clamp(ex - 26, pl, W - pr - 52); // 끝점 값 꼬리표(52px)는 그림 안에 머묾

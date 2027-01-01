@@ -301,7 +301,6 @@ const partyNameErr = name => {
   return !name ? '정당 이름을 입력하세요.' : clash ? `기존 등록 정당 '${clash.name}'과(와) 뚜렷이 구별되지 않습니다 (정당법 제41조).` : '';
 };
 
-// 본부 탭 연필 버튼: 당 이름·슬로건·색 바꾸기
 // 프로필 사진: 모달(m) 안에 자르기 창을 띄워 드래그·확대로 정사각형 영역을 고르게 하고, 128px WEBP로 줄여 done(dataURL)에 넘김(세이브 크기 억제)
 function leaderImg(file, done, modal) {
   if (!file) return;
@@ -352,66 +351,96 @@ function leaderImg(file, done, modal) {
   image.src = url;
 }
 
-function partyEdit() {
-  openModal({ title: '당 정보 변경', html: `<form id="pe" style="display:flex;flex-direction:column;gap:12px">
-      <label class="f">정당 이름 *<input type="text" name="name" maxlength="12" required value="${escapeHtml(party('P').name)}" autocomplete="off"><span class="h" id="peErr" role="alert"></span></label>
-      <label class="f">슬로건<input type="text" name="slogan" maxlength="30" placeholder="선택 사항" value="${escapeHtml(party('P').slogan||'')}" autocomplete="off"></label>
-      <div class="f">대표 사진<div class="imgpick">
-        <label><input type="radio" name="imgmode" value="def" ${party('P').img ? '' : 'checked'}>${ART.face({ name: player().name, gender: player().gender, age: player().age }, party('P').color, 56)}<span>기본 그림</span></label>
-        <label><input type="radio" name="imgmode" value="up" ${party('P').img ? 'checked' : ''}><span id="peImg">${party('P').img ? `<img class="face" src="${party('P').img}" width="56" height="56" alt="">` : '<span class="face noimg">+</span>'}</span><span>사진 업로드</span></label>
-        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="peFile" hidden aria-label="대표 사진 파일 고르기">
-      </div><span class="imghint">.jpg, .png, .webp 지원<br>업로드 칸을 다시 누르면 다른 사진으로 바꿉니다.</span></div>
-      <div class="f">정당 색<div class="swatches">${PCOLORS.map(([n, c]) => `<label><input type="radio" name="color" value="${c}" ${c === party('P').color ? 'checked' : ''}><span style="background:${c}" title="${n}"></span><b class="sr">${n}</b></label>`).join('')}</div></div>
-      <div class="btns" style="align-items:center"><p class="small muted" style="margin:0 auto 0 0;flex:1 1 200px">지난 로그와 선거 기록의 글에는 예전 당명이 그대로 남습니다.</p><button type="button" class="btn" data-pecancel>취소</button><button class="btn pri">저장</button></div></form>`,
-    onOpen: m => {
-      m.querySelector('[data-pecancel]').onclick = closeModal;
-      const f = m.querySelector('#pe'), fi = m.querySelector('#peFile'), up = f.querySelector('[name=imgmode][value=up]');
-      let img = party('P').img; // 저장 누르기 전까지는 미리보기만
-      up.parentElement.onclick = e => { e.preventDefault(); fi.click(); }; // 업로드 칸은 누를 때마다 파일 선택, 고르면 그때 선택됨
-      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#peImg').innerHTML = `<img class="face" src="${u}" width="56" height="56" alt="">`; }, m); fi.value = '';
+// 이름·사진을 고치는 창: 이름 칸 | 사진 고르기(기본 그림·업로드) | 취소·저장. 창마다 다른 칸과 저장 규칙만 하위 클래스가 정함
+class ProfileForm {
+  constructor(id, title, photoLabel, img) { Object.assign(this, { id, title, photoLabel, img }); } // img: 저장 누르기 전까지는 미리보기만
 
-      f.onsubmit = e => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), err = partyNameErr(name);
-        if (err) { const x = m.querySelector('#peErr'); x.textContent = err; x.className = 'h bad'; Sound.sfx('bad'); return; }
-        const old = party('P').name; if (v.imgmode === 'up' && img) party('P').img = img; else delete party('P').img; party('P').name = name; party('P').slogan = v.slogan.trim(); if (v.color) party('P').color = v.color;
-        if (name !== old) addLog(`당명을 '${old}'에서 '${name}'(으)로 바꿨습니다.`, 'ok');
-        save(); closeModal(); renderAll(); Sound.sfx('ok'); toast(`${name} | 당 정보를 저장했습니다.`, 'ok', '당 정보 변경');
-      };
-    } });
+  nameField(label, max, value) { return `<label class="f">${label} *<input type="text" name="name" maxlength="${max}" required value="${escapeHtml(value)}" autocomplete="off"><span class="h" id="${this.id}Err" role="alert"></span></label>`; }
+
+  imgTag(u) { return `<img class="face" src="${u}" width="56" height="56" alt="">`; }
+
+  photoField(who) {
+    const cur = this.img;
+    return `<div class="f">${this.photoLabel}<div class="imgpick">
+        <label><input type="radio" name="imgmode" value="def" ${cur ? '' : 'checked'}>${ART.face({ name: who.name, gender: who.gender, age: who.age }, party('P').color, 56)}<span>기본 그림</span></label>
+        <label><input type="radio" name="imgmode" value="up" ${cur ? 'checked' : ''}><span id="${this.id}Img">${cur ? this.imgTag(cur) : '<span class="face noimg">+</span>'}</span><span>사진 업로드</span></label>
+        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="${this.id}File" hidden aria-label="${this.photoLabel} 파일 고르기">
+      </div><span class="imghint">.jpg, .png, .webp 지원<br>업로드 칸을 다시 누르면 다른 사진으로 바꿉니다.</span></div>`;
+  }
+
+  buttons() { return `<button type="button" class="btn" data-${this.id}cancel>취소</button><button class="btn pri">저장</button>`; }
+
+  error(m, msg) { const x = m.querySelector(`#${this.id}Err`); x.textContent = msg; x.className = 'h bad'; Sound.sfx('bad'); }
+
+  done(msg, from = this.title) { save(); closeModal(); renderAll(); Sound.sfx('ok'); toast(msg, 'ok', from); }
+
+  open() {
+    openModal({ title: this.title, html: `<form id="${this.id}" style="display:flex;flex-direction:column;gap:12px">
+      ${this.body()}</form>`, onOpen: m => this.bind(m) });
+  }
+
+  bind(m) {
+    m.querySelector(`[data-${this.id}cancel]`).onclick = closeModal;
+    const f = m.querySelector(`#${this.id}`), fi = m.querySelector(`#${this.id}File`), up = f.querySelector('[name=imgmode][value=up]');
+    up.parentElement.onclick = e => { e.preventDefault(); fi.click(); }; // 업로드 칸은 누를 때마다 파일 선택, 고르면 그때 선택됨
+    fi.onchange = () => leaderImg(fi.files[0], u => { this.img = u; up.checked = true; m.querySelector(`#${this.id}Img`).innerHTML = this.imgTag(u); }, m); fi.value = '';
+
+    f.onsubmit = e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      this.submit(m, v, v.name.trim(), v.imgmode === 'up' && this.img ? this.img : null);
+    };
+  }
+}
+
+const colorSwatches = checked => `<div class="swatches">${PCOLORS.map(([n, c], i) => `<label><input type="radio" name="color" value="${c}" ${checked(c, i) ? 'checked' : ''}><span style="background:${c}" title="${n}"></span><b class="sr">${n}</b></label>`).join('')}</div>`;
+
+class PartyForm extends ProfileForm {
+  constructor() { super('pe', '당 정보 변경', '대표 사진', party('P').img); }
+
+  body() {
+    return `${this.nameField('정당 이름', 12, party('P').name)}
+      <label class="f">슬로건<input type="text" name="slogan" maxlength="30" placeholder="선택 사항" value="${escapeHtml(party('P').slogan||'')}" autocomplete="off"></label>
+      ${this.photoField(player())}
+      <div class="f">정당 색${colorSwatches(c => c === party('P').color)}</div>
+      <div class="btns" style="align-items:center"><p class="small muted" style="margin:0 auto 0 0;flex:1 1 200px">지난 로그와 선거 기록의 글에는 예전 당명이 그대로 남습니다.</p>${this.buttons()}</div>`;
+  }
+
+  submit(m, v, name, img) {
+    const err = partyNameErr(name);
+    if (err) return this.error(m, err);
+    const old = party('P').name; if (img) party('P').img = img; else delete party('P').img; party('P').name = name; party('P').slogan = v.slogan.trim(); if (v.color) party('P').color = v.color;
+    if (name !== old) addLog(`당명을 '${old}'에서 '${name}'(으)로 바꿨습니다.`, 'ok');
+    this.done(`${name} | 당 정보를 저장했습니다.`);
+  }
 }
 
 // 인재 탭 연필 버튼: 인재 이름·사진 바꾸기. 당 대표 사진은 본부와 같은 party('P').img, 나머지는 p.img
+class PersonForm extends ProfileForm {
+  constructor(p) { super('pp', '이름·사진 변경', '프로필 사진', p.leader ? party('P').img : p.img); this.p = p; }
+
+  body() {
+    return `${this.nameField('이름', NAME_MAX, this.p.name)}
+      ${this.photoField(this.p)}
+      <div class="btns">${this.buttons()}</div>`;
+  }
+
+  submit(m, v, name, u) {
+    const p = this.p, old = p.name;
+    if (!name) return;
+    const bad = name !== old && nameErr(name) || (poolList().some(q => q !== p && q.name === name) ? '우리 당에 같은 이름의 인재가 이미 있습니다.' : '');
+    if (bad) return this.error(m, bad);
+    if (p.leader) { if (u) party('P').img = u; else delete party('P').img; } else if (u) p.img = u; else delete p.img;
+    if (name !== old) { p.name = name; if (presidency.person === p) presidency.name = name; addLog(`${old}의 이름을 '${name}'(으)로 바꿨습니다.`, 'ok'); }
+    this.done(`${name} | 이름과 사진을 저장했습니다.`, '인재 정보 변경');
+  }
+}
+
+// 본부 탭 연필 버튼: 당 이름·슬로건·색 바꾸기
+function partyEdit() { new PartyForm().open(); }
+
 function personEdit(id) {
-  const p = poolList().find(x => x.id === id); if (!p) return;
-  const cur = p.leader ? party('P').img : p.img, imgTag = u => `<img class="face" src="${u}" width="56" height="56" alt="">`;
-
-  openModal({ title: '이름·사진 변경', html: `<form id="pp" style="display:flex;flex-direction:column;gap:12px">
-      <label class="f">이름 *<input type="text" name="name" maxlength="${NAME_MAX}" required value="${escapeHtml(p.name)}" autocomplete="off"><span class="h" id="ppErr" role="alert"></span></label>
-      <div class="f">프로필 사진<div class="imgpick">
-        <label><input type="radio" name="imgmode" value="def" ${cur ? '' : 'checked'}>${ART.face({ name: p.name, gender: p.gender, age: p.age }, party('P').color, 56)}<span>기본 그림</span></label>
-        <label><input type="radio" name="imgmode" value="up" ${cur ? 'checked' : ''}><span id="ppImg">${cur ? imgTag(cur) : '<span class="face noimg">+</span>'}</span><span>사진 업로드</span></label>
-        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="ppFile" hidden aria-label="프로필 사진 파일 고르기">
-      </div><span class="imghint">.jpg, .png, .webp 지원<br>업로드 칸을 다시 누르면 다른 사진으로 바꿉니다.</span></div>
-      <div class="btns"><button type="button" class="btn" data-ppcancel>취소</button><button class="btn pri">저장</button></div></form>`,
-    onOpen: m => {
-      m.querySelector('[data-ppcancel]').onclick = closeModal;
-      const f = m.querySelector('#pp'), fi = m.querySelector('#ppFile'), up = f.querySelector('[name=imgmode][value=up]');
-      let img = cur; // 저장 누르기 전까지는 미리보기만
-      up.parentElement.onclick = e => { e.preventDefault(); fi.click(); };
-      fi.onchange = () => leaderImg(fi.files[0], u => { img = u; up.checked = true; m.querySelector('#ppImg').innerHTML = imgTag(u); }, m); fi.value = '';
-
-      f.onsubmit = e => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), old = p.name, u = v.imgmode === 'up' && img ? img : null;
-        if (!name) return;
-        const bad = name !== old && nameErr(name) || (poolList().some(q => q !== p && q.name === name) ? '우리 당에 같은 이름의 인재가 이미 있습니다.' : '');
-        if (bad) { const x = m.querySelector('#ppErr'); x.textContent = bad; x.className = 'h bad'; Sound.sfx('bad'); return; }
-        if (p.leader) { if (u) party('P').img = u; else delete party('P').img; } else if (u) p.img = u; else delete p.img;
-        if (name !== old) { p.name = name; if (presidency.person === p) presidency.name = name; addLog(`${old}의 이름을 '${name}'(으)로 바꿨습니다.`, 'ok'); }
-        save(); closeModal(); renderAll(); Sound.sfx('ok'); toast(`${name} | 이름과 사진을 저장했습니다.`, 'ok', '인재 정보 변경');
-      };
-    } });
+  const p = poolList().find(x => x.id === id); if (p) new PersonForm(p).open();
 }
 
 // 업적 탭: 달성한 업적과 날짜

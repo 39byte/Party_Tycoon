@@ -211,6 +211,10 @@ function cvElec(a, b, X, y0, y1, xr, box) { // box: 시안식 금색 점선 + �
   addEventListener('dblclick', e => { const el = e.target.closest?.('[data-zc]'); if (el) { delete chartZoom[el.dataset.zc]; chartRedraw[el.dataset.zc](el); } });
 })();
 
+// 추이 그래프 공통: 날짜·% → 좌표 환산과 가로 눈금(값 이름표 포함)
+const chartScale = (a, b, max, pl, pw, pt, ph) => [d => pl + pw * (d - a) / Math.max(1, b - a), v => pt + ph * (1 - v / max)];
+const chartGrid = (max, step, Y, pl, x2, fs, extra = '') => Array.from({ length: max / step + 1 }, (_, i) => i * step).map(t => `<line x1="${pl}" x2="${x2}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"${extra}/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${t}%</text>`).join('');
+
 function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영역 채움, 나머지는 흐리게)
   const h = GameState.current.hist; // 주별 기록(옛 기록은 월별이라 가로축은 날짜 기준)
   if (h.length < 2) return '<p class="empty">한 주 이상 지나면 추이가 표시됩니다.</p>';
@@ -221,9 +225,8 @@ function pollChart(ban, hl) { // hl: 강조할 당(그 곡선만 굵게·밑 영
   const W = hl ? 480 : 600, H = hl ? 230 : 200, pl = 36, pr = hl ? 58 : 100, pt = hl ? 26 : 10, pb = 24, pw = W - pl - pr, fs = hl ? 12 : 11;
   const lo = h[0].d, hi = h.at(-1).d, [a, b] = cvView('poll', lo, hi), vis = h.filter(x => x.d >= a && x.d <= b), end = vis.at(-1) || h.at(-1);
   const raw = Math.max(10, ...vis.flatMap(x => ids.map(id => x[id] || 0))) * 1.1, step = raw > 40 ? 20 : raw > 20 ? 10 : 5, max = Math.ceil(raw / step) * step;
-  const X = d => pl + pw * (d - a) / Math.max(1, b - a), Y = v => pt + (H - pt - pb) * (1 - v / max);
-  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
-  const grid = ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"${hl ? ' opacity=".5"' : ''}/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${t}%</text>`).join('');
+  const [X, Y] = chartScale(a, b, max, pl, pw, pt, H - pt - pb);
+  const grid = chartGrid(max, step, Y, pl, W - pr, fs, hl ? ' opacity=".5"' : '');
 
   // 오른쪽 이름표는 보는 구간 끝 값 순으로 13px 이상 띄움(작은 당끼리 겹치지 않게). 옛 기록에 없는 당(반석당)은 그 구간을 건너뜀
   const ly = {}; ids.filter(id => end[id] != null).sort((a, b) => end[b] - end[a]).forEach((id, i, a) => ly[id] = Math.max(Y(end[id]) + 4, i ? ly[a[i - 1]] + 13 : 0));

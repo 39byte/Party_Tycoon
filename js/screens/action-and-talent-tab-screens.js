@@ -96,31 +96,33 @@ function fire(id) {
       fireFac(p); leaveParty(p); addLog(`${p.name} 제명${warn ? ' (무소속으로 직 유지)' : ''}`); renderAll(); } }] });
 }
 
+// 의원 한 명을 골라 상대를 추궁하는 창: 고르는 상자 | 상대 카드 목록 | 취소. 고를 때마다 카드의 확률(data-odds 속성)을 다시 계산
+function askModal({ title, key, label, aria, askers, body, odds, oddsOf, go, run }) {
+  ScreenRequests.openModal({ title, wide: true, html: `<p><label>${label} <select data-${key} aria-label="${aria}">${askers.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>${body}`,
+    buttons: [{ t: '취소' }], onOpen: el => {
+      const sel = el.querySelector(`[data-${key}]`), mp = () => askers.find(p => p.id === +sel.value);
+      sel.onchange = () => el.querySelectorAll(`[data-${odds}]`).forEach(b => b.textContent = Math.round(oddsOf(mp(), +b.dataset[odds]) * 100));
+      bindAll(el, `[data-${go}]`, b => run(b.dataset[go], mp()));
+    } });
+}
+
 function questionModal() {
   const xs = qAskers(), opp = !presidency.ruling(), hot = CAB.find(c => c.is.includes(GameState.current.issue));
-  ScreenRequests.openModal({ title: '대정부 질문', wide: true, html: `<p><label>질문자 <select data-qmp aria-label="질문할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p><p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
+  askModal({ title: '대정부 질문', key: 'qmp', label: '질문자', aria: '질문할 의원', askers: xs, body: `<p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
     <div class="dplist">${CAB.map(c => { const m = presidency.minister(c.k), col = m && (m.party ? partyColor(m.party) : party('P').color);
       return `<div class="dpi"><h3>${c.n}${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</h3>${m ? dosCard(m, { c: col, bd: 'blue', info: basicInfo(m), roles: [c.n], rec: m.rec, hide: true, extra: `<div class="extra">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-qk="${c.k}">질문</button>` }) : '<div class="pcard"><p class="empty">공석</p></div>'}</div>`; }).join('')}</div>`,
-    buttons: [{ t: '취소' }], onOpen: el => {
-      const sel = el.querySelector('[data-qmp]'), mp = () => xs.find(p => p.id === +sel.value);
-      sel.onchange = () => el.querySelectorAll('[data-qodds]').forEach(b => b.textContent = Math.round(qOdds(mp(), { skill: +b.dataset.qodds }) * 100));
-      bindAll(el, '[data-qk]', b => assembly.question(b.dataset.qk, mp()));
-    } });
+    odds: 'qodds', oddsOf: (mp, skill) => qOdds(mp, { skill }), go: 'qk', run: (k, mp) => assembly.question(k, mp) });
 }
 
 function auditModal() {
   const xs = assembly.auditAskers(), gs = assembly.auditGroups();
 
-  ScreenRequests.openModal({ title: '국정감사', wide: true, html: `<p><label>질의자 <select data-amp aria-label="질의할 의원">${xs.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (역량 ${p.skill} | 인지도 ${Math.round(p.fame)})</option>`).join('')}</select></label></p>
+  askModal({ title: '국정감사', key: 'amp', label: '질의자', aria: '질의할 의원', askers: xs, body: `
     <p>다른 당 단체장의 행정 실책을 추궁합니다. 상대가 사과하면 그 당 신뢰도가 조금 깎이고, 반박에 실패하면 크게 깎입니다. 반박은 우리 질의자 역량과 상대 단체장의 역량·청렴(65:35)으로 겨루고, 상대가 훨씬 뛰어나면 오히려 역공을 당할 수 있습니다.</p>
     <p class="small muted">단체장마다 한 번만 추궁할 수 있고, 행정 실책이 많을수록(1건 늘 때마다 방어력 −5) 몰아붙이기 쉽습니다.</p>
     <div class="dplist">${gs.map(({ k, bs, def }) => { const d = audDp(bs[0]), p = bs[0].p;
       return `<div class="dpi"><h3>${region(k).area} <span class="small muted">행정 실책 ${bs.length}건</span></h3>${dosCard(d || { name: govName(k) }, { c: partyColor(p), bd: 'city', info: [escapeHtml(partyName(p)), ...(d?.age ? basicInfo(d) : [])], roles: [region(k).title], rec: d?.rec, hide: true, extra: `<div class="extra">방어력 ${Math.round(def)} | 공세 성공률 <b data-aodds="${def}">${Math.round(audAtkP(xs[0].skill, def) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-ab="${k}">추궁</button>` })}<ul class="small" style="margin:6px 0 0;padding-left:18px">${bs.map(b => `<li>${escapeHtml(b.t)} <span class="muted" style="white-space:nowrap">${fdate(b.d)}</span></li>`).join('')}</ul></div>`; }).join('')}</div>`,
-    buttons: [{ t: '취소' }], onOpen: el => {
-      const sel = el.querySelector('[data-amp]'), mp = () => xs.find(p => p.id === +sel.value);
-      sel.onchange = () => el.querySelectorAll('[data-aodds]').forEach(b => b.textContent = Math.round(audAtkP(mp().skill, +b.dataset.aodds) * 100));
-      bindAll(el, '[data-ab]', b => assembly.audit(b.dataset.ab, mp()));
-    } });
+    odds: 'aodds', oddsOf: (mp, def) => audAtkP(mp.skill, def), go: 'ab', run: (k, mp) => assembly.audit(k, mp) });
 }
 
 function policyModal() {
