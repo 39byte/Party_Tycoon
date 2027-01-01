@@ -136,7 +136,7 @@ function pOffice() {
   const seats = seatTotal('P');
 
   // 법안 한 건: 제목·정보 / 예상 찬성 막대 / 당론·협상 버튼을 위아래로(반쪽 폭에도 들어가게)
-  const bill = b => { const y = assembly.expectedYes(b), st = (s, t) => new Chip('stance', `${b.id}|${s}`, t, b.stance === s).lock(left || b.lobbied);
+  const bill = b => { const y = assembly.expectedYes(b), st = (s, t) => new Chip('stance', `${b.id}|${s}`, t, b.stance === s).after(left || b.lobbied ? 'disabled' : '');
     // 다른 당 법안: 당론 버튼 왼쪽, 표 단속은 오른쪽 끝
     const lob = `<button class="btn" data-lobby="${b.id}" ${assembly.canLobby(b) ? '' : 'disabled'} data-n="표 단속">표 단속${b.lobbied ? ' 완료' : ''}</button>`;
     return `<li><div class="billh"><div>${b.pill} <b>${escapeHtml(b.t)}</b><div class="small muted">${b.sub()}${issueOf(b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${escapeHtml(b.fx.n)}</b>` : ''}</div></div></div>

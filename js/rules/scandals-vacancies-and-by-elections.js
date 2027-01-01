@@ -74,7 +74,7 @@ function prSucceed(p, why, noSucc) {
 // 우리 인재 의원이 의원직을 잃음
 function mpOut(p, why, noSucc) {
   const dk = p.pos === 'd' ? p.k : undefined;
-  if (dk && party('P').seatRec.d[dk] > 0) { setPos(p, 'pool'); ByElection.create(dk, 'P', why, `${p.name} 의원`); }
+  if (dk && distWon('P', dk) > 0) { setPos(p, 'pool'); ByElection.create(dk, 'P', why, `${p.name} 의원`); }
   else if (isPR(p)) prSucceed(p, why, noSucc);
 }
 
@@ -414,7 +414,7 @@ function leaveParty(p, quit, to = 'O') { // quit: 스스로 탈당(비례대표�
   GameState.current.inc = GameState.current.inc.filter(i => i.person !== p); // 우리 당 때 일은 떠나면 보도되지 않음(같은 Person이 명부·원외로 옮겨 가므로 미리 뺌)
   let f = null;
 
-  if (dk && party('P').seatRec.d[dk] > 0) { moveSeat('P', to, dk); f = genFig(GameState.current, to, dk, 'd', x, p); }
+  if (dk && distWon('P', dk) > 0) { moveSeat('P', to, dk); f = genFig(GameState.current, to, dk, 'd', x, p); }
   else if (pr && quit) prSucceed(p, '탈당(제192조 제4항)');
   else if (pr && party('P').seatRec.pr > 0) { party('P').seatRec.pr--; party('O').seatRec.pr++; f = genFig(GameState.current, 'O', p.home || figHome('O'), 'pr', x, p); }
   else if (dk || pr) loseSeat(false);

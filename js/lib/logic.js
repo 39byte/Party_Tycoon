@@ -8,6 +8,7 @@
   // 성향 편차(+ 진보, ±0.5 안): 그 선거구 22대 총선 지역구 득표의 진영 차 (진보 − 보수) ÷ (진보 + 보수)에서 시·도 평균(선거인 가중)을 뺀 값. 지역 성향(lean)에 더해 선거구 성향이 됨
   //   진보 = 민주·조국혁신·진보·새로운미래·녹색정의·새진보연합·소나무 등, 보수 = 국민의힘·개혁신당·자유통일·우리공화 등, 무소속은 뺌(한 진영 후보가 없으면 나머지 표를 상대 진영으로)
   //   후보 개인 바람이 당 성향을 가린 화성 을(개혁신당 이준석 당선)·순천광양곡성구례 을(국민의힘 이정현 23.7%)은 0
+  const zeros = ids => Object.fromEntries(ids.map(id => [id, 0])); // id마다 0에서 시작하는 합계표
   const DISTS = {
     incheon: [["중구·강화군·옹진군", 218648, -0.2], ["동구·미추홀구 갑", 225741, -0.02], ["동구·미추홀구 을", 185368, -0.1], ["연수구 갑", 166126, -0.03], ["연수구 을", 156982, -0.06], ["남동구 갑", 208476, 0.05], ["남동구 을", 215847, -0.0], ["부평구 갑", 229074, 0.01], ["부평구 을", 206143, 0.13], ["계양구 갑", 120600, 0.08], ["계양구 을", 127351, -0.01], ["서구 갑", 174282, 0.07], ["서구 을", 167373, 0.04], ["서구 병", 179572, 0.06]],
     seoul: [["종로구", 126041, -0.02], ["중구·성동구 갑", 180528, -0.01], ["중구·성동구 을", 177422, -0.05], ["용산구", 188998, -0.11], ["광진구 갑", 150187, -0.01], ["광진구 을", 151508, -0.04], ["동대문구 갑", 151861, -0.01], ["동대문구 을", 154549, 0.03], ["중랑구 갑", 156202, 0.17], ["중랑구 을", 188139, 0.09], ["성북구 갑", 195813, 0.15], ["성북구 을", 178667, 0.07], ["강북구 갑", 132265, 0.08], ["강북구 을", 128295, 0.1], ["도봉구 갑", 136836, -0.05], ["도봉구 을", 138197, -0.01], ["노원구 갑", 224187, 0.12], ["노원구 을", 211043, 0.13], ["은평구 갑", 219044, 0.15], ["은평구 을", 195270, 0.14], ["서대문구 갑", 130042, -0.05], ["서대문구 을", 141489, 0.09], ["마포구 갑", 139968, -0.07], ["마포구 을", 182761, 0.16], ["양천구 갑", 195448, -0.05], ["양천구 을", 175761, 0.08], ["강서구 갑", 168119, 0.16], ["강서구 을", 171060, 0.03], ["강서구 병", 158668, 0.12], ["구로구 갑", 205069, 0.05], ["구로구 을", 141985, 0.13], ["금천구", 207518, 0.12], ["영등포구 갑", 193458, 0.03], ["영등포구 을", 141494, -0.05], ["동작구 갑", 180193, 0.03], ["동작구 을", 158571, -0.15], ["관악구 갑", 242617, 0.08], ["관악구 을", 204556, 0.16], ["서초구 갑", 154336, -0.43], ["서초구 을", 189614, -0.21], ["강남구 갑", 156085, -0.35], ["강남구 을", 168269, -0.24], ["강남구 병", 143901, -0.41], ["송파구 갑", 151559, -0.16], ["송파구 을", 191803, -0.21], ["송파구 병", 220956, -0.04], ["강동구 갑", 199231, -0.06], ["강동구 을", 198766, 0.01]],
@@ -192,7 +193,7 @@
   function allocatePR(parties, prSeats = LAW.prSeats, total = LAW.totalSeats) {
     const allVotes = parties.reduce((a, p) => a + p.votes, 0);
     const elig = parties.filter(p => p.votes > 0 && (p.votes / allVotes >= LAW.prThreshold || p.district >= LAW.prDistrictAlt));
-    const seatsById = Object.fromEntries(parties.map(p => [p.id, 0]));
+    const seatsById = zeros(parties.map(p => p.id));
     if (!elig.length) return seatsById;
     const eVotes = elig.reduce((a, p) => a + p.votes, 0);
     const otherDistrict = LAW.districtSeats - elig.reduce((a, p) => a + p.district, 0);
@@ -216,7 +217,7 @@
   // 정치자금법 제27조 경상·선거보조금 배분 비율
   // parties: [{id, seats, voteShare(최근 총선 비례 득표율 0~1), participated}]
   function subsidyShares(parties) {
-    const seatsById = Object.fromEntries(parties.map(p => [p.id, 0]));
+    const seatsById = zeros(parties.map(p => p.id));
     const caucus = parties.filter(p => p.seats >= LAW.caucus);
     const midParties = parties.filter(p => p.seats >= 5 && p.seats < LAW.caucus);
     const small = parties.filter(p => p.seats < 5 && p.participated &&
@@ -410,7 +411,7 @@
   const TRANSFER = 0.5;
 
   function absentShift(w, ideo, run) {
-    const add = Object.fromEntries(run.map(id => [id, 0]));
+    const add = zeros(run);
     for (const id in w) {
       if (run.includes(id) || !ideo[id]) continue;
       const to = run.filter(x => ideo[x] * ideo[id] > 0), t = to.reduce((a, x) => a + (w[x] || 0), 0);
@@ -519,7 +520,7 @@
   // 혐오층 영향을 h배로: 덜어낸 혐오층 몫은 중립으로 봄(화면의 지지층 비중은 그대로)
   const tierSoft = (t, h) => h === 1 || !t ? t : [t[0], t[1], t[2] + t[4] * (1 - h), t[3], t[4] * h];
 
-  const Logic = { DIFF, unityDrift, FAC, facSpread, facCool, facFollow, convVote, okP: reduceFailure, goodBad, autoD, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT: ELECTION_ROTATION, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW: CANDIDATE_WEIGHTS, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
+  const Logic = { zeros, DIFF, unityDrift, FAC, facSpread, facCool, facFollow, convVote, okP: reduceFailure, goodBad, autoD, tierSoft, REGIONS, Region, District, LAW, EPOCH, dayToDate, dateToDay, electionDay, byeDay, JOINT_CUTOFF, CYCLE, ROT: ELECTION_ROTATION, cadence, schedule, hare, allocatePR, subsidyShares, refundRate, deposit, CW: CANDIDATE_WEIGHTS, CAND_SPAN, candScore, abilScore, candPct, SW_W, swayAim, TAL_HI, talentCap, talentFee,
     TIERS, tierMul, tierShift, tierRelax, tierAnchor, tierCross, tierSup, tierVote, POSTURES, bfRate, baseCost, atkU, rivalU, rivalPolicy, RACE_SD, PRES_SD, ncdf, raceOdds, TRANSFER, absentShift, campWin, PJ_CATS, APT_JOB, aptGen, areaSkill, DS_LV, demGap, demLvl, demMul, styleMul, flopMul, admU, admFeat, admJ, softPick };
   if (typeof module !== 'undefined') module.exports = Logic; else globalScope.Logic = Logic;
 })(this);

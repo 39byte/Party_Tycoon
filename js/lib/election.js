@@ -608,7 +608,7 @@ function simPres(camp) {
   const cand = Election.presCand(camp);
   if (cand) candidateIds.push('P');
   const candidateOf = id => id === 'P' ? live(cand) : Election.rivalPerson(camp, id);
-  const luck = Object.fromEntries(candidateIds.map(id => [id, Math.exp(gauss() * 0.07)])), votes = Object.fromEntries(candidateIds.map(id => [id, 0])), regs = {};
+  const luck = Object.fromEntries(candidateIds.map(id => [id, Math.exp(gauss() * 0.07)])), votes = Logic.zeros(candidateIds), regs = {};
 
   for (const r of regionList) {
     const x = {}, bw = Object.fromEntries(runners(unifiedId).map(id => [id, natShare[id] * supportShare(id, r.k)])), add = Logic.absentShift(bw, ideoMap(), candidateIds); // 단일화한 당은 아래 따로
