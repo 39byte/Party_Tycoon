@@ -82,7 +82,7 @@ function dosCard(p, o) {
       <div class="abil">${stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num${grade(v)}">${v == null ? '?' : Math.round(v)}</b>`).join('')}</div>${o.foot ? `<div class="acts2">${o.foot}</div>` : ''}</div></div></div>`;
 }
 
-const basicInfo = p => [p.gender && (p.gender === 'F' ? '여' : '남'), p.age && `${p.age}세`, p.job && !(p.leader && p.job === '당 대표') && escapeHtml(p.job), escapeHtml(homeTxt(p))];
+const basicInfo = p => [p.gender && (sexName(p.gender)), p.age && `${p.age}세`, p.job && !(p.leader && p.job === '당 대표') && escapeHtml(p.job), escapeHtml(homeTxt(p))];
 
 // 게시판식 쪽 선택: « 처음 ‹ 이전 [10쪽 묶음] 다음 › 마지막 ». p는 0부터
 function pager(p, n, at = 'ppage', aria = '인재 쪽 이동') {

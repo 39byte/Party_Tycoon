@@ -14,3 +14,4 @@ function formatWon(n) {
 const WEEKDAYS = '일월화수목금토';
 function fdate(d) { const t = Logic.dayToDate(d); return `${t.getUTCFullYear()}.${String(t.getUTCMonth() + 1).padStart(2, '0')}.${String(t.getUTCDate()).padStart(2, '0')} (${WEEKDAYS[t.getUTCDay()]})`; }
 const shortDate = d => fdate(d).slice(0, 10);
+const sexName = g => g === 'F' ? '여' : '남';

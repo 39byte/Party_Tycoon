@@ -126,7 +126,7 @@ function scandalEv(p) {
   if (!alive(p)) return;
   const what = pick(['음주운전 적발', '부동산 투기 의혹', '갑질 폭로', '논문 표절 의혹', '막말 녹취 공개', '성비위 폭로']);
   showEvent({ title: `${p.name} ${what}`, body: () => `영입 인재 <b>${escapeHtml(p.name)}</b>(${escapeHtml([roleLabel(p), presidency.postOf(p)?.n].filter(Boolean).join(' | ') || p.job)})의 ${what} 보도가 나왔습니다.`,
-    side: () => `<h3>의혹 당사자</h3><div class="pcard">${new PersonHeader(face(p, party('P').color, 56), escapeHtml(p.name) + (roleLabel(p) ? ` <span class="pill ok">${escapeHtml(roleLabel(p))}</span>` : '') + (presidency.postOf(p) ? ` <span class="pill ok">${presidency.postOf(p).n}</span>` : ''), [`${p.gender === 'F' ? '여' : '남'} | ${p.age}세 | ${escapeHtml(p.job)} | ${escapeHtml(homeTxt(p))}`])}
+    side: () => `<h3>의혹 당사자</h3><div class="pcard">${new PersonHeader(face(p, party('P').color, 56), escapeHtml(p.name) + (roleLabel(p) ? ` <span class="pill ok">${escapeHtml(roleLabel(p))}</span>` : '') + (presidency.postOf(p) ? ` <span class="pill ok">${presidency.postOf(p).n}</span>` : ''), [`${sexName(p.gender)} | ${p.age}세 | ${escapeHtml(p.job)} | ${escapeHtml(homeTxt(p))}`])}
       ${statBars(p)}<div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? escapeHtml(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div></div>`, // 제명할지 판단하도록 그 사람 프로필
     note: isPR(p) ? '비례대표 의원을 제명하면 무소속으로 의원직을 유지해 당은 의석을 잃습니다.' : '',
     ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { fireFac(p); leaveParty(p); PlayerStanding.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
