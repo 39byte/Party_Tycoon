@@ -156,7 +156,7 @@ function tutStep(d) {
 function tutSkip() {
   const s = GameState.current.tut, [a] = tutAt();
   if (s.seq === 'main' && a === 'seq') { s.off = true; s.q = [];
-    if (!poolList().some(p => p.name === '한지원')) { const p = Object.assign(genPerson({}), { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 }); addTo(GameState.current, 'pool', p); addLog('한지원(연구자) 영입 완료', 'ok'); renderAll(); }
+    if (!poolList().some(p => p.name === '한지원')) { const p = Object.assign(genPerson({}), tutTalent()); addTo(GameState.current, 'pool', p); addLog('한지원(연구자) 영입 완료', 'ok'); renderAll(); }
     toast(`매 턴(1주) 행동력 ${START_ACTION_POINTS}만큼 활동하고 '턴 종료'(${endKey()})를 누르세요. 막히면 '가이드' 탭을 보세요.`, 'sys', '게임 시작'); }
   s[a] = null; save(); tutTick();
 }
@@ -229,3 +229,5 @@ document.addEventListener('keydown', e => { if ((keyOf(e)) === Sound.set.keys.en
 document.addEventListener('click', e => { if (e.target.closest?.('[data-tutre]') && GameState.current?.tut) { Object.assign(GameState.current.tut, { off: false, seq: 'main', i: 1, seen: {} }); tutKey = ''; save(); tutTick(); } });
 
 document.addEventListener('click', e => e.target.isConnected && document.querySelectorAll('details.dd[open]').forEach(d => d.contains(e.target) || d.removeAttribute('open'))); // 정렬 목록: 밖을 누르면 닫힘
+// 튜토리얼에서 첫 영입 후보로 나오는 사람(매번 새 객체)
+function tutTalent() { return { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 }; }

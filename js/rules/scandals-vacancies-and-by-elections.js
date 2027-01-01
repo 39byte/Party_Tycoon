@@ -223,7 +223,7 @@ function negModal(id) {
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
       <h3 style="margin-top:10px">그동안의 일</h3>${ctxHTML(id)}
       ${w ? `<p class="warn small">${w}</p>` : ''}
-      <div class="choices">${deals.map((x, i) => { const o = negOdds(x.k, id); return `<button class="btn" data-deal="${i}" ${w || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(o)}</small></button>`; }).join('')}</div>`,
+      ${dealButtons(deals, w, x => negOdds(x.k, id))}`,
     buttons: [{ t: '닫기' }],
     onOpen: m => bindAll(m, '[data-deal]', b => { const x = deals[+b.dataset.deal]; negotiate('neg:' + id, x, negOdds(x.k, id)); }),
   });

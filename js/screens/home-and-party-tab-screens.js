@@ -5,7 +5,7 @@ function pHome() {
   let top;
 
   if (GameState.current.phase === 'prep') {
-    const ok = chaptersOk(), left = LAW.prepDays - Clock.day;
+    const ok = chaptersOk(), left = prepLeft();
     top = `<div class="card"><h2>창당 진행 상황</h2>
       <div class="sloganrow">${ourParty.slogan ? `<p class="muted">"${escapeHtml(ourParty.slogan)}"</p>` : ''}<button class="ib" data-partyedit aria-label="당 정보 변경" title="당 정보 변경">${icon('i-pencil')}</button></div>
       <div class="leader">${face(player(), ourParty.color, 64)}<div><b style="font-size:17px">${escapeHtml(player().name)}</b> <span class="pill">창당준비위원장</span><div class="small muted">${escapeHtml(ourParty.name)} | ${IDEO[ourParty.ideo]} | 발기인 ${LAW.founders}명</div></div></div><ul class="check">
@@ -142,7 +142,7 @@ function dirRes() {
   const xs = (q ? cats.flatMap(([c]) => rows(c)) : rows(dirCat)).filter(x => (!dirPar || x.party === dirPar) && (!q || x.p.name.includes(q) || x.sub.includes(q)))
     .sort((a, b) => !!b.neg - !!a.neg || po.indexOf(a.party) - po.indexOf(b.party) || ri(a.k) - ri(b.k)); // 교섭 명단 먼저
   const pages = Math.max(1, Math.ceil(xs.length / DIR_PER)); dirPage = Math.min(dirPage, pages - 1);
-  return [xs, xs.length ? `<div class="dirl">${xs.slice(dirPage * DIR_PER, (dirPage + 1) * DIR_PER).map(x => `<button class="dirp" data-pinfo="${x.key}">${face(x.p, party(x.party).faceColor, 36)}<span><b>${escapeHtml(x.p.name)}${x.neg ? ' <span class="pill">교섭</span>' : ''}</b><span class="small muted">${escapeHtml(x.sub)}</span></span></button>`).join('')}</div>
+  return [xs, xs.length ? `<div class="dirl">${xs.slice(dirPage * DIR_PER, (dirPage + 1) * DIR_PER).map(x => dirRow(`data-pinfo="${x.key}"`, face(x.p, party(x.party).faceColor, 36), `${escapeHtml(x.p.name)}${x.neg ? ' <span class="pill">교섭</span>' : ''}`, escapeHtml(x.sub))).join('')}</div>
       ${pages > 1 ? pager(dirPage, pages, 'dpage', '명부 쪽 이동') : ''}` : `<p class="empty">${q ? `'${escapeHtml(q)}'에 맞는 인물이 없습니다.` : dirCat === 'cand' ? '지금은 공천 기간이 아니거나 아직 발표된 후보가 없습니다.' : '해당하는 인물이 없습니다.'}</p>`];
 }
 

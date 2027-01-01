@@ -77,7 +77,7 @@ function accuseModal(keep) {
         viewState.ch ??= (ks => ks.length ? ks : [CHARGES[0].k])([...new Set(heads.map(h => refCharge(h.ref)?.k).filter(Boolean))]); // 들은 얘기가 가리키는 죄목을 모두 골라 둠
         const busy = entry && court.isOpen(entry);
         const who = x => figureById(x.ref) || (alive(x.ref) && x.ref) || (alive(x.person) && x.person) || outList().find(o => 'o' + o.id === x.key) || x;
-        const prof = x => `<button class="dirp${x.key === viewState.key ? ' on' : ''}" data-t="${x.key}" aria-pressed="${x.key === viewState.key}">${face(who(x), party(x.party).faceColor, 40)}<span><b>${escapeHtml(x.name)}</b><span class="small muted">${escapeHtml(party(x.party).label)} | ${escapeHtml(x.role)}</span></span>${x.n ? `<span class="pill gold">제보 ${x.n}</span>` : ''}</button>`;
+        const prof = x => dirRow(`data-t="${x.key}" aria-pressed="${x.key === viewState.key}"`, face(who(x), party(x.party).faceColor, 40), escapeHtml(x.name), `${escapeHtml(party(x.party).label)} | ${escapeHtml(x.role)}`, x.n ? `<span class="pill gold">제보 ${x.n}</span>` : '', x.key === viewState.key ? ' on' : '');
         const sec = (title, xs, cls = '') => xs.length ? `<h3 class="${cls}"><span>${title}</span><span>${xs.length}명</span></h3>${xs.map(prof).join('')}` : '';
         const wpOf = h => h.wm.party || (outList().includes(h.wm) ? 'O' : null), wpN = wp => wp === 'O' ? '무소속' : wp ? partyName(wp) : party('P').name;
         const hint = h => { const wp = wpOf(h), rc = refCharge(h.ref); return `<li><button class="dirp" data-hi="${accKey(h.wm)}" aria-label="${escapeHtml(h.who)} 정보 보기">${face(h.wm, wp === 'O' ? '#64748B' : wp ? partyColor(wp) : party('P').color, 40)}<span><b>${escapeHtml(h.who)}</b><span class="small muted">${escapeHtml(wpN(wp))}</span></span></button>

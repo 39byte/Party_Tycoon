@@ -46,6 +46,12 @@ const okImg = u => u == null || /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+
 const homeOf = p => p?.home ?? p?.k;
 const homeTxt = p => homeOf(p) && region(homeOf(p)) ? `${region(homeOf(p)).n} 출신` : '';
 const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key; // 단축키 비교용(글자는 소문자)
+// 교섭 거래 버튼 줄. why: 못 하는 사유가 있으면 모두 잠금 | odds: 거래별 성공 전망
+const dealButtons = (deals, why, odds) => `<div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${why || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(odds(x))}</small></button>`).join('')}</div>`;
+// (i) 버튼과 설명 풍선
+const tipBox = (id, html) => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="${id}">i</button><span class="tipbox" role="tooltip" id="${id}">${html}</span></span>`;
+// 인물 목록의 한 줄: 얼굴 | 이름·딸린 설명 | 덧붙임
+const dirRow = (attrs, face, name, note, tail = '', cls = '') => `<button class="dirp${cls}" ${attrs}>${face}<span><b>${name}</b><span class="small muted">${note}</span></span>${tail}</button>`;
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
 
 // 인물 초상: 성별·나이가 없는 인물(의원·원외 인사)은 이름으로 짐작
@@ -57,7 +63,7 @@ const face = (p, c, s = 44) => {
 };
 
 let itipN = 0;
-const infoTip = html => `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="itip${++itipN}">i</button><span class="tipbox" role="tooltip" id="itip${itipN}">${html}</span></span>`;
+const infoTip = html => tipBox(`itip${++itipN}`, html);
 // 능력치 줄(이름 | 막대 | 숫자). 값이 null이면 '?'. tone: 숫자에 붙일 색 클래스
 const statRows = (stats, tone = () => '') => stats.map(([n, v, col]) => `<span>${n}</span>${new Bar(v, col)}<b class="num${tone(v)}">${v == null ? '?' : Math.round(v)}</b>`).join('');
 const statBars = (p, hide, loy, sw) => `<div class="pstat">${statRows([['인지도', p.fame, 'var(--accent)'], ['역량', p.skill, 'var(--primary2)'], ['청렴', hide ? null : p.integ, 'var(--ok)'], ...(sw != null ? [['영향력', sw, '#A78BFA']] : []), ...(loy && p.loy != null ? [[loyAvgOf(p) ? '계파 충성' : '충성', loyShow(p), 'var(--loyal)']] : [])])}</div>`; // hide: 청렴을 '?'로 | sw: 당내 영향력 지수(청렴 아래, 충성 위)

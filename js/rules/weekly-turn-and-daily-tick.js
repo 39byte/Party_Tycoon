@@ -342,7 +342,7 @@ const fcOf = id => forecastCache[id] ??= forecast(id);
 
 // 유세·봉사 지역 고르기. 예전 식(dumb): 선거운동기간엔 (선거인 × 접전도), 평소엔 (선거인 × 그 당 지역 강세 × 신뢰 낮은 곳 다지기)
 // 새 식: 선거운동기간엔 방문 한 번이 늘리는 기대 성과(탄력성 × 유세 효과 증가분 ÷ 지금 배율), 평소엔 다음 선거 탄력성(최대 1로 맞춤) × 신뢰 다지기 여지
-const wPick = w => { const ws = regionList.map(w); let x = random() * sum(ws); return regionList.find((r, i) => (x -= ws[i]) < 0) || regionList[0]; };
+const wPick = w => { const ws = regionList.map(w); return pickWeighted(regionList, ws) || regionList[0]; };
 
 function rivPick(id, camp) {
   const f = smart(id) && fcOf(id);

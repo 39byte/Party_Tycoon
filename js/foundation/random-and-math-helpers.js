@@ -2,6 +2,7 @@
 
 // 난수·수학 도우미: 게임 상태(game)를 읽지 않는 순수 함수만
 const random = Math.random, randomBetween = (a, b) => a + random() * (b - a), pick = a => a[Math.floor(random() * a.length)];
+const pickWeighted = (items, ws) => { let x = random() * sum(ws); return items.find((_, i) => (x -= ws[i]) < 0); }; // 가중치에 비례해 하나. random()을 한 번 씀
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // o[k]에 d를 더하고 범위(기본 0~100) 안으로 자름. 신뢰도·인지도·충성·결속·청렴·관계 수치 공통
 const bump = (o, k, d, lo = 0, hi = 100) => o[k] = clamp(o[k] + d, lo, hi);

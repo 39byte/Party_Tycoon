@@ -180,15 +180,13 @@ class Assembly {
   submitRival(who) {
     if (!who && (this.rivalBills().length >= 4 || random() > 0.45)) return;
     const gov = !who && !presidency.ruling() && random() < 0.3, ids = [...TR_IDS], w = ids.map(id => seatTotal(id) + 2);
-    let x = random() * sum(w);
-    const by = who || (gov ? presidency.party : ids.find((id, i) => (x -= w[i]) < 0));
+        const by = who || (gov ? presidency.party : pickWeighted(ids, w));
     const pool = RBILLS.filter(r => Math.abs(r.side - party(by).ideo) <= 1 && !(r.big && seatTotal(by) < 20) && !assembly.bills.some(b => b.t === r.t) && !presidency.vetoWait.some(w => w.b.t === r.t) && !assembly.rdone.some(x => x.t === r.t && Clock.day - x.d < RB_AGAIN));
     if (!pool.length) return;
 
     // 우리처럼 노선 궁합으로 고름: 궁합 높은 분야·노선 가까운 법안 위주, 궁합 낮은(<1) 분야는 드물게. 이번 주 헤드라인에 자주 나온 분야일수록 더(한 건당 +30%)
     const ide = party(by).ideo, hs = press.heads(), ws = pool.map(r => { const f = issueOf(r.issue).fit[Math.round(ide) + 1]; return f ** 4 * (f < 1 ? 0.3 : 1) * (1.2 - Math.abs(r.side - ide)) * (1 + 0.3 * hs.filter(n => n.i === r.issue).length); });
-    let y = random() * sum(ws);
-    const r = pool.find((_, i) => (y -= ws[i]) < 0) || pool[0], mp = mpList().find(m => m.party === by && (party(by).seatRec.d[m.k] || 0) > 0);
+        const r = pickWeighted(pool, ws) || pool[0], mp = mpList().find(m => m.party === by && (party(by).seatRec.d[m.k] || 0) > 0);
     const pop = clamp(0.5 + (r.issue === GameState.current.issue ? 0.05 : 0) + gauss() * 0.15, 0.15, 0.85), poll = Math.round(clamp(pop + gauss() * 0.05, 0.05, 0.95) * 100);
     const b = Object.assign(new RivalBill(), { id: ++GameState.current.seq, t: r.t, issue: r.issue, side: r.side, fx: r.fx, by, gov, mp: mp ? mp.name : genName('M', mp?.age ?? randomBetween(40, 65)), ...(mp && { sponsor: mp }), pop, poll, stance: 0, stage: 0, tries: 0, next: Clock.day + 21, lobbied: 0 });
     assembly.bills.push(b); assembly.billNew = 1; // 국회 탭 빨간 점

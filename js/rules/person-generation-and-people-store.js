@@ -48,7 +48,7 @@ const aptKeep = p => (p = aptOf(p)) ? { apt: p.apt, st: p.st } : {}; // 영입·
 const ideoFit = (i, l) => i === 0 ? 1.05 - 0.4 * Math.abs(l) : Math.max(0.3, 1 + 0.7 * i * l);
 
 // 선거인 × w(지역) 가중 무작위 지역
-const wRegion = w => { const ws = regionList.map(r => r.voters * w(r)); let x = random() * sum(ws); return regionList.find((r, i) => (x -= ws[i]) < 0) || regionList[0]; };
+const wRegion = w => { const ws = regionList.map(r => r.voters * w(r)); return pickWeighted(regionList, ws) || regionList[0]; };
 
 // 우리 인재 출신 지역: 인구 비율 × 노선 궁합(진보 정당이면 진보 성향 지역 출신이 더 많음)
 // 선거구 성향 = 이번 게임 지역 성향 + 선거구 편차(logic.js DISTS 셋째 값: 22대 총선 지역구 진보·보수 득표 차가 시·도 평균에서 벗어난 폭)

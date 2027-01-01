@@ -69,7 +69,7 @@ function renderTop() {
   $('#pname').textContent = party('P').name;
 
   $('#stats').innerHTML = [ // 순서는 시안(상단바): 날짜 | 자금 | 지지율 | 행동력, 그 뒤 나머지
-    statHtml('date', 'cal', `${turnNo()}턴 | ${GameState.current.phase === 'prep' ? `창준위 D-${Math.max(0, LAW.prepDays - Clock.day)}` : '정식 정당'}`, fdate(Clock.day)),
+    statHtml('date', 'cal', `${turnNo()}턴 | ${GameState.current.phase === 'prep' ? `창준위 D-${Math.max(0, prepLeft())}` : '정식 정당'}`, fdate(Clock.day)),
     statHtml('money', 'coin', '자금', formatWon(GameState.current.money), GameState.current.money < 0 ? 'bad' : ''),
     statHtml('poll', trend, ban ? '지지율(내부조사)' : '지지율', support.P.toFixed(1) + '%', '', trend === 'flat' ? '지난 조사와 같음' : `지난 조사보다 ${diff > 0 ? '+' : ''}${diff}%p`),
     statHtml('ap', 'stamp', '행동력', `${GameState.current.ap}/${apMax()}`, GameState.current.ap ? '' : 'bad'),
@@ -123,7 +123,7 @@ function renderPanel() {
 
 // 탭 맨 위 장면 그림 + 제목
 const SCENE_SUB = {
-  home: () => GameState.current.phase === 'prep' ? `창당준비위원회 | 등록 기한 D-${Math.max(0, LAW.prepDays - Clock.day)}` : `${IDEO[party('P').ideo]} 정당 | 대표 ${player().name}`,
+  home: () => GameState.current.phase === 'prep' ? `창당준비위원회 | 등록 기한 D-${Math.max(0, prepLeft())}` : `${IDEO[party('P').ideo]} 정당 | 대표 ${player().name}`,
   org: () => `시·도당 ${chaptersOk()}곳 | 당원 ${totalMembers().toLocaleString()}명`, act: () => `행동력 ${GameState.current.ap}/${apMax()} | 활동으로 인지도와 신뢰를 쌓으세요`,
   people: () => `인재풀 ${poolList().length}/${POOL_MAX}명`, elec: () => { const ne = nextElection(); return ne ? `${ne.name} D-${ne.day - Clock.day}` : '선거 일정'; },
   office: () => `국회 의석 ${seatTotal('P')}석 / 300`, court: () => `진행 중인 사건 ${GameState.current.cases.length}건`, party: () => `지지율 ${GameState.current.pub.P.toFixed(1)}% | 다른 정당과의 경쟁과 교섭`, neg: () => '원내 의원·원외 인사와의 협상', admin: () => `광역단체장 ${govCount('P')}곳`,
@@ -168,7 +168,7 @@ function tipify(root) {
   let n = 0;
 
   for (const [h, ps] of by) {
-    h.insertAdjacentHTML('beforeend', `<span class="tipw"><button type="button" class="info" aria-label="설명 보기" aria-describedby="tip${n}">i</button><span class="tipbox" role="tooltip" id="tip${n++}"></span></span>`);
+    h.insertAdjacentHTML('beforeend', tipBox(`tip${n++}`, ''));
     h.lastElementChild.lastElementChild.append(...ps);
   }
 }

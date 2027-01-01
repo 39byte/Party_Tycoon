@@ -73,9 +73,9 @@ const localAdmin = {
     const dot = x => rUnread(x) ? ' <i class="dot" aria-hidden="true"></i><span class="sr">(새 소식)</span>' : '';
     const tile = (x, inner, extra = '') => `<li><button class="admtile${x === sel ? ' on' : ''}${x !== sel && rUnread(x) ? ' new' : ''}" data-admsel="${x}" aria-pressed="${x === sel}">${inner}</button>${extra}</li>`;
     const faceButton = (key, p, c, n) => p ? faceBtn(key, p, c, 40, ' admface', n) : `<span class="admface">${face({ name: n }, c, 40)}</span>`;
-    const pTile = x => tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}</span><b>${escapeHtml(govName(x))}${dot(x)}</b></span></span>${meter(region(x).ops)}`,
+    const pTile = x => tile(x, `${whoHead(`${region(x).title}${desOf(x).length ? ` | 현안 ${desOf(x).length}` : ''}`, `${escapeHtml(govName(x))}${dot(x)}`)}${meter(region(x).ops)}`,
       faceButton(`g${x}`, region(x).chief, party('P').color, govName(x)) + `<label class="sw admauto admk">자동<input type="checkbox" role="switch" data-autok="${x}" aria-label="${escapeHtml(govName(x))} 행정 자동화" ${autoOn(x) ? 'checked' : ''}></label>`);
-    const oTile = x => { const g = region(x), n = govName(x); return tile(x, `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${region(x).title} | ${escapeHtml(partyName(g.govParty))}</span><b>${escapeHtml(n)}${dot(x)}</b></span></span>${meter(g.ops, partyColor(g.govParty))}`, faceButton(`f${g.chief?.id}`, govFig(x), partyColor(g.govParty), n)); };
+    const oTile = x => { const g = region(x), n = govName(x); return tile(x, `${whoHead(`${region(x).title} | ${escapeHtml(partyName(g.govParty))}`, `${escapeHtml(n)}${dot(x)}`)}${meter(g.ops, partyColor(g.govParty))}`, faceButton(`f${g.chief?.id}`, govFig(x), partyColor(g.govParty), n)); };
     const side = `<div class="card admside"><div class="filters chips" role="group" aria-label="광역단체장 분류">${[['P', '우리 당', govs.length], ['O', '다른 당', others.length]].map(([x, n, c]) => new Chip('admside', x, `${n} ${c}`, admSide === x, c ? '' : 'disabled')).join('')}${govs.length ? `<label class="sw small admauto">전체 자동화<input type="checkbox" role="switch" data-autogov ${govs.every(autoOn) ? 'checked' : ''}></label>` : ''}</div>
       ${(admSide === 'P' ? govs : others).length ? `<ul class="admlist follow">${admSide === 'P' ? govs.map(pTile).join('') : others.map(oTile).join('')}</ul>` : '<p class="small muted">광역단체장이 없습니다.</p>'}<button class="admnew" data-admnew hidden aria-label="새 소식이 나온 지역으로 스크롤" title="새 소식이 나온 지역 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>`;
 
@@ -125,7 +125,7 @@ function bannerItems() {
   if (presidency.trial) out.push(['탄핵', '헌법재판소 대통령 탄핵심판 진행 중', 'office', 'warn']);
   else if (presidency.acting) out.push(['정국', `${presidency.title()} 체제 | 조기 대선 국면`, 'elec', 'warn']);
   if (seatTotal('P') && assembly.auditOpen()) out.push(['국회', `국정감사 기간 | ${fdate(assembly.auditWindow()[1] - 1)}까지`, 'office', '']);
-  if (GameState.current.phase === 'prep' && LAW.prepDays - Clock.day <= 45) out.push(['창당', `창당 기한 D-${Math.max(0, LAW.prepDays - Clock.day)}`, 'home', 'warn']);
+  if (GameState.current.phase === 'prep' && prepLeft() <= 45) out.push(['창당', `창당 기한 D-${Math.max(0, prepLeft())}`, 'home', 'warn']);
   return out;
 }
 
@@ -242,13 +242,14 @@ function dealModal(target, title, intro, deals, reason) {
     html: `${intro}
       <p class="small muted">협상가: ${escapeHtml(player().name)} 대표 (역량 ${player().skill})</p>
       ${reason ? `<p class="warn small">${reason}</p>` : ''}
-      <div class="choices">${deals.map((x, i) => `<button class="btn" data-deal="${i}" ${reason || GameState.current.money < dCost(x.c) ? 'disabled' : ''}>${x.t} | ${formatWon(dCost(x.c))}<small>${x.d}<br>${oddsHTML(negOdds(x.k, target.party, target))}</small></button>`).join('')}</div>`,
+      ${dealButtons(deals, reason, x => negOdds(x.k, target.party, target))}`,
     buttons: [{ t: '닫기' }],
     onOpen: el => bindAll(el, '[data-deal]', b => { const x = deals[+b.dataset.deal]; negotiate('neg:' + target.id, x, negOdds(x.k, target.party, target), target); }),
   });
 }
 
 // t: 발표된 계층 비중(생략하면 그 당 전국 조사)
+const whoHead = (note, name) => `<span class="who"><span class="facesp"></span><span class="gt"><span class="small muted">${note}</span><b>${name}</b></span></span>`; // 타일 머리(얼굴 자리는 비워 둠)
 const tierBar = (id, t = GameState.current.pub.tier.nat[id]) => { const txt = Logic.TIERS.map((n, i) => `${n} ${Math.round(t[i] * 100)}`).join(' | ');
   return `<div class="tierw"><div class="tierbar" role="img" tabindex="0" aria-label="지지층 ${txt}">${t.map((x, i) => `<i style="width:${x * 100}%;background:${TIER_C[i]}"></i>`).join('')}</div><span class="tipbox" aria-hidden="true">${txt}</span></div>`; };
 

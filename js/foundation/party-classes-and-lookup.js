@@ -139,6 +139,7 @@ const hitMul = p => Clock.day - (p?.hit ?? -999) < 120 ? 0.88 : 1; // 피습 등
 
 const tierText = (t, pct) => Logic.TIERS.map((n, i) => `${n} ${pct(t[i])}%`).join(', '); // 지지층 분포 읽어주기
 const supportFill = q => `color-mix(in srgb,var(--party) ${Math.round(8 + clamp(region(q).pub() / 45, 0, 1) * 82)}%,#273244)`; // 지도: 우리 지지 농도
+const prepLeft = () => LAW.prepDays - Clock.day; // 창당 등록 기한까지 남은 날
 const isAhead = e => e.day >= Clock.day && !GameState.current.done[e.key]; // 아직 치르지 않은 일정
 const regClose = c => c.day - LAW.regDeadline[c.type]; // 후보 등록 마감일
 const onCooldown = k => (GameState.current.cd[k] || 0) > Clock.day;

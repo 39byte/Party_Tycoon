@@ -280,8 +280,8 @@ function evGovMap(camp) {
 
   const mine = isRunning && ourGov ? `<div class="my-slot" style="padding:12px 14px">${face(ourGov, partyColor('P'), 52)}<div class="cand-info"><div class="cand-name"><b style="font-size:15.5px">${escapeHtml(ourGov.name)}</b><span class="small muted">${sexName(ourGov.gender)} ${ourGov.age}세${ourGov.job ? ' | ' + escapeHtml(ourGov.job) : ''}</span>${!registered && nomTag(ourGov, camp) ? `<span class="pill warn">${escapeHtml(nomTag(ourGov, camp))}</span>` : ''}</div>${statBars(ourGov)}</div>
       <div class="cand-score"><span class="score-chip num">점수 ${candPts(ourGov)}</span>${!evLocked(camp) && si >= 0 ? `<button class="btn sm ghost" data-evpick="${camp.key}:${k}:${si}">${evIc('i-swap')}후보 교체</button>` : isPoolMember(ourGov) ? `<button class="btn xs ghost" data-pinfo="p${ourGov.id}">상세</button>` : ''}</div></div>`
-    : isRunning ? `<div class="my-slot empty" style="padding:16px"><div class="cand-info"><b class="bad">인재 부족 (빈 자리)</b><span class="xs muted">남는 인재가 없습니다. 후보를 고르거나 출마를 취소하세요.</span></div>${!evLocked(camp) && si >= 0 ? `<button class="btn sm pri" data-evpick="${camp.key}:${k}:${si}">후보 고르기</button>` : ''}</div>`
-    : `<div class="my-slot empty" style="padding:16px"><div class="cand-info"><b class="muted">${escapeHtml(area.title)} 미출마</b><span class="xs muted">${registered ? '이번 선거에 후보를 내지 않았습니다.' : "출마를 켜면 우리 당 후보를 공천해 출마합니다."}</span></div></div>`;
+    : isRunning ? emptySlot('bad', `인재 부족 (빈 자리)`, `남는 인재가 없습니다. 후보를 고르거나 출마를 취소하세요.`, `${!evLocked(camp) && si >= 0 ? `<button class="btn sm pri" data-evpick="${camp.key}:${k}:${si}">후보 고르기</button>` : ''}`, ' style="padding:16px"')
+    : emptySlot('muted', `${escapeHtml(area.title)} 미출마`, `${registered ? '이번 선거에 후보를 내지 않았습니다.' : "출마를 켜면 우리 당 후보를 공천해 출마합니다."}`, ``, ' style="padding:16px"');
 
   return `<div class="ev-split map-wide"><div class="well map-box"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="small muted">지도를 눌러 시·도 선택</span>${pickGroup('seg', '지도 보기', [['run', '출마'], ['sup', '우리 지지'], ['inc', '현직 당']].map(([m, t]) => new Pick('govmap', m, t, govMapMode === m, '', 'aria-selected')))}</div><div class="map-stage">${mapSvg}</div><div class="map-legend">${legend}</div></div>
     <div style="display:flex;flex-direction:column;gap:12px"><div class="well pane-hd" style="margin-bottom:0"><div><h4>${escapeHtml(area.title)} ${area.govParty ? `<span class="pill" style="color:${partyColor(area.govParty)}">현직 ${escapeHtml(partyName(area.govParty))}</span>` : ''}${area.gact ? '<span class="pill warn">권한대행</span>' : ''}</h4><span class="xs muted num">선거인 약 ${Math.round(area.voters * 100)}만명 | 우리 지지 ${area.pub().toFixed(1)}%${govName(k) ? ` | 현직 ${escapeHtml(govName(k))} 행정지지도 ${Math.round(ops)}%` : ''}</span></div>
@@ -338,6 +338,9 @@ const EV_TIER = o => o >= 0.62 ? ['우세', '#4ADE80', 'ok'] : o >= 0.42 ? ['경
 const evLean = d => d.lean >= 0.08 ? '진보 우세' : d.lean <= -0.08 ? '보수 우세' : '중도·접전';
 const evOdds = (c, k, p, dt) => p && c.type === 'nat' ? distOdds(c, k, p, dt) : null;
 
+// 후보가 없는 자리. tone: 제목 색(bad 인재 부족 | muted 미출마) | after: 고르기 버튼 등
+const emptySlot = (tone, title, note, after = '', attrs = '') => `<div class="my-slot empty"${attrs}><div class="cand-info"><b class="${tone}">${title}</b><span class="xs muted">${note}</span></div>${after}</div>`;
+
 // 우리 인재의 능력치 한 줄. rec: 전과 수도 표시
 const candStats = (p, rec = true) => `<div class="cand-stats num"><span>인지 ${Math.round(p.fame)}</span><span>역량 ${Math.round(p.skill)}</span><span>청렴 ${Math.round(p.integ)}</span>${rec && p.rec?.length ? `<span class="bad">전과 ${p.rec.length}</span>` : ''}</div>`;
 
@@ -356,8 +359,8 @@ function evRivals(c, key) {
 
 // 우리 후보 칸(총선 지역구·지선·대선 공통). p: 인재, act: 출마 자리 여부, pick: 교체 버튼용 data 값
 function evMine(c, p, o) {
-  if (!o.act) return `<div class="my-slot empty"><div class="cand-info"><b class="muted">우리 당 미출마 선거구</b><span class="xs muted">${Election.filing(c) ? '이번 선거에 후보를 내지 않은 곳입니다.' : '출마 수를 늘리면 우리 성향이 맞는 선거구부터 후보가 배치됩니다.'}</span></div></div>`;
-  if (!p) return `<div class="my-slot empty"><div class="cand-info"><b class="bad">인재 부족 (빈 자리)</b><span class="xs muted">남는 인재가 없습니다. 후보를 고르거나 출마 수를 줄이세요.</span></div>${!evLocked(c) && o.pick != null ? `<button class="btn sm pri" data-evpick="${c.key}:${o.k}:${o.pick}">후보 고르기</button>` : ''}</div>`;
+  if (!o.act) return emptySlot('muted', `우리 당 미출마 선거구`, `${Election.filing(c) ? '이번 선거에 후보를 내지 않은 곳입니다.' : '출마 수를 늘리면 우리 성향이 맞는 선거구부터 후보가 배치됩니다.'}`);
+  if (!p) return emptySlot('bad', `인재 부족 (빈 자리)`, `남는 인재가 없습니다. 후보를 고르거나 출마 수를 줄이세요.`, `${!evLocked(c) && o.pick != null ? `<button class="btn sm pri" data-evpick="${c.key}:${o.k}:${o.pick}">후보 고르기</button>` : ''}`, '');
   const tag = !evLocked(c) && nomTag(p, c), d0 = Logic.deposit('nat', 45), d1 = Logic.deposit('nat', p.age), yo = d1 < d0 ? Math.round((1 - d1 / d0) * 100) : 0;
   const inPool = isPoolMember(p);
   return `<div class="my-slot">${face(p, partyColor('P'), 40)}<div class="cand-info"><div class="cand-name"><b>${escapeHtml(p.name)}</b><span class="xs muted">${sexName(p.gender)} ${p.age}세</span>${tag ? `<span class="pill warn">${escapeHtml(tag)}</span>` : ''}${yo && o.kind === 'nat' ? `<span class="pill ok">청년 기탁금 ${yo}%↓</span>` : ''}</div>

@@ -180,7 +180,7 @@ const talentFee = p => p.free ? 0 : Math.round(dCost(Logic.talentFee(Logic.candS
 // 인재 영입 안내를 처음 볼 때 맨 앞 후보를 튜토리얼용 인재(무료)로 바꿈
 function swapInTutorialTalent(cands) {
   const tut = GameState.current.tut;
-  if (tut && !tut.off && !tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], { name: '한지원', gender: 'M', age: 21, job: '연구자', home: 'gyeonggi', fame: 10, skill: 55, integ: 60, rec: [], ban: false, free: 1 });
+  if (tut && !tut.off && !tut.seen?.tal && !cands.some(p => p.free)) Object.assign(cands[0], tutTalent());
 }
 
 function talentModal() {

@@ -15,7 +15,7 @@ function nextSteps() {
     if (ok >= LAW.minChapters) out.push(['시·도당 요건을 채웠습니다. 본부 탭에서 정당 등록을 신청하세요.', 'home']);
     else {
       if (ready.length) out.push([`${ready.map(r => r.n).join('·')}: 당원 1,000명을 넘었습니다. 시·도당 창당대회를 여세요.`, 'org']);
-      out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${LAW.prepDays - Clock.day}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', LAW.prepDays - Clock.day < 45]);
+      out.push([`시·도당 ${LAW.minChapters - ok}곳이 더 필요합니다(등록 기한 ${prepLeft()}일 남음). 조직·지역 탭에서 지역을 골라 당원을 모집하세요.`, 'org', prepLeft() < 45]);
     }
   }
 
