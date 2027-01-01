@@ -129,7 +129,7 @@ const campStart = c => c.day - (LAW.campaignDays[c.type] - 1);
 const inCampaign = c => Clock.day >= campStart(c) && Clock.day < c.day;
 const pollBanned = () => Calendar.camps().some(c => Clock.day >= c.day - LAW.pollBan);
 const activeCamps = () => Calendar.camps().filter(c => Election.filing(c) && inCampaign(c));
-function nextElection() { return SCHED.find(e => e.day >= Clock.day && !GameState.current.done[e.key]); }
+function nextElection() { return SCHED.find(e => isAhead(e)); }
 
 function timeline() {
   byeTick();
@@ -236,14 +236,14 @@ function subsidyFrac() {
 }
 
 const fundCap = () => {
-  const y = Logic.dayToDate(Clock.day).getUTCFullYear();
+  const y = thisYear();
   const elecYear = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
   return LAW.fundCap * (GameState.current.phase === 'prep' ? 0.5 : 1) * (elecYear ? 2 : 1) * difficulty().fundCap;
 };
 
 function raiseFunds(n) {
   n *= fxMul('funds');
-  const y = Logic.dayToDate(Clock.day).getUTCFullYear();
+  const y = thisYear();
   if (GameState.current.fund.year !== y) GameState.current.fund = { year: y, raised: 0 };
   const got = Math.max(0, Math.min(n, fundCap() - GameState.current.fund.raised));
   GameState.current.fund.raised += got; earn(got, '후원금');

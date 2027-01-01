@@ -51,9 +51,9 @@ function blockReason(key, k) {
   if (key === 'recruit' && region(k).members >= region(k).memCap) return '이 지역 지지층은 이미 거의 다 입당했습니다. 지지율을 올려야 더 모을 수 있습니다';
   if (key === 'chapter') { if (region(k).chapter) return '이미 등록된 시·도당'; if (region(k).members < LAW.chapterMembers) return `당원 ${region(k).members.toLocaleString()} / 1,000명 필요 (정당법 제18조)`; }
   if (key === 'talent' && poolList().length >= POOL_MAX) return `인재풀이 가득 찼습니다 (최대 ${POOL_MAX}명)`;
-  if (key === 'fund') { const y = Logic.dayToDate(Clock.day).getUTCFullYear(); if (GameState.current.fund.year === y && GameState.current.fund.raised >= fundCap()) return '연간 모금한도 도달 (정치자금법 제12조)'; }
+  if (key === 'fund') { const y = thisYear(); if (GameState.current.fund.year === y && GameState.current.fund.raised >= fundCap()) return '연간 모금한도 도달 (정치자금법 제12조)'; }
 
-  if ((GameState.current.cd[cdk] || 0) > Clock.day) return `${Math.ceil((GameState.current.cd[cdk] - Clock.day) / TURN)}턴 후 다시 가능`;
+  if (onCooldown(cdk)) return `${cdTurns(cdk)}턴 후 다시 가능`;
   if (a.c() > 0 && GameState.current.money < dCost(a.c())) return '자금 부족';
   return '';
 }
@@ -115,8 +115,8 @@ const ACT_EFFECTS = {
   },
 
   media() {
-    if (succeeds(player().skill / 100 * 0.6 + 0.3)) { PlayerStanding.fame += 3 * (1 - PlayerStanding.fame / 100); PlayerStanding.trust = clamp(PlayerStanding.trust + 1, 0, 100); leadFame(3); return { msg: '인터뷰 호평! 인지도·신뢰 상승.' }; }
-    PlayerStanding.trust = clamp(PlayerStanding.trust - 2.5, 0, 100); PlayerStanding.fame += 1; leadFame(1);
+    if (succeeds(player().skill / 100 * 0.6 + 0.3)) { PlayerStanding.fame += 3 * (1 - PlayerStanding.fame / 100); bump(PlayerStanding, 'trust', 1); leadFame(3); return { msg: '인터뷰 호평! 인지도·신뢰 상승.' }; }
+    bump(PlayerStanding, 'trust', -2.5); PlayerStanding.fame += 1; leadFame(1);
     return { msg: '인터뷰 중 말실수가 화제가 되었습니다. 신뢰 하락.', failed: true };
   },
 
@@ -172,11 +172,11 @@ function talentBatch() {
   const cap = Logic.talentCap(PlayerStanding.fame, PlayerStanding.trust, player()?.skill ?? 60, difficulty().tal), n = Math.floor(cap.hi + random()), hi = p => Logic.candScore(p) >= Logic.TAL_HI;
   const cs = Array.from({ length: 25 }, () => genPerson({ fameAdd: random() < 0.2 ? 25 : 0 }));
   for (const p of cs) p.skill = Math.min(p.skill, cap.skill);
-  const his = cs.filter(hi).sort((a, b) => Logic.candScore(b) - Logic.candScore(a));
+  const his = cs.filter(hi).sort(byCandScore);
   for (const p of his.slice(n)) while (hi(p)) p.fame > 20 ? p.fame-- : p.skill--; // 넘치는 고능력자는 인지도(20까지)부터 낮춤
 
   // 모자라면 점수 높은 순으로 역량(상한까지)·청렴·인지도를 올려 채움. 전과자는 제외
-  for (const p of cs.filter(p => !hi(p) && !p.rec.length).sort((a, b) => Logic.candScore(b) - Logic.candScore(a)).slice(0, Math.max(0, n - his.length))) {
+  for (const p of cs.filter(p => !hi(p) && !p.rec.length).sort(byCandScore).slice(0, Math.max(0, n - his.length))) {
     while (!hi(p) && p.skill < cap.skill) p.skill++;
     while (!hi(p) && p.integ < 100) p.integ++;
     while (!hi(p) && p.fame < 95) p.fame++;

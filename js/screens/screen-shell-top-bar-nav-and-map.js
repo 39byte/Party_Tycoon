@@ -84,7 +84,7 @@ function renderTop() {
 
 // 메뉴 탭에 붙는 숫자 알림. NAV_BADGE_SR: 화면 낭독기용 설명
 function navBadges() {
-  const pend = Calendar.camps().filter(c => !Election.filing(c) && Clock.day <= c.day - LAW.regDeadline[c.type]).length + Calendar.byes().filter(ByElection.openForMe).length;
+  const pend = Calendar.camps().filter(c => !Election.filing(c) && Clock.day <= regClose(c)).length + Calendar.byes().filter(ByElection.openForMe).length;
   const cases = GameState.current.cases.filter(c => !c.mine).length;
   const unread = regionList.filter(r => !autoOn(r.k) && rUnread(r.k)).length; // 행정 자동화 중이면 지방 정부 탭 새 소식 알림 끔
   return { elec: GameState.current.phase === 'reg' ? pend : 0, court: cases, admin: unread, log: GameState.current.stand.length, act: GameState.current.alerts.act.length, neg: GameState.current.alerts.neg.length, party: GameState.current.alerts.party.length, people: GameState.current.alerts.people.length, office: GameState.current.alerts.office.length };
@@ -277,14 +277,14 @@ function bindPanel(panel) {
 // watch: 재사용 알림 토글을 붙임(활동 탭의 전국 활동)
 function actBtn(key, k, watch) {
   const a = ACT[key], w = blockReason(key, k), cost = dCost(a.c()), on = !!GameState.current.watch[key], cdk = key + (k ? ':' + k : '');
-  const cdT = (GameState.current.cd[cdk] || 0) > Clock.day ? Math.ceil((GameState.current.cd[cdk] - Clock.day) / TURN) : 0, offCamp = a.camp && !activeCamps().length;
+  const cdT = onCooldown(cdk) ? cdTurns(cdk) : 0, offCamp = a.camp && !activeCamps().length;
   const bell = watch && a.cd ? `<button class="ib bell" data-watch="${key}" aria-pressed="${on}" aria-label="재사용 알림" title="재사용 알림 ${on ? '켜짐' : '꺼짐'}">${icon('i-bell')}</button>` : '';
   const tags = [fresh.includes(cdk) && ['ok', '다시 가능'], cdT && ['wait', `대기 ${cdT}턴`], key === 'online' && GameState.current.up.digital && ['ok', '플랫폼 +30%'], key === 'policy' && GameState.current.up.inst && ['ok', '연구소 +50%'],
     key === 'recruit' && GameState.current.up.academy && ['ok', '교육원 +30%'], key === 'fund' && unityOn() && postOf('sec') && ['ok', '사무총장 보정'], a.camp && ['bad', '선거운동 전용']].filter(Boolean).map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('');
   const short = { '행동력 소진': '행동력 없음', '행정 행동력 소진': '행동력 없음', '자금 부족': '자금 부족', '턴 진행 중': '진행 중', '게임 종료': '종료' }[w] || (cdT ? `${cdT}턴 뒤 가능` : offCamp ? '기간 외' : '불가');
   const label = w ? short : key === 'talent' && talOpen() ? '이어서 영입' : key === 'policy' ? '분야 선택' : '실행';
   let box = '';
-  if (key === 'fund') { const y = Logic.dayToDate(Clock.day).getUTCFullYear(), got = GameState.current.fund.year === y ? GameState.current.fund.raised : 0, cap = fundCap(), ey = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
+  if (key === 'fund') { const y = thisYear(), got = GameState.current.fund.year === y ? GameState.current.fund.raised : 0, cap = fundCap(), ey = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === y);
     box = `<div class="fb-box"><div><span>${y}년 모금${ey ? ' (선거 해 2배)' : ''}</span><b class="g num">${formatWon(got)} / ${formatWon(cap)}</b></div><div class="fb-bar"><i style="width:${Math.min(100, got / cap * 100).toFixed(1)}%"></i></div></div>`; }
   if (key === 'tvad' && !offCamp) box = `<div class="fb-box"><div><span>이번 선거기간 방송 광고</span><b class="num">${Math.max(...activeCamps().map(c => c.tv || 0))} / ${difficulty().tv}회</b></div></div>`;
 

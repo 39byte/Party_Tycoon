@@ -168,7 +168,7 @@ const govCount = id => regionList.filter(r => region(r).govParty === id).length;
 
 // 인지도 하한: 의석·광역단체장·대통령이 있으면 그만큼 아래로 안 떨어짐(모든 당 같은 식)
 const fameFloor = id => 2 + seatTotal(id) / 4 + govCount(id) * 2 + (presidency.party === id ? 10 : 0);
-const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != null) p.fame = clamp(p.fame + d, 0, 100); }; // 우리 당 인지도는 별도 규칙이라 다른 당만
+const rfameAdd = (id, d) => { const p = party(id); if (!p.isPlayer && p.fame != null) bump(p, 'fame', d); }; // 우리 당 인지도는 별도 규칙이라 다른 당만
 
 function addLog(text, type = '') { pushCap(GameState.current.log, { d: Clock.day, t: text, c: type }, 400); }
 function earn(n, cat) { GameState.current.money += n; GameState.current.ledger.cur[cat] = (GameState.current.ledger.cur[cat] || 0) + n; }

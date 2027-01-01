@@ -190,10 +190,10 @@ class AccCase extends Case { // 고발장으로 연 사건
     if ((own ? random() < (this.guilty ? 0.8 : 0.2) : succeeds(this.guilty ? 0.8 : 0.2))) {
       const tag = `${chargeMix.n}(유죄, 항소 중)`, p = accusedPerson?.box === 'pool' ? accusedPerson : null;
       if (accusedFigure) accusedFigure.rec.push(tag);
-      if (p) { p.rec.push(tag); p.integ = clamp(p.integ - 15, 0, 100); }
+      if (p) { p.rec.push(tag); bump(p, 'integ', -15); }
       if (own) { PlayerStanding.trust -= 2; GameState.current.buzz -= 2; } else { hit(-4, -2.5); PlayerStanding.trust += 1.5; GameState.current.buzz += 1; }
       wire(`법원, ${who} '${chargeMix.n}' 유죄`);
-      const mpF = accusedFigure && (accusedFigure.pos === 'd' || accusedFigure.pos === 'pr'), mpP = p && isMP(p);
+      const mpF = accusedFigure && (isMP(accusedFigure)), mpP = p && isMP(p);
       if (mpF || mpP) later(randomBetween(120, 240), { ev: 'caseFinal', ...(mpF && { person: accusedFigure }), ...(mpP && { person: p }), n: accusation.name, ch: chargeMix.n, tag }); // 항소·상고 끝에 확정
       return info('판결: 유죄', `법원이 ${who}의 '${chargeMix.n}' 혐의를 유죄로 판단했습니다. 판결이 확정되기 전까지는 직을 유지합니다.`, own);
     }
@@ -279,7 +279,7 @@ class Court {
     const out = [], candF = new Map(), candP = new Map();
 
     for (const c of Calendar.camps()) {
-      if (Clock.day <= c.day - LAW.regDeadline[c.type] || Clock.day >= c.day) continue; // 후보자 등록 마감 뒤 ~ 선거일 전
+      if (Clock.day <= regClose(c) || Clock.day >= c.day) continue; // 후보자 등록 마감 뒤 ~ 선거일 전
       for (const [key, s] of Election.slots(c)) for (const id in s) {
         if (!rvOut(s[id])) continue;
         candF.set(s[id].person?.id, `${c.name} ${region(raceReg(c, key)).n} 후보`);
@@ -352,7 +352,7 @@ let infoT = null; // 마지막 info 제목·좋고 나쁨(사건 결과를 수�
 
 function info(title, text, bad) {
   infoT = { title, bad };
-  PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
+  bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
   addLog(`[${title}] ${text}`, bad ? 'bad' : 'ok'); ScreenRequests.sfx(bad ? 'bad' : 'ok');
   const who = infoWho && whoCard(infoWho); infoWho = null;
   ScreenRequests.openModal({ title, img: '', html: text.split('\n\n').map((t, i) => `<p${i ? ' style="margin-top:12px"' : ''}>${escapeHtml(t)}</p>`).join('') + (who || ''), buttons: [{ t: '확인', pri: true }],
@@ -374,7 +374,7 @@ const statBlock = (s, ageRange = [45, 65]) => ({ name: s.name, gender: s.gender 
 
 // 다른 당·원외 인물을 우리 인재풀 사람으로: 같은 Person 인스턴스를 인재풀로 옮김(번호·사건·교섭 참조 그대로). src: 능력치를 읽을 곳(기본은 그 사람). 이전 소속의 필드(교섭 neg·loyalty 등)는 지워지고 extra만 이어 감
 const joinPool = (p, extra, ageRange, src = p) => recast(GameState.current, p, 'pool', { ...statBlock(src, ageRange), party: 'P', pos: 'pool', ...extra });
-const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: m.talkN ?? m.talk?.length ?? 0, met: 1 } : {};
+const talkKeep = m => talked(m) ? { rel: m.rel ?? 0, talk: m.talk || [], talkN: talkTotal(m), met: 1 } : {};
 
 // 직을 잃은 교섭 상대 → 원외 인사('전 ○○', 교섭 명단에). 친분·대화 내역은 그대로
 const outShape = (o, m, kind) => ({ name: m.name, gender: m.gender, k: m.k, job: m.job, fame: m.fame, skill: m.skill, integ: m.integ, rec: m.rec, ban: m.ban, ...Object.fromEntries(TALK_KEYS.filter(k => m[k] !== undefined).map(k => [k, m[k]])),

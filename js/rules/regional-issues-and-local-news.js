@@ -96,7 +96,7 @@ const evProf = (p, col, aff, roles = []) => dosCard(p, { c: col, info: p.age ? b
 const FIT_N = f => f >= 1.2 ? '매우 좋음' : f >= 1.05 ? '좋음' : f >= 1 ? '보통' : '낮음';
 
 const billSide = b => `<h3>문제의 법안</h3>${b.pill} <b>${escapeHtml(b.t)}</b><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
-  <li>${b.sponsorText(' 발의')}</li><li>${ISSUES.find(i => i.k === b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
+  <li>${b.sponsorText(' 발의')}</li><li>${issueOf(b.issue).n} 분야 | 우리 노선 궁합 ${FIT_N(billFit(b.issue))}</li>
   <li>여론 찬성 ${b.poll}% | ${STAGE_N[b.stage]}</li><li>지금 당론: ${b.stance > 0 ? '찬성' : '자유투표'} | 예상 찬성 ${Math.round(assembly.expectedYes(b))} / ${assembly.passNeed()}표</li>${b.fx ? `<li><b>통과 시 ${escapeHtml(b.fx.n)}</b></li>` : ''}</ul>`;
 
 const joinSide = p => '<h3>입당 희망자</h3>' + evProf(p, '#64748B', [`전과: ${p.rec.length ? p.rec.join(', ') : '없음'}`]);
@@ -114,7 +114,7 @@ function showEvent(e) {
     html: (cs => `<p>${e.body()}</p>${e.html ? e.html() : ''}${e.note ? `<div class="lawnote">${e.note}</div>` : ''}${side ? `<div class="split2"><div>${side}</div><div><h3>입장</h3>${cs}</div></div>` : cs}`)(`<div class="choices">${ch.map((c, i) => `<button class="btn" data-c="${i}">${c.t}${c.s ? `<small>${costTxt(c.s)}</small>` : ''}</button>`).join('')}</div>`), // side: 1열(프로필 등) | 2열 선택지
     onOpen: m => bindAll(m, '[data-c]', b => {
       evCard = ''; const msg = ch[+b.dataset.c].run(), card = evCard; evCard = '';
-      PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
+      bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
       addLog(`[${e.title}] ${msg}`); ScreenRequests.sfx('click');
       ScreenRequests.openModal({ title: e.title, img: '', html: `<p>${escapeHtml(msg)}</p>${card}`, buttons: [{ t: '확인', pri: true }] });
       ScreenRequests.renderAll();
@@ -130,7 +130,7 @@ function scandalEv(p) {
       ${statBars(p)}<div class="foot"><span class="${p.rec.length ? 'bad' : 'muted'}">전과 ${p.rec.length ? escapeHtml(p.rec.join(', ')) : '없음'}${p.ban ? ' | <b>피선거권 없음</b>' : ''}</span></div></div>`, // 제명할지 판단하도록 그 사람 프로필
     note: isPR(p) ? '비례대표 의원을 제명하면 무소속으로 의원직을 유지해 당은 의석을 잃습니다.' : '',
     ch: [...(candIds().has(p.id) ? [] : [{ t: '제명(출당)한다', s: '신뢰 회복, 인재 상실', run: () => { fireFac(p); leaveParty(p); PlayerStanding.trust += 1; return `${p.name}을(를) 제명했습니다.`; } }]), // 등록한 후보는 제명 불가
-      { t: '사과하고 당직 정지', s: '신뢰 소폭 하락', run: () => { PlayerStanding.trust -= 2; p.integ = clamp(p.integ + 15, 0, 100); return '공개 사과했습니다.'; } },
+      { t: '사과하고 당직 정지', s: '신뢰 소폭 하락', run: () => { PlayerStanding.trust -= 2; bump(p, 'integ', 15); return '공개 사과했습니다.'; } },
       { t: '감싼다', s: '신뢰 크게 하락', run: () => { PlayerStanding.trust -= 6; return '"정치 공작"이라며 감쌌지만 여론이 싸늘합니다.'; } }] });
 }
 

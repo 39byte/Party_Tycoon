@@ -27,7 +27,7 @@ function pHome() {
         ${statBars({ ...L_, leader: true, loy: L_.loy ?? 100 }, false, true, sway(L_))}</div></div></div>`; // 계파가 생기기 전 대표 충성은 100으로 봄
   }
 
-  const ups = [...SCHED.filter(e => e.day >= Clock.day && !GameState.current.done[e.key]), ...Calendar.byes().map(b => ({ day: b.day, name: ByElection.label(b) + ByElection.suffix(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
+  const ups = [...SCHED.filter(e => isAhead(e)), ...Calendar.byes().map(b => ({ day: b.day, name: ByElection.label(b) + ByElection.suffix(b), bye: 1 }))].sort((x, y) => x.day - y.day).slice(0, 3);
   const elec = `<div class="card"><h2>다가오는 선거<span class="pill" style="margin-left:auto" title="게임에서는 실제보다 빠르게 총선·지방선거·대선이 각각 2년마다(대선은 단임) 열리고, 세 선거가 약 8개월 간격으로 돌아가며 열립니다. 선거일은 수요일입니다(공직선거법 제34조).">일정</span></h2>
     <ul class="hq-els">${ups.map((e, i) => `<li${i ? '' : ' class="next"'}><div><b>${escapeHtml(e.name)}</b><span class="small muted">${fdate(e.day)}${!e.bye && Calendar.camp(e.key) ? ' | 공천 진행 중' : ''}</span></div><b class="hq-dd num">D-${e.day - Clock.day}</b></li>`).join('')}</ul></div>`;
   const news = `<div class="card"><h2>이번 주 뉴스<button class="btn sm" data-go="log" style="margin-left:auto" title="민심이 어느 쟁점에 쏠렸는지는 헤드라인으로 짐작하세요. 맞힌 분야로 정책을 발표하면 반응이 뜨겁습니다.">언론 보기</button></h2>
@@ -63,13 +63,13 @@ function pParty() {
   const ids = ['P', ...[...TR_IDS].sort((x, y) => star('neg:' + x) - star('neg:' + y))], sel = ids.includes(ptySel) ? ptySel : 'P'; // 우리 당 먼저, 별 켠 당이 앞으로
   const seen = id => !pollBlackout || id === 'P', maxSupport = Math.max(...ids.filter(seen).map(x => support[x])) * 1.25; // 공표 금지 기간엔 다른 당 지지율 숨김
 
-  const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && GameState.current.pacts[id] > Clock.day, r = me ? 0 : party(id).rel;
+  const tile = id => { const me = id === 'P', on = id === sel, gov = presidency.party === id, pact = !me && pactOn(id), r = me ? 0 : party(id).rel;
     return `<li><button class="ptytile${on ? ' on' : ''}${me ? ' me' : ''}${gov ? ' ruling' : pact ? ' allied' : ''}" data-ptysel="${id}" aria-pressed="${on}" style="--pc:${partyColor(id)}">
       <span class="pt1">${SHIELD}<b>${escapeHtml(partyName(id))}</b>${GameState.current.watch['neg:' + id] ? ' <span class="gold" title="관심 정당">★</span>' : ''}<b class="num pq">${seen(id) ? support[id].toFixed(1) + '%' : '-'}</b></span>
       <span class="pt2"><span class="muted">${ideoN(id)} | 의석 ${seatTotal(id)}</span>${me ? (gov ? '<b class="gold">집권 여당</b>' : '') : `<b class="${r >= 20 ? 'pos-ok' : r <= -20 ? 'neg' : ''}">${REL_N(r)}</b>`}</span>
       ${new Bar(seen(id) ? support[id] / maxSupport * 100 : null, partyColor(id))}</button></li>`; };
 
-  const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && GameState.current.pacts[id] > Clock.day, ideo = ideoN(id);
+  const detail = id => { const me = id === 'P', gov = presidency.party === id, pact = !me && pactOn(id), ideo = ideoN(id);
     const fame = me ? PlayerStanding.fame : party(id).fame, tr = trAvg(id), r = me ? 0 : party(id).rel, un = !me && isMajorRival(id) ? Math.round(party(id).unity ?? 70) : null;
     const n = assembly.size(), st = seatTotal(id), gc = govCount(id), sRank = 1 + ['P', ...TR_IDS].filter(x => seatTotal(x) > st).length;
     const prev = GameState.current.hist.at(-2)?.[id], dq = seen(id) && prev != null ? +(+support[id].toFixed(1) - prev).toFixed(1) : null, qRank = 1 + ['P', ...TR_IDS].filter(x => support[x] > support[id]).length;
@@ -134,7 +134,7 @@ function dirRes() {
   const ri = k => regionList.findIndex(r => r.k === k), po = [...TR_IDS, 'O'], cats = DIR_CAT.filter(([k]) => (k === 'out') === (dirMode === 'out')), q = dirQ.trim();
 
   const rows = c => c === 'out' ? outList().map(m => ({ key: 'o' + m.id, p: m, party: m.party || 'O', k: m.k, sub: `${m.party ? party(m.party).name : '무당적'} | ${m.title}`, neg: !!m.neg }))
-    : [...figList().filter(f => c === 'mp' ? f.pos === 'd' || f.pos === 'pr' : f.pos === c).map(f => {
+    : [...figList().filter(f => c === 'mp' ? isMP(f) : f.pos === c).map(f => {
       const mp = !!f.neg; // 교섭 명단 의원이면 친분·대화 내역까지
       return { key: (mp ? 'm' : 'f') + f.id, p: f, party: f.party, k: f.k, sub: `${figParty(f)} | ${f.pos === 'pr' ? '비례대표' : f.pos === 'gov' ? region(f).title : f.pos === 'min' ? cabN(f) : region(f).n}`, neg: !!mp };
     })];

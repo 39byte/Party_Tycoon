@@ -2,7 +2,7 @@
 
 // ---------- people ----------
 function genName(g, age) { // 나이 필수. 성과 이름 첫 글자는 같지 않게(김김민 같은 연속 방지)
-  const born = (GameState.current ? Logic.dayToDate(Clock.day).getUTCFullYear() : 2026) - age, n = NAMES.find(x => born >= x.y), giv = pick(g === 'F' ? n.f : n.m);
+  const born = (GameState.current ? thisYear() : 2026) - age, n = NAMES.find(x => born >= x.y), giv = pick(g === 'F' ? n.f : n.m);
   return pick(SUR.filter(c => c !== giv[0])) + giv;
 }
 
@@ -219,7 +219,7 @@ const rivSw = f => f && f.party && f.party !== 'P' && f.party !== 'O' ? sway(f) 
 const swMul = f => f ? clamp(0.5 + sway(f) / 50, 0.5, 2) : 1;
 const wonBy = p => { if (p) p.wins = (p.wins || 0) + 1; };
 const avgLoy = (xs, h) => xs.length ? sum(xs.map(x => x.loy ?? 50)) / xs.length : h.loy; // 전당대회 당원 표: 도전 계파 의원들의 평균 충성도
-const facHead = f => f ? poolList().filter(p => p.fac === f && isMP(p)).sort((a, b) => sway(b) - sway(a))[0] : leader();
+const facHead = f => f ? poolList().filter(p => p.fac === f && isMP(p)).sort(bySway)[0] : leader();
 
 // 계파 수장 면담의 파급: 같은 계파 의원은 상승폭 일부를 같이 얻고, 다른 비주류 계파는 서운해함(주류는 영향 없음). mps = 그 당 의원
 function facRally(h, gain, mps) { // 돌려주는 것: 같은 계파 의원의 평균 상승폭
@@ -227,7 +227,7 @@ function facRally(h, gain, mps) { // 돌려주는 것: 같은 계파 의원의 �
   for (const p of mps) {
     if (p === h || p.leader || p.fac == null) continue;
     const d = p.fac === h.fac ? Logic.facSpread(gain, swMul(h), p.loy) : p.fac ? -Logic.FAC.cost : 0;
-    p.loy = clamp(p.loy + d, 0, 100);
+    bump(p, 'loy', d);
     if (p.fac === h.fac) own.push(d);
   }
   return own.length ? Math.round(sum(own) / own.length) : 0;
@@ -256,11 +256,11 @@ const loyShow = p => {
 
 // 이탈표: 결속 50 미만이면 충성도 낮은 우리 의원일수록 우리 법안에 반대표(결속 0·충성 0이면 60%)
 const rebel = p => unityOn() && party('P').unity < 50 ? (50 - party('P').unity) / 50 * (1 - (p.loy ?? 50) / 100) * 0.6 : 0;
-const uniAdd = v => { if (unityOn()) party('P').unity = clamp(party('P').unity + v, 0, 100); };
+const uniAdd = v => { if (unityOn()) bump(party('P'), 'unity', v); };
 
 // 총선 공천의 계파 몫: cut 공천에서 떨어진 우리 현역 | share 공천자 중 비주류·소장파 비율 | base 우리 현역 중 비주류·소장파 비율
 function nomFacs(out) {
-  const ids = new Set([...(out.dist || []), ...(out.pr || [])].map(x => x.id)), mps = poolList().filter(p => isMP(p) && !p.leader), noms = poolList().filter(p => ids.has(p.id) && !p.leader);
+  const ids = new Set(natEntries(out).map(x => x.id)), mps = poolList().filter(p => isMP(p) && !p.leader), noms = poolList().filter(p => ids.has(p.id) && !p.leader);
   const r = xs => xs.length ? xs.filter(p => p.fac).length / xs.length : 0;
   return { cut: mps.filter(p => !ids.has(p.id)), share: r(noms), base: r(mps) };
 }
@@ -295,13 +295,13 @@ function postSet(k, id) {
   const p = person(id), cur = postOf(k);
 
   if (cur) { // 해임: 비주류·소장파를 내치면 반발
-    unseat(cur); cur.loy = clamp(cur.loy - 15, 0, 100);
+    unseat(cur); bump(cur, 'loy', -15);
     if (cur.fac) uniAdd(-5);
-    addLog(`${cur.name}을(를) ${POSTS.find(x => x[0] === k)[1]}에서 물러나게 했습니다.${cur.fac ? ' 계파 반발로 당내 결속이 떨어졌습니다.' : ''}`, cur.fac ? 'bad' : '');
+    addLog(`${cur.name}을(를) ${postDef(k)[1]}에서 물러나게 했습니다.${cur.fac ? ' 계파 반발로 당내 결속이 떨어졌습니다.' : ''}`, cur.fac ? 'bad' : '');
   } else if (p && postOk(k, p)) {
-    seat(p, 'P', k); p.loy = clamp(p.loy + 10, 0, 100);
+    seat(p, 'P', k); bump(p, 'loy', 10);
     if (p.fac) uniAdd(3);
-    addLog(`${p.name}을(를) ${POSTS.find(x => x[0] === k)[1]}에 임명했습니다.`, 'ok');
+    addLog(`${p.name}을(를) ${postDef(k)[1]}에 임명했습니다.`, 'ok');
   }
 
   ScreenRequests.renderAll();
@@ -312,7 +312,7 @@ const postMul = (k, w) => { const p = unityOn() && postOf(k); return p ? 1 + (p.
 // 비주류 징계: 결속은 당장 오르지만 당원이 줄고 비주류 충성이 떨어지며, 숨긴 일이 제보될 수 있음
 function discipline() {
   for (const r of regionList) region(r).members = Math.round(region(r).members * 0.92);
-  PlayerStanding.trust -= 2; uniAdd(8); poolList().forEach(p => { if (p.fac === 2) p.loy = clamp(p.loy - 12, 0, 100); });
+  PlayerStanding.trust -= 2; uniAdd(8); poolList().forEach(p => { if (p.fac === 2) bump(p, 'loy', -12); });
   if (GameState.current.risks.length && random() < 0.5) { court.exposeRisk(); return '비주류 일부가 탈당하며 당의 숨긴 일을 검찰에 제보했습니다.'; }
   return '비주류 일부가 탈당했습니다.';
 }
@@ -334,10 +334,10 @@ const meetRefused = p => (party('P').unity < 15 || p.loy < 20) && random() < 0.6
 function poolMeet(id) {
   const p = person(id); if (!p || meetWhy(p) || GameState.current.over || left) return;
   GameState.current.ap--; p.mcd = Clock.day + 14;
-  const head = p.fac && facHead(p.fac) === p, sk = player().skill / 100;
+  const head = isFacHead(p), sk = player().skill / 100;
   if (head && meetRefused(p)) { ScreenRequests.closeModal(); info('면담 거절', `${p.name} 의원이 "이제 와서 무슨 얘기를 하겠느냐"며 면담을 거절했습니다.`, true); return; }
   const g = Math.round((4 + 8 * sk) * (party('P').unity < 30 ? 0.5 : 1)) || 1;
-  p.loy = clamp(p.loy + g, 0, 100);
+  bump(p, 'loy', g);
   const u = head ? +((1 + 3 * sk) * (1 - p.loy / 100) * (party('P').unity < 30 ? 0.4 : 1)).toFixed(1) : 0; uniAdd(u); // 이미 충성스러운 수장과는 만나도 더 뭉칠 게 적음
   const up = head ? facRally(p, g, poolList().filter(isMP)) : 0;
   const ripple = head ? ` | ${FACS[p.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}` : '';
@@ -348,7 +348,7 @@ function poolMeet(id) {
 const OFFER_LOY = 5, OFFER_CD = 180; // OFFER_CD: 당 전체에서 한 번 제안하면 다음 제안까지의 날(지킨 약속의 결속 보상을 되풀이해 쌓지 못하게)
 const offerWhy = h => meetWhy(h) || ((GameState.current.cd.offer || 0) > Clock.day ? `${Math.ceil((GameState.current.cd.offer - Clock.day) / TURN)}턴 후 다시 제안할 수 있습니다.` : '');
 const offerable = p => unityOn() && p.fac > 0 && facHead(p.fac) === p;
-const pledgeTarget = h => poolList().filter(p => p.fac === h.fac && !p.leader && !isMP(p) && eligible(p, 'nat')).sort((a, b) => sway(b) - sway(a))[0] || (eligible(h, 'nat') ? h : null);
+const pledgeTarget = h => poolList().filter(p => p.fac === h.fac && !p.leader && !isMP(p) && eligible(p, 'nat')).sort(bySway)[0] || (eligible(h, 'nat') ? h : null);
 const freePost = h => POSTS.find(([k]) => !postOf(k) && postOk(k, h));
 
 function offerOpts(h) {
@@ -375,7 +375,7 @@ function facOffer(id, k) {
   if (k === 'policy') { const i = pick(ISSUES); GameState.current.demand = { i: i.k, until: Clock.day + 60 }; t = `두 달 안에 ${i.n} 정책을 발표하기로 약속했습니다.`; }
   else if (k === 'pledge') { const np = pledgeTarget(h); pledge(np); t = `다음 총선에서 ${np.name}을(를) 공천하기로 약속했습니다.`; }
   else { const [post, n] = freePost(h); postSet(post, h.id); t = `${n}에 임명했습니다.`; }
-  h.loy = clamp(h.loy + OFFER_LOY, 0, 100);
+  bump(h, 'loy', OFFER_LOY);
   const up = facRally(h, OFFER_LOY, poolList().filter(isMP));
   info(`${h.name}에게 제안`, `${t} ${FACS[h.fac]} 의원들 충성 평균 +${up}, 다른 비주류 계파 −${Logic.FAC.cost}`);
   ScreenRequests.renderAll();

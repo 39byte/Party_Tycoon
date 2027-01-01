@@ -77,7 +77,7 @@ class Presidency {
   }
 
   appoint(k, p) {
-    const c = CAB.find(x => x.k === k);
+    const c = cabOf(k);
     if (k === 'pm') this.dropCoalition();
     (presidency.cab ??= {})[k] = p; pFame(p, 3); this.apprAdd(0.5);
     wire(`${this.title()}, ${p.name} ${c.n} 임명`, 'pres'); addLog(`${p.name} ${c.n} 임명`, 'ok');
@@ -110,7 +110,7 @@ class Presidency {
   }
 
   nominate(k, pid, cp = 'P') {
-    const c = CAB.find(x => x.k === k), p = cp === 'P' ? person(pid) : this.coalitionPicks().find(x => x.id === cp)?.p; if (!p) return;
+    const c = cabOf(k), p = cp === 'P' ? person(pid) : this.coalitionPicks().find(x => x.id === cp)?.p; if (!p) return;
     ScreenRequests.closeModal(); ScreenRequests.sfx('click');
     if (k === 'pm') { const r = this.pmVote(p, cp); info(r.ok ? '임명동의안 가결' : '임명동의안 부결', r.t, !r.ok); return ScreenRequests.renderAll(); }
     if (random() >= cabFlawP(p)) { this.appoint(k, p); info('인사청문회 통과', `${p.name} ${c.n} 후보자가 큰 흠 없이 청문회를 넘었습니다. 임명장을 줬습니다.`, false); return ScreenRequests.renderAll(); }
@@ -152,7 +152,7 @@ class Presidency {
 
   // 해임: 협치 총리를 내보내면 그 당과 관계가 나빠짐
   dismiss(k) {
-    const c = CAB.find(x => x.k === k), p = this.minister(k); if (!p) return;
+    const c = cabOf(k), p = this.minister(k); if (!p) return;
     if (this.member(k)) delete presidency.cab[k]; else { this.dropCoalition(); relAdd(p.party, -5, '협치 총리 해임'); }
     this.apprAdd(-1); wire(`${p.name} ${c.n} 해임`, 'pres'); addLog(`${p.name} ${c.n} 해임`); ScreenRequests.renderAll();
   }

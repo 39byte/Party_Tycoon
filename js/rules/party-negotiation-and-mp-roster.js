@@ -5,7 +5,7 @@ const REL_N = r => r >= 50 ? '동맹' : r >= 20 ? '우호' : r > -20 ? '보통' 
 
 function relAdd(id, v, t) {
   if (party(id)?.rel === undefined) return;
-  party(id).rel = clamp(party(id).rel + v, -100, 100);
+  bump(party(id), 'rel', v, -100);
   pushCap(GameState.current.relLog, { d: Clock.day, id, t, v }, 80);
 }
 

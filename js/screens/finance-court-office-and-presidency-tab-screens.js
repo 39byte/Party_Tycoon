@@ -17,7 +17,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 // 재정 탭 카드들이 함께 쓰는 값
 function finFigures() {
-  const share = subsidyFrac(), office = dCost(officeCost()), fac = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep;
+  const share = subsidyFrac(), office = dCost(officeCost()), fac = sum(ownedUps().map(u => u.m)) * difficulty().upkeep;
   const quarterSubsidy = LAW.voters * LAW.subsidyUnit / 4 * share;
   return { share, quarterSubsidy, nextDue: nextSubsidy(), office, fac, monthlyOut: office + fac, dues: duesM() };
 }
@@ -49,7 +49,7 @@ function finSubsidyCard({ share: subsidyShare, quarterSubsidy, nextDue }) {
 }
 
 function finFundCard() {
-  const year = Logic.dayToDate(Clock.day).getUTCFullYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
+  const year = thisYear(), raised = GameState.current.fund.year === year ? GameState.current.fund.raised : 0, cap = fundCap(), elecY = SCHED.some(e => Logic.dayToDate(e.day).getUTCFullYear() === year);
   return `<div class="card"><h2>후원회 모금 (${year}년)${elecY ? '<span class="pill warn">선거 해 2배 한도</span>' : GameState.current.phase === 'prep' ? '<span class="pill">준비위 절반 한도</span>' : ''}</h2>
     <div class="fhead"><b class="num">${bigWon(raised, ` / ${formatWon(cap)}`)}</b><span class="pill ok">${formatPercent(raised / cap)}</span></div>
     <div class="fbox"><div class="pty-row"><span>올해 남은 모금 여력</span><b class="num pos">+${formatWon(cap - raised)} 가능</b></div>${new Bar(raised / cap * 100, 'var(--ok)')}
@@ -139,7 +139,7 @@ function pOffice() {
   const bill = b => { const y = assembly.expectedYes(b), st = (s, t) => new Chip('stance', `${b.id}|${s}`, t, b.stance === s, left || b.lobbied ? 'disabled' : '');
     // 다른 당 법안: 당론 버튼 왼쪽, 표 단속은 오른쪽 끝
     const lob = `<button class="btn" data-lobby="${b.id}" ${assembly.canLobby(b) ? '' : 'disabled'} data-n="표 단속">표 단속${b.lobbied ? ' 완료' : ''}</button>`;
-    return `<li><div class="billh"><div>${b.pill} <b>${escapeHtml(b.t)}</b><div class="small muted">${b.sub()}${ISSUES.find(i => i.k === b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${escapeHtml(b.fx.n)}</b>` : ''}</div></div></div>
+    return `<li><div class="billh"><div>${b.pill} <b>${escapeHtml(b.t)}</b><div class="small muted">${b.sub()}${issueOf(b.issue).n} | ${STAGE_N[b.stage]}${b.tries ? ` (계류 ${b.tries}회)` : ''}${b.fx ? ` | <b>통과 시 ${escapeHtml(b.fx.n)}</b>` : ''}</div></div></div>
     ${new Meter('<span class="small muted">예상 찬성</span>', new Bar(y / assembly.size() * 100, y >= assembly.passNeed() ? 'var(--ok)' : 'var(--warn)'), `<span class="small num">${Math.round(y)} / ${assembly.passNeed()}표</span>`)}
     ${seats && b.stanceable ? `<div class="btns">${st(1, '찬성') + st(-1, '반대') + st(0, '자유투표')}<span class="push"></span>${lob}</div>` : ''}</li>`; };
 
@@ -242,8 +242,8 @@ function cabAuto() {
 }
 
 function cabPick(k) {
-  const c = CAB.find(x => x.k === k), xs = poolList().filter(p => presidency.canJoin(p)).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? presidency.coalitionPicks() : [];
-  ScreenRequests.openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => ISSUES.find(x => x.k === i).n).join(', ')}` : ''}</p>
+  const c = cabOf(k), xs = poolList().filter(p => presidency.canJoin(p)).sort((a, b) => b.skill - a.skill).slice(0, 30), pm = k === 'pm', xc = pm ? presidency.coalitionPicks() : [];
+  ScreenRequests.openModal({ title: `${c.n} 지명`, wide: true, html: `<p>행동력은 들지 않습니다. ${pm ? '국회 임명동의(재적 과반)를 받아야 합니다. 의석이 모자라면 다른 당 인사를 총리로 세우는 <b>협치 총리</b>로 표를 모을 수 있습니다(그 당과 관계↑).' : '인사청문회를 거칩니다. 전과가 있거나 청렴이 낮으면 난항을 겪습니다.'}${c.is.length ? ` 담당: ${c.is.map(i => issueOf(i).n).join(', ')}` : ''}</p>
     ${xc.length ? `<h3>협치 총리 (다른 당 인사)</h3><div class="dplist">${xc.map(({ id, p }) => `<div class="dpi">${otherCard(p, id, `<button type="button" class="talk" data-xpm="${id}">지명</button>`)}${expT(p, id)}</div>`).join('')}</div><h3>우리 당 인재</h3>` : ''}
     ${xs.length ? `<div class="dplist">${xs.map(p => `<div class="dpi">${poolCard(p, { foot: `<button type="button" class="talk" data-cabnom="${p.id}">지명</button>` })}${pm ? expT(p, 'P') : hearT(p)}</div>`).join('')}</div>` : '<p class="empty">지명할 수 있는 인재가 없습니다. 당 대표, 시·도지사, 선거 후보, 피선거권이 없는 사람과 이미 입각한 사람은 빠집니다.</p>'}`,
     buttons: [{ t: '취소' }], onOpen: m => { bindAll(m, '[data-cabnom]', b => presidency.nominate(k, +b.dataset.cabnom)); bindAll(m, '[data-xpm]', b => presidency.nominate(k, null, b.dataset.xpm)); } });
@@ -259,7 +259,7 @@ function cabCard() {
 
   const slot = c => {
     const p = presidency.minister(c.k), f = !!p && !presidency.member(c.k), col = f ? partyColor(p.party) : party('P').color, pm = c.k === 'pm', hot = c.is.includes(GameState.current.issue);
-    const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${escapeHtml(partyName(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => ISSUES.find(x => x.k === i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
+    const hd = `<div class="pty-row"><b>${c.n}${pm && f && mine ? `<span class="pill blue">협치 총리 | ${escapeHtml(partyName(p.party))}</span>` : ''}</b>${hot ? '<span class="pill gold">핵심 쟁점</span>' : `<span class="small muted">${c.is.length ? c.is.map(i => issueOf(i).n).join(' · ') : '내각 총괄 | 국회 임명동의'}</span>`}</div>`;
     if (!p) return `<div class="cabs${pm ? ' pm' : ''}${hot ? ' hot' : ''}">${hd}<div class="cabnone"><b>공석</b><span class="small muted">공석은 내각 평균 역량을 낮춥니다</span>${mine ? `<button class="btn pri sm" data-cabpick="${c.k}">${pm ? '총리' : '장관'} 지명</button>` : ''}</div></div>`;
     const bx = [`<button class="btn sm" data-cabpick="${c.k}">교체</button>`, `<button class="btn sm danger" data-cabfire="${c.k}">해임</button>`], btns = mine ? `<div class="btns cabb">${(pm ? bx : bx.reverse()).join('')}</div>` : ''; // 장관은 이름 오른쪽에 해임·교체 세로, 총리는 줄 끝에 교체·해임
     const bio = [f && !(pm && mine) && escapeHtml(partyName(p.party)), ...basicInfo(p).slice(0, 3), p.rec?.length ? `<span class="bad">전과 ${escapeHtml(p.rec.join(', '))}</span>` : '전과 없음'].filter(Boolean).join(' | ');
@@ -272,7 +272,7 @@ function cabCard() {
 }
 
 function cabFire(k) {
-  const c = CAB.find(x => x.k === k), p = presidency.minister(k); if (!p) return;
+  const c = cabOf(k), p = presidency.minister(k); if (!p) return;
   ScreenRequests.openModal({ title: `${c.n} 해임`, html: `<p>${escapeHtml(p.name)} ${c.n}을(를) 해임할까요? 국정 지지율이 조금 떨어집니다.</p>`, buttons: [{ t: '취소' }, { t: '해임', pri: true, fn: () => presidency.dismiss(k) }] });
 }
 
@@ -308,7 +308,7 @@ PANEL_BINDERS.push(panel => {
   bindAll(panel, '[data-ptysel]', b => { ptySel = b.dataset.ptysel; Sound.sfx('click'); renderPanel(); });
   bindAll(panel, '[data-cabpick]', b => cabPick(b.dataset.cabpick));
   bindAll(panel, '[data-cabfire]', b => cabFire(b.dataset.cabfire));
-  panel.querySelectorAll('[data-cabauto]').forEach(b => b.onclick = cabAuto);
+  bindAll(panel, '[data-cabauto]', () => cabAuto());
   const yeongsuButton = panel.querySelector('[data-yeongsu]'); if (yeongsuButton) yeongsuButton.onclick = talkModal;
   const autoVetoBox = panel.querySelector('[data-vetoauto]'); if (autoVetoBox) autoVetoBox.onchange = () => presidency.setAutoVeto(autoVetoBox.checked);
 });

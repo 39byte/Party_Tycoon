@@ -46,7 +46,7 @@ const localAdmin = {
       out.push(region(c[0]).local.run(c[1], true));
     }
 
-    PlayerStanding.trust = clamp(PlayerStanding.trust, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame, 0, 100);
+    bump(PlayerStanding, 'trust', 0); bump(PlayerStanding, 'fame', 0);
     out.forEach(r => addLog(`[${region(r).n} 행정·자동] ${r.msg}`, r.ok ? 'ok' : 'bad'));
     if (out.length) toast(`${out.length}건 중 ${out.filter(r => r.ok).length}건 성공`, out.every(r => r.ok) ? 'ok' : out.some(r => r.ok) ? '' : 'bad', "행정 사업 자동 진행 결과");
   },
@@ -112,7 +112,7 @@ function bannerItems() {
   if (ne && !out.length && ne.day - Clock.day <= 30) out.push(['선거', `${ne.name} D-${ne.day - Clock.day}`, 'elec', 'hot']);
 
   if (GameState.current.phase === 'reg') {
-    for (const c of camps) { const dl = c.day - LAW.regDeadline[c.type] - Clock.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
+    for (const c of camps) { const dl = regClose(c) - Clock.day; if (!Election.filing(c) && dl >= 0) out.push(['공천', `${c.name} 공천 기간 | 후보 등록 마감 D-${dl}`, 'elec', dl <= 14 ? 'warn' : '']); }
     for (const e of SCHED) { const st = e.day - LAW.nomDays - Clock.day; if (st > 0 && st <= 14 && !GameState.current.done[e.key]) out.push(['공천', `${e.name} 공천 시작 D-${st}`, 'elec', '']); }
   }
 
@@ -271,7 +271,7 @@ const regionNewsItem = x => `<li><div class="rnh"><time>${fdate(x.d)}</time>${ne
 const negBtn = (attr, cdk, who, { pillOut, noFav } = {}) => { const w = negWhy(cdk);
   return `<div class="negcell">${pillOut ? '' : freshPill(cdk).trim()}<button class="btn" ${attr} ${w ? `disabled title="${w}"` : ''}>${/턴 후/.test(w) ? w.replace(' 다시 가능', '') : '교섭'}</button>${noFav ? '' : favBtn(cdk, who)}</div>`; };
 
-const talkCnt = m => { const n = m.talkN ?? m.talk?.length ?? 0; return n ? `<span class="tcnt" title="나눈 대화 ${n}번">${n}</span>` : ''; };
+const talkCnt = m => { const n = talkTotal(m); return n ? `<span class="tcnt" title="나눈 대화 ${n}번">${n}</span>` : ''; };
 const mpRow = m => `<tr><td>${new PersonHeader(faceBtn('m' + m.id, m, partyColor(m.party)), escapeHtml(m.name) + talkCnt(m) + freshPill('neg:' + m.id), [`${escapeHtml(party(m.party).label)} | ${region(m).n}`], 'b')}</td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negmp="${m.id}"`, 'neg:' + m.id, m.name + ' 의원', { pillOut: true })}</td></tr>`;
 const outRow = m => `<tr><td><div class="who">${faceBtn('o' + m.id, m, m.party ? partyColor(m.party) : '#64748B')}<div><b>${escapeHtml(m.name)}</b>${talkCnt(m)}${freshPill('neg:' + m.id)}<div class="small muted" title="인지도 ${Math.round(m.fame)}">${m.party ? escapeHtml(party(m.party).name) : '무당적'} | ${escapeHtml(m.title)} | ${region(m).n}</div></div></div></td><td class="rel">${relBar(m.rel)}</td><td>${negBtn(`data-negout="${m.id}"`, 'neg:' + m.id, m.name + ' ' + m.title, { pillOut: true })}</td></tr>`;
 const personTbl = (rows, empty) => rows.length ? `<div class="tblwrap ppl"><table><thead><tr><th>인물</th><th>개인 친분</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
@@ -283,7 +283,7 @@ function negCard() {
   const live = liveMPs(), star = k => GameState.current.watch[k] ? 0 : 1;
 
   // 인물: 별 켠 사람 먼저(원래 순서), 나머지는 친분 높은 순 → 대화 많은 순
-  const tn = m => m.talkN ?? m.talk?.length ?? 0, byStarP = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)) || y.rel - x.rel || tn(y) - tn(x));
+  const tn = m => talkTotal(m), byStarP = (a, key) => [...a].sort((x, y) => star(key(x)) - star(key(y)) || y.rel - x.rel || tn(y) - tn(x));
   const mps = byStarP(live.filter(m => negF === 'all' || m.party === negF).sort((a, b) => a.party.localeCompare(b.party)), m => 'neg:' + m.id), outs = byStarP(outList().filter(m => m.neg && (outF === 'all' || (m.party || 'O') === outF)), m => 'neg:' + m.id);
   const ff = [['all', '전체'], ['A', party('A').name], ['B', party('B').name], ['C', party('C').name], ['D', party('D').name], ['O', '무소속']];
 
@@ -333,8 +333,8 @@ PANEL_BINDERS.push(panel => {
     buttons: [{ t: '닫기', pri: true }],
     onOpen: md => {
       const set = (k, on) => { region(k).alert = on ? 1 : 0; }, done = () => { Sound.sfx('click'); save(); renderPanel(); renderNav(); };
-      md.querySelectorAll('[data-ralk]').forEach(c => c.onchange = () => { set(c.dataset.ralk, c.checked); done(); });
-      md.querySelectorAll('[data-rall]').forEach(b => b.onclick = () => { const on = !!b.dataset.rall; md.querySelectorAll('[data-ralk]').forEach(c => { c.checked = on; set(c.dataset.ralk, on); }); done(); });
+      bindAll(md, '[data-ralk]', c => { set(c.dataset.ralk, c.checked); done(); }, 'onchange');
+      bindAll(md, '[data-rall]', b => { const on = !!b.dataset.rall; md.querySelectorAll('[data-ralk]').forEach(c => { c.checked = on; set(c.dataset.ralk, on); }); done(); });
     } }));
 
   bindAll(panel, '[data-autogov]', b => { regSet(GameState.current, 'auto', b.checked ? Object.fromEntries(opsKs().map(k => [k, true])) : {}); Sound.sfx('click'); save(); renderAll(); }, 'onchange');

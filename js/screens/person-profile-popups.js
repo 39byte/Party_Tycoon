@@ -11,7 +11,7 @@ function poolCard(p, o = {}) {
 // 다른 당 의원·인물(명부 fig)의 당직·계파
 function figTags(f) {
   if (!f || !TR_IDS.includes(f.party)) return {};
-  const lead = party(f.party)?.rx?.lead === f, mp = f.pos === 'd' || f.pos === 'pr';
+  const lead = party(f.party)?.rx?.lead === f, mp = isMP(f);
   if (mp && difficulty().uni > 0) ffac(f);
   return { post: [lead && '대표', party(f.party).postNameOf(f)].filter(Boolean).join(' | '),
     fac: mp && difficulty().uni > 0 ? `${FACS[f.fac]}${isMajorRival(f.party) && f.fac && rHead(f.party, f.fac) === f ? ' 수장' : ''}` : '' };
@@ -34,7 +34,7 @@ function poolInfo(id) {
   const p = poolList().find(x => x.id === id); if (!p) return;
   const w = !p.leader && ptalkWhy(p);
   ScreenRequests.openModal({ title: p.name, wide: !p.leader, html: `${p.leader ? '' : `<div class="pi2"><div class="pi2t">${talkHTML(p, 1)}</div><div>`}${poolCard(p)}
-      ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${escapeHtml(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${p.fac && facHead(p.fac) === p ? ', 계파 수장이라 결속↑ | 같은 계파 충성↑ | 다른 비주류 계파↓' : ''}${meetWhy(p) ? `<br><span class="warn">${escapeHtml(meetWhy(p))}</span>` : ''}</small></button>` : ''}${offerable(p) ? `<button class="btn" data-poffer ${offerWhy(p) ? 'disabled' : ''}>먼저 제안하기<small>정책·공천·당직 약속 | 반년에 한 번${offerWhy(p) && !meetWhy(p) ? `<br><span class="warn">${escapeHtml(offerWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
+      ${p.leader ? '' : `<div class="choices${unityOn() ? ' g2' : ''}"><button class="btn" data-pchat ${w ? 'disabled' : ''}>대화하기<small>본인이 말하는 잘하는 분야·성향${w ? `<br><span class="warn">${escapeHtml(w)}</span>` : ''}</small></button>${unityOn() ? `<button class="btn" data-pmeet ${meetWhy(p) ? 'disabled' : ''}>당내 면담<small>충성도↑, 당내 소문${isFacHead(p) ? ', 계파 수장이라 결속↑ | 같은 계파 충성↑ | 다른 비주류 계파↓' : ''}${meetWhy(p) ? `<br><span class="warn">${escapeHtml(meetWhy(p))}</span>` : ''}</small></button>` : ''}${offerable(p) ? `<button class="btn" data-poffer ${offerWhy(p) ? 'disabled' : ''}>먼저 제안하기<small>정책·공천·당직 약속 | 반년에 한 번${offerWhy(p) && !meetWhy(p) ? `<br><span class="warn">${escapeHtml(offerWhy(p))}</span>` : ''}</small></button>` : ''}</div></div></div>`}`,
     buttons: [{ t: '닫기', pri: true }], onOpen: m => { m.querySelector('[data-pchat]')?.addEventListener('click', () => { ScreenRequests.sfx('click'); poolTalk(p.id); }); m.querySelector('[data-pmeet]')?.addEventListener('click', () => { ScreenRequests.sfx('click'); poolMeet(p.id); }); m.querySelector('[data-poffer]')?.addEventListener('click', () => { ScreenRequests.sfx('click'); offerModal(p.id); }); } });
 }
 

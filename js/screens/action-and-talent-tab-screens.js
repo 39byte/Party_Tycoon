@@ -1,7 +1,7 @@
 'use strict';
 
 function pAct() {
-  const n = UPS.filter(u => GameState.current.up[u.k]).length, upk = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m)) * difficulty().upkeep;
+  const n = ownedUps().length, upk = sum(ownedUps().map(u => u.m)) * difficulty().upkeep;
   const camp = activeCamps().length, ks = ['online', 'policy', 'media', 'fund', ...(camp ? ['tvad'] : [])], ok = ks.filter(k => !blockReason(k)).length;
   return `<div class="card"><h2>전국 활동<span class="pill gold">행동력 ${GameState.current.ap} / ${apMax()}</span><span class="pill">보유 자금 <b class="num">${formatWon(GameState.current.money)}</b></span><span class="hq-hr"><span class="pill ok">실행 가능 ${ok}건</span></span></h2><div class="acts wide fbg${camp ? ' camp' : ''}">${ks.map(k => actBtn(k, undefined, true)).join('')}</div>
     <p class="tip">종 버튼으로 재사용 알림을 켜 둔 활동은 재사용 대기가 끝나면 메뉴의 '활동' 옆에 숫자로 알려 줍니다. 지역별 활동(당원 모집·봉사·유세)은 '조직·지역' 탭에 있습니다.</p></div>
@@ -108,7 +108,7 @@ function askModal({ title, key, label, aria, askers, body, odds, oddsOf, go, run
 
 function questionModal() {
   const xs = qAskers(), opp = !presidency.ruling(), hot = CAB.find(c => c.is.includes(GameState.current.issue));
-  askModal({ title: '대정부 질문', key: 'qmp', label: '질문자', aria: '질문할 의원', askers: xs, body: `<p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${ISSUES.find(i => i.k === GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
+  askModal({ title: '대정부 질문', key: 'qmp', label: '질문자', aria: '질문할 의원', askers: xs, body: `<p>${opp ? `${escapeHtml(partyName(presidency.party))} 정부의 국무위원을 몰아세웁니다. 성공하면 국정 지지율과 여당 지지율이 깎이고, 약한 장관은 경질될 수도 있습니다.` : '우리 정부 국무위원에게 정책을 따져 묻습니다. 성공하면 "건강한 여당"이라는 평과 함께 국정 신뢰가 오릅니다.'} 민심이 쏠린 쟁점(${issueOf(GameState.current.issue).n})의 담당 장관을 짚으면 효과가 큽니다.</p>
     <div class="dplist">${CAB.map(c => { const m = presidency.minister(c.k), col = m && (m.party ? partyColor(m.party) : party('P').color);
       return `<div class="dpi"><h3>${c.n}${c === hot ? ' <span class="pill warn">핵심 쟁점</span>' : ''}</h3>${m ? dosCard(m, { c: col, bd: 'blue', info: basicInfo(m), roles: [c.n], rec: m.rec, hide: true, extra: `<div class="extra">성공 가능성 <b data-qodds="${m.skill}">${Math.round(qOdds(xs[0], m) * 100)}</b>%</div>`, foot: `<button type="button" class="talk" data-qk="${c.k}">질문</button>` }) : '<div class="pcard"><p class="empty">공석</p></div>'}</div>`; }).join('')}</div>`,
     odds: 'qodds', oddsOf: (mp, skill) => qOdds(mp, { skill }), go: 'qk', run: (k, mp) => assembly.question(k, mp) });
@@ -130,7 +130,7 @@ function policyModal() {
   ScreenRequests.openModal({
     title: '정책 발표', html: `<p>어떤 분야의 정책을 발표할까요? 민심이 쏠린 쟁점을 짚으면 반응이 뜨겁습니다. 이번 주 뉴스를 참고하세요.</p><div class="split2 pol"><div><h3>이번 주 헤드라인</h3>${newsList()}</div><div><h3>발표할 정책 분야</h3><div class="choices g2">${[...ISSUES].sort((x, y) => fit(y) - fit(x)).map(i => `<button class="btn" data-issue="${i.k}">${i.n}<small>당 노선(${IDEO[party('P').ideo]})과의 궁합 ${fit(i) >= 1.2 ? '매우 좋음' : fit(i) >= 1.05 ? '좋음' : fit(i) >= 1 ? '보통' : '낮음'}</small></button>`).join('')}</div></div></div>`, wide: true,
     buttons: [{ t: '취소' }],
-    onOpen: m => bindAll((m.classList.add('polm'), m), '[data-issue]', b => announcePolicy(ISSUES.find(x => x.k === b.dataset.issue), fit)),
+    onOpen: m => bindAll((m.classList.add('polm'), m), '[data-issue]', b => announcePolicy(issueOf(b.dataset.issue), fit)),
   });
 }
 
@@ -154,13 +154,13 @@ function recordPolicy(i, fitness) {
 function policyBacklash(i, fitness) {
   const nOff = fitness < 1 ? GameState.current.polOff.length : 0, stray = press.heads().some(n => n.i) && !press.heads().some(n => n.i === i.k || n.a?.includes(i.k)), bad = [];
   const o2 = 2 + difficulty().offPlus; // 난이도: 역풍이 늦게 옴(신인 인사는 없음)
-  if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); PlayerStanding.trust = clamp(PlayerStanding.trust - d, 0, 100); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
-  if (stray && difficulty().stray) { PlayerStanding.trust = clamp(PlayerStanding.trust - 1.5, 0, 100); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
+  if (nOff >= o2) { const d = Math.min(6, 2 * (nOff - o2 + 1)); bump(PlayerStanding, 'trust', -d); bad.push(`지지층에서 '당 정체성이 뭐냐'는 반발이 나왔습니다.`); }
+  if (stray && difficulty().stray) { bump(PlayerStanding, 'trust', -1.5); bad.push('지금 여론과 동떨어졌다는 비판이 나왔습니다.'); }
   return bad;
 }
 
 function applyPolicyPraise(mult) {
-  PlayerStanding.trust = clamp(PlayerStanding.trust + 1.5 * mult, 0, 100); PlayerStanding.fame = clamp(PlayerStanding.fame + 1 * mult, 0, 100); GameState.current.buzz += 0.4 * mult; leadFame(1 * mult);
+  bump(PlayerStanding, 'trust', 1.5 * mult); bump(PlayerStanding, 'fame', 1 * mult); GameState.current.buzz += 0.4 * mult; leadFame(1 * mult);
 }
 
 function reportPolicy(i, fitness, bad) {
@@ -216,7 +216,7 @@ function wireTalentHiring(modal, cands) {
     if (!is.length || !can(is)) return;
     for (const i of is) {
       const p = cands[i]; got.add(i); spend(fee(p), '활동', 1); addTo(GameState.current, 'pool', p); lateRec(p, p.job);
-      PlayerStanding.fame = clamp(PlayerStanding.fame + p.fame / 20, 0, 100); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
+      bump(PlayerStanding, 'fame', p.fame / 20); addLog(`${p.name}(${p.job}) 영입 완료`, 'ok');
     }
     ScreenRequests.toast(is.map(i => cands[i].name).join(', '), 'ok', '인재 영입'); ScreenRequests.sfx('ok'); sync(); ScreenRequests.renderAll();
   };

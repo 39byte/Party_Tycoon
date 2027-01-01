@@ -96,7 +96,32 @@ const PIDS = ['P', 'A', 'B', 'C', 'D', 'O'];
 
 // 다른 당(A·B·C)도 같은 규칙의 지역별 신뢰도 party(당).regTrust[지역]을 가짐. 무소속(O)은 없음
 const TR_IDS = ['A', 'B', 'C', 'D'];
-const seatTotal = id => sum(Object.values(party(id).seatRec.d)) + party(id).seatRec.pr;
+const seatTotal = id => distSeats(id) + party(id).seatRec.pr;
+const distSeats = id => sum(Object.values(party(id).seatRec.d)); // 지역구 의석
+
+// ---------- 여러 파일이 같이 쓰는 판단(규칙이 바뀌면 여기만 고침). 쓰는 때에 불리므로 뒤 파일의 전역을 참조해도 됨 ----------
+const runners = out => ['P', ...TR_IDS].filter(id => id !== out); // out(단일화로 빠진 당 등)을 뺀 주요 정당
+const figMPs = id => figList().filter(f => f.party === id && isMP(f)); // 그 당 국회의원(인물 명부)
+
+const cabOf = k => CAB.find(c => c.k === k); // 국무위원 자리
+const issueOf = k => ISSUES.find(i => i.k === k);
+const postDef = k => POSTS.find(x => x[0] === k); // 당직 [키, 이름, 설명]
+const ownedUps = () => UPS.filter(u => GameState.current.up[u.k]); // 갖춘 당 시설
+
+const thisYear = () => Logic.dayToDate(Clock.day).getUTCFullYear();
+const isAhead = e => e.day >= Clock.day && !GameState.current.done[e.key]; // 아직 치르지 않은 일정
+const regClose = c => c.day - LAW.regDeadline[c.type]; // 후보 등록 마감일
+const onCooldown = k => (GameState.current.cd[k] || 0) > Clock.day;
+const cdTurns = k => Math.ceil((GameState.current.cd[k] - Clock.day) / TURN); // 다시 할 수 있기까지 남은 턴
+
+const pactOn = id => GameState.current.pacts[id] > Clock.day; // 법안 공조 중
+const natEntries = out => [...(out.dist || []), ...(out.pr || [])]; // 총선 등록 후보(지역구 + 비례)
+const talkTotal = m => m.talkN ?? m.talk?.length ?? 0; // 면담 횟수
+
+const bySway = (a, b) => sway(b) - sway(a); // 당내 영향력 높은 순
+const byCandScore = (a, b) => Logic.candScore(b) - Logic.candScore(a); // 후보 점수 높은 순
+const isFacHead = p => p.fac && facHead(p.fac) === p; // 계파 수장
+const rDissident = id => rHead(id, 2) || rHead(id, 1); // 다른 당의 비주류 대표(없으면 소장파 대표)
 
 // 난이도(Logic.DIFF): 배후 세력이 기준. 지출은 모두 소모 비용 배율을 받음(벌금·추징은 판결 쪽에서 나쁜 효과 배율, 보조금 용도지정은 법정 배분이라 그대로)
 const difficulty = () => Logic.DIFF[GameState.current?.diff] || Logic.DIFF.shadow;

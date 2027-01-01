@@ -115,7 +115,7 @@ function expireFactionDemand() {
 function driftUnity(dPub) {
   const off = [...(GameState.current.polOff || []), ...(assembly.billOff || [])].filter(x => Clock.day - x < 30).length;
   const share = POSTS.filter(([k]) => postOf(k)?.fac).length; // 당직을 나눠 받은 비주류·소장파 자리 수
-  POSTS.forEach(([k]) => { const p = postOf(k); if (p) p.loy = clamp(p.loy + 1, 0, 100); });
+  POSTS.forEach(([k]) => { const p = postOf(k); if (p) bump(p, 'loy', 1); });
   party('P').unity = clamp(party('P').unity + Logic.unityDrift({ seats: seatTotal('P'), dPub, off }, difficulty().uni) + 0.5 * share, 0, 100);
 }
 
@@ -164,7 +164,7 @@ function monthly(date) {
 
 // 의혹이 보도된 다른 당 의원은 가끔 책임지고 사퇴함(청렴이 낮을수록 잘)
 function retireExposedFigures() {
-  for (const f of [...figList()]) if ((f.pos === 'd' || f.pos === 'pr') && Clock.day - (f.hit ?? -999) < 120 && random() < 0.01 * (1 + (60 - f.integ) / 100)) figOut(f, '의혹 책임 사퇴');
+  for (const f of [...figList()]) if ((isMP(f)) && Clock.day - (f.hit ?? -999) < 120 && random() < 0.01 * (1 + (60 - f.integ) / 100)) figOut(f, '의혹 책임 사퇴');
 }
 
 function driftMembers() {
@@ -181,7 +181,7 @@ function settleMonthlyMoney() {
   earn(duesM(), '당비');
   raiseFunds(PlayerStanding.fame * PlayerStanding.fame * 1.5e4);
   spend(officeCost(), '운영비');
-  const upm = sum(UPS.filter(u => GameState.current.up[u.k]).map(u => u.m));
+  const upm = sum(ownedUps().map(u => u.m));
   if (upm) spend(upm, '시설', difficulty().upkeep); // 유지비는 난이도의 시설 유지비 배율(신인 인사는 없음)
 }
 
@@ -231,7 +231,7 @@ function quarterly() {
   // 정치자금법 제28조 용도 지정: 정책연구소 30%, 여성정치발전 10%, 청년정치발전 5% 이상
   const inst = difficulty().inst; // 신인 인사는 정책연구소 30% 배분 의무가 없음(여성·청년정치발전 15%만)
   spend(amt * (inst ? 0.45 : 0.15), '보조금 용도지정');
-  PlayerStanding.trust = clamp(PlayerStanding.trust + 0.5, 0, 100);
+  bump(PlayerStanding, 'trust', 0.5);
   addLog(`경상보조금 ${formatWon(amt)} 수령 (배분율 ${formatPercent(sh, 2)}, 정치자금법 제25조·제27조). ${inst ? '45%는 정책연구소·여성·청년정치발전에' : '15%는 여성·청년정치발전에'} 의무 배정.`, 'ok');
   if (inst && !GameState.current.up.inst && !GameState.current.instWarn) { GameState.current.instWarn = true; GameState.current.queue.push({ ev: 'inst' }); }
 }
@@ -289,7 +289,7 @@ const RIV_GAFFE = ['대변인 논평 "막말" 논란', '지도부 회의 중 내
 const rivShare = (id, k) => region(k).pub(id);
 
 // 접전도: 그 당 몫과 그 지역에서 가장 센 다른 당 몫이 비슷할수록 1
-const rivClose = (id, k) => { const me = rivShare(id, k), op = Math.max(...['P', ...TR_IDS].filter(x => x !== id).map(x => rivShare(x, k))); return me > 0 && op > 0 ? Math.exp(-Math.abs(Math.log(me / op)) / 0.3) : 0; };
+const rivClose = (id, k) => { const me = rivShare(id, k), op = Math.max(...runners(id).map(x => rivShare(x, k))); return me > 0 && op > 0 ? Math.exp(-Math.abs(Math.log(me / op)) / 0.3) : 0; };
 
 // ?dev&dumb=AB: 그 당들은 선거 예측 없이 예전 식으로 움직임(새 AI와 겨뤄 보는 밸런스 비교용, 개발 도구가 도중에 바꿀 수 있게 let)
 let DUMB = /[?&]dev\b/.test(location.search) ? location.search.match(/[?&]dumb=([A-Z]+)/)?.[1] || '' : '';
@@ -394,7 +394,7 @@ const atkBody = (a, hard, soft) => !a ? '다른 당들은 아직 말을 아끼�
 
 const rivCtx = id => {
   const e = nextElection();
-  return { wk: e ? (e.day - Clock.day) / 7 : 52, camp: Calendar.camps().some(inCampaign) ? 1 : 0, seats: seatTotal(id), gap: party(id).poll - Math.max(...['P', ...TR_IDS].filter(x => x !== id).map(x => party(x).poll)),
+  return { wk: e ? (e.day - Clock.day) / 7 : 52, camp: Calendar.camps().some(inCampaign) ? 1 : 0, seats: seatTotal(id), gap: party(id).poll - Math.max(...runners(id).map(x => party(x).poll)),
     pres: presidency.party === id ? 1 : 0, appr: presidency.appr, hit: (Clock.day - (GameState.current.rhit?.[id] ?? -999)) / 7, bf: rivBf(id), tg: tGap(id), t: tierNat(id), ...(smart(id) && fcOf(id) ? { play: fcOf(id).play, thrP: fcOf(id).thrP } : {}) };
 };
 

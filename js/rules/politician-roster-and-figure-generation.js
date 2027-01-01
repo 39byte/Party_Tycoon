@@ -75,7 +75,7 @@ function figSync(o) {
 const FPOOL = 400;
 
 // 다른 당이 집권하면 총리·장관 다섯 자리도 그 당 인재풀에서(후보 점수가 높은 사람부터). 내각이 바뀌면(presidency.rcab 비움) 새로 뽑음
-const cabN = f => CAB.find(c => c.k === f.cab)?.n || '장관';
+const cabN = f => cabOf(f.cab)?.n || '장관';
 
 function rcabSync(o) {
   const pr = o.presidency, id = pr.party, on = id !== 'P' && fpoolRows(id, o), cab = on ? (pr.rcab ??= {}) : (pr.rcab = {});
