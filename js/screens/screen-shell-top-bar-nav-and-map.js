@@ -318,6 +318,9 @@ function leaderImg(file, done, modal) {
     const cropView = box.querySelector('.cropv'), pic = cropView.querySelector('img'), zoomRange = box.querySelector('input');
     let zoomLevel = 1, x = (VIEW_SIZE - image.width * baseScale) / 2, y = (VIEW_SIZE - image.height * baseScale) / 2;
 
+    const keepInFrame = (v, size) => Math.min(0, Math.max(VIEW_SIZE - size, v)); // 사진이 틀을 항상 채우게
+    const zoomFromMid = (v, k) => VIEW_SIZE / 2 - (VIEW_SIZE / 2 - v) * k; // 틀 가운데를 기준으로 확대
+
     const draw = () => {
       const s = baseScale * zoomLevel, w = image.width * s, h = image.height * s;
       x = keepInFrame(x, w); y = keepInFrame(y, h); // 사진이 틀을 항상 꽉 채우게
@@ -479,5 +482,3 @@ function pAch() {
 ScreenRequests.connect({ activityModal: k => ({ policy: () => policyModal(), accuse: () => accuseModal(), bill: () => billModal(), question: () => questionModal(), audit: () => auditModal(), talent: () => talentModal() })[k](), dealModal: (...a) => dealModal(...a), personInfo: k => personInfo(k), newGameModal: () => newGameModal(), settingsModal: (...a) => settingsModal(...a), toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), renderAll: () => renderAll(), renderTop: () => renderTop(), renderPanel: () => renderPanel(), sfx: n => Sound.sfx(n), checkAch: () => checkAch(), achToast: l => achToast(l), save: (...a) => save(...a), query: sel => $(sel) });
 
 function bindPinfo(root) { bindAll(root, '[data-pinfo]', b => { Sound.sfx('click'); personInfo(b.dataset.pinfo); }); }
-function keepInFrame(v, size) { return Math.min(0, Math.max(VIEW_SIZE - size, v)); } // 사진이 틀을 항상 채우게
-function zoomFromMid(v, k) { return VIEW_SIZE / 2 - (VIEW_SIZE / 2 - v) * k; } // 틀 가운데를 기준으로 확대
